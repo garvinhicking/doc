@@ -1,0 +1,37 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Language: de
+  Alle Spezifikationen, Proposals, Designs, Tasks und Reviews werden auf Deutsch verfasst.
+  OpenSpec-Strukturüberschriften (z. B. ADDED Requirements, MODIFIED Requirements, Requirement, Scenario)
+  und normative Schlüsselwörter (SHALL, MUST, SHOULD) bleiben auf Englisch.
+  Gesamter Quellcode (Bezeichner, Typen, Kommentare, Tests) wird auf Englisch verfasst.
+
+  Projekt: Zahnarztspiel (Browser-Spiel für Kinder 4–8 Jahre, Fullscreen-Modus, 120Hz Touch/Drag).
+  Grafikstil: Comic 2D Cel-Shading, knallbunt und verrückt im Stil von "Day of the Tentacle" und "Sam & Max".
+  Tech-Stack: TypeScript (strict), PixiJS v8 (WebGL 2D + prozedurale Vektor-/Comic-Rigs), Web Audio API (prozedurale Comic-SFX), Vite, Vitest, Docker.
+
+  Architektur-Grundregel:
+  - Strikte Trennung zwischen Headless-Spiellogik (`src/core/`, reines TypeScript ohne DOM/Canvas/Pixi-Imports)
+    und Präsentation (`src/renderer/`, `src/audio/`, `src/app/`).
+  - Alle Spiellogik-Changes erfordern schnelle, deterministische Unit-/Funktionaltests mit Fixtures und Seeded-PRNG.
+  - So wenig visuelle/UI-Fixierungstests wie möglich.
+
+  Qualitätssicherung & Modell-Rollen:
+  - Implementierung: Opus (bzw. Haupt-Agent).
+  - Review nach jedem Feature-Change: 1 bis max. 3 Review-Runden durch Sonnet (bzw. Review-Subagent)
+    mit Fokus auf Bedienbarkeit, Spielspaß, Zahnarztrelevanz, Detailverliebtheit sowie Architektur & Tests.
+  - Testausführung: Haiku (bzw. schneller Test-Runner-Subagent); Testanalyse durch Sonnet.
+  - Komplexe Detailaufgaben / Recherche: Fable (bzw. Deep-Research-Subagent).
+
+rules:
+  proposal:
+    - Formuliere klar Ziel, Umfang, Nicht-Ziele und Abnahmekriterien auf Deutsch.
+  specs:
+    - Nutze klare Requirements mit mindestens einem testbaren Scenario (WHEN/THEN) pro Requirement.
+    - Verankere Headless-Testbarkeit und 120Hz-/Kindgerechtigkeits-Kriterien explizit.
+  design:
+    - Trenne explizit Headless-Datenmodelle (`src/core/`) und Renderer-/Audio-Adapter (`src/renderer/`, `src/audio/`).
+  tasks:
+    - Jede Feature-Umsetzung endet mit Unit-/Funktionaltests, `openspec validate --all --strict` und 1–3 Review-Runden.
