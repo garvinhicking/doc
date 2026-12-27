@@ -8,13 +8,13 @@ const url = server.resolvedUrls.local[0] + '?debug&seed=1';
 const errors = [];
 const check = (ok, text) => ok || errors.push(text);
 
-async function open(name, init) {
+async function open(name, init, query = '') {
   const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
   const page = await context.newPage();
   page.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`));
   page.on('pageerror', (e) => errors.push(`${name}: ${e}`));
   if (init) await page.addInitScript(init);
-  await page.goto(url);
+  await page.goto(url + query);
   await page.waitForSelector('html[data-ready=true]', { timeout: 20000 });
   await page.click('#start');
   await page.waitForSelector('#title', { state: 'hidden', timeout: 5000 });
@@ -69,6 +69,18 @@ async function treatment() {
   await until('(s) => s.tool.active === null');
 }
 
+/** Pulls a lollipop out with a finger. */
+async function lollipop() {
+  const page = await open('lollipop', undefined, '&obstacle=lollipop');
+  const cdp = await page.context().newCDPSession(page);
+  await page.evaluate(() => { const g = window.debug.game; g.dispatch({ type: 'wearBib' }); for (const lamp of [0, 1, 2]) { g.dispatch({ type: 'toggleLamp', lamp }); g.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); } });
+  const [a, b] = await page.evaluate(() => [window.debug.toClient(0, 580), window.debug.toClient(230, 700)]);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [a] });
+  for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a.x + ((b.x - a.x) * i) / 8, y: a.y + ((b.y - a.y) * i) / 8 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForFunction(() => window.debug.game.state.obstacle === null, null, { timeout: 5000 });
+}
+
 async function main() {
   const page = await open('main');
   await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 5000 });
@@ -90,7 +102,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

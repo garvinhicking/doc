@@ -58,8 +58,9 @@ function onBeard({ beard, shape }: Look, p: Point, open: number): boolean {
 }
 
 /** `scene` is the tip in scene coordinates, for the necklace that does not move with the head. */
-export function findTarget(tool: ToolId, look: Look, mess: Mess, face: Point, scene: Point, open: number, contact: Contact): Target | null {
+export function findTarget(tool: ToolId, look: Look, mess: Mess, face: Point, scene: Point, open: number, contact: Contact, longBeard = false): Target | null {
   if (tool === 'razor') {
+    if (longBeard && Math.abs(face.x) < 270 && face.y > 440 && face.y < 880) return { kind: 'beard' };
     for (const side of [0, 1] as const) {
       const at = browPoint(look, side);
       if (mess.brows[side] > 0 && Math.abs(face.x - at.x) < 78 && Math.abs(face.y - at.y) < 42) return { kind: 'brow', side };

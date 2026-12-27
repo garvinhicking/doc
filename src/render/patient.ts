@@ -5,6 +5,7 @@ import { NECK, toFace } from '../core/geometry';
 import { LEAN_LINE, type Look, colorDistance, eyeBoxes, isChild, leanX } from '../core/look';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, shadeOf, smooth, starPoly, wonkyBox } from './ink';
 import { MouthView, visibleOpen } from './mouth';
+import { ObstacleView } from './obstacles';
 
 const mirror = (pts: readonly Pt[]): Pt[] => pts.map(([x, y]): Pt => [-x, y]).reverse();
 /** Builds a closed symmetric outline from its right half, listed top to bottom. */
@@ -43,6 +44,7 @@ export class PatientView {
   private readonly detail = new Graphics();
   private readonly necklace = new Graphics();
   private readonly lather = new Graphics();
+  readonly obstacle: ObstacleView;
   private readonly hairWidth: number;
   private latherKey = '';
   private ringed = true;
@@ -54,6 +56,7 @@ export class PatientView {
 
   constructor(private readonly look: Look) {
     this.mouth = new MouthView(look.makeup?.lipstick ?? mix(look.skin, 0xe0455f, 0.5), look.teeth, look.shape.mouthTilt);
+    this.obstacle = new ObstacleView(look.beardColor, look.skin);
     // Brows do the acting, so they must never drown in the hair.
     const brow = shadeOf(look.browColor, 0.4);
     this.browInk = colorDistance(brow, look.hairColor) > 110 ? brow : colorDistance(look.hairColor, INK) < 110 ? mix(look.hairColor, 0xffffff, 0.6) : mix(look.hairColor, INK, 0.75);
@@ -79,7 +82,7 @@ export class PatientView {
     lean(behind);
     lean(this.upper);
     this.hairWidth = look.shape.topWidth * SKULLS[look.shape.silhouette].hair;
-    this.head.addChild(behind, this.skull, this.cheeks, this.mouth.view, this.beard, this.lather, this.upper, this.drips);
+    this.head.addChild(behind, this.skull, this.cheeks, this.mouth.view, this.beard, this.lather, this.obstacle.view, this.upper, this.drips);
     this.head.pivot.set(NECK.x, NECK.y);
     // Children are narrower below the head, too.
     if (isChild(look.kind)) body.scale.x = 0.76;
@@ -94,7 +97,7 @@ export class PatientView {
     this.arms.forEach((arm, i) => { arm.rotation = (i ? 1 : -1) * 0.1 + Math.sin(t * 30) * 0.2; });
   }
 
-  update(state: ReadonlyGameState, time: number): void {
+  update(state: ReadonlyGameState, time: number, dt: number): void {
     const p = state.patient;
     const party = state.phase === 'party';
     const partyTime = party ? state.time - state.partyAt : 0;
@@ -124,6 +127,7 @@ export class PatientView {
       this.drawBeard(open);
     }
     this.drawLather(mess.foam, open);
+    this.obstacle.update(state.obstacle, time, dt);
     this.mouth.update(state, time);
     this.drawEyes(state, time);
     this.drawCheeks(p.mood);

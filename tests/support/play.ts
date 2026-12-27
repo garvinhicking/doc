@@ -2,6 +2,7 @@ import type { ProblemId, ToolId } from '../../src/core/content';
 import { Game, type Command, type GameEvent, eyeAreas, nextStep } from '../../src/core/game';
 import { MOUTH_TARGET, type Point, spotBox, toScenePoint } from '../../src/core/geometry';
 import type { Look } from '../../src/core/look';
+import type { ObstacleId } from '../../src/core/obstacles';
 import { FixedStepper, STEP } from '../../src/core/stepper';
 
 export interface ScriptEntry {
@@ -30,8 +31,8 @@ export class Driver {
   readonly game: Game;
   readonly log: GameEvent[] = [];
 
-  constructor(seed = 1, problems?: readonly ProblemId[]) {
-    this.game = new Game(seed, problems ? { problems } : {});
+  constructor(seed = 1, problems?: readonly ProblemId[], obstacle?: ObstacleId) {
+    this.game = new Game(seed, { ...(problems && { problems }), ...(obstacle && { obstacle }) });
   }
 
   get s() {
@@ -104,6 +105,8 @@ export class Driver {
         this.wait(0.8);
       } else if (step.type === 'bib') this.do({ type: 'moveBib', x: 40, y: 760 }, { type: 'dropBib' }).wait(0.8);
       else if (step.type === 'order') this.do({ type: 'order', order: step.order }).wait(0.9);
+      else if (step.type === 'obstacle' && step.tool) this.hold(step.tool, { x: 20, y: 620 }, 0.5);
+      else if (step.type === 'obstacle') this.do({ type: 'tapObstacle' }).wait(0.5);
       else if (step.type === 'tray') this.do({ type: 'turnTray', direction: step.direction }).wait(0.5);
       else if (step.type === 'tooth') this.hold(step.tool, () => this.tooth(step.tooth), 0.5);
       else this.wait(0.2);

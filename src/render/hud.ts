@@ -334,6 +334,10 @@ export class Hud {
     } else if (step.type === 'order') {
       const o = this.layout.orders.find((entry) => entry.order === step.order)!;
       spots.push([centre(o.rect), 74]);
+    } else if (step.type === 'obstacle') {
+      if (this.hintTooth) spots.push([this.hintTooth, 110]);
+      const slot = this.layout.slots.find((s) => s.tool === step.tool);
+      if (slot && state.tool.active !== step.tool) spots.push([centre(slot.rect), 74]);
     } else if (step.type === 'tray') {
       if (this.hintTooth) spots.push([this.hintTooth, 50]);
       spots.push([centre(step.direction > 0 ? this.layout.trayNext : this.layout.trayPrev), 62]);

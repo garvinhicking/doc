@@ -1,4 +1,6 @@
 import { type Game, isAwayFromTray } from '../core/game';
+import { toFace } from '../core/geometry';
+import { isOnObstacle } from '../core/obstacles';
 import { BIB_HOME } from '../core/practice';
 import { LAMP_RADIUS, type Layout, contains } from '../render/layout';
 
@@ -13,6 +15,7 @@ type Gesture =
   | { kind: 'lamp'; lamp: number; startX: number; startY: number; offsetX: number; offsetY: number; moved: boolean; byBeam: boolean }
   | { kind: 'switch'; lamp: number; startX: number; startY: number; level: number; drag: SwitchDrag }
   | { kind: 'bib'; startX: number; startY: number; moved: boolean; distance: number }
+  | { kind: 'obstacle'; startX: number; startY: number; distance: number }
   | { kind: 'tool'; lift: number };
 
 export interface InputHost {
@@ -86,6 +89,10 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       const order = layout.orders.find((entry) => contains(entry.rect, x, y));
       if (order) return game.dispatch({ type: 'order', order: order.order });
     }
+    if (s.phase === 'treat' && s.obstacle && isOnObstacle(s.obstacle, toFace({ x, y }, s.patient.head))) {
+      gesture = { kind: 'obstacle', startX: x, startY: y, distance: 0 };
+      return;
+    }
     const lampAt = layout.lamps.findIndex((l) => Math.hypot(x - l.x, y - l.y) < LAMP_RADIUS);
     const beamAt = s.phase === 'lights' ? s.lamps.findIndex((l) => l.on && !l.aligned && Math.hypot(x - l.aim.x, y - l.aim.y) < 125) : -1;
     const lamp = lampAt >= 0 ? lampAt : beamAt;
@@ -121,6 +128,10 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
         if (game.state.lampModel === 'dimmer' && Math.abs(gesture.drag.dx) > TAP_DISTANCE) {
           game.dispatch({ type: 'dimLamp', lamp: gesture.lamp, level: dimLevel(gesture.level, gesture.drag) });
         }
+      } else if (gesture.kind === 'obstacle') {
+        const [dx, dy] = [x - gesture.startX, y - gesture.startY];
+        gesture.distance = Math.max(gesture.distance, Math.hypot(dx, dy));
+        if (gesture.distance > TAP_DISTANCE) game.dispatch({ type: 'pullObstacle', dx, dy });
       } else if (gesture.kind === 'bib') {
         const [dx, dy] = [x - gesture.startX, y - gesture.startY];
         gesture.distance = Math.hypot(dx, dy);
@@ -147,6 +158,9 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     } else if (gesture?.kind === 'switch') {
       host.onSwitch(gesture.lamp, null);
       if (e.type === 'pointerup' && togglesOnRelease(game.state.lampModel, gesture.drag)) game.dispatch({ type: 'toggleLamp', lamp: gesture.lamp });
+    } else if (gesture?.kind === 'obstacle') {
+      game.dispatch({ type: 'releaseObstacle' });
+      if (gesture.distance <= SLOPPY_TAP && e.type === 'pointerup') game.dispatch({ type: 'tapObstacle' });
     } else if (gesture?.kind === 'bib') {
       // A tap that slipped a little still counts.
       game.dispatch(gesture.distance > SLOPPY_TAP || e.type !== 'pointerup' ? { type: 'dropBib' } : { type: 'wearBib' });

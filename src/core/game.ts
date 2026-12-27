@@ -4,6 +4,7 @@ import {
 } from './geometry';
 import { type Look, createLook, eyeBoxes, leanX } from './look';
 import { type Mess, type Target, type Trinket, createMess, findTarget, isHair } from './mess';
+import { OBSTACLES, type Obstacle, type ObstacleId, createObstacle, pickObstacle } from './obstacles';
 import { BIB_HOME, BIB_STYLES, BIB_WORN, type Bib, type BibStyle, LAMP_MODELS, type LampModel, isAtNeck } from './practice';
 import { Rng } from './rng';
 import { STEP } from './stepper';
@@ -28,6 +29,10 @@ export type Command =
   | { type: 'turnTray'; direction: 1 | -1 }
   /** Position of the tool tip in scene coordinates; `down` while pressing, `lift` is the finger's distance below the tip. */
   | { type: 'pointer'; x: number; y: number; down: boolean; lift?: number }
+  /** Drags the obstacle by this distance from where it was grabbed. */
+  | { type: 'pullObstacle'; dx: number; dy: number }
+  | { type: 'releaseObstacle' }
+  | { type: 'tapObstacle' }
   | { type: 'help' }
   | { type: 'nextPatient' };
 
@@ -35,9 +40,11 @@ export type Command =
 export type NextStep =
   | { type: 'lamp'; lamp: number; action: 'switch' | 'aim' }
   | { type: 'bib' }
+  /** Something is in front of the mouth; pull it off or use the tool. */
+  | { type: 'obstacle'; tool: ToolId | null }
   | { type: 'order'; order: Order }
   /** The needed tool lies on another tray. */
-  | { type: 'tray'; direction: 1 | -1; tooth: number; tool: ToolId }
+  | { type: 'tray'; direction: 1 | -1; tooth: number | null; tool: ToolId }
   | { type: 'tooth'; tooth: number; tool: ToolId }
   | { type: 'none' };
 
@@ -51,6 +58,11 @@ export type GameEvent =
   | { type: 'lightsReady' }
   | { type: 'tooDark' }
   | { type: 'orderGiven'; order: Order }
+  /** The patient cannot obey with something in the mouth. */
+  | { type: 'mumbled'; obstacle: ObstacleId }
+  | { type: 'bubbleBurst' }
+  | { type: 'obstacleTugged'; obstacle: ObstacleId }
+  | { type: 'obstacleGone'; obstacle: ObstacleId; pull: Point }
   | { type: 'fidget'; what: 'mouth' | 'tongue' }
   | { type: 'toolTaken'; tool: ToolId }
   | { type: 'toolReturned'; tool: ToolId }
@@ -136,6 +148,7 @@ export interface GameState {
   rngState: number;
   patientNumber: number;
   patient: Patient;
+  obstacle: Obstacle | null;
   lampModel: LampModel;
   lamps: Lamp[];
   bib: Bib;
@@ -196,6 +209,10 @@ export function nextStep(state: ReadonlyGameState): NextStep {
   if (state.phase !== 'treat' || remainingTeeth(state) === 0) return { type: 'none' };
   const dark = state.lamps.findIndex((l) => !l.on);
   if (dark >= 0) return { type: 'lamp', lamp: dark, action: 'switch' };
+  if (state.obstacle) {
+    const tool = OBSTACLES[state.obstacle.id].distance === null ? 'razor' : null;
+    return tool ? (trayStep(state, tool, null) ?? { type: 'obstacle', tool }) : { type: 'obstacle', tool };
+  }
   const open = state.teeth.map((t, i) => ({ t, i })).filter(({ t }) => t.problem !== null && !t.healed);
   const started = open.find(({ t }) => t.step > 0 || t.progress > 0);
   const { t, i } = started ?? open[0]!;
@@ -205,8 +222,13 @@ export function nextStep(state: ReadonlyGameState): NextStep {
   if (i < TOOTH_COUNT && tongueWanted && !isUpper(i)) return { type: 'order', order: 'tongueIn' };
   if (isSoaked(state, i)) return { type: 'order', order: 'swallow' };
   const tool = neededTool(t)!;
-  if (state.tool.active !== tool && !TRAYS[state.tray]!.includes(tool)) return { type: 'tray', direction: trayDirection(state.tray, nearestTray(state.tray, tool)), tooth: i, tool };
-  return { type: 'tooth', tooth: i, tool };
+  return trayStep(state, tool, i) ?? { type: 'tooth', tooth: i, tool };
+}
+
+/** The way to the tray that holds the tool, if it is not at hand. */
+function trayStep(state: ReadonlyGameState, tool: ToolId, tooth: number | null): NextStep | null {
+  if (state.tool.active === tool || TRAYS[state.tray]!.includes(tool)) return null;
+  return { type: 'tray', direction: trayDirection(state.tray, nearestTray(state.tray, tool)), tooth, tool };
 }
 
 function nearestTray(from: number, tool: ToolId): number {
@@ -228,9 +250,10 @@ export class Game {
   private justDone: number | null = null;
   /** Something was just taken off; the spot is not touchy until the tool is lifted. */
   private justRemoved = false;
+  private lastObstacle: ObstacleId | null = null;
 
   /** `problems` fixes the diagnosis of the first patient. */
-  constructor(seed: number, options: { problems?: readonly ProblemId[] } = {}) {
+  constructor(seed: number, options: { problems?: readonly ProblemId[]; obstacle?: ObstacleId } = {}) {
     const holder = { rngState: seed >>> 0 };
     this.rng = new Rng(holder);
     const patient = this.createPatient(0);
@@ -240,6 +263,7 @@ export class Game {
       time: 0,
       patientNumber: 1,
       patient,
+      obstacle: options.obstacle ? createObstacle(options.obstacle) : null,
       teeth,
       lampModel: this.rng.pick(LAMP_MODELS),
       lamps: this.createLamps(),
@@ -313,6 +337,13 @@ export class Game {
           this.justRemoved = false;
         }
         return;
+      case 'pullObstacle':
+        return this.pullObstacle(command.dx, command.dy);
+      case 'releaseObstacle':
+        if (s.obstacle) s.obstacle.pull = { x: 0, y: 0 };
+        return;
+      case 'tapObstacle':
+        return this.tapObstacle();
       case 'help': {
         const step = nextStep(s);
         if (step.type === 'none') return;
@@ -419,6 +450,8 @@ export class Game {
     const s = this.s;
     s.patient = this.createPatient(s.time, s.patient.look);
     s.teeth = this.createTeeth(this.diagnose());
+    s.obstacle = pickObstacle(this.rng, s.patient.look.kind, this.lastObstacle);
+    this.lastObstacle = s.obstacle?.id ?? null;
     s.lampModel = this.rng.pick(LAMP_MODELS.filter((m) => m !== s.lampModel));
     s.lamps = this.createLamps();
     s.bib = this.createBib(s.bib.style);
@@ -493,6 +526,7 @@ export class Game {
   private order(order: Order): void {
     const { s } = this;
     const p = s.patient;
+    if (s.obstacle && order !== 'calm' && order !== 'eyesClose') return this.emit({ type: 'mumbled', obstacle: s.obstacle.id });
     this.clearHint();
     switch (order) {
       case 'aah':
@@ -527,6 +561,39 @@ export class Game {
     if (order === 'aah') this.scheduleFidget();
     else p.fidgetAt = Math.max(p.fidgetAt, s.time + ORDER_GRACE);
     this.emit({ type: 'orderGiven', order });
+  }
+
+  private pullObstacle(dx: number, dy: number): void {
+    const { obstacle, phase } = this.s;
+    const distance = obstacle && OBSTACLES[obstacle.id].distance;
+    if (phase !== 'treat' || !obstacle || !distance || !Number.isFinite(dx + dy)) return;
+    if (obstacle.id === 'bubblegum' && !obstacle.burst) return;
+    obstacle.pull = { x: dx, y: dy };
+    if (Math.hypot(dx, dy) >= distance) this.freeMouth();
+  }
+
+  /** Three taps do the same as a long pull. */
+  private tapObstacle(): void {
+    const { obstacle, phase } = this.s;
+    if (phase !== 'treat' || !obstacle || OBSTACLES[obstacle.id].distance === null) return;
+    if (obstacle.id === 'bubblegum' && !obstacle.burst) {
+      obstacle.burst = true;
+      this.setMood('scared', 1);
+      this.s.patient.shockUntil = this.s.time + 0.5;
+      return this.emit({ type: 'bubbleBurst' });
+    }
+    obstacle.progress += 0.34;
+    if (obstacle.progress >= 1) this.freeMouth();
+    else this.emit({ type: 'obstacleTugged', obstacle: obstacle.id });
+  }
+
+  private freeMouth(): void {
+    const { s } = this;
+    const { id, pull } = s.obstacle!;
+    s.obstacle = null;
+    this.clearHint();
+    this.setMood(id === 'longBeard' ? 'tickled' : 'relieved', 1.4);
+    this.emit({ type: 'obstacleGone', obstacle: id, pull });
   }
 
   private scheduleFidget(): void {
@@ -653,7 +720,7 @@ export class Game {
       p.saliva = clamp01(p.saliva - STEP / 1.8);
       return;
     }
-    const target = findTarget(t.active, p.look, p.mess, face, t.tip, p.mouthOpen, contact);
+    const target = findTarget(t.active, p.look, p.mess, face, t.tip, p.mouthOpen, contact, s.obstacle?.id === 'longBeard');
     if (target) {
       t.target = target;
       return this.remove(target);
@@ -723,6 +790,12 @@ export class Game {
       this.justRemoved = true;
       this.setMood('sad', 1.4);
       return this.emit({ type: 'clipped', what: target.what, side: target.side });
+    }
+    if (target.kind === 'beard' && s.obstacle?.id === 'longBeard') {
+      s.obstacle.progress += STEP / 2.4;
+      if (s.obstacle.progress < 1) return;
+      this.justRemoved = true;
+      return this.freeMouth();
     }
     if (target.kind === 'beard') {
       mess.beard = clamp01(mess.beard - STEP / 1.6);

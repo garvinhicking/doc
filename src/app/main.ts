@@ -5,6 +5,7 @@ import { Sound } from '../audio/sound';
 import { Game, type GameEvent, eyeAreas } from '../core/game';
 import { PROBLEMS, type ProblemId } from '../core/content';
 import { spotBox, toothBox } from '../core/geometry';
+import { OBSTACLES, type ObstacleId } from '../core/obstacles';
 import { FixedStepper } from '../core/stepper';
 import { Scene } from '../render/scene';
 import { fitViewport, toScene } from '../render/viewport';
@@ -55,6 +56,10 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
       if (event.order === 'aah') return sound.aah(pitch);
       if (event.order === 'swallow') return sound.gulp();
       return event.order === 'calm' ? sound.relief(pitch) : sound.mumble(pitch);
+    case 'mumbled': return event.obstacle === 'duck' ? sound.squeak() : sound.mumble(pitch);
+    case 'bubbleBurst': return sound.bang();
+    case 'obstacleTugged': return event.obstacle === 'duck' ? sound.squeak() : sound.pop();
+    case 'obstacleGone': return event.obstacle === 'duck' ? sound.squeak() : event.obstacle === 'spaghetti' ? sound.slurp() : sound.plop();
     case 'fidget': return sound.mumble(pitch);
     case 'toolTaken': return sound.pop();
     case 'toolReturned': return sound.put();
@@ -85,7 +90,10 @@ async function boot(): Promise<void> {
 
   const params = new URLSearchParams(location.search);
   const seed = Number(params.get('seed')) || crypto.getRandomValues(new Uint32Array(1))[0]!;
-  const game = new Game(seed, params.has('debug') && params.has('problems') ? { problems: params.get('problems')!.split(',').filter((p): p is ProblemId => p in PROBLEMS) } : {});
+  const wish = params.has('debug') ? params : new URLSearchParams();
+  const problems = wish.get('problems')?.split(',').filter((p): p is ProblemId => p in PROBLEMS);
+  const obstacle = wish.get('obstacle');
+  const game = new Game(seed, { ...(problems && { problems }), ...(obstacle && obstacle in OBSTACLES && { obstacle: obstacle as ObstacleId }) });
   const stepper = new FixedStepper();
   const sound = new Sound();
 

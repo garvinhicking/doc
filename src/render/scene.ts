@@ -6,6 +6,7 @@ import { BibView } from './bib';
 import { Fx } from './fx';
 import { Germs } from './germs';
 import { Hud } from './hud';
+import type { ObstacleId } from '../core/obstacles';
 import type { Pt } from './ink';
 import { LampsView } from './lamps';
 import { type Layout, createLayout } from './layout';
@@ -32,6 +33,16 @@ const PROBLEM_NAMES: Record<ProblemId, string> = {
   cavity: 'Ein Loch mit Untermieter', plaque: 'Klebriger Belag', rotten: 'Der Zahn ist faul', broken: 'Zahn abgebrochen', missing: 'Hier fehlt ein Zahn',
   stuck: 'Da klemmt Essen', wobbly: 'Ein Wackelzahn', gums: 'Entzündetes Zahnfleisch', tartar: 'Steinharter Zahnstein', root: 'Aua, die Wurzel',
   crooked: 'Ein schräger Zahn', coatedTongue: 'Pelzige Zunge', dryLips: 'Staubtrockene Lippen', chappedLips: 'Spröde Lippen',
+};
+
+const OBSTACLE_TEXT: Record<ObstacleId, { hint: string; mumble: string; gone: string }> = {
+  cigarette: { hint: 'Igitt, eine Zigarette! Zieh sie raus!', mumble: '„Mpf hust mpf!“', gone: 'Weg damit! Rauchen macht Zähne gelb und krank.' },
+  pipe: { hint: 'Eine Blubberpfeife! Nimm sie weg!', mumble: '„Blubb blubb!“', gone: 'Seifenblasen gehören in die Luft, nicht in den Mund!' },
+  longBeard: { hint: 'Wo ist der Mund? Bart abrasieren!', mumble: '„Mmmf?“ – unter dem Bart hört man nichts.', gone: 'Da ist ja ein Mund! Lange nicht gesehen.' },
+  bubblegum: { hint: 'Riesenblase! Tipp drauf!', mumble: '„Pffffff …“', gone: 'Nach dem Essen lieber zuckerfrei kauen!' },
+  lollipop: { hint: 'So ein Riesenlutscher! Zieh ihn raus!', mumble: '„Mh-mh, meinf!“', gone: 'Lange lutschen heißt lange Zucker am Zahn!' },
+  duck: { hint: 'Eine Ente im Mund? Zieh sie raus!', mumble: '„Quiiietsch!“', gone: 'Quietsch! Die gehört in die Badewanne.' },
+  spaghetti: { hint: 'Da hängt noch das Mittagessen. Zieh dran!', mumble: '„Schlüüürf!“', gone: 'Puh, die war aber lang!' },
 };
 
 /** Short, true facts after each healed problem. */
@@ -151,6 +162,14 @@ export class Scene {
         this.shake = event.reaction === 'dodge' ? 1 : 0;
         this.say({ dodge: 'Autsch! Doch nicht da!', wet: 'Iiiih, nass!', tickle: 'Hihihi, das kitzelt!' }[event.reaction], state);
         break;
+      case 'mumbled': this.hud.press('aah'); this.patient?.obstacle.bump(); this.say(OBSTACLE_TEXT[event.obstacle].mumble, state, 1.6); break;
+      case 'bubbleBurst': this.fx.burst('star', 12, 0, 580, { speed: 700, gravity: 300, life: 0.6, tint: 0xff9ad2 }); this.shake = 1; this.say('PENG! Jetzt zieh das Kaugummi ab!', state); break;
+      case 'obstacleTugged': this.patient?.obstacle.bump(); this.say('Es bewegt sich! Weiter!', state, 1.4); break;
+      case 'obstacleGone':
+        this.patient?.obstacle.release(event.pull);
+        this.fx.burst('star', 9, 0, 570, { speed: 520, gravity: 200, life: 0.7 });
+        this.say(OBSTACLE_TEXT[event.obstacle].gone, state, 3.6);
+        break;
       case 'shaved':
         this.fx.burst('hair', 14, state.tool.tip.x, state.tool.tip.y, { speed: 420, life: 1.1, tint: event.what === 'beard' ? state.patient.look.beardColor : state.patient.look.browColor });
         this.say(event.what === 'beard' ? 'Glatt wie ein Babypopo!' : 'He! Meine Augenbraue!', state, 2.6);
@@ -204,7 +223,7 @@ export class Scene {
     if (!this.leaving || this.leaveTime > 0.6) this.arrival *= Math.exp(-dt * 5);
     if (state.tray !== this.tray) this.showTray(state.tray, 1);
     this.patient!.view.position.y = this.arrival * 900;
-    this.patient!.update(state, time);
+    this.patient!.update(state, time, dt);
     this.updateBib(state, dt);
     this.lamps.update(state, this.layout, time, this.leaving !== null);
 
@@ -230,7 +249,10 @@ export class Scene {
     // The sleeve stays behind tray and buttons while treating, so everything remains visible.
     this.hand.view.zIndex = at(1) < 800 ? 0.5 : 2;
     const target = tool.contact.kind === 'tooth' ? this.toothPoint(state, tool.contact.tooth) : null;
-    this.hud.hintTooth = state.hint.step.type === 'tooth' || state.hint.step.type === 'tray' ? this.toothPoint(state, state.hint.step.tooth) : null;
+    const { step } = state.hint;
+    const mouth = toScenePoint({ x: 0, y: 590 }, state.patient.head);
+    this.hud.hintTooth = step.type === 'obstacle' || (step.type === 'tray' && step.tooth === null) ? [mouth.x, mouth.y]
+      : (step.type === 'tooth' || step.type === 'tray') && step.tooth !== null ? this.toothPoint(state, step.tooth) : null;
     if (time > this.captionUntil) this.hud.caption(this.instruction(state));
     this.hud.update(state, time, dt, target, progress);
   }
@@ -270,7 +292,8 @@ export class Scene {
     if (step.type === 'lamp') return step.action === 'switch' ? Scene.SWITCH_TEXT[state.lampModel] : 'Zieh das Licht auf den Mund!';
     if (step.type === 'bib') return 'Jetzt das Lätzchen um den Hals!';
     if (step.type === 'order') return step.order === 'aah' ? 'Sag: „Aaah machen!“' : step.order === 'swallow' ? 'Der Zahn wird wieder nass! Schlucken oder absaugen.' : step.order === 'tongueOut' ? 'Pelzige Zunge! Sag: „Zunge raus!“' : 'Die Zunge muss wieder rein!';
-    if (step.type === 'tray') return `${PROBLEM_NAMES[state.teeth[step.tooth]!.problem!]}! ${TOOL_NAMES[step.tool]} suchen: ${step.direction > 0 ? 'weiterblättern' : 'zurückblättern'}.`;
+    if (step.type === 'obstacle') return state.obstacle!.burst ? 'Alles klebt! Zieh das Kaugummi ab!' : OBSTACLE_TEXT[state.obstacle!.id].hint;
+    if (step.type === 'tray') return `${step.tooth === null ? 'Wo ist der Mund? Bart ab' : PROBLEM_NAMES[state.teeth[step.tooth]!.problem!]}! ${TOOL_NAMES[step.tool]} suchen: ${step.direction > 0 ? 'weiterblättern' : 'zurückblättern'}.`;
     if (state.patient.drooling) return 'Igitt, Sabber! Absaugen oder schlucken lassen.';
     if (step.type === 'tooth') {
       const name = PROBLEM_NAMES[state.teeth[step.tooth]!.problem!];
