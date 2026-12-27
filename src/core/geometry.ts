@@ -127,13 +127,20 @@ function outside(p: Point, box: ToothBox): number {
   return Math.hypot(Math.max(0, Math.abs(p.x - box.x) - box.width / 2), Math.max(0, Math.abs(p.y - box.y) - box.height / 2));
 }
 
+/** On the drawn lips. An open mouth only offers the rim, a closed one the whole thin mouth. */
+function onLips(p: Point, open: number): boolean {
+  const m = mouthShape(open);
+  const cy = (m.topY + m.bottomY) / 2;
+  const half = (m.bottomY - m.topY) / 2;
+  const within = (margin: number): boolean => (p.x / (m.halfWidth + margin)) ** 2 + ((p.y - cy) / (half + margin)) ** 2 < 1;
+  return within(40) && (open < OPEN_ENOUGH || !within(-26));
+}
+
 /** Tongue or lips under tip or finger. */
 function softSpot({ tip, finger, open, tongueOut, sick, waiting }: Aim): Contact | null {
   if (waiting.includes(LIPS)) {
-    const m = mouthShape(open);
-    const cy = (m.topY + m.bottomY) / 2;
-    const on = (p: Point): boolean => (p.x / (m.halfWidth + 48)) ** 2 + ((p.y - cy) / ((m.bottomY - m.topY) / 2 + 48)) ** 2 < 1;
-    if (on(tip) || on(finger)) return { kind: 'tooth', tooth: LIPS };
+    const onTooth = open >= OPEN_ENOUGH && Array.from({ length: TOOTH_COUNT }, (_, i) => i).some((i) => outside(finger, toothBox(i, open)) === 0);
+    if (!onTooth && (onLips(finger, open) || (open < OPEN_ENOUGH && onLips(tip, open)))) return { kind: 'tooth', tooth: LIPS };
   }
   if (sick.includes(TONGUE) && tongueOut > 0.6) {
     const box = spotBox(TONGUE, open);
@@ -161,6 +168,8 @@ export function contactAt(aim: Aim): Contact {
     const bonus = (tooth: number): number => (waiting.includes(tooth) ? -30 : 0);
     const direct = closest(touched.filter(isSick), ({ tooth, box }) => Math.abs(finger.x - box.x) + bonus(tooth))
       ?? closest(touched, ({ box }) => outside(tip, box));
+    // The finger decides between the lower lip and the tooth above it.
+    if (soft?.kind === 'tooth' && soft.tooth === LIPS) return soft;
     if (direct && (!soft || (direct.kind === 'tooth' && waiting.includes(direct.tooth)))) return direct;
     if (soft) return soft;
 

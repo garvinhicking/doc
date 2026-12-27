@@ -88,12 +88,12 @@ export class ToothView {
 
   private animateCritter(problem: ProblemId | null, step: number, progress: number, healed: boolean, working: boolean, time: number): void {
     const c = this.critter;
-    c.visible = !healed && ((problem === 'cavity' && step === 0) || (problem === 'rotten' && step < 2) || (problem === 'root' && step < 3) || (problem === 'gums' && step === 0));
+    c.visible = !healed && ((problem === 'cavity' && step === 0) || (problem === 'rotten' && step < 2) || (problem === 'root' && step < 3 && (step > 0 || progress === 0)) || (problem === 'gums' && step === 0) || (problem === 'crooked' && step === 0));
     if (!c.visible) return;
     const panic = working ? 60 : 5;
     c.position.set(Math.sin(time * panic + this.index) * 2.5, Math.cos(time * panic * 0.8 + this.index) * 2);
     // Pain throbs, germs shrink.
-    c.scale.set(problem === 'root' ? 1 + Math.sin(time * 7) * 0.12 : 1 - (problem === 'cavity' || problem === 'gums' ? progress * 0.6 : 0));
+    c.scale.set(problem === 'root' && step < 2 ? 1 + Math.sin(time * 7) * 0.12 : 1 - (problem === 'cavity' || problem === 'gums' ? progress * 0.6 : 0));
   }
 
   private draw(w: number, h: number, upper: boolean, step: number, progress: number, problem: ProblemId | null, healed: boolean, shiny: boolean, kind: Body): void {
@@ -119,7 +119,7 @@ export class ToothView {
       case 'gums': return this.drawGums(over, x, y, f, step, progress);
       case 'tartar': return this.drawTartar(over, x, y, f, step, progress);
       case 'root': return this.drawRoot(g, over, w, x, y, f, step, progress);
-      case 'crooked': return step === 1 && progress > 0 ? this.drawBracket(over, x) : undefined;
+      case 'crooked': return step === 0 ? this.drawGrumpy(g, x, f) : progress > 0 ? this.drawBracket(over, x) : undefined;
       default: return undefined;
     }
   }
@@ -208,6 +208,21 @@ export class ToothView {
     inkShape(g, points.map(([a, b]): Pt => [a, (b + out) * f]), { fill: GOLD, line: 4, shade: true, lit: 0.8 });
     inkShape(g, ellipse(0, out * f, 7, 7), { fill: 0xff3d6e, line: 3 });
     inkStroke(g, [[-x * 0.62, (out - y * 0.3) * f], [-x * 0.68, (out + y * 0.25) * f]], 5, 0xffffff, 0.4);
+  }
+
+  /** Tells the sick tooth from its merely wonky neighbours: a cross face and arrows showing where it wants to go. */
+  private drawGrumpy(g: Graphics, x: number, f: number): void {
+    for (const s of [-1, 1]) {
+      g.circle(s * x * 0.38, 2 * f, 7).fill(0xffffff).stroke({ color: INK, width: 3 });
+      g.circle(s * x * 0.32, 3 * f, 3).fill(INK);
+      inkStroke(g, [[s * x * 0.72, -13], [s * x * 0.14, -7]], 5, INK, 0.2);
+    }
+    inkStroke(g, [[-x * 0.35, 21], [0, 15], [x * 0.35, 21]], 4.5, INK, 0.4);
+    const turn = this.index % 8 < 4 ? -1 : 1;
+    for (const s of [-1, 1]) {
+      const [ax, ay] = [s * (x + 15), s * turn * 12];
+      inkShape(this.critter, [[ax - 9, ay + 4 * s * turn], [ax + 9, ay + 4 * s * turn], [ax, ay - 15 * s * turn]], { fill: 0xff8a1f, line: 3 });
+    }
   }
 
   private drawBracket(g: Graphics, x: number): void {
@@ -307,12 +322,20 @@ export class ToothView {
 
   /** Throbbing root: x-ray picture, drilling, rinsing, sealing. */
   private drawRoot(g: Graphics, over: Graphics, w: number, x: number, y: number, f: number, step: number, progress: number): void {
-    if (step < 3) {
-      const c = this.critter;
+    const c = this.critter;
+    if (step === 2) {
+      // Numb: the pain is fast asleep.
+      for (const [a, b, size] of [[-14, 4, 9], [6, -8, 13], [28, -24, 17]] as const) {
+        const z = (width: number, color: number): void => inkStroke(c, [[a, (b - size) * 1], [a + size, b - size], [a, b], [a + size, b]], width, color, 0);
+        z(9, INK);
+        z(4.5, 0x8fe9ff);
+      }
+    } else if (step < 2) {
       c.poly(flat(starPoly(0, -y * 0.95 * f, 9, 30, 18, 0.2))).fill({ color: 0xff2a3d, alpha: 0.85 }).stroke({ color: INK, width: 3 });
       for (const s of [-1, 1]) inkShape(c, [[s * 26, (-y - 6) * f], [s * 42, (-y + 4) * f], [s * 36, (-y + 8) * f], [s * 52, (-y + 24) * f], [s * 28, (-y + 13) * f], [s * 34, (-y + 8) * f]], { fill: 0xffd21f, line: 3 });
     }
     if (step === 0 && progress > 0) {
+      // The large picture hangs beside the head, see xray.ts.
       inkShape(over, wonkyBox(-x - 8, -y - 8, 2 * x + 16, 2 * y + 16, 8, 2), { fill: 0x14233f, line: 4 });
       const bone = smooth([[-x * 0.7, y * 0.85], [x * 0.7, y * 0.85], [x * 0.75, y * 0.1], [x * 0.45, -y * 0.85], [x * 0.12, -y * 0.1], [-x * 0.12, -y * 0.1], [-x * 0.45, -y * 0.85], [-x * 0.75, y * 0.1]].map(([a, b]): Pt => [a!, b! * f]), true, 5);
       over.poly(flat(bone)).fill(mix(0x14233f, 0xc9f5ff, 0.25 + progress * 0.75));

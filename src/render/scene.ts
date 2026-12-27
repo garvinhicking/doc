@@ -6,6 +6,7 @@ import { BibView } from './bib';
 import { Fx } from './fx';
 import { Germs } from './germs';
 import { Hud } from './hud';
+import { XrayView } from './xray';
 import type { ObstacleId } from '../core/obstacles';
 import type { Pt } from './ink';
 import { LampsView } from './lamps';
@@ -49,7 +50,7 @@ const OBSTACLE_TEXT: Record<ObstacleId, { hint: string; mumble: string; gone: st
 const FACTS: Record<ProblemId, readonly [string, string]> = {
   cavity: ['Karies-Keime machen aus Zucker Säure. Die frisst Löcher!', 'Zahnschmelz ist das Härteste im ganzen Körper!'],
   plaque: ['Zweimal täglich putzen, je zwei Minuten!', 'Abends nach dem Putzen: nichts Süßes mehr!'],
-  rotten: ['Kleine Löcher früh füllen, dann muss kein Zahn raus!', 'Zweimal im Jahr zur Kontrolle, dann fault nichts!'],
+  rotten: ['Kleine Löcher früh füllen, dann muss kein Zahn raus!', 'Zweimal im Jahr zur Kontrolle, dann findet man Löcher früh!'],
   broken: ['Beim Skaten und Hockey schützt ein Zahnschutz!', 'Zähne sind keine Flaschenöffner!'],
   missing: ['Zahn ausgeschlagen? In eine Zahnrettungsbox und schnell zum Zahnarzt!', 'Eine Brücke hält sich an den Nachbarzähnen fest!'],
   stuck: ['Zahnseide kommt dahin, wo keine Bürste hinkommt!', 'Auch die Zwischenräume wollen geputzt werden!'],
@@ -82,6 +83,9 @@ export class Scene {
   private bibAt = { x: 0, y: 1100 };
   private readonly bibSlot = new Container();
   private readonly germs = new Germs();
+  private readonly xray = new XrayView();
+  /** A fact is on display; tool names must not wipe it away. */
+  private factUntil = 0;
   private leaving: PatientView | null = null;
   private leaveTime = 0;
   private fact = 0;
@@ -98,7 +102,7 @@ export class Scene {
   constructor(width: number) {
     this.layout = createLayout(width, TRAYS[0]!);
     this.hud = new Hud(this.layout, this.tray);
-    this.shaker.addChild(this.party.back, this.patientSlot, this.lamps.light, this.lamps.view, this.party.front);
+    this.shaker.addChild(this.party.back, this.patientSlot, this.lamps.light, this.lamps.view, this.xray.view, this.party.front);
     this.hudSlot.zIndex = 1;
     this.bibSlot.zIndex = 1.5;
     this.hand.view.zIndex = 2;
@@ -155,7 +159,7 @@ export class Scene {
       case 'tooDark': this.say('Zu dunkel! Erst alle Lampen an.', state); break;
       case 'orderGiven': this.hud.press(event.order); this.say(event.order === 'eyesClose' && !state.patient.eyesResting ? '„Darf ich gucken?“' : ORDER_CAPTIONS[event.order], state, 1.5); break;
       case 'fidget': this.say(event.what === 'mouth' ? 'Ups! Der Mund ist wieder zu.' : 'He! Die Zunge ist im Weg.', state, 3.5); break;
-      case 'toolTaken': this.say(`${TOOL_NAMES[event.tool]}!`, state, 1); break;
+      case 'toolTaken': if (state.time > this.factUntil) this.say(`${TOOL_NAMES[event.tool]}!`, state, 1); break;
       case 'trayTurned': this.showTray(event.tray, event.direction); break;
       case 'wrongTool': this.say(NEEDED[event.needed], state, 3.5); break;
       case 'reaction':
@@ -190,6 +194,7 @@ export class Scene {
         const [x, y] = this.toothPoint(state, event.tooth);
         this.fx.burst('star', 16, x, y, { speed: 520, gravity: 260, life: 0.95, scale: 1.25 });
         this.say(FACTS[state.teeth[event.tooth]!.problem!][this.fact++ % 2]!, state, 4.5);
+        this.factUntil = this.captionUntil;
         break;
       }
       case 'partyStarted': this.fx.burst('confetti', 70, 0, 500, { speed: 1200, gravity: 700, life: 3 }); break;
@@ -225,6 +230,7 @@ export class Scene {
     this.patient!.view.position.y = this.arrival * 900;
     this.patient!.update(state, time, dt);
     this.updateBib(state, dt);
+    this.xray.update(state, time, dt);
     this.lamps.update(state, this.layout, time, this.leaving !== null);
 
     this.shake *= Math.exp(-dt * 5);
@@ -294,7 +300,6 @@ export class Scene {
     if (step.type === 'order') return step.order === 'aah' ? 'Sag: „Aaah machen!“' : step.order === 'swallow' ? 'Der Zahn wird wieder nass! Schlucken oder absaugen.' : step.order === 'tongueOut' ? 'Pelzige Zunge! Sag: „Zunge raus!“' : 'Die Zunge muss wieder rein!';
     if (step.type === 'obstacle') return state.obstacle!.burst ? 'Alles klebt! Zieh das Kaugummi ab!' : OBSTACLE_TEXT[state.obstacle!.id].hint;
     if (step.type === 'tray') return `${step.tooth === null ? 'Wo ist der Mund? Bart ab' : PROBLEM_NAMES[state.teeth[step.tooth]!.problem!]}! ${TOOL_NAMES[step.tool]} suchen: ${step.direction > 0 ? 'weiterblättern' : 'zurückblättern'}.`;
-    if (state.patient.drooling) return 'Igitt, Sabber! Absaugen oder schlucken lassen.';
     if (step.type === 'tooth') {
       const name = PROBLEM_NAMES[state.teeth[step.tooth]!.problem!];
       return state.tool.active === step.tool ? `${name}! ${TOOL_NAMES[step.tool]} dranhalten.` : `${name}! Nimm: ${TOOL_NAMES[step.tool]}.`;

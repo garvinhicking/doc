@@ -41,8 +41,8 @@ describe('trays', () => {
   });
 });
 
-it('help leads to the tray and then to the tool', () => {
-  const d = new Driver().ready();
+it.each(['cavity', 'plaque', 'root', 'crooked'] as const)('help leads to the tray and then to the tool for %s', (problem) => {
+  const d = new Driver(1, [problem]).ready();
   const tool = neededTool(d.s.teeth.find((t) => t.problem)!)!;
   for (let i = 0; i < TRAYS.length && TRAYS[d.s.tray]!.includes(tool); i++) d.do({ type: 'turnTray', direction: 1 });
   d.do({ type: 'help' });

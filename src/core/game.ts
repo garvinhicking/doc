@@ -215,7 +215,9 @@ export function nextStep(state: ReadonlyGameState): NextStep {
   }
   const open = state.teeth.map((t, i) => ({ t, i })).filter(({ t }) => t.problem !== null && !t.healed);
   const started = open.find(({ t }) => t.step > 0 || t.progress > 0);
-  const { t, i } = started ?? open[0]!;
+  // Nothing begun: prefer what the open tray can start, so there is less paging.
+  const handy = open.find(({ t }) => TRAYS[state.tray]!.includes(neededTool(t)!));
+  const { t, i } = started ?? handy ?? open[0]!;
   const { mouthWanted, tongueWanted } = state.patient;
   if (i === TONGUE && !tongueWanted) return { type: 'order', order: 'tongueOut' };
   if (i < TOOTH_COUNT && !mouthWanted) return { type: 'order', order: 'aah' };
@@ -740,6 +742,8 @@ export class Game {
       return;
     }
     if (needed !== tool) {
+      // The tongue slipped over a lower tooth that is being treated: not the wrong tool.
+      if (index === TONGUE && s.teeth.some((other, i) => i < TOOTH_COUNT && !isUpper(i) && neededTool(other) === tool)) return;
       if (index !== this.justDone && s.time - this.wrongToolAt > 2.5 && s.tool.dwell > 0.25) {
         this.wrongToolAt = s.time;
         this.emit({ type: 'wrongTool', tooth: index, tool, needed });

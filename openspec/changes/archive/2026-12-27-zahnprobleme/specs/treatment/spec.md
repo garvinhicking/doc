@@ -56,7 +56,7 @@ Ein Wackelzahn MUST mit dieser Kette geheilt werden: mit Zahnseide herausziehen,
 - **THEN** ist das Problem geheilt
 
 ### Requirement: Zahnfleischentzündung
-Entzündetes Zahnfleisch (Parodontitis) MUST mit dieser Kette geheilt werden: mit dem Kratzer reinigen, antibakteriell spülen.
+Entzündetes Zahnfleisch MUST mit dieser Kette geheilt werden: mit dem Kratzer reinigen, antibakteriell spülen.
 
 #### Scenario: Zahnfleisch beruhigen
 - **WHEN** alle Schritte in dieser Reihenfolge abgeschlossen werden
@@ -121,3 +121,17 @@ Nach einer Spritze am richtigen Zahn SHALL unangenehmes Werkzeug an kranken Zäh
 #### Scenario: Betäubt ziehen
 - **WHEN** nach der Betäubung der Zahn gezogen wird
 - **THEN** steigt die Angst nicht
+
+### Requirement: Röntgenbild
+Beim Röntgen MUST ein großes Röntgenbild neben dem Kopf erscheinen und bis zur Betäubung sichtbar bleiben.
+
+#### Scenario: Bild ansehen
+- **WHEN** das Röntgen abgeschlossen ist
+- **THEN** bleibt das Bild mit der entzündeten Wurzel hängen, bis die Spritze gewirkt hat
+
+### Requirement: Lippen und Zähne unterscheiden
+Bei offenem Mund MUST nur der Lippenrand als Lippe gelten. Der Finger auf einem Zahn SHALL den Zahn treffen.
+
+#### Scenario: Zahn bei kranken Lippen
+- **WHEN** die Lippen die Bürste brauchen und der Finger auf einem Zahn liegt
+- **THEN** wird nicht die Lippe behandelt
