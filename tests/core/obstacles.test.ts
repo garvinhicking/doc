@@ -36,9 +36,10 @@ describe('obstacles', () => {
   it.each(PULLED)('%s slips back after a short pull and comes loose after a long one', (id) => {
     const d = new Driver(1, undefined, id).lights();
     if (id === 'bubblegum') {
-      d.do({ type: 'pullObstacle', dx: 999, dy: 0 });
-      expect(d.s.obstacle).not.toBe(null);
-      d.do({ type: 'tapObstacle' });
+      // One long pull only bursts it; peeling needs a second grip.
+      d.do({ type: 'pullObstacle', dx: 999, dy: 0 }, { type: 'pullObstacle', dx: 1200, dy: 0 });
+      expect(d.s.obstacle).toMatchObject({ burst: true, pull: { x: 0, y: 0 } });
+      d.do({ type: 'releaseObstacle' });
       expect(d.has('bubbleBurst')).toBe(true);
     }
     const distance = OBSTACLES[id].distance!;
@@ -46,6 +47,19 @@ describe('obstacles', () => {
     expect(d.s.obstacle).toMatchObject({ id, pull: { x: 0, y: 0 } });
     d.do({ type: 'pullObstacle', dx: 0, dy: distance });
     expect(d.s.obstacle).toBe(null);
+  });
+
+  it('fit on the screen when pulled straight down from the lowest grip', () => {
+    for (const id of PULLED) {
+      const { grab, distance } = OBSTACLES[id];
+      const lowest = Math.max(...grab.map(([, y]) => y));
+      if (id !== 'lollipop') expect(lowest + distance!, id).toBeLessThan(990);
+    }
+  });
+
+  it('react to a finger on the long beard', () => {
+    const d = new Driver(1, undefined, 'longBeard').lights().do({ type: 'tapObstacle' });
+    expect([d.has('obstacleTugged'), d.s.obstacle?.progress]).toEqual([true, 0]);
   });
 
   it('the long beard needs the razor', () => {

@@ -26,7 +26,9 @@ export class PartyView {
     this.back.visible = this.front.visible = active;
     if (!active) return;
     const drop = 1 - (1 - Math.min(1, elapsed * 1.4)) ** 3;
-    const y = -140 + drop * 250;
+    const y = -140 + drop * 330;
+    // Beside the head, so brows and hair stay in view.
+    this.back.x = this.ball.x = this.sparks.x = -Math.min(width / 2 - 110, 500);
     const r = this.rays.clear();
     for (let i = 0; i < 12; i++) {
       const a = time * 0.35 + (i / 12) * Math.PI * 2;
@@ -57,6 +59,6 @@ export class PartyView {
     const pop = Math.min(1, Math.max(0, elapsed * 2.4 - 0.5));
     this.banner.scale.set((pop + Math.sin(pop * Math.PI) * 0.35) * Math.min(1, (width - 60) / 900));
     this.banner.rotation = -0.05 + Math.sin(time * 3) * 0.02;
-    this.banner.position.set(0, 782);
+    this.banner.position.set(40, 92);
   }
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ProblemId } from '../../src/core/content';
 import { NOSE } from '../../src/core/geometry';
 import type { Look } from '../../src/core/look';
 import { browPoint, createMess, earringPoint } from '../../src/core/mess';
@@ -8,9 +9,9 @@ const CHEEK = { x: -200, y: 420 };
 const HAIR = { x: 60, y: 60 };
 
 /** First seed whose patient fulfils the condition. */
-function patient(test: (look: Look) => boolean): Driver {
+function patient(test: (look: Look) => boolean, problems?: readonly ProblemId[]): Driver {
   for (let seed = 0; ; seed++) {
-    const d = new Driver(seed);
+    const d = new Driver(seed, problems);
     if (test(d.s.patient.look as Look)) return d.ready();
   }
 }
@@ -58,8 +59,15 @@ describe('pliers', () => {
   });
 
   it('clip necklace and nose ring', () => {
-    expect(mess(patient((l) => l.necklace !== 'none').hold('pliers', { x: 160, y: 790 }, 0.6)).necklace).toBe(false);
+    expect(mess(patient((l) => l.necklace !== 'none').hold('pliers', { x: 160, y: 772 }, 0.6)).necklace).toBe(false);
+    expect(mess(patient((l) => l.necklace !== 'none').hold('pliers', { x: 35, y: 800 }, 0.6)).necklace).toBe(false);
     const d = patient((l) => l.piercing === 'nose').hold('pliers', NOSE, 0.6);
+    expect([mess(d).piercing, d.has('reaction')]).toEqual([false, false]);
+  });
+
+  it('prefer a nose ring over the healthy tooth below the finger', () => {
+    const d = patient((l) => l.piercing === 'nose', ['coatedTongue']).do({ type: 'takeTool', tool: 'pliers' });
+    d.wait(0.6, () => d.game.dispatch({ type: 'pointer', x: 33 * d.s.patient.look.shape.nose + d.s.patient.head.x, y: 461 + d.s.patient.head.y, lift: 70, down: true }));
     expect([mess(d).piercing, d.has('reaction')]).toEqual([false, false]);
   });
 

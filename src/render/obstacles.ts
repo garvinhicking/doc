@@ -14,6 +14,8 @@ export class ObstacleView {
   private burst = false;
   private flight: { vx: number; vy: number; age: number } | null = null;
   private tug = 0;
+  private strain = 0;
+  private lastEnd: Pt = [40, 150];
 
   constructor(private readonly beardColor: number, private readonly skin: number) {
     this.view.position.set(0, 556);
@@ -22,6 +24,11 @@ export class ObstacleView {
 
   bump(): void {
     this.tug = 1;
+  }
+
+  /** Pulled or flying, so it belongs in front of the face. */
+  get loose(): boolean {
+    return this.flight !== null || this.strain > 0.04;
   }
 
   /** The thing flies off in the direction it was pulled. */
@@ -43,6 +50,7 @@ export class ObstacleView {
     this.tug *= Math.exp(-dt * 6);
     const need = OBSTACLES[obstacle.id].distance ?? 1;
     const strain = Math.min(1, Math.hypot(obstacle.pull.x, obstacle.pull.y) / need);
+    this.strain = strain;
     const tremble = strain * Math.sin(time * 70) * 4 + this.tug * Math.sin(time * 34) * 14;
     // The mouth holds on: it moves less than the finger.
     const x = obstacle.pull.x * 0.72 + obstacle.progress * 26;
@@ -56,11 +64,38 @@ export class ObstacleView {
     const f = this.flight!;
     f.age += dt;
     f.vy += 1900 * dt;
-    this.live.clear();
+    if (this.id === 'spaghetti') this.whip(f.age, f.vx, f.vy);
+    else this.live.clear();
     this.item.x += f.vx * dt;
     this.item.y += f.vy * dt;
+    if (this.id === 'spaghetti') this.item.visible = false;
     this.item.rotation += dt * 9;
     if (f.age > 1.3) this.view.visible = false;
+  }
+
+  /** The loose noodle whips away behind its frightened meatball. */
+  private whip(age: number, vx: number, vy: number): void {
+    this.lastEnd = [this.lastEnd[0] + vx * 0.017, this.lastEnd[1] + vy * 0.017];
+    const back = Math.min(1, age * 5);
+    const tail: Pt = [(this.lastEnd[0] - Math.sign(vx) * 330) * back, (this.lastEnd[1] + 130) * back + 2 * (1 - back)];
+    this.drawNoodles(this.live.clear(), tail, this.lastEnd, age * 6, true);
+  }
+
+  private drawNoodles(g: Graphics, from: Pt, end: Pt, time: number, scared: boolean): void {
+    for (let i = 0; i < 3; i++) {
+      const w = Math.sin(time * 3 + i * 2) * (scared ? 46 : 12);
+      const mid = (t: number, dx: number): Pt => [from[0] + (end[0] - from[0]) * t + dx, from[1] + (end[1] - from[1]) * t];
+      const [a, b] = [mid(0.35, i * 44 - 52 + w), mid(0.7, i * 18 - 20 - w)];
+      const path: Pt[] = [[from[0] - 26 + i * 26, from[1]], a, b, [end[0] - 22 + i * 20, end[1] + (i % 2) * 26]];
+      inkStroke(g, path, 24, INK, 0.9);
+      inkStroke(g, path, 14, NOODLE, 0.9);
+    }
+    const [x, y] = end;
+    const eye = scared ? 13 : 8;
+    inkShape(g, ellipse(x, y + 26, 36, 34), { fill: 0xb5532b, line: 6, shade: true, lit: 0.8 });
+    g.circle(x - 12, y + 18, eye).circle(x + 14, y + 18, eye).fill(0xffffff).stroke({ color: INK, width: 3 });
+    g.circle(x - 11, y + 20, 3.5).circle(x + 13, y + 20, 3.5).fill(INK);
+    if (scared) g.ellipse(x + 1, y + 42, 7, 9).fill(INK);
   }
 
   private animate(o: Readonly<Obstacle>, x: number, y: number, time: number, strain: number): void {
@@ -76,9 +111,10 @@ export class ObstacleView {
       case 'pipe':
         for (let i = 0; i < 6; i++) {
           const t = (time * 0.32 + i / 6) % 1;
-          const r = 9 + t * 17 + (i % 3) * 5;
+          const r = 14 + t * 26 + (i % 3) * 9;
           const [bx, by] = [x + 190 + Math.sin(time * 1.6 + i * 1.9) * 34, y + 40 - t * 330];
-          g.circle(bx, by, r).fill({ color: [0x9be7ff, 0xffc4ec, 0xd6ffb0][i % 3]!, alpha: 0.55 }).stroke({ color: INK, width: 3.5 });
+          g.circle(bx, by, r).fill({ color: [0x9be7ff, 0xffc4ec, 0xd6ffb0][i % 3]!, alpha: 0.8 }).stroke({ color: INK, width: 4 });
+          g.moveTo(bx + Math.cos(0.2) * r * 0.7, by + Math.sin(0.2) * r * 0.7).arc(bx, by, r * 0.7, 0.2, 1.3).stroke({ color: 0xffffff, width: 4, cap: 'round' });
           g.ellipse(bx - r * 0.35, by - r * 0.35, r * 0.25, r * 0.16).fill(0xffffff);
         }
         break;
@@ -86,24 +122,33 @@ export class ObstacleView {
         if (o.burst) {
           // Sticky strings between finger and face.
           for (let i = -2; i <= 2 && strain > 0.05; i++) inkStroke(g, [[i * 46, 0], [i * 30 + x * 0.5, y * 0.5 + 22 * strain], [x + i * 16, y]], 16 * (1 - strain * 0.6), GUM, 0.7);
-        } else this.item.scale.set(0.86 + Math.sin(time * 1.9) * 0.16 + Math.sin(time * 11) * 0.012, 0.86 + Math.sin(time * 1.9) * 0.16 - Math.sin(time * 11) * 0.012);
+        } else {
+          // Stretches with the finger until it bursts.
+          const size = 0.86 + Math.sin(time * 1.9) * 0.16;
+          const pull = Math.min(1.3, Math.hypot(o.pull.x, o.pull.y) / 110);
+          this.item.scale.set(size + Math.sin(time * 11) * 0.012 + pull * 0.26, size - Math.sin(time * 11) * 0.012 - pull * 0.12);
+        }
         if (o.burst) this.item.scale.set(1);
         break;
       case 'longBeard':
-        this.item.scale.set(1 - o.progress * 0.25, 1 - o.progress * 0.72);
+        this.item.scale.set(1 - o.progress * 0.25, 1 - o.progress * 0.72 + this.tug * Math.sin(time * 26) * 0.08);
+        this.item.rotation = this.tug * Math.sin(time * 22) * 0.12;
+        if (this.tug > 0.04) {
+          // The frog looks out to see who is knocking.
+          const jump = Math.sin(Math.min(1, this.tug) * Math.PI) * 150;
+          inkShape(g, ellipse(200, 40 - jump, 40, 32), { fill: 0x5fc93a, line: 6, shade: true, lit: 0.78 });
+          for (const s of [-1, 1]) {
+            g.circle(200 + s * 18, 12 - jump, 14).fill(0xffffff).stroke({ color: INK, width: 4 });
+            g.circle(200 + s * 18, 14 - jump, 5).fill(INK);
+          }
+          inkStroke(g, [[180, 48 - jump], [200, 56 - jump], [220, 48 - jump]], 5, INK, 0.4);
+        }
         break;
       case 'spaghetti': {
         // Endless: the pulled length comes out of the mouth.
-        const end: Pt = [40 + x * 1.35, 150 + y * 1.35];
-        for (let i = 0; i < 3; i++) {
-          const w = Math.sin(time * 3 + i * 2) * 12;
-          const path: Pt[] = [[-26 + i * 26, 2], [-52 + i * 44 + w + end[0] * 0.2, end[1] * 0.35], [18 * i - 20 - w + end[0] * 0.6, end[1] * 0.7], [end[0] - 22 + i * 20, end[1] + (i % 2) * 26]];
-          inkStroke(g, path, 24, INK, 0.9);
-          inkStroke(g, path, 14, NOODLE, 0.9);
-        }
-        inkShape(g, ellipse(end[0], end[1] + 26, 36, 34), { fill: 0xb5532b, line: 6, shade: true, lit: 0.8 });
-        g.circle(end[0] - 11, end[1] + 18, 8).circle(end[0] + 13, end[1] + 18, 8).fill(0xffffff).stroke({ color: INK, width: 3 });
-        g.circle(end[0] - 10, end[1] + 20, 3.5).circle(end[0] + 12, end[1] + 20, 3.5).fill(INK);
+        // The meatball stays above the tray.
+        this.lastEnd = [40 + x * 1.35, Math.min(262, 150 + y * 1.35 + this.tug * Math.sin(time * 30) * 14)];
+        this.drawNoodles(g, [0, 2], this.lastEnd, time, false);
         break;
       }
       default: break;
@@ -126,9 +171,11 @@ export class ObstacleView {
       }
       case 'pipe':
         inkStroke(g, [[4, 0], [90, 14], [140, 66], [160, 84]], 34, INK, 1);
-        inkStroke(g, [[4, 0], [90, 14], [140, 66], [160, 84]], 19, 0x7a3b1d, 1);
-        inkShape(g, smooth([[128, 34], [246, 26], [250, 96], [214, 148], [160, 148], [128, 104]], true, 6), { fill: 0xc0592b, line: 8, shade: true, lit: 0.84 });
+        inkStroke(g, [[4, 0], [90, 14], [140, 66], [160, 84]], 19, 0xff3d8b, 1);
+        inkShape(g, smooth([[128, 34], [246, 26], [250, 96], [214, 148], [160, 148], [128, 104]], true, 6), { fill: 0x19cdbb, line: 8, shade: true, lit: 0.84 });
         inkShape(g, ellipse(188, 32, 60, 17), { fill: 0xe8fbff, line: 6 });
+        for (const [a, b, r] of [[150, 22, 20], [184, 10, 26], [222, 20, 21]] as const) inkShape(g, ellipse(a, b, r, r), { fill: 0xffffff, line: 5, shade: 0xc4ecff, lit: 0.8 });
+        for (const [a, b] of [[160, 84], [200, 70], [216, 108], [180, 122]] as const) g.circle(a, b, 9).fill(0xffd21f).stroke({ color: INK, width: 3 });
         inkShape(g, wonkyBox(66, -6, 26, 40, 5, 2), { fill: 0xffd21f, line: 5 });
         break;
       case 'longBeard': {

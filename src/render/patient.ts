@@ -6,6 +6,7 @@ import { LEAN_LINE, type Look, colorDistance, eyeBoxes, isChild, leanX } from '.
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, shadeOf, smooth, starPoly, wonkyBox } from './ink';
 import { MouthView, visibleOpen } from './mouth';
 import { ObstacleView } from './obstacles';
+import { drawEarring, drawNecklace } from './trinkets';
 
 const mirror = (pts: readonly Pt[]): Pt[] => pts.map(([x, y]): Pt => [-x, y]).reverse();
 /** Builds a closed symmetric outline from its right half, listed top to bottom. */
@@ -45,6 +46,10 @@ export class PatientView {
   private readonly necklace = new Graphics();
   private readonly lather = new Graphics();
   readonly obstacle: ObstacleView;
+  /** Wet strands over the forehead, and the ball of fluff after blow-drying. */
+  private readonly strands = new Graphics();
+  private readonly fuzz = new Graphics();
+  private hairKey = '';
   private readonly hairWidth: number;
   private latherKey = '';
   private ringed = true;
@@ -76,17 +81,17 @@ export class PatientView {
       c.skew.x = -Math.atan(look.shape.lean);
     };
     const behind = new Container();
-    behind.addChild(hairBack);
+    behind.addChild(this.fuzz, hairBack);
     this.drawKidDetail(this.detail);
-    this.upper.addChild(this.nose, this.eyes, hairFront, this.detail, this.brows);
+    this.upper.addChild(this.nose, this.eyes, hairFront, this.strands, this.detail, this.brows);
     lean(behind);
     lean(this.upper);
     this.hairWidth = look.shape.topWidth * SKULLS[look.shape.silhouette].hair;
-    this.head.addChild(behind, this.skull, this.cheeks, this.mouth.view, this.beard, this.lather, this.obstacle.view, this.upper, this.drips);
+    this.head.addChild(behind, this.skull, this.cheeks, this.lather, this.mouth.view, this.beard, this.obstacle.view, this.upper, this.drips);
     this.head.pivot.set(NECK.x, NECK.y);
     // Children are narrower below the head, too.
     if (isChild(look.kind)) body.scale.x = 0.76;
-    this.drawNecklace(this.necklace);
+    drawNecklace(this.necklace, look.necklace);
     this.view.addChild(body, this.bibSlot, this.necklace, this.head, ...this.arms);
   }
 
@@ -114,20 +119,23 @@ export class PatientView {
     for (const h of this.hair) {
       const tall = this.look.hair === 'beehive' || this.look.hair === 'quiff' ? 0.78 : Math.min(1, this.look.shape.topHeight);
       // Wet hair hangs flat, blow-dried hair explodes.
-      h.scale.x = this.hairWidth * (1 - mess.wet * 0.07 + mess.fluff * 0.2);
+      h.scale.x = this.hairWidth * (1 - mess.wet * 0.07 + mess.fluff * 0.08);
       h.tint = mix(0xffffff, 0x8f97cf, mess.wet);
-      const lift = tall * (1 - mess.wet * 0.34 + mess.fluff * 0.24 + this.fright * (0.2 + Math.sin(time * 50) * 0.015));
+      const lift = tall * (1 - mess.wet * 0.34 + mess.fluff * (this.look.hair === 'bald' ? 0.9 : 0.06) + this.fright * (0.2 + Math.sin(time * 50) * 0.015));
       h.scale.y = lift;
       h.position.y = HAIRLINE * (1 - lift);
     }
-    const key = `${open.toFixed(3)}|${this.rage.toFixed(2)}|${mess.earrings}`;
+    const key = `${open.toFixed(3)}|${this.rage.toFixed(2)}|${mess.earrings}|${mess.beard.toFixed(2)}`;
     if (key !== this.skullKey) {
       this.skullKey = key;
       this.drawSkull(open, mess.earrings);
-      this.drawBeard(open);
+      this.drawBeard(open, mess.beard);
     }
     this.drawLather(mess.foam, open);
     this.obstacle.update(state.obstacle, time, dt);
+    // Whatever is pulled comes towards the player, in front of nose and hair.
+    const top = this.obstacle.loose ? this.head.children.length - 1 : this.head.getChildIndex(this.upper) - (this.head.getChildIndex(this.obstacle.view) < this.head.getChildIndex(this.upper) ? 1 : 0);
+    if (this.head.getChildIndex(this.obstacle.view) !== top) this.head.setChildIndex(this.obstacle.view, top);
     this.mouth.update(state, time);
     this.drawEyes(state, time);
     this.drawCheeks(p.mood);
@@ -153,10 +161,35 @@ export class PatientView {
       this.ringed = ringed;
       this.drawNose(this.nose.clear(), ringed);
     }
+    this.drawHairState(mess.wet, mess.fluff);
     this.beard.visible = mess.beard > 0;
-    this.beard.pivot.set(0, 500);
-    this.beard.position.set(mess.beard < 1 && mess.beard > 0 ? Math.sin(time * 90) * 2 : 0, 500);
-    this.beard.scale.set(0.35 + mess.beard * 0.65, 0.3 + mess.beard * 0.7);
+    this.beard.position.x = mess.beard < 1 && mess.beard > 0 ? Math.sin(time * 90) * 2 : 0;
+  }
+
+  private drawHairState(wet: number, fluff: number): void {
+    const { hair, hairColor } = this.look;
+    const key = `${wet.toFixed(2)}|${fluff.toFixed(2)}`;
+    if (key === this.hairKey || hair === 'bald') return;
+    this.hairKey = key;
+    const g = this.strands.clear();
+    const dark = mix(hairColor, 0x1b2a6b, 0.42);
+    const length = Math.max(0, wet - 0.12) * 1.14;
+    if (length > 0) [[-236, 190], [-178, 120], [-112, 165], [-34, 96], [46, 150], [118, 104], [184, 170], [240, 200]].forEach(([x, len], i) => {
+      const end = 188 + len! * length;
+      const lean = (i % 2 ? 14 : -10) * length;
+      inkShape(g, smooth([[x! - 21, 168], [x! + 21, 168], [x! + 15 + lean * 0.5, 180 + len! * length * 0.6], [x! + lean, end], [x! - 13 + lean * 0.4, 180 + len! * length * 0.55]], true, 5), { fill: dark, line: 6 });
+    });
+    const f = this.fuzz.clear();
+    if (fluff < 0.05) return;
+    // Wider than high, so it never leaves the screen.
+    const pts: Pt[] = [];
+    for (let i = 0; i <= 26; i++) {
+      const a = Math.PI * (0.94 + (i / 26) * 1.12);
+      const r = (i % 2 ? 1.16 : 0.9) + ((i * 7) % 5) * 0.028;
+      pts.push([Math.cos(a) * 408 * r * (0.55 + fluff * 0.45), 262 + Math.sin(a) * 236 * r * (0.6 + fluff * 0.4)]);
+    }
+    inkShape(f, pts, { fill: shadeOf(hairColor, 0.12), line: 9, shade: true, lit: 0.92 });
+    for (const [x, y] of [[-338, 210], [-268, 92], [270, 92], [340, 214]] as const) inkStroke(f, [[x * 0.92, y + 26], [x, y], [x * 0.98, y - 24]], 8, shadeOf(hairColor, 0.55), 0.2);
   }
 
   /** A foamy Santa beard that grows with the toothpaste. */
@@ -215,7 +248,7 @@ export class PatientView {
       inkShape(g, ear, { fill: skin, line: 7, shade: true, lit: 0.82, anchor: [0.3, 0.2] });
       inkStroke(g, warp(([[286, 372], [312, 396], [290, 420], [298, 444]] as Pt[]).map(grow)), 8, shadeOf(skin, 0.55));
       const ring = earringPoint(this.look, s < 0 ? 0 : 1);
-      if (earrings[s < 0 ? 0 : 1]) this.drawEarring(g, this.warp([ring.x, ring.y]), s);
+      if (earrings[s < 0 ? 0 : 1]) drawEarring(g, this.look.earrings, this.warp([ring.x, ring.y]), s);
     }
     const chin = 742 + shape.chin + open * 88;
     const rows = SKULLS[shape.silhouette].rows;
@@ -249,66 +282,39 @@ export class PatientView {
     return [x * width + leanX(this.look.shape, yy), yy];
   }
 
-  private drawEarring(g: Graphics, [x, y]: Pt, s: number): void {
-    const gold = { fill: 0xffd21f, line: 5, shade: true, lit: 0.78 } as const;
-    switch (this.look.earrings) {
-      case 'hoop':
-        g.circle(x, y + 26, 28).stroke({ color: INK, width: 19 }).circle(x, y + 26, 28).stroke({ color: 0xffd21f, width: 9 });
-        break;
-      case 'star':
-        inkShape(g, starPoly(x, y + 20, 5, 30, 14, s * 0.2), gold);
-        break;
-      case 'tooth':
-        g.circle(x, y + 2, 9).stroke({ color: INK, width: 9 }).circle(x, y + 2, 9).stroke({ color: 0xffd21f, width: 4 });
-        inkShape(g, smooth([[-27, -24], [0, -15], [27, -24], [31, 6], [18, 42], [6, 16], [-6, 16], [-18, 42], [-31, 6]].map(([a, b]): Pt => [x + a!, y + 38 + b!]), true, 5), { fill: 0xffffff, line: 5, shade: 0xc9d3f7, lit: 0.82 });
-        g.circle(x - 9, y + 34, 4).circle(x + 9, y + 34, 4).fill(INK);
-        inkStroke(g, [[x - 7, y + 43], [x, y + 48], [x + 7, y + 43]], 4, INK, 0.5);
-        break;
-      default: break;
-    }
-  }
-
-  private drawBeard(open: number): void {
+  private drawBeard(open: number, left: number): void {
     const g = this.beard.clear();
     const { beard, beardColor: browColor } = this.look;
     const { chinShift, chin } = this.look.shape;
     if (beard === 'none') return;
     const style = { fill: browColor, line: 6, shade: true, lit: 0.86 } as const;
     const bottom = 554 + open * 223;
+    // Every part shrinks towards its own root, never into the mouth or over the eyes.
+    const size = 0.3 + left * 0.7;
+    const lip = ([x, y]: Pt): Pt => [x * size, 480 + (y - 480) * size];
     if (beard === 'mustache' || beard === 'goatee') {
-      inkShape(g, smooth([[0, 474], [48, 462], [104, 482], [132, 522], [84, 512], [40, 510], [0, 500], [-46, 512], [-92, 508], [-126, 530], [-100, 480], [-44, 460]], true, 6), style);
-      for (const x of [-80, -36, 34, 78]) inkStroke(g, [[x * 0.8, 474], [x, 488], [x * 1.12, 503]], 5, shadeOf(browColor, 0.6), 0.2);
+      inkShape(g, smooth([[0, 474], [48, 462], [104, 482], [132, 522], [84, 512], [40, 510], [0, 500], [-46, 512], [-92, 508], [-126, 530], [-100, 480], [-44, 460]], true, 6).map(lip), style);
+      for (const x of [-80, -36, 34, 78]) inkStroke(g, ([[x * 0.8, 474], [x, 488], [x * 1.12, 503]] as Pt[]).map(lip), 5, shadeOf(browColor, 0.6), 0.2);
     }
     if (beard === 'handlebar') for (const s of [-1, 1]) {
       const tip = s > 0 ? 0 : 26;
-      inkShape(g, smooth(([[0, 474], [70, 460], [156, 490], [222, 474], [252, 424 + tip], [226, 398 + tip], [272, 392 + tip], [290, 440 + tip], [246, 508], [160, 526], [62, 506], [0, 500]] as Pt[]).map(([x, y]): Pt => [x * s, y]), true, 6), { ...style, shade: false });
+      inkShape(g, smooth(([[0, 474], [70, 460], [156, 490], [222, 474], [252, 424 + tip], [226, 398 + tip], [272, 392 + tip], [290, 440 + tip], [246, 508], [160, 526], [62, 506], [0, 500]] as Pt[]).map(([x, y]): Pt => [x * s, y]), true, 6).map(lip), { ...style, shade: false });
     }
     if (beard === 'goatee') {
       // Shaggy tuft hanging from the chin, squeezed while the mouth is open.
       const x0 = chinShift * 0.8;
-      const y0 = Math.max(bottom + 26, 712 + chin * 0.7 + open * 88);
-      const len = 120 - open * 62;
+      const y0 = Math.min(803, Math.max(bottom + 26, 712 + chin * 0.7 + open * 88));
+      const len = (120 - open * 62) * size;
       const tuft: Pt[] = [[-86, 0], [-40, 12], [0, 6], [42, 12], [86, -2], [74, 0.45 * len], [52, 0.36 * len], [44, 0.8 * len], [18, 0.62 * len], [4, len], [-16, 0.66 * len], [-42, 0.84 * len], [-50, 0.4 * len], [-76, 0.5 * len]];
-      inkShape(g, tuft.map(([x, y]): Pt => [x + x0, y + y0]), { ...style, shade: false });
-      for (const x of [-46, -16, 16, 46]) inkStroke(g, [[x0 + x, y0 + 18], [x0 + x * 0.95, y0 + 0.3 * len + 8], [x0 + x * 0.8, y0 + 0.55 * len]], 7, shadeOf(browColor, 0.6), 0.2);
+      inkShape(g, tuft.map(([x, y]): Pt => [x * size + x0, y + y0]), { ...style, shade: false });
+      for (const x of [-46, -16, 16, 46]) if (left > 0.5) inkStroke(g, [[x0 + x, y0 + 18], [x0 + x * 0.95, y0 + 0.3 * len + 8], [x0 + x * 0.8, y0 + 0.55 * len]], 7, shadeOf(browColor, 0.6), 0.2);
     }
     if (beard === 'sideburns') for (const s of [-1, 1]) {
       const pts: Pt[] = [[222, 270], [274, 280], [284, 420], [286, 540], [262, 590 + open * 24], [246, 556 + open * 18], [226, 566 + open * 18], [224, 520], [198, 512], [214, 470], [204, 440], [226, 400]];
-      inkShape(g, pts.map(([x, y]) => this.warp([x * s, y])), { ...style, shade: false });
-      for (const [x, y] of [[250, 390], [252, 450], [246, 505]] as const) inkStroke(g, [this.warp([x * s, y - 24]), this.warp([(x - 5) * s, y]), this.warp([(x - 16) * s, y + 20])], 7, shadeOf(browColor, 0.6), 0.2);
+      const cut = (y: number): number => 270 + (y - 270) * left;
+      inkShape(g, pts.map(([x, y]) => this.warp([x * s, cut(y)])), { ...style, shade: false });
+      for (const [x, y] of [[250, 390], [252, 450], [246, 505]] as const) if (y + 40 < cut(560)) inkStroke(g, [this.warp([x * s, y - 24]), this.warp([(x - 5) * s, y]), this.warp([(x - 16) * s, y + 20])], 7, shadeOf(browColor, 0.6), 0.2);
     }
-  }
-
-  private drawNecklace(g: Graphics): void {
-    const { necklace } = this.look;
-    if (necklace === 'none') return;
-    const colors = { pearls: [0xffffff], gold: [0xffd21f], candy: [0xff6fae, 0xa5e52d, 0x57b8ff, 0xffd21f] }[necklace];
-    for (let i = 0; i <= 10; i++) {
-      const t = (i / 10) * 2 - 1;
-      const r = necklace === 'gold' ? 17 : 14 + (i % 3) * 2;
-      inkShape(g, ellipse(t * 176, 868 - t * t * 62, r, necklace === 'gold' ? 11 : r), { fill: colors[i % colors.length]!, line: 5, shade: true, lit: 0.76 });
-    }
-    inkShape(g, starPoly(0, 906, 5, 34, 16), { fill: 0xff3d8b, line: 6, shade: true, lit: 0.8 });
   }
 
   private drawCheeks(mood: string): void {

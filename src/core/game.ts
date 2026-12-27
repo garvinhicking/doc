@@ -4,7 +4,7 @@ import {
 } from './geometry';
 import { type Look, createLook, eyeBoxes, leanX } from './look';
 import { type Mess, type Target, type Trinket, createMess, findTarget, isHair } from './mess';
-import { OBSTACLES, type Obstacle, type ObstacleId, createObstacle, pickObstacle } from './obstacles';
+import { BURST_PULL, OBSTACLES, type Obstacle, type ObstacleId, createObstacle, pickObstacle } from './obstacles';
 import { BIB_HOME, BIB_STYLES, BIB_WORN, type Bib, type BibStyle, LAMP_MODELS, type LampModel, isAtNeck } from './practice';
 import { Rng } from './rng';
 import { STEP } from './stepper';
@@ -59,7 +59,7 @@ export type GameEvent =
   | { type: 'tooDark' }
   | { type: 'orderGiven'; order: Order }
   /** The patient cannot obey with something in the mouth. */
-  | { type: 'mumbled'; obstacle: ObstacleId }
+  | { type: 'mumbled'; obstacle: ObstacleId; order: Order }
   | { type: 'bubbleBurst' }
   | { type: 'obstacleTugged'; obstacle: ObstacleId }
   | { type: 'obstacleGone'; obstacle: ObstacleId; pull: Point }
@@ -342,7 +342,7 @@ export class Game {
       case 'pullObstacle':
         return this.pullObstacle(command.dx, command.dy);
       case 'releaseObstacle':
-        if (s.obstacle) s.obstacle.pull = { x: 0, y: 0 };
+        if (s.obstacle) Object.assign(s.obstacle, { pull: { x: 0, y: 0 }, held: false });
         return;
       case 'tapObstacle':
         return this.tapObstacle();
@@ -528,7 +528,7 @@ export class Game {
   private order(order: Order): void {
     const { s } = this;
     const p = s.patient;
-    if (s.obstacle && order !== 'calm' && order !== 'eyesClose') return this.emit({ type: 'mumbled', obstacle: s.obstacle.id });
+    if (s.obstacle && order !== 'calm' && order !== 'eyesClose') return this.emit({ type: 'mumbled', obstacle: s.obstacle.id, order });
     this.clearHint();
     switch (order) {
       case 'aah':
@@ -569,24 +569,33 @@ export class Game {
     const { obstacle, phase } = this.s;
     const distance = obstacle && OBSTACLES[obstacle.id].distance;
     if (phase !== 'treat' || !obstacle || !distance || !Number.isFinite(dx + dy)) return;
-    if (obstacle.id === 'bubblegum' && !obstacle.burst) return;
+    if (obstacle.held) return;
     obstacle.pull = { x: dx, y: dy };
+    if (obstacle.id === 'bubblegum' && !obstacle.burst) {
+      if (Math.hypot(dx, dy) < BURST_PULL) return;
+      Object.assign(obstacle, { pull: { x: 0, y: 0 }, held: true });
+      return this.burstBubble();
+    }
     if (Math.hypot(dx, dy) >= distance) this.freeMouth();
   }
 
   /** Three taps do the same as a long pull. */
   private tapObstacle(): void {
     const { obstacle, phase } = this.s;
-    if (phase !== 'treat' || !obstacle || OBSTACLES[obstacle.id].distance === null) return;
-    if (obstacle.id === 'bubblegum' && !obstacle.burst) {
-      obstacle.burst = true;
-      this.setMood('scared', 1);
-      this.s.patient.shockUntil = this.s.time + 0.5;
-      return this.emit({ type: 'bubbleBurst' });
-    }
+    if (phase !== 'treat' || !obstacle) return;
+    // A beard cannot be pulled off, but it does not ignore the finger.
+    if (OBSTACLES[obstacle.id].distance === null) return this.emit({ type: 'obstacleTugged', obstacle: obstacle.id });
+    if (obstacle.id === 'bubblegum' && !obstacle.burst) return this.burstBubble();
     obstacle.progress += 0.34;
     if (obstacle.progress >= 1) this.freeMouth();
     else this.emit({ type: 'obstacleTugged', obstacle: obstacle.id });
+  }
+
+  private burstBubble(): void {
+    this.s.obstacle!.burst = true;
+    this.setMood('scared', 1);
+    this.s.patient.shockUntil = this.s.time + 0.5;
+    this.emit({ type: 'bubbleBurst' });
   }
 
   private freeMouth(): void {
@@ -722,7 +731,7 @@ export class Game {
       p.saliva = clamp01(p.saliva - STEP / 1.8);
       return;
     }
-    const target = findTarget(t.active, p.look, p.mess, face, t.tip, p.mouthOpen, contact, s.obstacle?.id === 'longBeard');
+    const target = findTarget(t.active, p.look, p.mess, face, t.tip, p.mouthOpen, contact.kind === 'tooth' && neededTool(s.teeth[contact.tooth]!) !== null, s.obstacle?.id === 'longBeard');
     if (target) {
       t.target = target;
       return this.remove(target);
@@ -738,7 +747,7 @@ export class Game {
     const tooth = s.teeth[index]!;
     const needed = neededTool(tooth);
     if (needed === null) {
-      if (index !== this.justDone && TOOLS[tool].nasty && s.tool.dwell > 0.5) this.react('dodge', tool);
+      if (index !== this.justDone && !this.justRemoved && TOOLS[tool].nasty && s.tool.dwell > 0.5) this.react('dodge', tool);
       return;
     }
     if (needed !== tool) {

@@ -89,11 +89,12 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       const order = layout.orders.find((entry) => contains(entry.rect, x, y));
       if (order) return game.dispatch({ type: 'order', order: order.order });
     }
-    if (s.phase === 'treat' && s.obstacle && isOnObstacle(s.obstacle, toFace({ x, y }, s.patient.head))) {
+    if (s.phase === 'treat' && s.obstacle && !(s.obstacle.id === 'longBeard' && s.tool.active) && isOnObstacle(s.obstacle, toFace({ x, y }, s.patient.head))) {
       gesture = { kind: 'obstacle', startX: x, startY: y, distance: 0 };
       return;
     }
-    const lampAt = layout.lamps.findIndex((l) => Math.hypot(x - l.x, y - l.y) < LAMP_RADIUS);
+    // With a tool in the hand only the switches work, otherwise reaching for the hair turns off a lamp.
+    const lampAt = s.tool.active ? -1 : layout.lamps.findIndex((l) => Math.hypot(x - l.x, y - l.y) < LAMP_RADIUS);
     const beamAt = s.phase === 'lights' ? s.lamps.findIndex((l) => l.on && !l.aligned && Math.hypot(x - l.aim.x, y - l.aim.y) < 125) : -1;
     const lamp = lampAt >= 0 ? lampAt : beamAt;
     if (lamp >= 0) {
@@ -160,7 +161,7 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       if (e.type === 'pointerup' && togglesOnRelease(game.state.lampModel, gesture.drag)) game.dispatch({ type: 'toggleLamp', lamp: gesture.lamp });
     } else if (gesture?.kind === 'obstacle') {
       game.dispatch({ type: 'releaseObstacle' });
-      if (gesture.distance <= SLOPPY_TAP && e.type === 'pointerup') game.dispatch({ type: 'tapObstacle' });
+      if ((gesture.distance <= SLOPPY_TAP || game.state.obstacle?.id === 'longBeard') && e.type === 'pointerup') game.dispatch({ type: 'tapObstacle' });
     } else if (gesture?.kind === 'bib') {
       // A tap that slipped a little still counts.
       game.dispatch(gesture.distance > SLOPPY_TAP || e.type !== 'pointerup' ? { type: 'dropBib' } : { type: 'wearBib' });

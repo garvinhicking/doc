@@ -6,6 +6,7 @@ import { BibView } from './bib';
 import { Fx } from './fx';
 import { Germs } from './germs';
 import { Hud } from './hud';
+import { FallingTrinkets } from './trinkets';
 import { XrayView } from './xray';
 import type { ObstacleId } from '../core/obstacles';
 import type { Pt } from './ink';
@@ -84,6 +85,7 @@ export class Scene {
   private readonly bibSlot = new Container();
   private readonly germs = new Germs();
   private readonly xray = new XrayView();
+  private readonly trinkets = new FallingTrinkets();
   /** A fact is on display; tool names must not wipe it away. */
   private factUntil = 0;
   private leaving: PatientView | null = null;
@@ -107,10 +109,11 @@ export class Scene {
     this.bibSlot.zIndex = 1.5;
     this.hand.view.zIndex = 2;
     this.germs.view.zIndex = 3;
+    this.trinkets.view.zIndex = 1.8;
     this.fx.view.zIndex = 4;
     this.overlaySlot.zIndex = 5;
     this.view.sortableChildren = true;
-    this.view.addChild(this.shaker, this.hudSlot, this.bibSlot, this.hand.view, this.germs.view, this.fx.view, this.overlaySlot);
+    this.view.addChild(this.shaker, this.hudSlot, this.bibSlot, this.trinkets.view, this.hand.view, this.germs.view, this.fx.view, this.overlaySlot);
     this.attachHud();
   }
 
@@ -166,9 +169,9 @@ export class Scene {
         this.shake = event.reaction === 'dodge' ? 1 : 0;
         this.say({ dodge: 'Autsch! Doch nicht da!', wet: 'Iiiih, nass!', tickle: 'Hihihi, das kitzelt!' }[event.reaction], state);
         break;
-      case 'mumbled': this.hud.press('aah'); this.patient?.obstacle.bump(); this.say(OBSTACLE_TEXT[event.obstacle].mumble, state, 1.6); break;
+      case 'mumbled': this.hud.press(event.order); this.patient?.obstacle.bump(); this.say(OBSTACLE_TEXT[event.obstacle].mumble, state, 1.6); break;
       case 'bubbleBurst': this.fx.burst('star', 12, 0, 580, { speed: 700, gravity: 300, life: 0.6, tint: 0xff9ad2 }); this.shake = 1; this.say('PENG! Jetzt zieh das Kaugummi ab!', state); break;
-      case 'obstacleTugged': this.patient?.obstacle.bump(); this.say('Es bewegt sich! Weiter!', state, 1.4); break;
+      case 'obstacleTugged': this.patient?.obstacle.bump(); this.say(event.obstacle === 'longBeard' ? 'Aua! Ziehen hilft nicht. Hol den Rasierer!' : 'Es bewegt sich! Weiter!', state, event.obstacle === 'longBeard' ? 2.4 : 1.4); break;
       case 'obstacleGone':
         this.patient?.obstacle.release(event.pull);
         this.fx.burst('star', 9, 0, 570, { speed: 520, gravity: 200, life: 0.7 });
@@ -179,6 +182,7 @@ export class Scene {
         this.say(event.what === 'beard' ? 'Glatt wie ein Babypopo!' : 'He! Meine Augenbraue!', state, 2.6);
         break;
       case 'clipped':
+        this.trinkets.drop(event.what, state.patient.look, state.tool.tip.x, state.tool.tip.y);
         this.fx.burst('star', 4, state.tool.tip.x, state.tool.tip.y, { speed: 380, gravity: 900, life: 0.9, scale: 0.8 });
         this.say({ earring: 'Klips! Der Ohrring ist ab.', necklace: 'Klips! Tschüss, Kette!', piercing: 'Klips! Das Piercing ist ab.' }[event.what], state);
         break;
@@ -241,6 +245,7 @@ export class Scene {
     this.emitEffects(state, dt);
     this.fx.update(dt);
     this.germs.update(dt);
+    this.trinkets.update(dt);
 
     const { tool } = state;
     const touched = tool.contact.kind === 'tooth' ? state.teeth[tool.contact.tooth]! : null;
