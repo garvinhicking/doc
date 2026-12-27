@@ -7,7 +7,7 @@ export const TOOL_NAMES: Record<ToolId, string> = {
   drill: 'Bohrer', shower: 'Spülbrause', dryer: 'Trockner', filling: 'Füllung', sealant: 'Dichtung', suction: 'Sabbersauger',
   toothpaste: 'Zahncreme', brush: 'Bürste', floss: 'Zahnseide', pick: 'Zieher', scraper: 'Kratzer', tongueCleaner: 'Zungenreiniger',
   xray: 'Röntgengerät', syringe: 'Spritze', spreader: 'Weitungszange', pliers: 'Zahnzange', spareTooth: 'Ersatzzahn', mouthwash: 'Spülwasser',
-  glue: 'Kleber', crown: 'Krone', bridge: 'Brücke', braces: 'Zahnspange', lipBalm: 'Mundcreme', razor: 'Rasierer',
+  loupe: 'Keim-Lupe', glue: 'Kleber', crown: 'Krone', bridge: 'Brücke', braces: 'Zahnspange', lipBalm: 'Mundcreme', razor: 'Rasierer',
 };
 export const TRAY_NAMES = ['Bohren', 'Putzen', 'Ziehen', 'Schön machen'] as const;
 export const TRAY_COLORS = [0x5fe0cf, 0xa5e52d, 0xff9ac4, 0xffb27a] as const;
@@ -118,6 +118,12 @@ export class ToolArt {
         for (let i = 0; i < 3 && working; i++) {
           const r = 20 + ((time * 90 + i * 26) % 78);
           g.moveTo(-r * 0.7, -14 - r * 0.7).arc(0, -14, r, -Math.PI * 0.75, -Math.PI * 0.25).stroke({ color: 0x7dffb0, width: 8 });
+        }
+        break;
+      case 'loupe':
+        for (let i = 0; i < 6 && working; i++) {
+          const a = time * 3 + i * 1.05;
+          inkStroke(g, [[Math.cos(a) * 20, Math.sin(a) * 20], [Math.cos(a) * 44, Math.sin(a) * 44]], 8, 0xfff27a, 0.3);
         }
         break;
       case 'razor':

@@ -2,6 +2,7 @@ import { EASY_PROBLEMS, LIP_PROBLEMS, type Order, PROBLEMS, TONGUE_PROBLEMS, SPE
 import { FULL_ROUTINE, type Greeting, type GreetingId, type LampChore, PULL_OFF, STROKES, STROKE_LENGTH, TAP_PROGRESS, isPulled, prepare } from './greetings';
 import { FACT_PAUSE, HICCUP_BEAT, SURPRISE_SECONDS, type Surprise, type SurpriseId, createSurprise, drawSurprise, hiccup } from './surprises';
 import { type Helper, type HelperId, HELPER_CALL, HELPER_HOME, HELPER_SECONDS, HELPER_STROKE, TEAM_BONUS, createHelpers, helps } from './assistant';
+import { FINE_START, type Fine, type FineNote, LOUPE, aimOf, createFine, starsOf, workFine } from './fine';
 import { Motion, STICKY_REACH, pace, techniqueOf } from './techniques';
 import {
   type Contact, type EyeArea, type HeadPose, LIPS, MOUTH_TARGET, OPEN_ENOUGH, type Point, SPOT_COUNT, TONGUE, TOOTH_COUNT, contactAt, isUpper, spotBox, toFace,
@@ -121,10 +122,14 @@ export type GameEvent =
   | { type: 'helperWanted'; helper: HelperId }
   /** Both players help the patient at once; once per patient. */
   | { type: 'teamwork' }
-  /** The syringe pauses because the hand moves too fast. */
-  | { type: 'shaky' }
   /** One tug or tap that helped. */
   | { type: 'toolKnocked'; tooth: number; tool: ToolId }
+  /** The magnified tooth opens or closes. */
+  | { type: 'fineOpened'; tooth: number }
+  | { type: 'fineClosed'; tooth: number }
+  /** Something worth telling happened there, at this scene point. */
+  | { type: 'fineNote'; note: Exclude<FineNote, 'done'>; at: Point }
+  | { type: 'fineDone'; tooth: number; tool: ToolId; stars: 1 | 2 | 3 }
   | { type: 'stepDone'; tooth: number; tool: ToolId }
   | { type: 'toothHealed'; tooth: number }
   | { type: 'helpShown'; step: NextStep }
@@ -146,6 +151,8 @@ export interface Tooth {
   /** 0..1 within the current step. */
   progress: number;
   healed: boolean;
+  /** Unfinished fine work of the current step. */
+  fine: Fine | null;
 }
 
 export interface Patient {
@@ -220,6 +227,8 @@ export interface GameState {
   /** The tooth treated last. */
   lastTooth: number | null;
   tool: ToolState;
+  /** Tooth under the loupe. */
+  closeup: number | null;
   hint: { step: NextStep; until: number };
   partyAt: number;
   canContinue: boolean;
@@ -274,6 +283,15 @@ export function isAwayFromTray(state: ReadonlyGameState): boolean {
 export function isSoaked(state: ReadonlyGameState, tooth: number): boolean {
   const needed = neededTool(state.teeth[tooth]!);
   return state.patient.drooling && !isUpper(tooth) && (needed === 'dryer' || needed === 'filling');
+}
+
+/** Next place to work under the loupe, in scene coordinates. */
+export function fineAim(state: ReadonlyGameState): Point | null {
+  const fine = state.closeup === null ? null : state.teeth[state.closeup]!.fine;
+  if (!fine) return null;
+  const { tip } = state.tool;
+  const p = aimOf(fine, { x: tip.x - LOUPE.x, y: tip.y - LOUPE.y });
+  return { x: p.x + LOUPE.x, y: p.y + LOUPE.y };
 }
 
 export function nextStep(state: ReadonlyGameState): NextStep {
@@ -336,7 +354,7 @@ export class Game {
   private readonly motion = new Motion();
   /** On the easy level the next needed tray comes once the tool is lifted. */
   private trayDue = false;
-  private shakyAt = -Infinity;
+  private openedAt = -Infinity;
   private healedAt = -Infinity;
   private blindAt = -Infinity;
   private lastSurprise: SurpriseId | null = null;
@@ -372,6 +390,7 @@ export class Game {
       helpers: [] as Helper[],
       surprise: options.surprise ? { ...createSurprise(this.rng, options.surprise), steps: 1 } : null,
       tool: this.createTool(),
+      closeup: null as number | null,
       hint: { step: { type: 'none' } as NextStep, until: 0 },
       partyAt: Infinity,
       canContinue: false,
@@ -595,7 +614,7 @@ export class Game {
 
   /** Spreads the problems over both jaws, tongue and lips. */
   private createTeeth(problems: readonly ProblemId[]): Tooth[] {
-    const teeth: Tooth[] = Array.from({ length: SPOT_COUNT }, () => ({ problem: null, step: 0, progress: 0, healed: false }));
+    const teeth: Tooth[] = Array.from({ length: SPOT_COUNT }, () => ({ problem: null, step: 0, progress: 0, healed: false, fine: null }));
     const half = TOOTH_COUNT / 2;
     const upper = this.rng.shuffle(Array.from({ length: half }, (_, i) => i));
     const lower = this.rng.shuffle(Array.from({ length: half }, (_, i) => i + half));
@@ -951,7 +970,7 @@ export class Game {
     const { surprise } = s;
     if (!surprise || surprise.stage === 'over') return;
     if (surprise.stage === 'waiting') {
-      if (surprise.steps > 0 || s.tool.down || s.time < this.healedAt + FACT_PAUSE || s.obstacle || remainingTeeth(s) === 0 || !s.lamps.every((l) => l.on)) return;
+      if (surprise.steps > 0 || s.tool.down || s.closeup !== null || s.time < this.healedAt + FACT_PAUSE || s.obstacle || remainingTeeth(s) === 0 || !s.lamps.every((l) => l.on)) return;
       Object.assign(surprise, { stage: 'running', startedAt: s.time });
       this.clearHint();
       if (surprise.id === 'blackout') for (const lamp of s.lamps) Object.assign(lamp, { level: 0, on: false });
@@ -1017,7 +1036,7 @@ export class Game {
   private updateSaliva(): void {
     const { s } = this;
     const p = s.patient;
-    if (p.mouthOpen >= OPEN_ENOUGH) p.saliva = clamp01(p.saliva + STEP / SALIVA_SECONDS);
+    if (p.mouthOpen >= OPEN_ENOUGH && s.closeup === null) p.saliva = clamp01(p.saliva + STEP / SALIVA_SECONDS);
     if (p.saliva >= 0.6) p.drooling = true;
     if (p.saliva <= 0.05) p.drooling = false;
   }
@@ -1063,6 +1082,7 @@ export class Game {
   private returnTool(): void {
     const t = this.s.tool;
     if (!t.active) return;
+    this.closeFine();
     this.emit({ type: 'toolReturned', tool: t.active });
     Object.assign(t, { active: null, down: false, working: false, target: null, dwell: 0, contact: { kind: 'none' } });
   }
@@ -1074,6 +1094,7 @@ export class Game {
     t.working = false;
     t.target = null;
     p.mess.wet = clamp01(p.mess.wet - STEP / 45);
+    if (s.closeup !== null) return this.updateFine(s.closeup);
     if (!t.active || !t.down) {
       this.justDone = null;
       this.justRemoved = false;
@@ -1157,25 +1178,82 @@ export class Game {
     }
     const technique = techniqueOf(tool);
     s.lastTooth = index;
-    const knock = this.motion.take(technique);
-    if (pace(technique, this.motion.speed, this.motion.drift) === 0) {
+    if (chain[tooth.step]!.fine) {
       s.tool.working = false;
-      if (s.time - this.shakyAt > 2.5) {
-        this.shakyAt = s.time;
-        this.emit({ type: 'shaky' });
-      }
+      if (s.tool.dwell > 0.12) this.openFine(index);
       return;
     }
-    const team = s.helpers.some((h) => h.working);
-    if (team && !this.praised) {
+    const knock = this.motion.take(technique);
+    const team = this.teamwork();
+    if (knock > 0) this.emit({ type: 'toolKnocked', tooth: index, tool });
+    tooth.progress += ((STEP * pace(technique, this.motion.speed) + knock) / chain[tooth.step]!.seconds) * (isSoaked(s, index) ? 0.4 : 1) * team;
+    this.frighten(tool);
+    if (tooth.progress >= 1) this.finishStep(index, tool);
+  }
+
+  private frighten(tool: ToolId): void {
+    const { patient, time } = this.s;
+    if (TOOLS[tool].nasty && !patient.eyesResting && time >= patient.numbUntil) patient.fear = clamp01(patient.fear + STEP * 0.09);
+  }
+
+  /** How much faster it goes thanks to the assisting player. */
+  private teamwork(): number {
+    if (!this.s.helpers.some((h) => h.working)) return 1;
+    if (!this.praised) {
       this.praised = true;
       this.emit({ type: 'teamwork' });
     }
-    if (knock > 0) this.emit({ type: 'toolKnocked', tooth: index, tool });
-    tooth.progress += ((STEP * pace(technique, this.motion.speed, this.motion.drift) + knock) / chain[tooth.step]!.seconds) * (isSoaked(s, index) ? 0.4 : 1) * (team ? TEAM_BONUS : 1);
-    if (TOOLS[tool].nasty && !s.patient.eyesResting && s.time >= s.patient.numbUntil) s.patient.fear = clamp01(s.patient.fear + STEP * 0.09);
-    if (tooth.progress < 1) return;
+    return TEAM_BONUS;
+  }
 
+  private openFine(index: number): void {
+    const { s } = this;
+    const tooth = s.teeth[index]!;
+    const { fine: kind, tool } = PROBLEMS[tooth.problem!][tooth.step]!;
+    // Drilling and filling share the seed, so the paste fits the hole.
+    tooth.fine ??= createFine(kind!, tool, s.patientNumber * 20 + index, isUpper(index) ? 1 : -1, s.level === 'tricky');
+    s.closeup = index;
+    this.openedAt = s.time;
+    this.emit({ type: 'fineOpened', tooth: index });
+  }
+
+  private closeFine(): void {
+    const { closeup } = this.s;
+    if (closeup === null) return;
+    this.s.closeup = null;
+    this.emit({ type: 'fineClosed', tooth: closeup });
+  }
+
+  private updateFine(index: number): void {
+    const { s } = this;
+    const { tool, patient } = s;
+    const tooth = s.teeth[index]!;
+    const fine = tooth.fine!;
+    if (!patient.mouthWanted || (patient.tongueWanted && !isUpper(index))) return this.closeFine();
+    // Whoever sees the loupe holds still.
+    patient.fidgetAt += STEP;
+    tool.contact = { kind: 'tooth', tooth: index };
+    s.lastTooth = index;
+    const active = tool.down && s.time > this.openedAt + FINE_START;
+    const tip = active ? { x: tool.tip.x - LOUPE.x, y: tool.tip.y - LOUPE.y } : null;
+    const before = fine.progress;
+    const gain = (active ? this.teamwork() : 1) * (isSoaked(s, index) ? 0.4 : 1);
+    const notes = workFine(fine, tip, this.motion.speed, pace(techniqueOf(tool.active!), this.motion.speed), STEP, gain);
+    tooth.progress = fine.progress;
+    tool.working = active && !fine.hot && (fine.progress > before || fine.kind === 'scan');
+    if (tool.working) this.frighten(tool.active!);
+    for (const note of notes) if (note !== 'done') this.emit({ type: 'fineNote', note, at: { ...tool.tip } });
+    if (!notes.includes('done')) return;
+    this.emit({ type: 'fineDone', tooth: index, tool: tool.active!, stars: starsOf(fine.slips) });
+    this.closeFine();
+    this.finishStep(index, tool.active!);
+  }
+
+  private finishStep(index: number, tool: ToolId): void {
+    const { s } = this;
+    const tooth = s.teeth[index]!;
+    const chain = PROBLEMS[tooth.problem!];
+    tooth.fine = null;
     tooth.progress = 0;
     tooth.step++;
     if (tool === 'syringe') s.patient.numbUntil = s.time + NUMB_SECONDS;

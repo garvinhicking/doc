@@ -43,6 +43,8 @@ export const TOOL_SOUNDS: Record<ToolId, readonly Layer[]> = {
   pliers: [{ wave: 'sawtooth', hz: 205, level: 0.17, wobble: [95, 4.5], bite: 1.3 }, { wave: 'lowpass', hz: 240, level: 0.8, beat: 4.5 }],
   spareTooth: [{ wave: 'triangle', hz: 440, level: 0.36, wobble: [150, 0.8], beat: 6 }],
   mouthwash: [{ wave: 'bandpass', hz: 480, q: 8, level: 2, wobble: [330, 8], beat: 8 }, { wave: 'sine', hz: 260, level: 0.22, wobble: [130, 5.5] }],
+  // Humming like a tiny flying saucer.
+  loupe: [{ wave: 'sine', hz: 660, level: 0.26, wobble: [60, 5], bite: 1.5 }, { wave: 'triangle', hz: 990, level: 0.2, wobble: [90, 3.1], bite: 1.4 }],
   glue: [{ wave: 'sawtooth', hz: 62, level: 0.24, wobble: [18, 2.4], beat: 10 }, { wave: 'lowpass', hz: 300, level: 0.7, beat: 2.4 }],
   // Tiny hammer on porcelain.
   crown: [{ wave: 'triangle', hz: 1568, level: 0.26, beat: 4 }, { wave: 'lowpass', hz: 420, level: 1, beat: 4 }],

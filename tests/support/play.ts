@@ -1,5 +1,5 @@
 import type { ProblemId, ToolId } from '../../src/core/content';
-import { Game, type Command, type GameEvent, eyeAreas, nextStep } from '../../src/core/game';
+import { Game, type Command, type GameEvent, eyeAreas, fineAim, nextStep } from '../../src/core/game';
 import { MOUTH_TARGET, type Point, spotBox, toScenePoint } from '../../src/core/geometry';
 import type { Look } from '../../src/core/look';
 import type { GuiseId } from '../../src/core/guises';
@@ -83,10 +83,24 @@ export class Driver {
     this.wait(seconds, () => {
       const moving = this.s.tool.working && ++tick;
       const swing = moving && (technique === 'rub' || technique === 'tug') ? (Math.abs((tick % 30) - 15) - 7.5) * 4 : 0;
+      // Under the loupe it goes wherever there is something left to do.
+      const aim = fineAim(this.s);
+      if (aim) {
+        const { fine } = this.s.teeth[this.s.closeup!]!;
+        const rub = fine!.kind === 'scrub' ? (Math.abs((++tick % 24) - 12) - 6) * 4 : 0;
+        return this.game.dispatch({ type: 'pointer', x: aim.x + rub, y: aim.y, down: !fine!.hot });
+      }
       const p = toScenePoint(typeof face === 'function' ? face() : face, this.s.patient.head);
       this.game.dispatch({ type: 'pointer', x: p.x + swing, y: p.y, down: !(moving && technique === 'tap' && tick % 30 === 0) });
     });
     return this.do({ type: 'pointer', ...this.s.tool.tip, down: false });
+  }
+
+  /** Works on a tooth until the current step is finished. */
+  work(tool: ToolId, tooth: number, limit = 30): this {
+    const { step } = this.s.teeth[tooth]!;
+    for (let t = 0; t < limit && this.s.teeth[tooth]!.step === step; t += 0.25) this.hold(tool, () => this.tooth(tooth), 0.25);
+    return this;
   }
 
   eye(index: number): Point {

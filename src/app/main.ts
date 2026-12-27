@@ -4,7 +4,7 @@ import { Application, Container } from 'pixi.js';
 import { SOUND_MODES, Sound, type SoundMode } from '../audio/sound';
 import { Speaker } from '../audio/speaker';
 import { TOOL_SOUNDS } from '../audio/tool-sounds';
-import { Game, type GameEvent, eyeAreas, type Level } from '../core/game';
+import { fineAim, Game, type GameEvent, eyeAreas, type Level } from '../core/game';
 import { PROBLEMS, type ProblemId } from '../core/content';
 import { spotBox, toothBox } from '../core/geometry';
 import { GUISES, type GuiseId } from '../core/guises';
@@ -111,7 +111,18 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'swallowedEarly': case 'blind': return sound.squeak();
     case 'helperWanted': case 'helperTaken': return sound.squeak();
     case 'teamwork': return sound.step();
-    case 'shaky': return sound.nope();
+    case 'fineOpened': case 'fineClosed': return sound.swish();
+    case 'fineNote':
+      switch (event.note) {
+        case 'ping': return sound.ping(game.state.closeup === null ? 0 : game.state.teeth[game.state.closeup]!.fine?.near ?? 0);
+        case 'hot': return sound.hot();
+        case 'cool': return sound.pop();
+        case 'caught': sound.pop(); return sound.squeak();
+        case 'friend': return sound.boing();
+        case 'spill': return sound.splat();
+        default: return sound.nope();
+      }
+    case 'fineDone': return sound.stars(event.stars);
     case 'toolKnocked': return event.tool === 'pliers' || event.tool === 'pick' ? sound.pop() : sound.plop();
     case 'stepDone': return event.tool === 'drill' ? sound.germ() : sound.step();
     case 'toothHealed': return sound.healed();
@@ -136,7 +147,7 @@ async function boot(): Promise<void> {
   await Promise.all([
     app.init({
       background: '#7b3ff2', antialias: true, autoDensity: true,
-      resolution: quality.resolution, resizeTo: stage, preference: 'webgl',
+      resolution: quality.resolution, width: stage.clientWidth, height: stage.clientHeight, preference: 'webgl',
     }),
     document.fonts.load('40px Bangers'),
     document.fonts.load('700 40px "Baloo 2"'),
@@ -167,12 +178,22 @@ async function boot(): Promise<void> {
     for (const [button, { x, y, w }] of [[fullscreenButton, scene.layout.fullscreen], [muteButton, scene.layout.mute]] as const) {
       const size = Math.max(44, w * viewport.scale);
       Object.assign(button.style, {
-        left: `${viewport.offsetX + (x + viewport.width / 2) * viewport.scale}px`, top: `${viewport.offsetY + y * viewport.scale}px`,
+        left: `${stage.offsetLeft + viewport.offsetX + (x + viewport.width / 2) * viewport.scale}px`, top: `${viewport.offsetY + y * viewport.scale}px`,
         width: `${size}px`, height: `${size}px`, padding: `${size * 0.2}px`,
       });
     }
   };
   app.renderer.on('resize', layout);
+  /** Phones correct their size late and silently after turning, so the visible area is measured again and again. */
+  const fit = (): void => {
+    const [w, h] = [stage.clientWidth, Math.min(stage.clientHeight, window.innerHeight)];
+    if (w > 0 && h > 0 && (Math.abs(w - app.screen.width) > 0.5 || Math.abs(h - app.screen.height) > 0.5)) app.renderer.resize(w, h);
+    // The keyboard may leave the page scrolled.
+    if (title.hidden && window.scrollY) window.scrollTo(0, 0);
+  };
+  new ResizeObserver(fit).observe(stage);
+  window.addEventListener('resize', fit);
+  window.setInterval(fit, 300);
   layout();
 
   const speaker = new Speaker();
@@ -254,7 +275,7 @@ async function boot(): Promise<void> {
     },
     isOnPhoto: (x, y) => scene.gallery.isOnFresh(x, y),
     toScene: (x, y) => {
-      const p = toScene(viewport, x, y);
+      const p = toScene(viewport, x - stage.offsetLeft, y);
       return { x: p.x - viewport.width / 2, y: p.y };
     },
   });
@@ -317,6 +338,7 @@ async function boot(): Promise<void> {
     stayAwake();
   });
 
+  let backdrop = -1;
   app.ticker.maxFPS = 0;
   app.ticker.add((t) => {
     if (quality.frame(t.elapsedMS)) app.renderer.resize(app.screen.width, app.screen.height, quality.resolution);
@@ -338,7 +360,12 @@ async function boot(): Promise<void> {
       muteButton.hidden = covered;
       updateFullscreenButton();
     }
-    app.renderer.background.color = state.patient.look.background;
+    if (backdrop !== state.patient.look.background) {
+      backdrop = state.patient.look.background;
+      app.renderer.background.color = backdrop;
+      // Beside the notch the page shows through.
+      document.body.style.backgroundColor = `#${backdrop.toString(16).padStart(6, '0')}`;
+    }
     const slurping = state.helpers.some((h) => h.id === 'sucker' && h.working);
     if (!state.tool.down && slurping) sound.tool('suction', 1);
     else sound.tool(state.tool.down ? state.tool.active : null, state.tool.working || state.tool.target ? 1 : 0);
@@ -350,7 +377,7 @@ async function boot(): Promise<void> {
     sound.duckForVoice(speaker.speaking);
   });
   // Read-only access for the browser smoke test.
-  if (params.has('debug')) Object.assign(window, { debug: { game, germAt, Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
+  if (params.has('debug')) Object.assign(window, { debug: { game, germAt, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: stage.offsetLeft + viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
   startButton.textContent = '1 Spieler';
   startButton.disabled = false;
   pairButton.hidden = false;

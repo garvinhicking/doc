@@ -36,7 +36,7 @@ describe('tools', () => {
   it('stops working when released but stays active', () => {
     const d = new Driver().ready();
     const i = d.firstSick();
-    d.hold('drill', () => d.tooth(i), 0.5);
+    d.hold('drill', () => d.tooth(i), 1.2);
     const progress = d.s.teeth[i]!.progress;
     expect(progress).toBeGreaterThan(0.1);
     d.wait(1);
@@ -49,7 +49,7 @@ describe('treatment', () => {
     const d = new Driver(1, [problem, problem === 'stuck' ? 'cavity' : 'stuck']).ready();
     const i = d.firstSick(undefined, problem);
     const left = remainingTeeth(d.s);
-    for (const step of PROBLEMS[problem]) treat(d, i, step.tool, step.seconds + 0.1);
+    for (const step of PROBLEMS[problem]) step.fine ? d.work(step.tool, i) : treat(d, i, step.tool, step.seconds + 0.1);
     expect(d.s.teeth[i]!.healed).toBe(true);
     expect(d.s.patient.mood).toBe('relieved');
     expect(remainingTeeth(d.s)).toBe(left - 1);
@@ -74,7 +74,7 @@ describe('treatment', () => {
     const low = d.firstSick((t) => !isUpper(t));
     d.do({ type: 'order', order: 'tongueOut' }).wait(0.8).hold('drill', () => d.tooth(low), 0.4);
     expect(d.s.teeth[low]!.progress).toBe(0);
-    d.do({ type: 'order', order: 'tongueIn' }).wait(0.8).hold('drill', () => d.tooth(low), 0.4);
+    d.do({ type: 'order', order: 'tongueIn' }).wait(0.8).hold('drill', () => d.tooth(low), 1.2);
     expect(d.s.teeth[low]!.progress).toBeGreaterThan(0);
   });
 
@@ -137,7 +137,7 @@ describe('tongue and lips', () => {
 it('the injection takes the fear away', () => {
   const d = new Driver(1, ['rotten']).ready();
   const i = d.firstSick(undefined, 'rotten');
-  treat(d, i, 'syringe', 1.5);
+  d.work('syringe', i);
   const { fear } = d.s.patient;
   treat(d, i, 'pliers', 0.8);
   expect([d.s.teeth[i]!.progress > 0.5, d.s.patient.fear]).toEqual([true, fear]);
@@ -208,7 +208,7 @@ describe('forgiving touch', () => {
   it('does not complain right after success, only after lifting and trying again', () => {
     const d = new Driver().ready();
     const i = d.firstSick();
-    d.hold('drill', () => d.tooth(i), 3);
+    d.work('drill', i);
     expect([d.s.teeth[i]!.step, d.has('wrongTool'), d.has('reaction')]).toEqual([1, false, false]);
     d.hold('drill', () => d.tooth(i), 0.6);
     expect(d.has('wrongTool')).toBe(true);
@@ -228,7 +228,7 @@ describe('drool and light', () => {
   it('drool slows drying of lower teeth until swallowed', () => {
     const d = withLowerCavity().ready();
     const low = d.firstSick((t) => !isUpper(t));
-    treat(d, low, 'drill', 2.3);
+    d.work('drill', low);
     treat(d, low, 'shower', 1.5);
     d.wait(30, () => d.s.patient.mouthWanted && !d.s.patient.tongueWanted || d.game.dispatch({ type: 'order', order: 'aah' }));
     expect([d.s.patient.drooling, isSoaked(d.s, low)]).toEqual([true, true]);
@@ -247,7 +247,7 @@ describe('drool and light', () => {
       const d = new Driver().ready();
       if (closed) d.do({ type: 'order', order: 'eyesClose' });
       const before = d.s.patient.fear;
-      return d.hold('drill', () => d.tooth(d.firstSick()), 1.5).s.patient.fear - before;
+      return d.hold('drill', () => d.tooth(d.firstSick()), 2.5).s.patient.fear - before;
     };
     expect([fearAfter(true), fearAfter(false) > 0.1]).toEqual([0, true]);
   });

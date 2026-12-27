@@ -142,6 +142,7 @@ export class ToothView {
       case 'broken': return this.drawCrowning(over, x, y, f, step, progress);
       case 'stuck': return this.drawFood(over, x, y, f, step, progress);
       case 'wobbly': return step === 0 && progress > 0 ? this.drawThread(g, x, y, f) : undefined;
+      case 'microbes': return this.drawMicrobes(over, x, y, step, progress);
       case 'gums': return this.drawGums(over, x, y, f, step, progress);
       case 'tartar': return this.drawTartar(over, x, y, f, step, progress);
       case 'root': return this.drawRoot(g, over, w, x, y, f, step, progress);
@@ -370,6 +371,17 @@ export class ToothView {
   }
 
   /** Rocky crust with moss, then foam. */
+  /** Hardly visible: a green shimmer with question marks for eyes. */
+  private drawMicrobes(g: Graphics, x: number, y: number, step: number, progress: number): void {
+    const amount = step === 0 ? 1 - progress : 0.4 * (1 - progress);
+    for (let i = 0; i < 9; i++) {
+      if (i / 9 > amount) continue;
+      const [a, b] = [Math.cos(i * 2.4) * x * 0.62, Math.sin(i * 2.4 + 0.6) * y * 0.68];
+      g.circle(a, b, 8 + (i % 3) * 2).fill({ color: 0x8ee04a, alpha: 0.42 });
+      if (step === 0) g.circle(a - 2.5, b - 1, 2.2).circle(a + 3, b - 1, 2.2).fill(INK);
+    }
+  }
+
   private drawTartar(g: Graphics, x: number, y: number, f: number, step: number, progress: number): void {
     if (step === 0) {
       const rocks: [number, number, number][] = [[-0.62, -0.62, 15], [0.6, -0.6, 16], [0, -0.7, 18], [-0.35, -0.1, 12], [0.42, 0, 11], [0.05, 0.3, 9]];

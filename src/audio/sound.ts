@@ -342,6 +342,11 @@ export class Sound {
   swish(): void { this.rumble(1700, 0.16, 0.8, 0); this.note(300, 900, 0.12, 'triangle', 0.5); this.note(1500, 1300, 0.12, 'sine', 0.12, 0.08); }
   pop(): void { this.note(260, 780, 0.1, 'sine', 0.75); }
   put(): void { this.note(520, 180, 0.11, 'triangle', 0.75); this.note(2100, 1900, 0.18, 'sine', 0.16, 0.02); }
+  /** Closer is higher. */
+  ping(near: number): void { this.note(620 + near * 900, 620 + near * 900, 0.07, 'sine', 0.3); }
+  hot(): void { this.rumble(4200, 0.6, 0.6, 0); this.note(900, 240, 0.4, 'sawtooth', 0.12); }
+  splat(): void { this.rumble(700, 0.12, 0.8, 0); this.note(260, 90, 0.16, 'sine', 0.4); }
+  stars(count: number): void { for (let i = 0; i < count; i++) this.note([1047, 1319, 1568][i]!, [1047, 1319, 1568][i]!, i === 2 ? 0.4 : 0.16, 'triangle', 0.32, 0.12 + i * 0.14); }
   nope(): void { this.note(240, 200, 0.12, 'square', 0.2); this.note(190, 150, 0.18, 'square', 0.2, 0.13); }
   step(): void { [784, 1047].forEach((f, i) => this.note(f, f, 0.16, 'triangle', 0.35, i * 0.08)); }
   healed(): void { [784, 988, 1175, 1568].forEach((f, i) => this.note(f, f * 1.005, 0.3, 'triangle', 0.32, i * 0.075)); }

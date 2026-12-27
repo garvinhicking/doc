@@ -56,7 +56,14 @@ async function treatment() {
   });
   const drill = layout.slots.find((s) => s.tool === 'drill').rect;
   await drag(mid(drill), [x, y]);
-  await until(`(s) => s.teeth[${tooth}].progress > 0.2`);
+  // Under the loupe the finger goes from one brown spot to the next.
+  for (let k = 0; k < 200; k++) {
+    const [p, next] = await page.evaluate((i) => { const a = window.debug.fineAim(); return [window.debug.game.state.teeth[i].progress, a && window.debug.toClient(a.x, a.y + 70)]; }, tooth);
+    if (p > 0.2) break;
+    if (next) await touch('touchMove', next);
+    await page.waitForTimeout(16);
+  }
+  await until(`(s) => s.closeup === ${tooth} && s.teeth[${tooth}].progress > 0.2`);
   await touch('touchEnd');
   await until('(s) => !s.tool.working && s.tool.active === "drill"');
   await tap(...mid(drill));
@@ -174,8 +181,15 @@ async function techniques() {
   const step = (i) => page.evaluate((k) => window.debug.game.state.teeth[k].step, i);
   await page.evaluate(() => window.debug.game.dispatch({ type: 'takeTool', tool: 'brush' }));
   const plaque = await spot('plaque');
+  const at = plaque;
   await touch('touchStart', plaque.x, plaque.y);
-  for (let k = 0; k < 120 && await step(plaque.i) === 1; k++) { await touch('touchMove', plaque.x + (k % 2 ? 14 : -14), plaque.y); await page.waitForTimeout(25); }
+  for (let k = 0; k < 500 && await step(plaque.i) === 1; k++) {
+    // Under the loupe the finger follows the rests; the tip is 70 units above it.
+    const rest = await page.evaluate(() => { const p = window.debug.fineAim(); return p && window.debug.toClient(p.x, p.y + 70); });
+    if (rest) Object.assign(at, rest);
+    await touch('touchMove', at.x + (k % 2 ? 12 : -12), at.y);
+    await page.waitForTimeout(16);
+  }
   await touch('touchEnd');
   check(await step(plaque.i) === 2, 'rubbing did not finish the brush step');
   await page.evaluate(() => window.debug.game.dispatch({ type: 'takeTool', tool: 'crown' }));
@@ -205,8 +219,8 @@ async function assistant() {
   await touch('touchStart', home);
   await touch('touchMove', cheek);
   await touch('touchStart', cheek, tooth);
-  for (let k = 0; k < 10; k++) { await touch('touchMove', { ...cheek, x: cheek.x + (k % 2) * 20 }, tooth); await page.waitForTimeout(20); }
-  await page.waitForFunction(() => { const s = window.debug.game.state; return s.tool.working && s.helpers[0].working; }, null, { timeout: 5000 }).catch(async () => { throw new Error('both at once: ' + await page.evaluate(() => { const s = window.debug.game.state; return JSON.stringify([s.phase, s.tool, s.helpers, s.patient.mouthOpen]); })); });
+  for (let k = 0; k < 25; k++) { await touch('touchMove', { ...cheek, x: cheek.x + (k % 2) * 20 }, tooth); await page.waitForTimeout(20); }
+  await page.waitForFunction(() => { const s = window.debug.game.state; return s.closeup !== null && s.tool.down && s.helpers[0].working; }, null, { timeout: 5000 }).catch(async () => { throw new Error('both at once: ' + await page.evaluate(() => { const s = window.debug.game.state; return JSON.stringify([s.phase, s.tool, s.helpers, s.patient.mouthOpen]); })); });
   // Only the finger with the drill lifts.
   await touch('touchEnd', tooth);
   await page.waitForFunction(() => { const s = window.debug.game.state; return !s.tool.down && s.helpers[0].held; }, null, { timeout: 5000 });
@@ -230,7 +244,7 @@ async function germs() {
   const cdp = await page.context().newCDPSession(page);
   const tooth = await page.evaluate(() => { const s = window.debug.game.state; const b = window.debug.toothBox(s.teeth.findIndex((t) => t.problem === 'cavity'), s.patient.mouthOpen); return { ...window.debug.toClient(b.x + s.patient.head.x, b.y + s.patient.head.y), id: 1 }; });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tooth] });
-  await page.waitForFunction(() => window.debug.game.state.tool.working, null, { timeout: 5000 });
+  await page.waitForFunction(() => window.debug.game.state.closeup !== null, null, { timeout: 5000 });
   const total = await page.evaluate(() => window.debug.game.state.surprise.germs.length);
   for (let k = 0; k < 20; k++) {
     const at = await page.evaluate(() => { const { game, germAt, toClient } = window.debug; const s = game.state; const g = s.surprise?.germs.find((x) => !x.caught); if (!g) return null; const p = germAt(g, s.time - s.surprise.startedAt + 0.05); return { ...toClient(p.x + s.patient.head.x, p.y + s.patient.head.y), id: 2 }; });
@@ -240,6 +254,22 @@ async function germs() {
   }
   const { caught, down } = await page.evaluate(() => { const s = window.debug.game.state; return { caught: s.surprise.germs.filter((g) => g.caught).length, down: s.tool.down }; });
   check(caught === total && down, `germs caught ${caught} of ${total}, drill down: ${down}`);
+}
+
+/** Turned phone: the browser first reports a height that is too tall and corrects it without an event. */
+async function rotation() {
+  // iPhones have no fullscreen for pages.
+  const page = await open('rotation', () => { Element.prototype.requestFullscreen = undefined; });
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.waitForTimeout(200);
+  await page.addStyleTag({ content: '#stage.tall { bottom: auto !important; height: 664px !important; }' });
+  await page.evaluate(() => document.getElementById('stage').classList.add('tall'));
+  await page.setViewportSize({ width: 844, height: 340 });
+  await page.waitForTimeout(200);
+  await page.evaluate(() => document.getElementById('stage').classList.remove('tall'));
+  await page.waitForTimeout(600);
+  const [w, h, tray] = await page.evaluate(() => { const c = document.querySelector('canvas').getBoundingClientRect(); return [c.width, c.height, window.debug.toClient(0, 1000).y]; });
+  check(w === 844 && h === 340 && tray <= 341, `after turning the canvas is ${w}x${h}, the tray ends at ${tray}`);
 }
 
 /** Ending the round needs a second tap and leads back to the title. */
@@ -390,7 +420,7 @@ async function sounds() {
     return { tools: tools.map(({ id, rms, peak }) => ({ id, rms, peak })), pairs: pairs.slice(0, 8), effects, music, mute, ducked, rest, loops };
   });
   const { tools, pairs, effects, music, mute, ducked, rest, loops } = result;
-  check(tools.length === 24, 'a tool has no sound');
+  check(tools.length === 25, 'a tool has no sound');
   for (const { id, rms, peak } of [...tools, ...music]) check(rms > 0.004 && peak < 1, `sound ${id}: level ${rms.toFixed(4)}, peak ${peak.toFixed(2)}`);
   // Short sounds are judged by their peak, the mean over a second says nothing about them.
   for (const { id, peak } of effects) check(peak > 0.08 && peak < 1, `sound ${id}: peak ${peak.toFixed(2)}`);
@@ -429,7 +459,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), sign(), greetings(), techniques(), assistant(), germs(), album(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), greetings(), techniques(), assistant(), germs(), album(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

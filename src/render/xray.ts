@@ -6,7 +6,7 @@ import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, smooth, starPoly
 const FILM = 0x14233f;
 const BONE = 0xc9f5ff;
 
-/** Large x-ray film that drops in beside the head while the root is examined, and stays until the syringe has worked. */
+/** Large x-ray film that drops in beside the head once the root was found, and stays until the syringe has worked. */
 export class XrayView {
   readonly view = new Container();
   private readonly film = new Graphics();
@@ -20,7 +20,7 @@ export class XrayView {
   }
 
   update(state: ReadonlyGameState, time: number, dt: number): void {
-    const index = state.phase === 'treat' ? state.teeth.findIndex((t, i) => i < TOOTH_COUNT && t.problem === 'root' && !t.healed && ((t.step === 0 && t.progress > 0) || t.step === 1)) : -1;
+    const index = state.phase === 'treat' ? state.teeth.findIndex((t, i) => i < TOOTH_COUNT && t.problem === 'root' && !t.healed && t.step === 1) : -1;
     if (index >= 0) this.tooth = index;
     this.shown += ((index >= 0 ? 1 : 0) - this.shown) * (1 - Math.exp(-dt * 9));
     this.view.visible = this.shown > 0.02;

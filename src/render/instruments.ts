@@ -91,6 +91,14 @@ export const INSTRUMENTS: Partial<Record<ToolId, (g: Graphics) => void>> = {
     inkShape(g, ellipse(0, -10, 24, 11), { fill: 0xffd21f, line: 5 });
     handle(g, 0x19d3b0, 0x3b2d70, 104);
   },
+  loupe: (g) => {
+    // A torch whose lens is a magnifying glass.
+    g.circle(0, 34, 42).fill(INK).circle(0, 34, 34).fill(0xffc21a).circle(0, 34, 25).fill(0xd8f8ff);
+    inkStroke(g, [[-14, 26], [-6, 18]], 8, 0xffffff, 0.6);
+    g.circle(4, 38, 7).fill(0x9be02b).stroke({ color: INK, width: 3 });
+    inkShape(g, wonkyBox(-17, 74, 34, 30, 7, 2), { fill: 0x3b2d70, line: 6 });
+    handle(g, 0xff3d8b, 0xffd21f, 100);
+  },
   syringe: (g) => {
     inkStroke(g, [[0, 0], [1, 26], [0, 52]], 8, INK, 0.4);
     inkShape(g, wonkyBox(-15, 46, 30, 22, 6, 1), { fill: 0xff8a1f, line: 5 });

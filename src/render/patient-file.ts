@@ -9,7 +9,7 @@ const DONE: Record<ProblemId, readonly [one: string, many: string]> = {
   cavity: ['1 Loch gefüllt', 'Löcher gefüllt'], plaque: ['Belag weggeputzt', '× Belag weggeputzt'], rotten: ['1 fauler Zahn ersetzt', 'faule Zähne ersetzt'],
   broken: ['1 Krone aufgesetzt', 'Kronen aufgesetzt'], missing: ['1 Lücke geschlossen', 'Lücken geschlossen'], stuck: ['Essensrest geangelt', 'Essensreste geangelt'],
   wobbly: ['1 Wackelzahn versorgt', 'Wackelzähne versorgt'], gums: ['Zahnfleisch beruhigt', '× Zahnfleisch beruhigt'], tartar: ['Zahnstein abgekratzt', '× Zahnstein abgekratzt'],
-  root: ['1 Wurzel gerettet', 'Wurzeln gerettet'], crooked: ['1 Zahn geradegerückt', 'Zähne geradegerückt'], coatedTongue: ['Zunge entpelzt', '× Zunge entpelzt'],
+  root: ['1 Wurzel gerettet', 'Wurzeln gerettet'], crooked: ['1 Zahn geradegerückt', 'Zähne geradegerückt'], microbes: ['Keime ausgeleuchtet', '× Keime ausgeleuchtet'], coatedTongue: ['Zunge entpelzt', '× Zunge entpelzt'],
   dryLips: ['Lippen eingecremt', '× Lippen eingecremt'], chappedLips: ['Lippen gerettet', '× Lippen gerettet'], carrot: ['1 ganze Möhre befreit', 'Möhren befreit'],
   fishbone: ['1 Fischgräte gezogen', 'Fischgräten gezogen'], icicle: ['1 Eiszapfen getaut', 'Eiszapfen getaut'], goldTooth: ['Holz raus, Gold rein', '× Holz raus, Gold rein'],
   brokenFang: ['1 Eckzahn repariert', 'Eckzähne repariert'],

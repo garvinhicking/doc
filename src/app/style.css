@@ -5,7 +5,7 @@ html, body {
   background: #7b3ff2; color: var(--ink); font-family: 'Baloo 2', sans-serif;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-#stage { position: fixed; inset: 0; }
+#stage { position: fixed; inset: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); overflow: hidden; }
 #stage canvas { display: block; touch-action: none; }
 #title {
   position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.4vh;

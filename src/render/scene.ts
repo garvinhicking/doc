@@ -5,8 +5,8 @@ import { AssistantView } from './assistant';
 import { germAt } from '../core/surprises';
 import { GREETING_SPOTS } from '../core/greetings';
 import { Container } from 'pixi.js';
-import { type Order, type ProblemId, TRAYS, type ToolId } from '../core/content';
-import { type GameEvent, type ReadonlyGameState, nextStep } from '../core/game';
+import { type FineKind, type Order, PROBLEMS, type ProblemId, TRAYS, type ToolId } from '../core/content';
+import { type GameEvent, type ReadonlyGameState, fineAim, nextStep } from '../core/game';
 import { TOOTH_COUNT, mouthShape, spotBox, toFace, toScenePoint } from '../core/geometry';
 import { BibView } from './bib';
 import { Fx } from './fx';
@@ -15,6 +15,8 @@ import { Hud } from './hud';
 import { GalleryView, type Snap, TurnCall } from './gallery';
 import { FallingTrinkets } from './trinkets';
 import { XrayView } from './xray';
+import { LoupeView } from './loupe';
+import { LOUPE } from '../core/fine';
 import type { GuiseId } from '../core/guises';
 import type { ObstacleId } from '../core/obstacles';
 import type { Pt } from './ink';
@@ -31,7 +33,7 @@ const NEEDED: Record<ToolId, string> = {
   pick: 'Den Rest mit dem Zieher rausholen!', scraper: 'Erst das Harte abkratzen!', tongueCleaner: 'Die Zunge braucht den Zungenreiniger!',
   xray: 'Erst mal röntgen, was da los ist!', syringe: 'Erst betäuben, dann tut nichts weh!', spreader: 'Erst mit der Weitungszange Platz machen!',
   pliers: 'Jetzt hilft nur die Zahnzange!', spareTooth: 'Hier fehlt ein Ersatzzahn!', mouthwash: 'Keime weg: antibakteriell spülen!',
-  glue: 'Erst Kleber drauf!', crown: 'Jetzt krönen!', bridge: 'Da muss eine Brücke drüber!', braces: 'Die Zahnspange zieht ihn gerade!',
+  loupe: 'Da stimmt was nicht. Nimm die Keim-Lupe!', glue: 'Erst Kleber drauf!', crown: 'Jetzt krönen!', bridge: 'Da muss eine Brücke drüber!', braces: 'Die Zahnspange zieht ihn gerade!',
   lipBalm: 'Mundcreme macht die Lippen weich!', razor: 'Erst muss der Bart weg!',
 };
 const ORDER_CAPTIONS: Record<Order, string> = {
@@ -42,7 +44,7 @@ const ORDER_CAPTIONS: Record<Order, string> = {
 const PROBLEM_NAMES: Record<ProblemId, string> = {
   cavity: 'Ein Loch mit Untermieter', plaque: 'Klebriger Belag', rotten: 'Der Zahn ist faul', broken: 'Zahn abgebrochen', missing: 'Hier fehlt ein Zahn',
   stuck: 'Da klemmt Essen', wobbly: 'Ein Wackelzahn', gums: 'Entzündetes Zahnfleisch', tartar: 'Steinharter Zahnstein', root: 'Aua, die Wurzel',
-  crooked: 'Ein schräger Zahn', coatedTongue: 'Pelzige Zunge', dryLips: 'Staubtrockene Lippen', carrot: 'Eine ganze Möhre klemmt fest', fishbone: 'Da steckt eine Fischgräte', icicle: 'Eiszapfen am Zahn',
+  crooked: 'Ein schräger Zahn', microbes: 'Der Zahn kribbelt', coatedTongue: 'Pelzige Zunge', dryLips: 'Staubtrockene Lippen', carrot: 'Eine ganze Möhre klemmt fest', fishbone: 'Da steckt eine Fischgräte', icicle: 'Eiszapfen am Zahn',
   goldTooth: 'Weg mit dem Holzzahn', brokenFang: 'Der Eckzahn ist abgebrochen', chappedLips: 'Spröde Lippen',
 };
 
@@ -63,6 +65,14 @@ const NEEDED_FOR: Partial<Record<ProblemId, Partial<Record<ToolId, string>>>> = 
   brokenFang: { spareTooth: 'Jetzt eine neue Spitze ankleben!' },
 };
 const TECHNIQUE_TEXT = { hold: 'dranhalten.', rub: 'hin und her reiben!', tug: 'dranhalten und ruckeln!', tap: 'mehrmals festklopfen!', steady: 'ganz ruhig halten.' } as const;
+const FINE_TEXT: Record<FineKind, string> = {
+  drill: 'Alles Braune wegbohren! Mach Pausen, sonst wird er heiß.', fill: 'Fülle das ganze Loch. Nicht kleckern!', scrub: 'Erwischst du jede Stelle? Auch am Rand!',
+  hunt: 'Leuchte die Keime ruhig an! Die mit Herz sind nett.', scan: 'Such die wunde Stelle! Je näher, desto schneller piept es.', steady: 'Bleib ganz ruhig im Kreis!',
+};
+const NOTE_TEXT = {
+  slip: 'Ups! Da ist der Zahn gesund.', spill: 'Platsch! Da ist schon genug.', friend: 'He, der ist nett! Lass ihn leben.', hot: 'Puh, heiß! Kurz warten, bis er abkühlt.',
+  cool: 'Abgekühlt! Weiter geht es.', astray: 'Huch! Zurück in den Kreis.',
+} as const;
 const HAT_TEXT = ['Mütze ab, bitte! Zieh dran.', 'Ein Kochtopf? Runter damit!', 'Ein Verkehrskegel? Zieh ihn ab!'] as const;
 const GREETING_TEXT = { shades: 'Sonnenbrille ab! Zieh dran.', pat: 'Da hat jemand Angst. Streichle den Kopf!', highfive: 'Hallo! Schlag ein!' } as const;
 const GUISE_INTRO: Record<GuiseId, string> = {
@@ -93,6 +103,7 @@ const FACTS: Record<ProblemId, readonly [string, string]> = {
   tartar: ['Zahnstein ist harter Belag. Den schafft nur die Praxis!', 'Wer gründlich putzt, bekommt weniger Zahnstein!'],
   root: ['Im Zahn stecken Nerven. Darum tut er manchmal weh!', 'Röntgen zeigt, was unter dem Zahnfleisch steckt!'],
   crooked: ['Eine Zahnspange schiebt Zähne ganz langsam gerade!', 'Mit Spange heißt es: besonders gut putzen!'],
+  microbes: ['In deinem Mund leben mehr Bakterien als Menschen auf der Erde!', 'Viele Bakterien im Mund sind nützlich. Nur zu viel Zucker macht sie gemein!'],
   coatedTongue: ['Auch auf der Zunge wohnen Bakterien!', 'Eine saubere Zunge hilft gegen Mundgeruch!'],
   dryLips: ['Ablecken macht Lippen noch trockener!', 'Wasser trinken hilft auch den Lippen!'],
   chappedLips: ['Kälte und Wind machen Lippen spröde!', 'Nicht an den Lippen knabbern, lieber eincremen!'],
@@ -121,6 +132,7 @@ export class Scene {
   private readonly bibSlot = new Container();
   private readonly germs = new Germs();
   private readonly xray = new XrayView();
+  private readonly loupe = new LoupeView();
   private readonly trinkets = new FallingTrinkets();
   readonly gallery: GalleryView;
   private readonly turnCall = new TurnCall();
@@ -152,6 +164,7 @@ export class Scene {
     this.hud = new Hud(this.layout, this.tray);
     this.shaker.addChild(this.party.back, this.patientSlot, this.lamps.light, this.lamps.view, this.xray.view, this.party.front);
     this.hudSlot.zIndex = 1;
+    this.loupe.view.zIndex = 0.45;
     this.bibSlot.zIndex = 1.5;
     this.hand.view.zIndex = 2;
     this.germs.view.zIndex = 3;
@@ -161,7 +174,7 @@ export class Scene {
     this.surprise.view.zIndex = 0.7;
     this.overlaySlot.zIndex = 5;
     this.view.sortableChildren = true;
-    this.view.addChild(this.shaker, this.hudSlot, this.bibSlot, this.trinkets.view, this.hand.view, this.germs.view, this.assistant.view, this.surprise.view, this.fx.view, this.overlaySlot, this.gallery.view, this.turnCall.view);
+    this.view.addChild(this.shaker, this.loupe.view, this.hudSlot, this.bibSlot, this.trinkets.view, this.hand.view, this.germs.view, this.assistant.view, this.surprise.view, this.fx.view, this.overlaySlot, this.gallery.view, this.turnCall.view);
     this.attachHud();
   }
 
@@ -325,7 +338,23 @@ export class Scene {
         this.say('Teamwork! Zusammen geht es schneller!', state, 2.4);
         for (const { id } of state.helpers) this.fx.burst('star', 8, HELPER_HOME[id].x, HELPER_HOME[id].y, { speed: 420, gravity: 300, life: 0.7 });
         break;
-      case 'shaky': this.say('Pssst! Ganz still halten!', state, 1.6, 'urgent'); break;
+      case 'fineOpened': this.captionUntil = 0; break;
+      case 'fineNote': {
+        const { note, at } = event;
+        if (note === 'ping') break;
+        if (note === 'caught') {
+          this.fx.burst('foam', 9, at.x, at.y, { speed: 340, gravity: 300, life: 0.5 });
+          this.fx.burst('star', 4, at.x, at.y, { speed: 380, gravity: 0, life: 0.5 });
+          break;
+        }
+        if (note !== 'cool') this.loupe.bump();
+        this.say(NOTE_TEXT[note], state, 1.9, 'urgent');
+        break;
+      }
+      case 'fineDone':
+        this.loupe.praiseWith(event.stars);
+        this.fx.burst('star', event.stars * 7, LOUPE.x, LOUPE.y, { speed: 620, gravity: 300, life: 0.8 });
+        break;
       case 'toolKnocked': {
         const [x, y] = this.visibleTip(state);
         this.fx.burst('star', 3, x, y, { speed: 300, gravity: 500, life: 0.4, scale: 0.8 });
@@ -385,6 +414,7 @@ export class Scene {
     this.patient!.update(state, time, dt);
     this.updateBib(state, dt);
     this.xray.update(state, time, dt);
+    this.loupe.update(state, dt);
     this.lamps.update(state, this.layout, time, this.leaving !== null);
 
     this.roar *= Math.exp(-dt * 1.6);
@@ -406,7 +436,7 @@ export class Scene {
 
     const { tool } = state;
     const touched = tool.contact.kind === 'tooth' ? state.teeth[tool.contact.tooth]! : null;
-    const progress = tool.working && touched ? touched.progress : null;
+    const progress = (tool.working || state.closeup !== null) && touched ? touched.progress : null;
     this.hand.setTool(tool.active);
     this.rest += ((this.resting ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
     const tip = this.visibleTip(state);
@@ -416,10 +446,12 @@ export class Scene {
     this.hand.view.alpha = tool.tip.y > 780 ? 1 : 1 - this.rest * 0.35;
     // The sleeve stays behind tray and buttons while treating, so everything remains visible.
     this.hand.view.zIndex = at(1) < 800 ? 0.5 : 2;
-    const target = tool.contact.kind === 'tooth' ? this.toothPoint(state, tool.contact.tooth) : null;
+    const inLoupe = state.closeup !== null;
+    const aim = fineAim(state);
+    const target: Pt | null = inLoupe ? [-172, 262] : tool.contact.kind === 'tooth' ? this.toothPoint(state, tool.contact.tooth) : null;
     const { step } = state.hint;
     const mouth = toScenePoint({ x: 0, y: 590 }, state.patient.head);
-    this.hud.hintTooth = step.type === 'obstacle' || (step.type === 'tray' && step.tooth === null) ? [mouth.x, mouth.y]
+    this.hud.hintTooth = aim ? [aim.x, aim.y] : step.type === 'obstacle' || (step.type === 'tray' && step.tooth === null) ? [mouth.x, mouth.y]
       : (step.type === 'tooth' || step.type === 'tray') && step.tooth !== null ? this.toothPoint(state, step.tooth) : null;
     if (time > this.captionUntil) {
       this.tone = 'normal';
@@ -431,7 +463,7 @@ export class Scene {
   /** The hand visibly snaps to the sick tooth it is helping with. */
   private visibleTip(state: ReadonlyGameState): Pt {
     const { tip, contact } = state.tool;
-    if (contact.kind !== 'tooth' || contact.tooth >= TOOTH_COUNT) return [tip.x, tip.y];
+    if (state.closeup !== null || contact.kind !== 'tooth' || contact.tooth >= TOOTH_COUNT) return [tip.x, tip.y];
     const box = spotBox(contact.tooth, state.patient.mouthOpen);
     const p = toFace(tip, state.patient.head);
     const near = (v: number, c: number, half: number): number => Math.min(c + half, Math.max(c - half, v));
@@ -469,8 +501,10 @@ export class Scene {
     if (step.type === 'obstacle') return state.obstacle!.burst ? 'Alles klebt! Zieh das Kaugummi ab!' : OBSTACLE_TEXT[state.obstacle!.id].hint;
     if (step.type === 'tray') return `${step.tooth === null ? 'Wo ist der Mund? Bart ab' : PROBLEM_NAMES[state.teeth[step.tooth]!.problem!]}! ${TOOL_NAMES[step.tool]} suchen: ${step.direction > 0 ? 'weiterblättern' : 'zurückblättern'}.`;
     if (step.type === 'tooth') {
-      const name = PROBLEM_NAMES[state.teeth[step.tooth]!.problem!];
-      return state.tool.active === step.tool ? `${name}! ${TOOL_NAMES[step.tool]}: ${TECHNIQUE_TEXT[techniqueOf(step.tool)]}` : `${name}! Nimm: ${TOOL_NAMES[step.tool]}.`;
+      const { problem, step: at } = state.teeth[step.tooth]!;
+      if (state.closeup !== null) return FINE_TEXT[PROBLEMS[problem!][at]!.fine!];
+      const name = PROBLEM_NAMES[problem!];
+      return state.tool.active === step.tool ? `${name}! ${TOOL_NAMES[step.tool]}: ${PROBLEMS[problem!][at]!.fine ? 'an den Zahn halten.' : TECHNIQUE_TEXT[techniqueOf(step.tool)]}` : `${name}! Nimm: ${TOOL_NAMES[step.tool]}.`;
     }
     return '';
   }
