@@ -17,7 +17,7 @@ import { Album } from './album';
 import type { Snap } from '../render/gallery';
 import { setupAlbumPage } from './album-page';
 import { loadArrangement, saveArrangement } from './arrangement';
-import { aimFor, loadOptions, saveOptions } from './options';
+import { type Aim, aimFor, loadOptions, saveOptions } from './options';
 import { type OptionsPage, setupOptionsPage } from './options-page';
 import { Book } from './book';
 import { setupBookPage } from './book-page';
@@ -280,6 +280,8 @@ async function boot(): Promise<void> {
   applyOptions();
   optionsPage = setupOptionsPage(options, [gearButton, document.getElementById('open-options')!], {
     changed: () => {
+      // The first touch may be the one that chooses the sound.
+      sound.unlock();
       applyOptions();
       sound.pop();
       saveOptions(() => localStorage, options);
@@ -291,12 +293,13 @@ async function boot(): Promise<void> {
       else if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     },
   });
+  const aim = (fingerY: number): Aim => aimFor(options.handOffset, viewport.scale, game.state.closeup !== null, fingerY);
   const input = attachInput(app.canvas, {
     game,
     scale: () => viewport.scale,
     layout: () => scene.layout,
     rail: scene.rail,
-    aim: () => aimFor(options.handOffset, viewport.scale, game.state.closeup !== null),
+    aim,
     camera: scene.camera,
     carryPanel: (panel, dx, dy) => scene.carryPanel(panel, dx, dy),
     dropPanel: () => {
@@ -431,6 +434,7 @@ async function boot(): Promise<void> {
       zoomed = scene.camera.zoom;
       input.follow();
     }
+    input.tick(performance.now());
     if (placed !== scene.layout) placeButtons();
     // Whoever scrolls the shelf turns the trays on the way.
     const chosen = scene.chosenTray;
@@ -440,7 +444,9 @@ async function boot(): Promise<void> {
       app.renderer.background.color = backdrop;
     }
     const slurping = state.helpers.some((h) => h.id === 'sucker' && h.working);
-    if (!state.tool.down && slurping) sound.tool('suction', 1);
+    // Tools fall silent while the options are open.
+    if (optionsPage?.open) sound.tool(null, 0);
+    else if (!state.tool.down && slurping) sound.tool('suction', 1);
     else sound.tool(state.tool.down ? state.tool.active : null, state.tool.working || state.tool.target ? 1 : 0);
     // The dance follows the flourish of the party.
     sound.play(state.phase === 'title' || state.announcing ? null : state.phase !== 'party' ? 'sneak' : state.time > state.partyAt + 2.4 ? 'dance' : null);
@@ -450,7 +456,7 @@ async function boot(): Promise<void> {
     sound.duckForVoice(speaker.speaking);
   });
   // Read-only access for the browser smoke test.
-  if (params.has('debug')) Object.assign(window, { debug: { game, germAt, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
+  if (params.has('debug')) Object.assign(window, { debug: { game, germAt, aim, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
   document.getElementById('build')!.textContent = __BUILD__;
   startButton.textContent = '1 Spieler';
   startButton.disabled = false;

@@ -163,6 +163,8 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 #options .tones svg { display: block; height: min(8vh, 6vw); margin: 0 auto; }
 #options .hand b, #options [role=switch] { display: block; font: 400 max(16px, min(3.6vh, 2.4vw))/1.2 'Bangers', cursive; letter-spacing: 0.03em; }
 #options .hand span { display: block; }
+#options .hand b { white-space: nowrap; }
+@media (max-width: 760px) { #options .hand [aria-checked=true] b::before { content: '' !important; } }
 #options :is([role=radio], [role=switch])[aria-checked=true] { background: var(--sun); box-shadow: 3px 5px 0 var(--ink); transform: rotate(-1.5deg); }
 #options .hand [aria-checked=true] b::before { content: '✓ '; }
 #options :is([role=radio], [role=switch]):focus-visible { outline: 4px solid var(--hot); }
@@ -170,7 +172,8 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 #options .close { grid-column: 1 / -1; justify-self: center; margin: 0; font-size: min(6.4vh, 5vw); min-height: 44px; }
 @media (max-height: 500px) {
   #options { gap: 5px 4vw; }
-  #options .hand span, #options .hand p { display: none; }
+  #options .hand span { display: none; }
+  #options .hand p { font-size: 12px; line-height: 1.2; }
   #options h2 { position: absolute; left: max(3vw, env(safe-area-inset-left, 0px)); top: 6px; font-size: 30px; }
   #options .close { position: absolute; right: max(3vw, env(safe-area-inset-right, 0px)); top: 6px; font-size: 20px; }
 }

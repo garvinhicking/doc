@@ -4,13 +4,15 @@ const NAMES: Record<HandOffset, [string, string]> = {
   auto: ['Automatisch', 'Knapp über dem Finger'], left: ['Links', 'Links vom Finger'], right: ['Rechts', 'Rechts vom Finger'], up: ['Oben', 'Weit über dem Finger'], down: ['Unten', 'Unter dem Finger'],
 };
 /** Place of the sparkling tip in the picture; the finger tip is at 50, 52. */
-const TIPS: Record<HandOffset, [number, number]> = { auto: [50, 27], left: [15, 50], right: [85, 50], up: [50, 13], down: [50, 88] };
+const TIPS: Record<HandOffset, [number, number]> = { auto: [50, 33], left: [15, 50], right: [85, 50], up: [50, 13], down: [50, 88] };
 
 function picture(offset: HandOffset): string {
   const [x, y] = TIPS[offset];
+  const [fx, fy] = offset === 'left' ? [35, 54] : offset === 'right' ? [65, 54] : offset === 'up' ? [50, 39] : [50, 61];
+  const gap = offset === 'auto' ? '' : `<path d="M${fx} ${fy}L${x} ${y}" stroke="#1d1033" stroke-width="4" stroke-dasharray="5 5"/>`;
   // For "down" the finger comes from above.
   const finger = offset === 'down' ? '<g transform="rotate(180 50 50)">' : '<g>';
-  return `<svg viewBox="0 0 100 100" aria-hidden="true">${finger}<path d="M37 104V54a13 13 0 0 1 26 0v50z" fill="#ffc9a3" stroke="#1d1033" stroke-width="5"/><path d="M43 54a7 8 0 0 1 14 0v5H43z" fill="#fff" stroke="#1d1033" stroke-width="2.5"/></g>`
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${finger}<path d="M37 104V54a13 13 0 0 1 26 0v50z" fill="#ffc9a3" stroke="#1d1033" stroke-width="5"/><path d="M43 54a7 8 0 0 1 14 0v5H43z" fill="#fff" stroke="#1d1033" stroke-width="2.5"/></g>${gap}`
     + `<path d="M0-13 3.5-4 13 0 3.5 4 0 13-3.5 4-13 0-3.5-4z" transform="translate(${x} ${y})" fill="#ff3d8b" stroke="#1d1033" stroke-width="3.5" stroke-linejoin="round"/></svg>`;
 }
 

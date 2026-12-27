@@ -37,7 +37,11 @@ describe.each([['phone', 0.31], ['small phone', 0.33], ['tablet', 0.82]] as cons
   });
 
   it('leaves the lowest teeth within reach of a finger below them', () => {
-    expect(800 - aimFor('up', scale, false).y).toBeLessThan(1000);
+    // The finger may stay clear of the edge and the tip still gets to the lower lip.
+    const lowest = Math.max(...Array.from({ length: 98 }, (_, i) => i * 10 + aimFor('up', scale, false, i * 10).y));
+    expect(lowest).toBeGreaterThan(880);
+    // Moving down never moves the tip up.
+    for (let y = 0; y < 1000; y += 10) expect(aimFor('up', scale, false, y + 10).y + 10).toBeGreaterThan(aimFor('up', scale, false, y).y);
   });
 
   it('stays as it was without a choice', () => {

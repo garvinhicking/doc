@@ -1,10 +1,10 @@
-# Spec Delta
+# options Specification
 
 ## Purpose
 
 Lässt Kinder das Spiel an ihre Hände anpassen, damit sie beim Arbeiten alles sehen.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Optionen öffnen
 Startbild und Spiel MUST einen Knopf für die Optionen haben. Solange sie im Spiel offen sind, SHALL das Spiel anhalten. Die Auswahl MUST nach einem Neuladen erhalten bleiben; ohne Speicher gilt sie bis dahin.
@@ -19,6 +19,10 @@ Die Optionen MUST die Wahl zwischen Automatisch, Links, Rechts, Oben und Unten b
 #### Scenario: Links
 - **WHEN** „Links“ gewählt ist und ein Finger rechts neben einem Zahn aufliegt
 - **THEN** arbeitet das Instrument an diesem Zahn und nichts davon liegt unter dem Finger
+
+#### Scenario: Finger landet auf einem Knopf
+- **WHEN** die Spitze genau auf einer Stelle liegt, die das Werkzeug in der Hand braucht, der Finger dabei aber auf einem Knopf, Werkzeug oder Helfer aufsetzt
+- **THEN** wird gearbeitet, sobald der Finger liegen bleibt oder sich bewegt, und nur ein kurzes Tippen bedient den Knopf
 
 #### Scenario: Automatisch
 - **WHEN** nichts gewählt wurde

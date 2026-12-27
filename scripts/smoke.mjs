@@ -314,6 +314,60 @@ async function handOffset() {
   check(await page.getAttribute('[data-offset=down]', 'aria-checked') === 'true', 'hand offset is not remembered');
 }
 
+/** With an offset the finger may land on tools or helpers; if the tip is where the tool is needed, it works. */
+async function reach() {
+  const cases = [
+    ['up', 1180, 820, 'coatedTongue', 16, 'tongueCleaner'], ['up', 1180, 820, 'dryLips', 17, 'lipBalm'], ['up', 667, 331, 'dryLips', 17, 'lipBalm'],
+    ['left', 667, 331, 'cavity', 7, 'drill'], ['left', 852, 340, 'cavity', 15, 'drill', true], ['right', 852, 340, 'cavity', 8, 'drill', true],
+  ];
+  await Promise.all(cases.map(async ([offset, width, height, problem, spot, tool, pair]) => {
+    const name = `reach ${offset} ${width} ${problem} ${spot}`;
+    const page = await open(name, `localStorage.setItem('wackelzahn.options', '{"handOffset":"${offset}","fullscreen":false}'); Element.prototype.requestFullscreen = undefined;`, '', async (p) => {
+      await p.setViewportSize({ width, height });
+      if (pair) { await p.click('#pair'); await p.click('#go'); } else await p.click('#start');
+    });
+    if (pair) await page.waitForFunction(() => window.debug.game.state.time > window.debug.game.state.announcedAt + 0.9);
+    await page.evaluate(([p, i]) => {
+      const { game } = window.debug;
+      const s = game.state;
+      game.dispatch({ type: 'beginTurn' });
+      s.greetings.length = 0;
+      s.obstacle = null;
+      s.teeth.forEach((t, k) => { t.problem = k === i ? p : null; });
+      game.dispatch({ type: 'wearBib' });
+      for (const lamp of [0, 1, 2]) { game.dispatch({ type: 'toggleLamp', lamp }); game.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
+      game.dispatch({ type: 'order', order: 'aah' });
+      if (i === 16) game.dispatch({ type: 'order', order: 'tongueOut' });
+    }, [problem, spot]);
+    await page.waitForTimeout(1800);
+    // The needed step of the cavity is drilling, that of the others their own tool.
+    const at = await page.evaluate(([i, t]) => {
+      const { game, spotBox, camera, aim, toClient } = window.debug;
+      const s = game.state;
+      game.dispatch({ type: 'takeTool', tool: t });
+      const b = spotBox(i, 1);
+      const p = camera.toScreen({ x: b.x + s.patient.head.x, y: b.y + s.patient.head.y });
+      let y = 0;
+      while (y < 1100 && y + aim(y).y < p.y) y += 1;
+      return toClient(p.x - aim(y).x, y);
+    }, [spot, tool]);
+    check(at.y < height, `${name}: finger leaves the screen at ${at.y}`);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    await page.waitForFunction((i) => { const s = window.debug.game.state; return s.tool.down && (s.closeup === i || (s.tool.contact.kind === 'tooth' && s.tool.contact.tooth === i)); }, spot, { timeout: 3000 })
+      .catch(async () => check(false, `${name}: ${await page.evaluate(() => { const s = window.debug.game.state; return JSON.stringify([s.tool, s.closeup, s.helpers, s.patient.mouthOpen]); })}`));
+    check(await page.evaluate(() => window.debug.game.state.tool.active) === tool, `${name}: another tool was taken`);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    // A short tap at the same place still means the button.
+    if (width === 1180 && spot === 16) {
+      const other = await page.evaluate(([x, y]) => window.debug.layout().slots.find(({ rect: r }) => { const [a, b] = [window.debug.toClient(r.x, r.y), window.debug.toClient(r.x + r.w, r.y + r.h)]; return x > a.x && x < b.x && y > a.y && y < b.y; })?.tool, [at.x, at.y]);
+      await page.touchscreen.tap(at.x, at.y);
+      if (other) check(await page.evaluate(() => window.debug.game.state.tool.active) === other, `${name}: a tap on ${other} does not take it`);
+    }
+    await page.close();
+  }));
+}
+
 /** Pulls off a hat, strokes the head and gives a high five with a finger. */
 async function greetings() {
   const page = await open('greetings');
@@ -676,7 +730,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), shelf(), panels(), handOffset(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), shelf(), panels(), handOffset(), reach(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();
