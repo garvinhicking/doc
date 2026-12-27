@@ -1,7 +1,8 @@
 import '@fontsource/bangers';
 import '@fontsource/baloo-2/700.css';
 import { Application, Container } from 'pixi.js';
-import { Sound } from '../audio/sound';
+import { SOUND_MODES, Sound } from '../audio/sound';
+import { TOOL_SOUNDS } from '../audio/tool-sounds';
 import { Game, type GameEvent, eyeAreas } from '../core/game';
 import { PROBLEMS, type ProblemId } from '../core/content';
 import { spotBox, toothBox } from '../core/geometry';
@@ -72,7 +73,7 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'bubbleBurst': return sound.bang();
     case 'obstacleTugged': return event.obstacle === 'duck' ? sound.squeak() : sound.pop();
     case 'obstacleGone': return event.obstacle === 'duck' ? sound.squeak() : event.obstacle === 'spaghetti' ? sound.slurp() : sound.plop();
-    case 'fidget': return sound.mumble(pitch);
+    case 'fidget': return event.what === 'sleep' ? sound.snore() : sound.mumble(pitch);
     case 'toolTaken': return sound.pop();
     case 'toolReturned': return sound.put();
     case 'reaction': return event.reaction === 'tickle' ? sound.giggle(pitch) : sound.ouch(pitch);
@@ -171,11 +172,13 @@ async function boot(): Promise<void> {
     (document.activeElement as HTMLElement | null)?.blur();
     start([...names.querySelectorAll('input')].map((input) => input.value));
   });
+  let mode = 0;
   muteButton.addEventListener('click', () => {
-    const muted = muteButton.getAttribute('aria-pressed') !== 'true';
-    muteButton.setAttribute('aria-pressed', String(muted));
-    muteButton.setAttribute('aria-label', muted ? 'Ton an' : 'Ton aus');
-    sound.setMuted(muted);
+    mode = (mode + 1) % SOUND_MODES.length;
+    const name = SOUND_MODES[mode]!;
+    muteButton.dataset.mode = name;
+    muteButton.setAttribute('aria-label', { all: 'Ton: alles an', effects: 'Ton: ohne Musik', off: 'Ton: aus' }[name]);
+    sound.setMode(name);
   });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('visibilitychange', () => sound.suspend(document.hidden));
@@ -200,10 +203,12 @@ async function boot(): Promise<void> {
     }
     app.renderer.background.color = state.patient.look.background;
     sound.tool(state.tool.down ? state.tool.active : null, state.tool.working || state.tool.target ? 1 : 0);
+    // The dance follows the flourish of the party.
+    sound.play(state.phase === 'title' || state.announcing ? null : state.phase !== 'party' ? 'sneak' : state.time > state.partyAt + 2.4 ? 'dance' : null);
     scene.update(state, Math.min(t.elapsedMS / 1000, 0.1));
   });
   // Read-only access for the browser smoke test.
-  if (params.has('debug')) Object.assign(window, { debug: { game, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
+  if (params.has('debug')) Object.assign(window, { debug: { game, Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
   startButton.textContent = '1 Spieler';
   startButton.disabled = false;
   pairButton.hidden = false;

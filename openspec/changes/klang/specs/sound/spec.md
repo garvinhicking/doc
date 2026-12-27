@@ -1,0 +1,39 @@
+# Spec Delta
+
+## Purpose
+
+Geräusche und Musik machen jede Handlung hörbar, ohne zu nerven.
+
+## ADDED Requirements
+
+### Requirement: Werkzeuggeräusche
+Jedes Werkzeug MUST beim Benutzen ein eigenes Geräusch machen, das sich messbar von allen anderen unterscheidet. Trifft es sein Ziel, SHALL es kräftiger klingen.
+
+#### Scenario: Unterscheidbar
+- **WHEN** die Geräusche aller 24 Werkzeuge gemessen werden
+- **THEN** ist jedes hörbar, keines übersteuert und keine zwei klingen gleich
+
+### Requirement: Musik
+Beim Behandeln SHALL leise Musik laufen, beim Fest schnellere. Läuft ein Werkzeug, MUST die Musik leiser werden. Musik MUST leiser sein als die Werkzeuge.
+
+#### Scenario: Fest
+- **WHEN** das Fest beginnt
+- **THEN** wechselt die Musik nach dem Tusch zur Tanzmusik
+
+#### Scenario: Werkzeug läuft
+- **WHEN** ein Werkzeug benutzt wird
+- **THEN** tritt die Musik zurück
+
+### Requirement: Tonstufen
+Der Tonknopf MUST zwischen allem, ohne Musik und stumm wechseln und die Stufe als Bild zeigen.
+
+#### Scenario: Durchschalten
+- **WHEN** der Tonknopf dreimal angetippt wird
+- **THEN** folgen ohne Musik, stumm und wieder alles
+
+### Requirement: Eigene Klänge
+Alle Klänge MUST im Programm erzeugt werden. Im Hintergrund MUST das Spiel schweigen.
+
+#### Scenario: Anderer Tab
+- **WHEN** das Spiel in den Hintergrund gerät
+- **THEN** verstummt es

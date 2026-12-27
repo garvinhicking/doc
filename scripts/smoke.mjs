@@ -114,6 +114,60 @@ async function pair() {
   await state('(s) => s.announcing && s.player === 1');
 }
 
+/** Renders every sound without a loudspeaker: audible, not clipping, no two tools alike. */
+async function sounds() {
+  const page = await open('sounds');
+  const result = await page.evaluate(async () => {
+    const { Sound, TOOL_SOUNDS } = window.debug;
+    const RATE = 24000;
+    const render = async (seconds, play) => {
+      const ctx = new OfflineAudioContext(1, RATE * seconds, RATE);
+      const sound = new Sound();
+      sound.unlock(ctx);
+      play(sound);
+      return (await ctx.startRendering()).getChannelData(0);
+    };
+    const level = (data) => ({ rms: Math.sqrt(data.reduce((a, v) => a + v * v, 0) / data.length), peak: data.reduce((a, v) => Math.max(a, Math.abs(v)), 0) });
+    const normal = (v) => { const sum = v.reduce((a, b) => a + b, 0) || 1; return v.map((x) => x / sum); };
+    const power = (data, from, n, k) => {
+      let [re, im] = [0, 0];
+      for (let i = 0; i < n; i++) { const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n); re += data[from + i] * w * Math.cos((2 * Math.PI * k * i) / n); im += data[from + i] * w * Math.sin((2 * Math.PI * k * i) / n); }
+      return re * re + im * im;
+    };
+    // Colour: energy in sixth-octave steps. Rhythm: how the loudness swings.
+    const print = (data) => {
+      const colour = Array.from({ length: 44 }, (_, b) => Math.round((55 * 2 ** (b / 6) * 1200) / RATE)).map((k) => { let p = 0; for (let f = 4800; f + 1200 < data.length; f += 1200) p += power(data, f, 1200, k); return Math.sqrt(p); });
+      const loud = Array.from({ length: Math.floor(data.length / 240) }, (_, i) => level(data.subarray(i * 240, i * 240 + 240)).rms);
+      const mean = loud.reduce((a, b) => a + b, 0) / loud.length;
+      const swing = loud.map((v) => v / mean - 1);
+      const rhythm = Array.from({ length: 30 }, (_, k) => Math.sqrt(power(swing, 20, swing.length - 20, k + 2)) / swing.length);
+      return { colour: normal(colour), rhythm };
+    };
+    const distance = (a, b) => a.colour.reduce((s, v, i) => s + Math.abs(v - b.colour[i]), 0) + 2 * a.rhythm.reduce((s, v, i) => s + Math.abs(v - b.rhythm[i]), 0);
+    const tools = await Promise.all(Object.keys(TOOL_SOUNDS).map(async (id) => { const data = await render(1.6, (s) => s.tool(id, 1)); return { id, ...level(data), print: print(data) }; }));
+    const pairs = tools.flatMap((a, i) => tools.slice(i + 1).map((b) => ({ pair: `${a.id}/${b.id}`, d: distance(a.print, b.print) }))).sort((a, b) => a.d - b.d);
+    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], nope: [], step: [], healed: [], party: [] };
+    const effects = await Promise.all(Object.entries(once).map(async ([id, args]) => ({ id, ...level(await render(1, (s) => s[id](...args))) })));
+    const music = await Promise.all(['sneak', 'dance'].map(async (id) => ({ id, ...level(await render(6, (s) => s.play(id, 6))) })));
+    const ducked = level(await render(6, (s) => { s.play('sneak', 6); s.setMode('effects'); s.tool(null, 0); })).rms;
+    return { tools: tools.map(({ id, rms, peak }) => ({ id, rms, peak })), pairs: pairs.slice(0, 8), effects, music, ducked };
+  });
+  const { tools, pairs, effects, music, ducked } = result;
+  check(tools.length === 24, 'a tool has no sound');
+  for (const { id, rms, peak } of [...tools, ...music]) check(rms > 0.004 && peak < 1, `sound ${id}: level ${rms.toFixed(4)}, peak ${peak.toFixed(2)}`);
+  // Short sounds are judged by their peak, the mean over a second says nothing about them.
+  for (const { id, peak } of effects) check(peak > 0.08 && peak < 1, `sound ${id}: peak ${peak.toFixed(2)}`);
+  check(pairs[0].d > 0.4, `two tools sound alike: ${pairs[0].pair}`);
+  const quietest = Math.min(...tools.map((t) => t.rms));
+  for (const { id, rms } of music) check(rms < quietest, `music ${id} is louder than a tool`);
+  check(ducked < music[0].rms / 3, 'music does not stop');
+  if (process.env.SOUNDS) console.log(JSON.stringify(result, (_, v) => (typeof v === 'number' ? +v.toFixed(3) : v)).replaceAll('},', '},\n'));
+  // The button cycles through its three steps.
+  const modes = [];
+  for (let i = 0; i < 3; i++) { await page.click('#mute'); modes.push(await page.getAttribute('#mute', 'data-mode')); }
+  check(modes.join() === 'effects,off,all', `sound button: ${modes}`);
+}
+
 async function main() {
   const page = await open('main');
   await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 5000 });
@@ -135,7 +189,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

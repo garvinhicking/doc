@@ -66,9 +66,10 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 #title.naming { place-content: start center; padding-top: 3vh; }
 #title.naming #mascot, #title.naming p { display: none; }
 #title.naming h1 { font-size: min(9vh, 8vw); }
-#mute path + path { fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linecap: round; }
-#mute .cross, #mute[aria-pressed='true'] .waves { display: none; }
-#mute[aria-pressed='true'] .cross { display: inline; }
+#mute path:not(.speaker) { fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linecap: round; }
+#mute circle { fill: currentColor; }
+#mute .cross, #mute .waves, #mute .note { display: none; }
+#mute[data-mode='all'] .note, #mute[data-mode='effects'] .waves, #mute[data-mode='off'] .cross { display: inline; }
 #fullscreen, #mute {
   position: fixed;
   color: var(--ink); background: var(--sun); border: 0.7vh solid var(--ink); border-radius: 2.4vh 2vh 2.6vh 1.8vh; cursor: pointer;

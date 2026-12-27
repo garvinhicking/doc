@@ -1,145 +1,157 @@
 import type { ToolId } from '../core/content';
 import type { BibStyle } from '../core/practice';
+import { BARS, EIGHTHS, type Mood, TEMPO, barNotes } from './music';
+import { TOOL_SOUNDS, isNoise } from './tool-sounds';
+
+/** What the sound button cycles through. */
+export const SOUND_MODES = ['all', 'effects', 'off'] as const;
+export type SoundMode = (typeof SOUND_MODES)[number];
+
+const MUSIC_LEVEL = 0.34;
+/** Music steps back while a tool runs. */
+const MUSIC_DUCKED = 0.12;
 
 /** All sounds are synthesised, no samples. */
 interface Loop {
   gain: GainNode;
-  level: number;
-  tune?: (load: number) => void;
+  tune: (load: number) => void;
 }
 
 export class Sound {
-  private ctx: AudioContext | null = null;
+  private ctx: BaseAudioContext | null = null;
+  private music!: GainNode;
+  private mood: Mood | null = null;
+  private bar = 0;
+  private barAt = 0;
   private out!: GainNode;
-  private muted = false;
+  private mode: SoundMode = 'all';
   private noise!: AudioBuffer;
   private readonly loops = new Map<ToolId, Loop>();
 
-  /** Must be called from a user gesture. */
-  unlock(): void {
-    if (this.ctx) return void this.ctx.resume();
-    if (typeof AudioContext === 'undefined') return;
-    const ctx = new AudioContext();
+  /** Must be called from a user gesture. Tests pass an offline context. */
+  unlock(offline?: BaseAudioContext): void {
+    if (this.ctx) return this.suspend(false);
+    if (!offline && typeof AudioContext === 'undefined') return;
+    const ctx = offline ?? new AudioContext();
     this.ctx = ctx;
     const limiter = ctx.createDynamicsCompressor();
     this.out = ctx.createGain();
-    this.out.gain.value = this.muted ? 0 : 0.5;
+    this.out.gain.value = this.mode === 'off' ? 0 : 0.5;
     this.out.connect(limiter).connect(ctx.destination);
+    this.music = ctx.createGain();
+    this.music.gain.value = this.mode === 'all' ? MUSIC_LEVEL : 0;
+    this.music.connect(this.out);
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    this.buildLoops(ctx);
+    for (const id of Object.keys(TOOL_SOUNDS) as ToolId[]) this.loops.set(id, this.buildLoop(ctx, id));
   }
 
-  setMuted(muted: boolean): void {
-    this.muted = muted;
-    if (this.ctx) this.out.gain.setTargetAtTime(muted ? 0 : 0.5, this.ctx.currentTime, 0.02);
+  setMode(mode: SoundMode): void {
+    this.mode = mode;
+    if (this.ctx) this.out.gain.setTargetAtTime(mode === 'off' ? 0 : 0.5, this.ctx.currentTime, 0.02);
   }
 
   suspend(hidden: boolean): void {
-    if (hidden) void this.ctx?.suspend();
-    else void this.ctx?.resume();
+    if (!(this.ctx instanceof AudioContext)) return;
+    if (hidden) void this.ctx.suspend();
+    else void this.ctx.resume();
   }
 
   /** Runs the sound of the active tool; `load` rises when it touches something. */
   tool(active: ToolId | null, load: number): void {
     if (!this.ctx) return;
+    const now = this.ctx.currentTime;
     for (const [id, loop] of this.loops) {
       const on = id === active;
-      loop.gain.gain.setTargetAtTime(on ? loop.level * (0.5 + load * 0.5) : 0, this.ctx.currentTime, 0.04);
-      if (on) loop.tune?.(load);
+      loop.gain.gain.setTargetAtTime(on ? 0.5 + load * 0.5 : 0, now, 0.04);
+      if (on) loop.tune(load);
+    }
+    this.music.gain.setTargetAtTime(this.mode !== 'all' ? 0 : active ? MUSIC_DUCKED : MUSIC_LEVEL, now, active ? 0.08 : 0.5);
+  }
+
+  /** Keeps the music planned a little ahead of the clock. Call it every frame. */
+  play(mood: Mood | null, ahead = 0.4): void {
+    const { ctx } = this;
+    if (!ctx) return;
+    if (mood !== this.mood) {
+      this.mood = mood;
+      this.bar = 0;
+      this.barAt = ctx.currentTime + 0.1;
+    }
+    if (!mood) return;
+    // After a pause the music goes on from now instead of catching up.
+    if (this.barAt < ctx.currentTime) this.barAt = ctx.currentTime + 0.05;
+    while (this.barAt < ctx.currentTime + ahead) {
+      this.planBar(mood, this.bar, this.barAt);
+      this.barAt += EIGHTHS * TEMPO[mood];
+      this.bar = (this.bar + 1) % BARS;
     }
   }
 
-  private noiseLoop(ctx: AudioContext, id: ToolId, type: BiquadFilterType, frequency: number, q: number, level: number, wobble = 0, rate = 0): void {
-    const src = ctx.createBufferSource();
-    src.buffer = this.noise;
-    src.loop = true;
-    const filter = ctx.createBiquadFilter();
-    Object.assign(filter, { type });
-    filter.frequency.value = frequency;
-    filter.Q.value = q;
-    const gain = ctx.createGain();
-    gain.gain.value = 0;
-    if (wobble) {
-      const lfo = ctx.createOscillator();
-      const depth = ctx.createGain();
-      lfo.frequency.value = rate;
-      depth.gain.value = wobble;
-      lfo.connect(depth).connect(filter.frequency);
-      lfo.start();
+  private planBar(mood: Mood, bar: number, start: number): void {
+    const delay = start - this.ctx!.currentTime;
+    for (const { at, length, pitch, part } of barNotes(mood, bar)) {
+      // A little swing makes it tiptoe.
+      const when = delay + (at + (mood === 'sneak' && at % 2 ? 0.28 : 0)) * TEMPO[mood];
+      const seconds = length * TEMPO[mood];
+      const hz = pitch === null ? 0 : 440 * 2 ** ((pitch - 69) / 12);
+      if (part === 'kick') this.note(130, 45, seconds, 'sine', 0.6, when, this.music);
+      else if (part === 'hat') this.rumble(7000, 0.05, 0.25, when, this.music);
+      else if (part === 'bass') this.note(hz * 1.02, hz, seconds, 'triangle', 0.6, when, this.music);
+      else if (part === 'chord') this.note(hz, hz, seconds, 'triangle', 0.13, when, this.music);
+      else this.note(hz * 0.97, hz, seconds, mood === 'dance' ? 'sawtooth' : 'square', mood === 'dance' ? 0.13 : 0.11, when, this.music);
     }
-    src.connect(filter).connect(gain).connect(this.out);
-    src.start();
-    this.loops.set(id, { gain, level });
   }
 
-  /** Wobbling tone, for motors, creaks and beeps. */
-  private toneLoop(ctx: AudioContext, id: ToolId, type: OscillatorType, frequency: number, level: number, wobble: number, rate: number): void {
-    const o = ctx.createOscillator();
-    const lfo = ctx.createOscillator();
-    const depth = ctx.createGain();
-    const gain = ctx.createGain();
-    o.type = type;
-    o.frequency.value = frequency;
-    lfo.frequency.value = rate;
-    depth.gain.value = wobble;
-    gain.gain.value = 0;
-    lfo.connect(depth).connect(o.frequency);
-    o.connect(gain).connect(this.out);
-    o.start();
-    lfo.start();
-    this.loops.set(id, { gain, level });
-  }
-
-  private buildLoops(ctx: AudioContext): void {
-    this.noiseLoop(ctx, 'shower', 'highpass', 2600, 0.6, 0.3);
-    this.noiseLoop(ctx, 'dryer', 'bandpass', 750, 0.9, 0.7, 90, 5);
-    this.noiseLoop(ctx, 'suction', 'bandpass', 900, 7, 1.3, 520, 11);
-    this.noiseLoop(ctx, 'brush', 'bandpass', 3400, 2.2, 0.7, 1500, 24);
-    this.noiseLoop(ctx, 'filling', 'bandpass', 420, 9, 1.1, 230, 7);
-
-    this.noiseLoop(ctx, 'mouthwash', 'bandpass', 620, 6, 1.2, 400, 9);
-    this.noiseLoop(ctx, 'toothpaste', 'highpass', 4200, 1.5, 0.35, 900, 13);
-    this.noiseLoop(ctx, 'floss', 'bandpass', 2300, 9, 1, 1100, 7);
-    this.noiseLoop(ctx, 'scraper', 'bandpass', 5200, 8, 1, 1800, 9);
-    this.noiseLoop(ctx, 'tongueCleaner', 'bandpass', 700, 4, 1, 420, 6);
-    this.noiseLoop(ctx, 'lipBalm', 'bandpass', 500, 8, 0.9, 260, 3);
-    this.noiseLoop(ctx, 'glue', 'bandpass', 380, 10, 1.1, 210, 5);
-    this.noiseLoop(ctx, 'sealant', 'bandpass', 460, 9, 1, 180, 4);
-    this.toneLoop(ctx, 'razor', 'sawtooth', 118, 0.16, 6, 31);
-    this.toneLoop(ctx, 'xray', 'square', 880, 0.05, 260, 5);
-    this.toneLoop(ctx, 'syringe', 'sine', 340, 0.2, 60, 3);
-    this.toneLoop(ctx, 'spreader', 'sawtooth', 92, 0.12, 26, 6);
-    this.toneLoop(ctx, 'pliers', 'sawtooth', 74, 0.15, 30, 9);
-    this.toneLoop(ctx, 'pick', 'triangle', 620, 0.16, 190, 8);
-    this.toneLoop(ctx, 'crown', 'triangle', 784, 0.14, 90, 6);
-    this.toneLoop(ctx, 'bridge', 'triangle', 523, 0.16, 70, 6);
-    this.toneLoop(ctx, 'braces', 'square', 1040, 0.05, 330, 7);
-    this.toneLoop(ctx, 'spareTooth', 'triangle', 440, 0.18, 110, 5);
-
+  private buildLoop(ctx: BaseAudioContext, id: ToolId): Loop {
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 2600;
-    const oscillators = [1, 1.51].map((ratio) => {
+    gain.connect(this.out);
+    const lfo = (rate: number, depth: number, target: AudioParam, type: OscillatorType = 'sine'): void => {
       const o = ctx.createOscillator();
-      o.type = 'sawtooth';
-      o.frequency.value = 520 * ratio;
-      o.connect(filter);
+      const amount = ctx.createGain();
+      o.type = type;
+      o.frequency.value = rate;
+      amount.gain.value = depth;
+      o.connect(amount).connect(target);
       o.start();
-      return { o, ratio };
+    };
+    const tuned = TOOL_SOUNDS[id].map(({ wave, hz, level, q, wobble, beat, bite = 1 }) => {
+      const strike = ctx.createGain();
+      strike.gain.value = level;
+      strike.connect(gain);
+      if (beat) {
+        // A falling sawtooth jumps up and dies away, like a hit.
+        strike.gain.value = level / 2;
+        lfo(beat, -level / 2, strike.gain, 'sawtooth');
+      }
+      let pitch: AudioParam;
+      if (isNoise(wave)) {
+        const src = ctx.createBufferSource();
+        const filter = ctx.createBiquadFilter();
+        src.buffer = this.noise;
+        src.loop = true;
+        filter.type = wave;
+        filter.Q.value = q ?? 0.7;
+        pitch = filter.frequency;
+        src.connect(filter).connect(strike);
+        src.start();
+      } else {
+        const o = ctx.createOscillator();
+        o.type = wave;
+        pitch = o.frequency;
+        o.connect(strike);
+        o.start();
+      }
+      pitch.value = hz;
+      if (wobble) lfo(wobble[1], wobble[0], pitch);
+      return { pitch, hz, bite };
     });
-    filter.connect(gain).connect(this.out);
-    // The motor drops in pitch when the drill bites.
-    this.loops.set('drill', {
-      gain, level: 0.12,
-      tune: (load) => oscillators.forEach(({ o, ratio }) => o.frequency.setTargetAtTime((560 - load * 170) * ratio, ctx.currentTime, 0.06)),
-    });
+    return { gain, tune: (load) => { for (const { pitch, hz, bite } of tuned) if (bite !== 1) pitch.setTargetAtTime(hz * (1 + (bite - 1) * load), ctx.currentTime, 0.06); } };
   }
 
-  private note(from: number, to: number, seconds: number, type: OscillatorType = 'triangle', level = 0.3, delay = 0): void {
+  private note(from: number, to: number, seconds: number, type: OscillatorType = 'triangle', level = 0.3, delay = 0, into: AudioNode = this.out): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime + delay;
@@ -151,7 +163,7 @@ export class Sound {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(level, t + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-    o.connect(g).connect(this.out);
+    o.connect(g).connect(into);
     o.start(t);
     o.stop(t + seconds + 0.02);
   }
@@ -221,9 +233,10 @@ export class Sound {
     this.rumble(420, 1.3, 0.8, 0);
   }
   purr(): void { for (let i = 0; i < 26; i++) this.note(52, 44, 0.07, 'sawtooth', 0.16 + Math.sin((i / 26) * Math.PI) * 0.14, i * 0.095); }
+  snore(): void { this.rumble(260, 0.9, 1, 0); this.note(62, 88, 0.8, 'sawtooth', 0.2); this.note(900, 1500, 0.7, 'sine', 0.1, 1); }
   sniff(): void { for (const t of [0, 0.17, 0.42, 0.58]) this.rumble(2600, 0.1, 0.35, t); }
   /** Short filtered noise. */
-  private rumble(frequency: number, seconds: number, level: number, delay: number): void {
+  private rumble(frequency: number, seconds: number, level: number, delay: number, into: AudioNode = this.out): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime + delay;
@@ -237,7 +250,7 @@ export class Sound {
     g.gain.setValueAtTime(0.001, t);
     g.gain.exponentialRampToValueAtTime(level, t + seconds * 0.3);
     g.gain.exponentialRampToValueAtTime(0.001, t + seconds);
-    src.connect(filter).connect(g).connect(this.out);
+    src.connect(filter).connect(g).connect(into);
     src.start(t);
     src.stop(t + seconds + 0.02);
   }
@@ -256,14 +269,14 @@ export class Sound {
     src.stop(ctx.currentTime + 0.25);
     this.note(260, 60, 0.18, 'square', 0.3);
   }
-  germ(): void { this.note(900, 2600, 0.22, 'sawtooth', 0.08); this.note(2600, 700, 0.5, 'sawtooth', 0.08, 0.22); }
+  germ(): void { this.note(900, 2600, 0.22, 'sawtooth', 0.2); this.note(2600, 700, 0.5, 'sawtooth', 0.2, 0.22); }
   gulp(): void { this.note(320, 90, 0.16, 'sine', 0.6); this.note(130, 420, 0.12, 'sine', 0.45, 0.17); }
-  click(on: boolean): void { this.note(on ? 900 : 600, on ? 1500 : 300, 0.05, 'square', 0.14); }
+  click(on: boolean): void { this.note(on ? 900 : 600, on ? 1500 : 300, 0.06, 'square', 0.55); }
   snap(): void { this.note(660, 660, 0.12, 'triangle', 0.35); this.note(990, 990, 0.22, 'triangle', 0.35, 0.08); }
-  swish(): void { this.note(300, 900, 0.09, 'triangle', 0.22); this.note(1500, 1300, 0.12, 'sine', 0.07, 0.08); }
-  pop(): void { this.note(260, 780, 0.08, 'sine', 0.4); }
-  put(): void { this.note(520, 180, 0.09, 'triangle', 0.4); this.note(2100, 1900, 0.16, 'sine', 0.08, 0.02); }
-  nope(): void { this.note(240, 200, 0.12, 'square', 0.1); this.note(190, 150, 0.18, 'square', 0.1, 0.13); }
+  swish(): void { this.rumble(1700, 0.16, 0.8, 0); this.note(300, 900, 0.12, 'triangle', 0.5); this.note(1500, 1300, 0.12, 'sine', 0.12, 0.08); }
+  pop(): void { this.note(260, 780, 0.1, 'sine', 0.75); }
+  put(): void { this.note(520, 180, 0.11, 'triangle', 0.75); this.note(2100, 1900, 0.18, 'sine', 0.16, 0.02); }
+  nope(): void { this.note(240, 200, 0.12, 'square', 0.2); this.note(190, 150, 0.18, 'square', 0.2, 0.13); }
   step(): void { [784, 1047].forEach((f, i) => this.note(f, f, 0.16, 'triangle', 0.35, i * 0.08)); }
   healed(): void { [784, 988, 1175, 1568].forEach((f, i) => this.note(f, f * 1.005, 0.3, 'triangle', 0.32, i * 0.075)); }
 
