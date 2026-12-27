@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Das Spiel läuft flüssig und ausdauernd.
+Das Spiel läuft auch auf langsameren Tablets flüssig und hält lange Runden durch.
 
 ## Requirements
 
