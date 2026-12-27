@@ -1,4 +1,5 @@
 import type { ToolId } from '../core/content';
+import type { SalonTool } from '../core/salon-content';
 
 /** One layer of a tool sound: a tone or filtered noise, wobbling in pitch and struck in a rhythm. */
 export interface Layer {
@@ -18,7 +19,12 @@ export interface Layer {
 
 export const isNoise = (wave: Layer['wave']): wave is 'lowpass' | 'bandpass' | 'highpass' => wave.endsWith('pass');
 
-export const TOOL_SOUNDS: Record<ToolId, readonly Layer[]> = {
+/** These do their work with one touch and need no running sound. */
+type Silent = 'pin' | 'stencil' | 'ring' | 'stud';
+export type LoopTool = ToolId | Exclude<SalonTool, Silent>;
+export const isLoopTool = (tool: ToolId | SalonTool): tool is LoopTool => tool in TOOL_SOUNDS;
+
+export const TOOL_SOUNDS: Record<LoopTool, readonly Layer[]> = {
   // Whistling turbine that groans when it bites.
   drill: [{ wave: 'sine', hz: 3900, level: 0.05, wobble: [130, 9], bite: 0.7 }, { wave: 'sawtooth', hz: 640, level: 0.11, bite: 0.68 }, { wave: 'square', hz: 966, level: 0.05, bite: 0.68 }, { wave: 'sawtooth', hz: 71, level: 0.1, bite: 0.8 }],
   shower: [{ wave: 'highpass', hz: 2600, level: 0.3 }, { wave: 'bandpass', hz: 900, q: 5, level: 0.5, wobble: [350, 13] }],
@@ -52,4 +58,29 @@ export const TOOL_SOUNDS: Record<ToolId, readonly Layer[]> = {
   braces: [{ wave: 'square', hz: 2100, level: 0.07, beat: 13 }, { wave: 'triangle', hz: 700, level: 0.2, wobble: [260, 1.6], beat: 13 }],
   lipBalm: [{ wave: 'sine', hz: 330, level: 0.26, wobble: [80, 1.2] }, { wave: 'lowpass', hz: 700, level: 0.35, wobble: [350, 1.2] }],
   razor: [{ wave: 'sawtooth', hz: 118, level: 0.17, wobble: [5, 31], bite: 0.8 }, { wave: 'bandpass', hz: 4200, q: 2, level: 0.4, beat: 24 }],
+  // From here on: the hair salon.
+  // Warm water gurgling over the basin.
+  spray: [{ wave: 'bandpass', hz: 1900, q: 1.2, level: 0.7, wobble: [400, 3] }, { wave: 'sine', hz: 340, level: 0.16, wobble: [170, 9], beat: 6 }],
+  shampoo: [{ wave: 'bandpass', hz: 560, q: 5, level: 1.7, wobble: [260, 5], beat: 11 }, { wave: 'highpass', hz: 6000, level: 0.12, beat: 5.5 }],
+  blower: [{ wave: 'bandpass', hz: 880, q: 0.9, level: 0.8, wobble: [120, 2] }, { wave: 'triangle', hz: 262, level: 0.13, wobble: [7, 6], bite: 1.3 }],
+  scissors: [{ wave: 'highpass', hz: 5600, level: 0.55, beat: 8 }, { wave: 'triangle', hz: 2300, level: 0.12, wobble: [500, 4], beat: 8 }],
+  // A bee in a tin.
+  clipper: [{ wave: 'sawtooth', hz: 158, level: 0.18, wobble: [8, 27], bite: 0.74 }, { wave: 'square', hz: 316, level: 0.05, bite: 0.74 }],
+  comb: [{ wave: 'bandpass', hz: 2500, q: 7, level: 1.5, wobble: [900, 3], beat: 21 }],
+  // Something is growing.
+  tonic: [{ wave: 'sine', hz: 480, level: 0.24, wobble: [210, 1.3], bite: 1.5 }, { wave: 'sine', hz: 725, level: 0.13, wobble: [310, 2.6], beat: 9 }],
+  dye: [{ wave: 'bandpass', hz: 720, q: 6, level: 1.8, wobble: [280, 2.8], beat: 5 }, { wave: 'lowpass', hz: 420, level: 0.4, beat: 2.5 }],
+  roller: [{ wave: 'triangle', hz: 520, level: 0.28, wobble: [180, 7], beat: 14 }],
+  iron: [{ wave: 'highpass', hz: 6800, level: 0.4, wobble: [900, 5] }, { wave: 'sine', hz: 210, level: 0.2, wobble: [30, 2], bite: 1.6 }],
+  braider: [{ wave: 'triangle', hz: 392, level: 0.3, wobble: [98, 3], beat: 6 }, { wave: 'bandpass', hz: 3000, q: 4, level: 0.6, beat: 6 }],
+  dreader: [{ wave: 'sawtooth', hz: 104, level: 0.2, wobble: [36, 5], beat: 10 }, { wave: 'bandpass', hz: 1700, q: 5, level: 0.9, wobble: [600, 5] }],
+  // Tightening a rope.
+  knotter: [{ wave: 'sawtooth', hz: 142, level: 0.18, wobble: [60, 2], beat: 18, bite: 1.5 }, { wave: 'triangle', hz: 588, level: 0.15, wobble: [200, 2] }],
+  shaver: [{ wave: 'bandpass', hz: 4300, q: 3, level: 1.4, wobble: [1100, 1.4], beat: 3 }],
+  shadow: [{ wave: 'bandpass', hz: 2100, q: 2, level: 0.9, wobble: [500, 4], beat: 9 }, { wave: 'sine', hz: 830, level: 0.1, wobble: [120, 2] }],
+  liner: [{ wave: 'sine', hz: 940, level: 0.2, wobble: [160, 0.9] }, { wave: 'highpass', hz: 7200, level: 0.15 }],
+  mascara: [{ wave: 'triangle', hz: 700, level: 0.26, wobble: [240, 3.4], beat: 7 }],
+  blush: [{ wave: 'lowpass', hz: 620, level: 1.1, beat: 5 }, { wave: 'sine', hz: 392, level: 0.16, wobble: [60, 5] }],
+  lipstick: [{ wave: 'sine', hz: 460, level: 0.28, wobble: [130, 1.8] }, { wave: 'bandpass', hz: 1500, q: 9, level: 0.9, wobble: [600, 1.8] }],
+  pad: [{ wave: 'bandpass', hz: 1150, q: 2, level: 1.2, wobble: [420, 2.4], beat: 4.8 }],
 };

@@ -16,7 +16,7 @@ html, body {
   content: ''; position: absolute; left: 50%; top: 50%; width: 220vmax; height: 220vmax; margin: -110vmax; z-index: -1;
   background: repeating-conic-gradient(#7b3ff2 0 12deg, #8f58ff 12deg 24deg); animation: rays 90s linear infinite;
 }
-#mascot { position: relative; height: 26vh; padding: 0; border: 0; background: none; cursor: pointer; }
+#mascot { position: relative; height: 17vh; padding: 0; border: 0; background: none; cursor: pointer; }
 #mascot svg { height: 100%; overflow: visible; }
 #mascot .ink { fill: var(--ink); }
 #mascot .tooth { transform-origin: 50% 95%; animation: wobble 2.6s ease-in-out infinite; }
@@ -34,7 +34,7 @@ html, body {
 @keyframes poke { 20% { transform: scale(1.18, 0.75); } 45% { transform: scale(0.88, 1.2) translateY(-8%); } 70% { transform: scale(1.07, 0.93) rotate(9deg); } }
 @keyframes turn { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 #title h1 {
-  margin: 0; font: 400 min(13vh, 11vw)/0.95 'Bangers', cursive; letter-spacing: 0.03em; color: var(--sun);
+  margin: 0; font: 400 min(12vh, 9.4vw)/0.95 'Bangers', cursive; letter-spacing: 0.03em; color: var(--sun);
   transform: rotate(-4deg); paint-order: stroke fill; -webkit-text-stroke: 0.12em var(--ink);
   filter: drop-shadow(0.06em 0.08em 0 var(--hot));
 }
@@ -62,7 +62,19 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 #level button[aria-checked=true] { color: var(--ink); background: var(--sun); box-shadow: 0.12em 0.16em 0 var(--ink); transform: rotate(-1deg); }
 #level button[aria-checked=true] b::before { content: '✓ '; }
 #level button:focus-visible { outline: 0.14em solid #fff; outline-offset: 0.1em; }
+#profession { flex-basis: 100%; display: flex; justify-content: center; align-items: center; gap: 2vw; margin-bottom: 0.6vh; }
+#profession span { font: 400 min(5.4vh, 4vw)/1.1 'Bangers', cursive; letter-spacing: 0.04em; color: #fff; }
+#profession button {
+  display: flex; align-items: center; gap: 0.4em; min-height: 44px; padding: 0.15em 0.8em 0.15em 0.5em; font: 400 min(5.4vh, 4vw)/1.1 'Bangers', cursive; letter-spacing: 0.04em; color: #fff; cursor: pointer;
+  background: #5a26c4; border: 0.1em solid var(--ink); border-radius: 0.5em 0.4em 0.6em 0.36em;
+}
+#profession b { font-weight: 400; }
+#profession svg { height: 1.5em; }
+#profession button[aria-checked=true] { color: var(--ink); background: var(--sun); box-shadow: 0.08em 0.1em 0 var(--ink); transform: rotate(-1.5deg); }
+#profession button:focus-visible { outline: 0.1em solid #fff; outline-offset: 0.08em; }
 #open-album { position: absolute; right: max(2vw, env(safe-area-inset-right, 0px)); top: 2vh; margin: 0; font-size: min(5vh, 3.6vw); background: #fff; }
+#title[data-profession=salon] :is(#open-album, #open-book) { display: none; }
+#title[data-profession=salon] #open-options { top: 2vh; }
 #open-album[hidden], #title.naming :is(#open-album, #open-book, #open-options) { display: none; }
 #open-book { position: absolute; left: max(2vw, env(safe-area-inset-left, 0px)); top: 2vh; margin: 0; font-size: min(5vh, 3.6vw); background: var(--sun); }
 :is(#album, #book) {

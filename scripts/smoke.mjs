@@ -661,7 +661,7 @@ async function sounds() {
     const distance = (a, b) => a.colour.reduce((s, v, i) => s + Math.abs(v - b.colour[i]), 0) + 2 * a.rhythm.reduce((s, v, i) => s + Math.abs(v - b.rhythm[i]), 0);
     const tools = await Promise.all(Object.keys(TOOL_SOUNDS).map(async (id) => { const data = await render(1.6, (s) => s.tool(id, 1)); return { id, ...level(data), print: print(data) }; }));
     const pairs = tools.flatMap((a, i) => tools.slice(i + 1).map((b) => ({ pair: `${a.id}/${b.id}`, d: distance(a.print, b.print) }))).sort((a, b) => a.d - b.d);
-    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], clap: [], powerCut: [], hic: [], tweet: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], nope: [], step: [], healed: [], party: [] };
+    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], clap: [], powerCut: [], hic: [], tweet: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], snip: [], nope: [], step: [], healed: [], party: [] };
     const effects = await Promise.all(Object.entries(once).map(async ([id, args]) => ({ id, ...level(await render(1, (s) => s[id](...args))) })));
     const music = await Promise.all(['sneak', 'dance'].map(async (id) => ({ id, ...level(await render(6, (s) => s.play(id, 6))) })));
     const mute = level(await render(6, (s) => { s.play('sneak', 6); s.setMode('effects'); s.tool(null, 0); })).rms;
@@ -680,7 +680,7 @@ async function sounds() {
     return { tools: tools.map(({ id, rms, peak }) => ({ id, rms, peak })), pairs: pairs.slice(0, 8), effects, music, mute, ducked, rest, loops };
   });
   const { tools, pairs, effects, music, mute, ducked, rest, loops } = result;
-  check(tools.length === 25, 'a tool has no sound');
+  check(tools.length === 45, 'a tool has no sound');
   for (const { id, rms, peak } of [...tools, ...music]) check(rms > 0.004 && peak < 1, `sound ${id}: level ${rms.toFixed(4)}, peak ${peak.toFixed(2)}`);
   // Short sounds are judged by their peak, the mean over a second says nothing about them.
   for (const { id, peak } of effects) check(peak > 0.08 && peak < 1, `sound ${id}: peak ${peak.toFixed(2)}`);
@@ -700,6 +700,78 @@ async function sounds() {
   await page.reload();
   await page.waitForSelector('html[data-ready=true]');
   check(await page.getAttribute('[data-tone=off]', 'aria-checked') === 'true', 'tone is not remembered');
+}
+
+/** The hair salon with real touches: choose it, drag the shaver to the beard, choose a colour, look behind, finish, next one. */
+async function salon(name, width, height) {
+  const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, '', async (p) => {
+    await p.setViewportSize({ width, height });
+    await p.click('[data-profession=salon]');
+    check((await p.textContent('#title h1')).includes('Wackelschopf'), `${name}: title does not follow the profession`);
+    await p.click('#mascot');
+    check((await p.textContent('#gag')) === 'Schnipp!', `${name}: wrong mascot`);
+    for (const id of ['#mascot', '#start', '#pair', '#profession']) {
+      const box = await p.locator(id).boundingBox();
+      check(box.y >= -4 && box.y + box.height <= height + 4, `${name}: ${id} is cut off`);
+    }
+    await p.click('#start');
+  });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+  const client = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
+  const layout = () => page.evaluate(() => window.debug.salonLayout());
+  const mid = (r) => [r.x + r.w / 2, r.y + r.h / 2];
+  const tap = async (r) => { await touch('touchStart', await client(...mid(r))); await touch('touchEnd'); };
+  const until = (test) => page.waitForFunction(`(${test})(window.debug.salon.state)`, null, { timeout: 8000 });
+  const turnTo = async (tool) => {
+    for (let i = 0; i < 4 && !(await layout()).slots.some((s) => s.tool === tool); i++) { await tap((await layout()).trayNext); await page.waitForTimeout(60); }
+    return (await layout()).slots.find((s) => s.tool === tool).rect;
+  };
+  await until('(s) => s.phase === "style" && s.time > 0.8');
+  await page.evaluate(() => { window.debug.salon.state.head.beard.forEach((t) => { t.length = 1; }); });
+  // One movement: off the shelf and across the chin.
+  const [a, b] = [await client(...mid(await turnTo('shaver'))), await client(0, 730)];
+  await touch('touchStart', a);
+  for (let i = 1; i <= 8; i++) await touch('touchMove', { x: a.x + ((b.x - a.x) * i) / 8, y: a.y + ((b.y - a.y) * i) / 8 });
+  await until('(s) => s.head.beard.some((t) => t.length === 0)');
+  await touch('touchEnd');
+  await tap(await turnTo('dye'));
+  await until('(s) => s.tool.active === "dye"');
+  await tap(await page.evaluate(() => window.debug.choiceCells(window.debug.salonLayout(), 'dye')[1]));
+  await until('(s) => s.choices.dye === 1');
+  await tap((await layout()).views.find((v) => v.view === 'back').rect);
+  await until('(s) => s.view === "back" && s.tool.active === "dye"');
+  await touch('touchStart', await client(0, 330));
+  await until('(s) => s.head.locks.some((l) => l.color === 0x2f9bff)');
+  await touch('touchEnd');
+  await tap((await layout()).help);
+  await until('(s) => s.helpUntil > s.time');
+  await page.click('#gear');
+  const time = await page.evaluate(() => window.debug.salon.state.time);
+  await page.waitForTimeout(250);
+  check((await page.evaluate(() => window.debug.salon.state.time)) - time < 0.05, `${name}: salon runs on behind the options`);
+  await page.click('#options .close');
+  await tap((await layout()).finish);
+  await until('(s) => s.phase === "party" || s.warnedUntil > s.time');
+  if (await page.evaluate(() => window.debug.salon.state.phase === 'style')) await tap((await layout()).finish);
+  await until('(s) => s.phase === "party" && s.time > s.partyAt + 1.8');
+  await tap((await layout()).next);
+  await until('(s) => s.phase === "style" && s.customer === 2 && s.view === "front"');
+}
+
+/** With a hand offset the tip works beside the finger; two players are called one after the other. */
+async function salonPair() {
+  const page = await open('salonPair', `localStorage.setItem('wackelzahn.options', '{"handOffset":"left","fullscreen":false}')`, '', async (p) => { await p.click('[data-profession=salon]'); await p.click('#pair'); await p.fill('.one input', 'Mia'); await p.click('#go'); });
+  await page.waitForFunction(() => { const s = window.debug.salon.state; return s.announcing && s.players[0] === 'Mia' && s.time > s.announcedAt + 0.9; }, null, { timeout: 5000 });
+  check(!(await page.isVisible('#gear')), 'salonPair: gear in front of the call');
+  await page.touchscreen.tap(590, 400);
+  await page.waitForFunction(() => !window.debug.salon.state.announcing, null, { timeout: 5000 });
+  await page.evaluate(() => { const { salon } = window.debug; salon.dispatch({ type: 'takeTool', tool: 'lipstick' }); });
+  const at = await page.evaluate(() => { const o = window.debug.aim(570); return window.debug.toClient(-o.x, 566 - o.y); });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+  await page.waitForFunction(() => window.debug.salon.state.head.lips.amount > 0.9, null, { timeout: 5000 });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
 async function main() {
@@ -730,7 +802,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), shelf(), panels(), handOffset(), reach(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
+const results = await Promise.allSettled([main(), salon('salon', 1180, 820), salon('salonPhone', 844, 390), salonPair(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), shelf(), panels(), handOffset(), reach(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

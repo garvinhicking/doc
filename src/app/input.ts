@@ -78,8 +78,8 @@ export interface InputHost {
   toScene(x: number, y: number): { x: number; y: number };
 }
 
-/** Translates pointer events into game commands. One finger is active at a time. */
-export function attachInput(target: HTMLElement, host: InputHost): { follow(): void; tick(now: number): void } {
+/** Translates pointer events into game commands. One finger is active at a time. `signal` ends it when another profession takes over. */
+export function attachInput(target: HTMLElement, host: InputHost, signal: AbortSignal): { follow(): void; tick(now: number): void } {
   const { game } = host;
   let pointer: number | null = null;
   let gesture: Gesture | null = null;
@@ -448,11 +448,11 @@ export function attachInput(target: HTMLElement, host: InputHost): { follow(): v
   target.addEventListener('wheel', (e) => {
     const { x, y } = host.toScene(e.clientX, e.clientY);
     if (host.layout().rail && onTray(host.layout(), x, y)) host.rail.push(e.deltaY / host.scale());
-  }, { passive: true });
-  target.addEventListener('pointerdown', down);
-  target.addEventListener('pointermove', move);
-  target.addEventListener('pointerup', up);
-  target.addEventListener('pointercancel', up);
+  }, { passive: true, signal });
+  target.addEventListener('pointerdown', down, { signal });
+  target.addEventListener('pointermove', move, { signal });
+  target.addEventListener('pointerup', up, { signal });
+  target.addEventListener('pointercancel', up, { signal });
   // While the camera moves the tip stays under a resting finger.
   return {
     follow: () => { if (gesture?.kind === 'tool') point(finger.x, finger.y, gesture.touch, game.state.tool.down); },

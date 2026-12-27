@@ -9,7 +9,9 @@ import { PROBLEMS, type ProblemId } from '../core/content';
 import { spotBox, toothBox } from '../core/geometry';
 import { GUISES, type GuiseId } from '../core/guises';
 import { OBSTACLES, type ObstacleId } from '../core/obstacles';
+import { nextTask } from '../core/salon';
 import { FixedStepper } from '../core/stepper';
+import { choiceCells } from '../render/salon-layout';
 import { Scene } from '../render/scene';
 import { type Insets, fitViewport, toScene, freeSide } from '../render/viewport';
 import { attachInput } from './input';
@@ -24,28 +26,22 @@ import { setupBookPage } from './book-page';
 import { guisePicture, problemPicture } from '../render/book-art';
 import { SURPRISE_IDS, type SurpriseId, germAt } from '../core/surprises';
 import { Quality } from './quality';
+import { type Profession, setupProfessions } from './professions';
+import { SalonMode } from './salon-mode';
 
 const stage = document.getElementById('stage') as HTMLElement;
 const title = document.getElementById('title') as HTMLElement;
 const startButton = document.getElementById('start') as HTMLButtonElement;
 
-const mascot = document.getElementById('mascot') as HTMLButtonElement;
-const gag = document.getElementById('gag') as HTMLElement;
 const gearButton = document.getElementById('gear') as HTMLButtonElement;
 
 const pairButton = document.getElementById('pair') as HTMLButtonElement;
 const menu = document.getElementById('menu') as HTMLElement;
 const names = document.getElementById('names') as HTMLFormElement;
 
-const GAGS = ['Hatschi!', 'Das kitzelt!', 'Ich wackle nur ein bisschen!', 'Hast du heute schon geputzt?', 'Aaaaah!'];
-let gagIndex = 0;
-
-mascot.addEventListener('click', () => {
-  gag.textContent = GAGS[gagIndex++ % GAGS.length]!;
-  mascot.classList.remove('poke');
-  void mascot.offsetWidth; // restarts the animation
-  mascot.classList.add('poke');
-});
+/** What the children want to be today. */
+let profession: Profession = 'dentist';
+setupProfessions((chosen) => { profession = chosen; });
 
 function requestFullscreen(): void {
   document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => undefined);
@@ -187,23 +183,25 @@ async function boot(): Promise<void> {
   const root = new Container();
   root.addChild(scene.view);
   app.stage.addChild(root);
+  /** The hair salon, once it is open. */
+  let salon: SalonMode | null = null;
   const layout = (): void => {
     viewport = fitViewport(app.screen.width, app.screen.height, insets);
     root.position.set(viewport.offsetX + (viewport.width / 2) * viewport.scale, viewport.offsetY);
     root.scale.set(viewport.scale);
-    scene.resize(viewport.width, viewport.scale < 0.55, game.state);
+    if (salon) salon.resize(viewport.width, viewport.scale < 0.55);
+    else scene.resize(viewport.width, viewport.scale < 0.55, game.state);
     placeButtons();
   };
   let placed: unknown = null;
   const placeButtons = (): void => {
-    placed = scene.layout;
-    for (const [button, { x, y, w }] of [[gearButton, scene.layout.options]] as const) {
-      const size = w * viewport.scale;
-      Object.assign(button.style, {
-        left: `${viewport.offsetX + (x + viewport.width / 2) * viewport.scale}px`, top: `${viewport.offsetY + y * viewport.scale}px`,
-        width: `${size}px`, height: `${size}px`, padding: `${size * 0.2}px`,
-      });
-    }
+    placed = (salon ?? scene).layout;
+    const { x, y, w } = (salon ?? scene).layout.options;
+    const size = w * viewport.scale;
+    Object.assign(gearButton.style, {
+      left: `${viewport.offsetX + (x + viewport.width / 2) * viewport.scale}px`, top: `${viewport.offsetY + y * viewport.scale}px`,
+      width: `${size}px`, height: `${size}px`, padding: `${size * 0.2}px`,
+    });
   };
   app.renderer.on('resize', layout);
   /** Phones correct their size late and silently after turning, so the visible area is measured again and again. */
@@ -226,6 +224,7 @@ async function boot(): Promise<void> {
   let optionsPage: OptionsPage | null = null;
   speaker.onVoice = () => {
     scene.readable = speaker.available && !speaker.silent;
+    if (salon) salon.scene.readable = scene.readable;
     optionsPage?.refresh();
   };
   speaker.onVoice();
@@ -271,6 +270,7 @@ async function boot(): Promise<void> {
   const applyOptions = (): void => {
     const { handOffset, tone } = options;
     scene.handSide = handOffset === 'right' ? -1 : 1;
+    if (salon) salon.scene.handSide = scene.handSide;
     sound.setMode(tone === 'quiet' ? 'all' : tone);
     speaker.auto = tone === 'all';
     speaker.silent = tone === 'off';
@@ -294,6 +294,16 @@ async function boot(): Promise<void> {
     },
   });
   const aim = (fingerY: number): Aim => aimFor(options.handOffset, viewport.scale, game.state.closeup !== null, fingerY);
+  const readNote = (): boolean => {
+    if (!speaker.available || speaker.silent) return false;
+    speaker.again(salon ? salon.scene.hint : scene.hint, performance.now() / 1000);
+    return true;
+  };
+  const place = (x: number, y: number): { x: number; y: number } => {
+    const p = toScene(viewport, x, y);
+    return { x: p.x - viewport.width / 2, y: p.y };
+  };
+  const dentist = new AbortController();
   const input = attachInput(app.canvas, {
     game,
     scale: () => viewport.scale,
@@ -320,11 +330,7 @@ async function boot(): Promise<void> {
       scene.gallery.turn(direction, game.state, scene.layout);
       sound.swish();
     },
-    onNote: () => {
-      if (!speaker.available || speaker.silent) return false;
-      speaker.again(scene.hint, performance.now() / 1000);
-      return true;
-    },
+    onNote: readNote,
     onKeep: () => {
       const { gallery } = scene;
       const on = gallery.keeping === 'off' || gallery.keeping === 'broken';
@@ -354,11 +360,8 @@ async function boot(): Promise<void> {
       return used;
     },
     isOnPhoto: (x, y) => scene.gallery.isOnFresh(x, y),
-    toScene: (x, y) => {
-      const p = toScene(viewport, x, y);
-      return { x: p.x - viewport.width / 2, y: p.y };
-    },
-  });
+    toScene: place,
+  }, dentist.signal);
 
   const levels = [...document.querySelectorAll<HTMLButtonElement>('#level button')];
   let level: Level = 'easy';
@@ -366,10 +369,29 @@ async function boot(): Promise<void> {
     level = button.dataset.level as Level;
     for (const other of levels) other.setAttribute('aria-checked', String(other === button));
   });
+  /** The practice closes, its place on the screen belongs to the salon. */
+  const openSalon = (players?: string[]): void => {
+    if (salon) return;
+    dentist.abort();
+    root.removeChild(scene.view);
+    salon = new SalonMode({
+      canvas: app.canvas, width: viewport.width, compact: viewport.scale < 0.55, seed, sound, aim, onNote: readNote, toScene: place, snap: snap(0.6),
+    });
+    root.addChild(salon.view);
+    speaker.onVoice();
+    applyOptions();
+    salon.start(level, players);
+    title.hidden = true;
+    gearButton.hidden = false;
+    placeButtons();
+    stayAwake();
+    if (params.has('debug')) Object.assign((window as unknown as { debug: object }).debug, { salon: salon.salon, salonLayout: () => salon!.layout, nextTask, choiceCells });
+  };
   const start = (players?: string[]): void => {
     if (options.fullscreen) requestFullscreen();
     sound.unlock();
     speaker.unlock();
+    if (profession === 'salon') return openSalon(players);
     game.dispatch({ type: 'start', level, ...(players && { players }) });
   };
   startButton.addEventListener('click', () => start());
@@ -396,7 +418,7 @@ async function boot(): Promise<void> {
     (document.activeElement as HTMLElement | null)?.blur();
     start([...names.querySelectorAll('input')].map((input) => input.value));
   });
-  document.addEventListener('pointerup', () => { if (game.state.phase !== 'title') speaker.touched(); });
+  document.addEventListener('pointerup', () => { if (title.hidden) speaker.touched(); });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('visibilitychange', () => {
     sound.suspend(document.hidden);
@@ -409,7 +431,18 @@ async function boot(): Promise<void> {
   app.ticker.maxFPS = 0;
   app.ticker.add((t) => {
     if (quality.frame(t.elapsedMS)) app.renderer.resize(app.screen.width, app.screen.height, quality.resolution);
-    for (let i = stepper.advance(t.elapsedMS / 1000); i > 0; i--) if (!optionsPage?.open) game.tick();
+    const steps = stepper.advance(t.elapsedMS / 1000);
+    if (salon) {
+      salon.frame(steps, Math.min(t.elapsedMS / 1000, 0.1), Boolean(optionsPage?.open));
+      const { announcing, head } = salon.salon.state;
+      if (gearButton.hidden !== announcing) gearButton.hidden = announcing;
+      if (placed !== salon.layout) placeButtons();
+      if (backdrop !== head.look.background) app.renderer.background.color = backdrop = head.look.background;
+      speaker.update(document.hidden || optionsPage?.open ? '' : salon.spoken, performance.now() / 1000, announcing);
+      sound.duckForVoice(speaker.speaking);
+      return;
+    }
+    for (let i = steps; i > 0; i--) if (!optionsPage?.open) game.tick();
     for (const event of game.drainEvents()) {
       if (event.type === 'gameStarted') {
         title.hidden = true;
@@ -463,6 +496,7 @@ async function boot(): Promise<void> {
   pairButton.hidden = false;
   document.getElementById('question')!.hidden = false;
   document.getElementById('level')!.hidden = false;
+  document.getElementById('profession')!.hidden = false;
   document.documentElement.dataset.ready = 'true';
 }
 

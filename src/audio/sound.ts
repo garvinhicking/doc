@@ -1,7 +1,6 @@
-import type { ToolId } from '../core/content';
 import type { BibStyle } from '../core/practice';
 import { BARS, EIGHTHS, type Mood, TEMPO, barNotes } from './music';
-import { TOOL_SOUNDS, isNoise } from './tool-sounds';
+import { type LoopTool, TOOL_SOUNDS, isNoise } from './tool-sounds';
 
 /** What the sound button cycles through. */
 export const SOUND_MODES = ['all', 'effects', 'off'] as const;
@@ -32,7 +31,7 @@ export class Sound {
   private mode: SoundMode = 'all';
   private voiced = false;
   private noise!: AudioBuffer;
-  private readonly loops = new Map<ToolId, Loop>();
+  private readonly loops = new Map<LoopTool, Loop>();
 
   /** Must be called from a user gesture. Tests pass an offline context. */
   unlock(offline?: BaseAudioContext): void {
@@ -79,7 +78,7 @@ export class Sound {
   }
 
   /** Runs the sound of the active tool; `load` rises when it touches something. */
-  tool(active: ToolId | null, load: number): void {
+  tool(active: LoopTool | null, load: number): void {
     const { ctx } = this;
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -144,7 +143,7 @@ export class Sound {
     }
   }
 
-  private buildLoop(ctx: BaseAudioContext, id: ToolId): Loop {
+  private buildLoop(ctx: BaseAudioContext, id: LoopTool): Loop {
     const sources: AudioScheduledSourceNode[] = [];
     const gain = ctx.createGain();
     gain.gain.value = 0;
@@ -341,6 +340,7 @@ export class Sound {
   snap(): void { this.note(660, 660, 0.12, 'triangle', 0.35); this.note(990, 990, 0.22, 'triangle', 0.35, 0.08); }
   swish(): void { this.rumble(1700, 0.16, 0.8, 0); this.note(300, 900, 0.12, 'triangle', 0.5); this.note(1500, 1300, 0.12, 'sine', 0.12, 0.08); }
   pop(): void { this.note(260, 780, 0.1, 'sine', 0.75); }
+  snip(): void { this.rumble(5200, 0.05, 0.6, 0); this.note(2600, 1500, 0.05, 'triangle', 0.3); this.rumble(6400, 0.05, 0.5, 0.07); this.note(1900, 2900, 0.04, 'triangle', 0.2, 0.07); }
   put(): void { this.note(520, 180, 0.11, 'triangle', 0.75); this.note(2100, 1900, 0.18, 'sine', 0.16, 0.02); }
   /** Closer is higher. */
   ping(near: number): void { this.note(620 + near * 900, 620 + near * 900, 0.07, 'sine', 0.3); }

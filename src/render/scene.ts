@@ -28,7 +28,7 @@ import { Camera } from './camera';
 import { RailScroll, trayAt, visibleSlots } from './rail';
 import { PartyView } from './party';
 import { PatientView } from './patient';
-import { HandView, TOOL_NAMES } from './tools';
+import { HandView, TOOL_NAMES, ToolArt } from './tools';
 
 const NEEDED: Record<ToolId, string> = {
   drill: 'Erst das Faule wegbohren!', shower: 'Jetzt gründlich ausspülen!', dryer: 'Der Zahn muss erst trocken werden!',
@@ -144,7 +144,7 @@ export class Scene {
   private patient: PatientView | null = null;
   private patientNumber = 0;
   private readonly lamps = new LampsView();
-  private readonly hand = new HandView();
+  private readonly hand = new HandView((id: ToolId) => new ToolArt(id));
   private readonly fx = new Fx();
   private readonly party = new PartyView();
   private readonly patientSlot = new Container();
@@ -367,7 +367,7 @@ export class Scene {
 
   handle(event: GameEvent, state: ReadonlyGameState): void {
     switch (event.type) {
-      case 'turnAnnounced': this.turnCall.announce(state.players[event.player]!, event.player, state.players[1 - event.player]!); break;
+      case 'turnAnnounced': this.turnCall.announce(state.players[event.player]!, event.player, `${state.players[1 - event.player]!} hilft mit Teddy und Sauger`); break;
       case 'turnBegun': this.introduce(state); break;
       case 'photoTaken': this.gallery.take(event.photo, this.patient!.view, state.patient.look.background, state.players.length > 0); this.say(`Klick! Foto von ${event.photo.name}.${event.photo.stars === 3 ? ' Du hast Zauberhände!' : ''}${state.patient.hard ? ' Härtefall gemeistert!' : ''}`, state, 3); break;
       case 'wallToggled': this.gallery.toggle(event.open, state, this.layout); break;

@@ -15,8 +15,15 @@ export const TRAY_COLORS = [0x5fe0cf, 0xa5e52d, 0xff9ac4, 0xffb27a] as const;
 const STEEL = 0xdfe6ff;
 const GLOVE = 0x5fd0ff;
 
+/** Whatever a hand can hold. */
+export interface Art {
+  readonly id: string;
+  readonly view: Container;
+  update(time: number, working: boolean, progress: number): void;
+}
+
 /** A tool with its tip at the origin and the handle pointing down (+y). */
-export class ToolArt {
+export class ToolArt implements Art {
   readonly view = new Container();
   private readonly base = new Graphics();
   private readonly moving = new Graphics();
@@ -200,15 +207,15 @@ export class ToolArt {
   }
 }
 
-/** Gloved hand of the dentist holding the active tool. */
-export class HandView {
+/** Gloved hand of the player holding the active tool. */
+export class HandView<Id extends string = ToolId> {
   readonly view = new Container();
   private readonly behind = new Graphics();
   private readonly front = new Graphics();
   private readonly slot = new Container();
-  private art: ToolArt | null = null;
+  private art: Art | null = null;
 
-  constructor() {
+  constructor(private readonly make: (id: Id) => Art) {
     const b = this.behind;
     inkShape(b, smooth([[-60, 330], [66, 318], [120, 640], [150, 1100], [-120, 1100], [-90, 640]], true, 6), { fill: 0xffffff, line: 9, shade: 0xc3cdf5, lit: 0.9 });
     inkShape(b, wonkyBox(-78, 306, 158, 44, 14, 4), { fill: 0xffffff, line: 8, shade: 0xc3cdf5, lit: 0.88 });
@@ -226,12 +233,16 @@ export class HandView {
     this.view.visible = false;
   }
 
-  setTool(id: ToolId | null): void {
+  setTool(id: Id | null): void {
     this.view.visible = id !== null;
     if (this.art?.id === id) return;
     this.art?.view.destroy({ children: true });
-    this.art = id ? new ToolArt(id) : null;
+    this.art = id ? this.make(id) : null;
     if (this.art) this.slot.addChild(this.art.view);
+  }
+
+  get held(): Art | null {
+    return this.art;
   }
 
   /** Under the loupe the glove turns to glass, so nothing hides the work. */

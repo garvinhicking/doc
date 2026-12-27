@@ -16,7 +16,7 @@ export class PartyView {
     style: { fontFamily: 'Bangers', fontSize: 104, fill: 0xffd21f, stroke: { color: INK, width: 20, join: 'round' }, letterSpacing: 3, padding: 24 },
   });
 
-  constructor() {
+  constructor(private readonly cheers: readonly string[] = CHEERS) {
     this.back.addChild(this.rays);
     this.front.addChild(this.ball, this.sparks, this.banner);
     this.back.visible = this.front.visible = false;
@@ -55,7 +55,7 @@ export class PartyView {
       const at: Pt = [Math.cos(i * 1.9) * 70, y + Math.sin(i * 1.9) * 64];
       s.poly(flat(starPoly(at[0], at[1], 4, 44 * pulse + 0.1, 9 * pulse + 0.1))).fill(0xffffff);
     }
-    this.banner.text = CHEERS[(patientNumber - 1) % CHEERS.length]!;
+    this.banner.text = this.cheers[(patientNumber - 1) % this.cheers.length]!;
     const pop = Math.min(1, Math.max(0, elapsed * 2.4 - 0.5));
     this.banner.scale.set((pop + Math.sin(pop * Math.PI) * 0.35) * Math.min(1, (width - 60) / 900));
     this.banner.rotation = -0.05 + Math.sin(time * 3) * 0.02;

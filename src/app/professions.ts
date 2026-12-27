@@ -1,0 +1,47 @@
+export type Profession = 'dentist' | 'salon';
+
+const FACES: Record<Profession, { title: [string, string]; slogan: string; mascot: string; gags: readonly string[]; names: [string, string] }> = {
+  dentist: {
+    title: ['Dr.', 'Wackelzahn'], slogan: 'Die verrückteste Praxis der Stadt', mascot: 'Wackelzahn antippen',
+    gags: ['Hatschi!', 'Das kitzelt!', 'Ich wackle nur ein bisschen!', 'Hast du heute schon geputzt?', 'Aaaaah!'],
+    names: ['Dr. Bohrwurm', 'Dr. Zahnfee'],
+  },
+  salon: {
+    title: ['Salon', 'Wackelschopf'], slogan: 'Der haarsträubendste Salon der Stadt', mascot: 'Schere antippen',
+    gags: ['Schnipp!', 'Schnapp!', 'Wer hat an der Locke gedreht?', 'Heute schon gekämmt?', 'Locker bleiben!'],
+    names: ['Schnippel', 'Lockenkopf'],
+  },
+};
+
+/** The choice of the profession on the title page, with the mascot that belongs to it. */
+export function setupProfessions(changed: (chosen: Profession) => void): void {
+  const group = document.getElementById('profession')!;
+  const mascot = document.getElementById('mascot')!;
+  const gag = document.getElementById('gag')!;
+  const heading = document.querySelector('#title h1')!;
+  const buttons = [...group.querySelectorAll<HTMLButtonElement>('button')];
+  let current: Profession = 'dentist';
+  let next = 0;
+  for (const button of buttons) button.addEventListener('click', () => {
+    current = button.dataset.profession as Profession;
+    next = 0;
+    const face = FACES[current];
+    for (const other of buttons) other.setAttribute('aria-checked', String(other === button));
+    heading.replaceChildren(Object.assign(document.createElement('span'), { textContent: face.title[0] }), ` ${face.title[1]}`);
+    document.getElementById('slogan')!.textContent = face.slogan;
+    mascot.setAttribute('aria-label', face.mascot);
+    mascot.classList.remove('poke');
+    for (const drawing of mascot.querySelectorAll('svg')) drawing.toggleAttribute('hidden', !drawing.classList.contains(current));
+    // Book and album belong to the dentist.
+    document.getElementById('title')!.dataset.profession = current;
+    document.querySelectorAll<HTMLInputElement>('#names input').forEach((input, i) => { input.placeholder = face.names[i]!; });
+    changed(current);
+  });
+  mascot.addEventListener('click', () => {
+    const { gags } = FACES[current];
+    gag.textContent = gags[next++ % gags.length]!;
+    mascot.classList.remove('poke');
+    void mascot.offsetWidth; // restarts the animation
+    mascot.classList.add('poke');
+  });
+}
