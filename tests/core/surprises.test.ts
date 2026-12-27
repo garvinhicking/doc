@@ -43,6 +43,22 @@ describe('surprises', () => {
     expect(d.has('surpriseOver')).toBe(true);
   });
 
+  it('nobody can treat in the dark', () => {
+    const d = surprised('blackout');
+    const i = d.firstSick();
+    d.hold('shower', () => d.tooth(i), 1);
+    expect([d.s.teeth[i]!.progress, d.has('blind')]).toEqual([0, true]);
+  });
+
+  it('waits until the fact about a healed tooth was read', () => {
+    const d = new Driver(3, ['cavity', 'plaque'], undefined, undefined, 'germs').ready();
+    const i = d.firstSick();
+    (d.s.teeth[i] as { step: number }).step = 3;
+    while (!d.s.teeth[i]!.healed) d.hold('filling', () => d.tooth(i), 0.5);
+    expect(d.wait(3).has('surpriseStarted')).toBe(false);
+    expect(d.wait(2).has('surpriseStarted')).toBe(true);
+  });
+
   it('germs stay above the mouth, can be hit and give up in the end', () => {
     const d = surprised('germs');
     const surprise = d.s.surprise as Surprise;
@@ -69,9 +85,9 @@ describe('surprises', () => {
     let top = 0;
     d.wait(HICCUP_BEAT * 2, () => { top = Math.min(top, d.s.patient.head.y); });
     expect([top < -35, d.has('hiccup')]).toEqual([true, true]);
-    d.do({ type: 'order', order: 'swallow' });
-    expect(d.has('surpriseOver')).toBe(false);
-    d.do({ type: 'order', order: 'swallow' });
+    d.do({ type: 'order', order: 'swallow' }, { type: 'order', order: 'swallow' });
+    expect([d.has('surpriseOver'), d.has('swallowedEarly')]).toEqual([false, true]);
+    d.wait(HICCUP_BEAT).do({ type: 'order', order: 'swallow' });
     expect(d.has('surpriseOver')).toBe(true);
   });
 });

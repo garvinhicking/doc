@@ -107,6 +107,7 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'surpriseOver': return event.solved ? sound.step() : undefined;
     case 'germCaught': sound.pop(); return sound.squeak();
     case 'hiccup': return sound.hic();
+    case 'swallowedEarly': case 'blind': return sound.squeak();
     case 'helperWanted': case 'helperTaken': return sound.squeak();
     case 'teamwork': return sound.step();
     case 'shaky': return sound.nope();

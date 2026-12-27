@@ -1,6 +1,6 @@
 import { EASY_PROBLEMS, LIP_PROBLEMS, type Order, PROBLEMS, TONGUE_PROBLEMS, SPECIAL_SPOTS, TOOTH_PROBLEMS, type ProblemId, TOOLS, TRAYS, type ToolId, trayDirection } from './content';
 import { FULL_ROUTINE, type Greeting, type GreetingId, type LampChore, PULL_OFF, STROKES, STROKE_LENGTH, TAP_PROGRESS, isPulled, prepare } from './greetings';
-import { HICCUP_BEAT, SURPRISE_SECONDS, type Surprise, type SurpriseId, createSurprise, drawSurprise, hiccup } from './surprises';
+import { FACT_PAUSE, HICCUP_BEAT, SURPRISE_SECONDS, type Surprise, type SurpriseId, createSurprise, drawSurprise, hiccup } from './surprises';
 import { type Helper, type HelperId, HELPER_CALL, HELPER_HOME, HELPER_SECONDS, HELPER_STROKE, TEAM_BONUS, createHelpers, helps } from './assistant';
 import { Motion, STICKY_REACH, pace, techniqueOf } from './techniques';
 import {
@@ -112,6 +112,10 @@ export type GameEvent =
   | { type: 'surpriseOver'; surprise: SurpriseId; solved: boolean }
   | { type: 'germCaught'; germ: number; left: number }
   | { type: 'hiccup' }
+  /** Swallowed again before the next hiccup. */
+  | { type: 'swallowedEarly' }
+  /** A tool at a tooth in the dark. */
+  | { type: 'blind' }
   | { type: 'helperTaken'; helper: HelperId }
   /** The patient needs the assisting player. */
   | { type: 'helperWanted'; helper: HelperId }
@@ -333,6 +337,8 @@ export class Game {
   /** On the easy level the next needed tray comes once the tool is lifted. */
   private trayDue = false;
   private shakyAt = -Infinity;
+  private healedAt = -Infinity;
+  private blindAt = -Infinity;
   private lastSurprise: SurpriseId | null = null;
   /** Teamwork was praised for this patient. */
   private praised = false;
@@ -825,7 +831,7 @@ export class Game {
     if (order === 'aah') this.scheduleFidget();
     else p.fidgetAt = Math.max(p.fidgetAt, s.time + ORDER_GRACE);
     this.emit({ type: 'orderGiven', order });
-    if (order === 'swallow' && s.surprise?.id === 'hiccups' && s.surprise.stage === 'running' && --s.surprise.left <= 0) this.endSurprise(true);
+    if (order === 'swallow' && s.surprise?.id === 'hiccups' && s.surprise.stage === 'running') this.swallowHiccup(s.surprise);
     if (roar) this.quirk(1.3);
     if (guise === 'cat' && order === 'calm') this.quirk(2.6);
   }
@@ -945,7 +951,7 @@ export class Game {
     const { surprise } = s;
     if (!surprise || surprise.stage === 'over') return;
     if (surprise.stage === 'waiting') {
-      if (surprise.steps > 0 || s.tool.down || s.obstacle || remainingTeeth(s) === 0 || !s.lamps.every((l) => l.on)) return;
+      if (surprise.steps > 0 || s.tool.down || s.time < this.healedAt + FACT_PAUSE || s.obstacle || remainingTeeth(s) === 0 || !s.lamps.every((l) => l.on)) return;
       Object.assign(surprise, { stage: 'running', startedAt: s.time });
       this.clearHint();
       if (surprise.id === 'blackout') for (const lamp of s.lamps) Object.assign(lamp, { level: 0, on: false });
@@ -962,6 +968,14 @@ export class Game {
       this.emit({ type: 'hiccup' });
     }
     if (age > SURPRISE_SECONDS[surprise.id]) this.endSurprise(false);
+  }
+
+  private swallowHiccup(surprise: Surprise): void {
+    const { time } = this.s;
+    if (time < surprise.nextAt) return this.emit({ type: 'swallowedEarly' });
+    const beats = Math.floor((time - surprise.startedAt) / HICCUP_BEAT);
+    surprise.nextAt = surprise.startedAt + (beats + 1) * HICCUP_BEAT;
+    if (--surprise.left <= 0) this.endSurprise(true);
   }
 
   private endSurprise(solved: boolean): void {
@@ -1132,6 +1146,15 @@ export class Game {
     }
     const chain = PROBLEMS[tooth.problem!];
     s.tool.working = true;
+    if (s.surprise?.id === 'blackout' && s.surprise.stage === 'running') {
+      if (s.time - this.blindAt > 2.5) {
+        this.blindAt = s.time;
+        this.setMood('tickled', 0.9);
+        this.emit({ type: 'blind' });
+      }
+      s.tool.working = false;
+      return;
+    }
     const technique = techniqueOf(tool);
     s.lastTooth = index;
     const knock = this.motion.take(technique);
@@ -1163,6 +1186,7 @@ export class Game {
     this.emit({ type: 'stepDone', tooth: index, tool });
     if (tooth.step < chain.length) return;
     tooth.healed = true;
+    this.healedAt = s.time;
     s.patient.fear = clamp01(s.patient.fear - 0.2);
     this.setMood('relieved', 2);
     this.emit({ type: 'toothHealed', tooth: index });

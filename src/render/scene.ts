@@ -277,7 +277,7 @@ export class Scene {
       case 'helperTaken': case 'helperWanted': break;
       case 'surpriseStarted':
         this.shake = 0.8;
-        this.say({ blackout: 'Rums! Stromausfall! Alle Lampen wieder an!', germs: `${this.catcher(state)}Keime entwischt! Tipp sie an!`, hiccups: 'Hicks! Schluckauf! Lass zweimal schlucken!' }[event.surprise], state, 3);
+        this.say({ blackout: state.patient.look.guise === 'vampire' ? 'Stromausfall! Der Vampir jubelt. Alle Lampen wieder an!' : 'Rums! Stromausfall! Alle Lampen wieder an!', germs: `${this.catcher(state)}Keime entwischt! Tipp sie an!`, hiccups: 'Hicks! Schluckauf! Nach jedem Hicks schlucken!' }[event.surprise], state, 3);
         break;
       case 'surpriseOver':
         this.say(event.solved ? { blackout: 'Es werde Licht! Puh.', germs: 'Alle gefangen! Ab ins Zahnputzglas!', hiccups: 'Weg ist er! … Hoffentlich.' }[event.surprise] : event.surprise === 'germs' ? 'Weg sind sie! Beim nächsten Putzen kriegen wir sie.' : 'Der Schluckauf hat sich gelangweilt.', state, 2.6);
@@ -289,7 +289,14 @@ export class Scene {
         this.fx.burst('star', 5, p.x, p.y, { speed: 420, gravity: 0, life: 0.5 });
         break;
       }
-      case 'hiccup': this.shake = Math.max(this.shake, 0.25); break;
+      case 'hiccup': {
+        this.shake = Math.max(this.shake, 0.25);
+        const p = toScenePoint({ x: 0, y: 590 }, state.patient.head);
+        this.surprise.hic(p.x, p.y, state.patient.look.guise);
+        break;
+      }
+      case 'swallowedEarly': this.say('Verschluckt! Hihi. Warte auf den nächsten Hicks!', state, 1.8); break;
+      case 'blind': this.say('Hihi, das war die Nase! Ich seh nix. Licht an!', state, 2.2); break;
       case 'teamwork':
         this.say('Teamwork! Zusammen geht es schneller!', state, 2.4);
         for (const { id } of state.helpers) this.fx.burst('star', 8, HELPER_HOME[id].x, HELPER_HOME[id].y, { speed: 420, gravity: 300, life: 0.7 });
@@ -368,7 +375,7 @@ export class Scene {
     this.fx.update(dt);
     this.germs.update(dt);
     this.trinkets.update(dt);
-    this.surprise.update(state, time);
+    this.surprise.update(state, time, dt);
     this.assistant.update(state, time, dt, this.layout.caption.x + this.layout.caption.w, Math.min(...this.layout.orders.map((o) => o.rect.x)) - 24);
     this.gallery.update(state, dt, this.layout.width);
     this.turnCall.update(state.announcing, dt, this.layout.width);
