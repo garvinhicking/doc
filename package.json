@@ -1,1 +1,24 @@
-{"name":"zahnzirkus","private":true,"type":"module","license":"GPL-3.0-or-later","scripts":{"dev":"vite --host 0.0.0.0","build":"tsc --noEmit && vite build","test":"vitest run","spec":"openspec validate --all --strict","smoke":"node tests/browser.mjs"},"devDependencies":{"@fission-ai/openspec":"^2.4.2","@fontsource/lilita-one":"^6.0.0","@fontsource/nunito":"^6.0.1","fast-check":"^5.0.1","playwright-core":"^1.66.1","typescript":"^5.9.3","vite":"^7.3.8","vitest":"^4.1.12"}}
+{
+  "name": "zahnzirkus",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "spec": "openspec validate --all --strict",
+    "smoke": "node tests/browser.mjs"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "^2.4.2",
+    "@fontsource/lilita-one": "^6.0.0",
+    "@fontsource/nunito": "^6.0.1",
+    "fast-check": "^5.0.1",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12"
+  }
+}

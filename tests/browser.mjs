@@ -1,0 +1,90 @@
+import { chromium } from 'playwright-core'
+import { createServer } from 'vite'
+import assert from 'node:assert/strict'
+const server = await createServer({
+  server: { host: '127.0.0.1', port: 5190, strictPort: true },
+})
+await server.listen()
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+  args: ['--no-sandbox'],
+})
+try {
+  await Promise.all(
+    [
+      [1200, 800],
+      [390, 844],
+      [844, 390],
+      [768, 1024],
+    ].map(async ([width, height]) => {
+      const p = await browser.newPage({
+        viewport: { width, height },
+        hasTouch: true,
+      })
+      p.setDefaultTimeout(4500)
+      const errors = []
+      p.on('pageerror', (e) => errors.push(e.message))
+      const tap = (id) => p.locator('#' + id).tap()
+      await p.goto('http://127.0.0.1:5190')
+      await tap('two')
+      await p.locator('input').first().fill('Kim')
+      await p.locator('input').last().fill('Jona')
+      await p.locator('form button').tap()
+      await tap('patient1')
+      for (let n = 0; n < 3; n++) {
+        await tap('lamp' + n)
+        await tap('lamp' + n)
+      }
+      await tap('bib')
+      await tap('cmd0')
+      await p.waitForTimeout(500)
+      const hint = async () => {
+        await tap('help')
+        return p.locator('button.hint').getAttribute('id')
+      }
+      for (let i = 0; i < 16 && !(await p.locator('#next').count()); i++) {
+        const key = await hint()
+
+        if (key.startsWith('cmd')) {
+          await tap(key)
+          await p.waitForTimeout(500)
+          continue
+        }
+        const tooth = p.locator('[data-tooth].hint')
+        const box = await tooth.locator('rect').boundingBox()
+        const x = box.x + box.width * 0.5,
+          y = box.y + box.height * 0.52
+        const before = await p.locator('#patient').elementHandle()
+        if (i === 0 && width === 1200) {
+          const count = Number(await p.locator('#count strong').innerText())
+          const b = await p.locator('#' + key).boundingBox()
+          await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+          await p.mouse.down()
+          await p.mouse.move(x, y, { steps: 20 })
+          await before.waitForElementState('hidden')
+          await p.mouse.up()
+          assert.equal(
+            Number(await p.locator('#count strong').innerText()),
+            count - 1,
+          )
+        } else {
+          if (!(await p.locator('#' + key + '.active').count())) await tap(key)
+          await p.touchscreen.tap(x, y)
+          await before.waitForElementState('hidden')
+        }
+        await p.waitForFunction(() => !document.querySelector('#hand svg'))
+      }
+      await tap('next')
+      assert.match(await p.locator('p').innerText(), /Jona/)
+      await tap('gallery')
+      assert.match(await p.locator('article').innerText(), /Kim/)
+      await tap('close')
+      assert.deepEqual(errors, [])
+      console.log(width, height, 'OK')
+      await p.close()
+    }),
+  )
+} finally {
+  await browser.close()
+  await server.close()
+}

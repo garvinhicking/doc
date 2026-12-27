@@ -1,94 +1,154 @@
-export type Patient = { name:string, bunny:boolean, color:string, skin:string, hair:string, bib:number }
-export const tools = ['Zahnpasta','Bürste','Brause','Sauger','Pinzette']
-export const commands = ['Aaah machen','Zunge rein','Zunge raus','Schlucken','Mund zu','Augen zu','Alles gut']
-export const durations = [400,1100,650,650,400]
-export function random(seed:number){
-  return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+export type Patient = {
+  name: string
+  bunny: boolean
+  color: string
+  skin: string
+  hair: string
+  bib: number
 }
-export function candidates(seed:number){
- const rng=random(seed)
- const pick=(a:string[])=>a[Math.floor(rng()*a.length)]
- const animal=Math.floor(rng()*3)
- return [0,1,2].map((i):Patient=>{
-  const bunny=i===animal || (i===(animal+1)%3 && rng()<.5)
-  return {bunny,name:(bunny?['Flocke','Möhri','Hops']:['Mika','Lotti','Juri'])[i],
-  color:['#ff9256','#67ded2','#cda4ff'][i],
-  skin:bunny?pick(['#fff9e9','#ffdcaa','#e3e1ff']):pick(['#ffb17a','#c37147','#ffca90']),
-  hair:pick(['#863a38','#482743','#e85627']),bib:Math.floor(rng()*3)}
- })
+export const tools = ['Zahnpasta', 'Bürste', 'Brause', 'Sauger', 'Pinzette']
+export const commands = [
+  'Aaah machen',
+  'Zunge rein',
+  'Zunge raus',
+  'Schlucken',
+  'Mund zu',
+  'Augen zu',
+  'Alles gut',
+]
+export const durations = [400, 1100, 650, 650, 400]
+export function random(seed: number) {
+  return () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+}
+export function candidates(seed: number) {
+  const rng = random(seed)
+  const pick = (a: string[]) => a[Math.floor(rng() * a.length)]
+  const animal = Math.floor(rng() * 3)
+  return [0, 1, 2].map((i): Patient => {
+    const bunny = i === animal || (i === (animal + 1) % 3 && rng() < 0.5)
+    return {
+      bunny,
+      name: (bunny ? ['Flocke', 'Möhri', 'Hops'] : ['Mika', 'Lotti', 'Juri'])[
+        i
+      ],
+      color: ['#ff9256', '#67ded2', '#cda4ff'][i],
+      skin: bunny
+        ? pick(['#fff9e9', '#ffdcaa', '#e3e1ff'])
+        : pick(['#ffb17a', '#c37147', '#ffca90']),
+      hair: pick(['#863a38', '#482743', '#e85627']),
+      bib: Math.floor(rng() * 3),
+    }
+  })
 }
 export class Session {
- photos:{patient:Patient,owner:number}[]=[]
- constructor(public names:string[],public level:number){}
- get turn(){return this.photos.length%this.names.length}
- complete(game:Game){
-  if(!game.won||game.recorded)return
-  game.recorded=true
-  this.photos.push({patient:game.patient,owner:this.turn})
- }
+  photos: { patient: Patient; owner: number }[] = []
+  constructor(
+    public names: string[],
+    public level: number,
+  ) {}
+  get turn() {
+    return this.photos.length % this.names.length
+  }
+  complete(game: Game) {
+    if (!game.won || game.recorded) return
+    game.recorded = true
+    this.photos.push({ patient: game.patient, owner: this.turn })
+  }
 }
-export type Task={id:number,steps:number[],time:number}
+export type Task = { id: number; steps: number[]; time: number }
 export class Game {
- lamps=[0,0,0]
- bib=false
- open=false
- tongue=false
- upset=false
- mistakes=0
- tool=-1
- recorded=false
- tasks:Task[]=[]
- get lit(){return this.lamps.every(x=>x===2)}
- get won(){return !this.tasks.length}
- get ready(){return this.lit&&this.bib&&this.open&&!this.upset&&!this.won}
- constructor(public patient:Patient,level:number,seed:number){
-  const rng=random(seed), pool=[0,1,4,5,6,7,8,9,10,11]
-  const count=1+level+Math.floor(rng()*2)
-  this.tasks.push({id:2,steps:[4],time:0})
-  for(let n=0;n<count;n++){
-    const id=pool.splice(Math.floor(rng()*pool.length),1)[0]
-    this.tasks.push({id,steps:level===0?[0,1]:level===1?[0,1,2]:[0,1,2,3],time:0})
+  lamps = [0, 0, 0]
+  bib = false
+  open = false
+  tongue = false
+  upset = false
+  mistakes = 0
+  tool = -1
+  recorded = false
+  tasks: Task[] = []
+  get lit() {
+    return this.lamps.every((x) => x === 2)
   }
-  if(level<2)this.tasks.push({id:3,steps:level?[3]:[2,3],time:0})
- }
- lamp(i:number,aim=false){
-   if(!this.won)this.lamps[i]=aim&&this.lamps[i]?2:(this.lamps[i]+1)%3
- }
- dress(){if(this.lit)this.bib=true}
- command(i:number){
-  if(!this.bib||this.won)return
-  if(i===0&&!this.upset)this.open=true
-  if(i===1||i===3)this.tongue=false
-  if(i===2&&this.open)this.tongue=true
-  if(i===4)this.open=false
-  if(i===6){this.upset=false;this.mistakes=0}
- }
- hint(){
-  const lamp=this.lamps.findIndex(x=>x!==2)
-  if(lamp>=0)return {key:'lamp'+lamp,text:this.lamps[lamp]?'Auf den Mund richten':'Licht an!'}
-  if(!this.bib)return {key:'bib',text:'Lätzchen anlegen'}
-  if(this.upset||!this.open||this.tongue){
-   const i=this.upset?6:!this.open?0:1
-   return {key:'cmd'+i,text:commands[i]}
+  get won() {
+    return !this.tasks.length
   }
-  const task=this.tasks[0]
-  return task?{key:'tool'+task.steps[0],text:tools[task.steps[0]],id:task.id}:{key:'next',text:'Geschafft!'}
- }
- use(id:number,ms:number){
-  if(!this.ready||this.tool<0||this.tongue)return 'paused'
-  const task=this.tasks.find(t=>t.id===id)
-  if(!task||task.steps[0]!==this.tool){
-   if(++this.mistakes>=2||id<0){this.upset=true;this.open=false}
-   return id<0&&this.tool===2?'wet':'wrong'
+  get ready() {
+    return this.lit && this.bib && this.open && !this.upset && !this.won
   }
-  task.time+=ms
-  if(task.time+1e-6<durations[this.tool])return 'working'
-  task.time=0
-  task.steps.shift()
-  this.mistakes=0
-  if(task.steps.length)return 'step'
-  this.tasks.splice(this.tasks.indexOf(task),1)
-  if(this.tasks.length===1)this.open=false
-  return this.won?'victory':'happy'
- }
+  constructor(
+    public patient: Patient,
+    level: number,
+    seed: number,
+  ) {
+    const rng = random(seed),
+      pool = [0, 1, 4, 5, 6, 7, 8, 9, 10, 11]
+    const count = 1 + level + Math.floor(rng() * 2)
+    this.tasks.push({ id: 2, steps: [4], time: 0 })
+    for (let n = 0; n < count; n++) {
+      const id = pool.splice(Math.floor(rng() * pool.length), 1)[0]
+      this.tasks.push({
+        id,
+        steps: level === 0 ? [0, 1] : level === 1 ? [0, 1, 2] : [0, 1, 2, 3],
+        time: 0,
+      })
+    }
+    if (level < 2)
+      this.tasks.push({ id: 3, steps: level ? [3] : [2, 3], time: 0 })
+  }
+  lamp(i: number, aim = false) {
+    if (!this.won)
+      this.lamps[i] = aim && this.lamps[i] ? 2 : (this.lamps[i] + 1) % 3
+  }
+  dress() {
+    if (this.lit) this.bib = true
+  }
+  command(i: number) {
+    if (!this.bib || this.won) return
+    if (i === 0 && !this.upset) this.open = true
+    if (i === 1 || i === 3) this.tongue = false
+    if (i === 2 && this.open) this.tongue = true
+    if (i === 4) this.open = false
+    if (i === 6) {
+      this.upset = false
+      this.mistakes = 0
+    }
+  }
+  hint() {
+    const lamp = this.lamps.findIndex((x) => x !== 2)
+    if (lamp >= 0)
+      return {
+        key: 'lamp' + lamp,
+        text: this.lamps[lamp] ? 'Auf den Mund richten' : 'Licht an!',
+      }
+    if (!this.bib) return { key: 'bib', text: 'Lätzchen anlegen' }
+    if (this.upset || !this.open || this.tongue) {
+      const i = this.upset ? 6 : !this.open ? 0 : 1
+      return { key: 'cmd' + i, text: commands[i] }
+    }
+    const task = this.tasks[0]
+    return task
+      ? { key: 'tool' + task.steps[0], text: tools[task.steps[0]], id: task.id }
+      : { key: 'next', text: 'Geschafft!' }
+  }
+  use(id: number, ms: number) {
+    if (!this.ready || this.tool < 0 || this.tongue) return 'paused'
+    const task = this.tasks.find((t) => t.id === id)
+    if (!task || task.steps[0] !== this.tool) {
+      if (++this.mistakes >= 2 || id < 0) {
+        this.upset = true
+        this.open = false
+      }
+      return id < 0 && this.tool === 2 ? 'wet' : 'wrong'
+    }
+    task.time += ms
+    if (task.time + 1e-6 < durations[this.tool]) return 'working'
+    task.time = 0
+    task.steps.shift()
+    this.mistakes = 0
+    if (task.steps.length) return 'step'
+    this.tasks.splice(this.tasks.indexOf(task), 1)
+    if (this.tasks.length === 1) this.open = false
+    return this.won ? 'victory' : 'happy'
+  }
 }
