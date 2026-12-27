@@ -10,7 +10,7 @@ export const PLAYER_COLORS = [0x2f9bff, 0xff3d8b] as const;
 /** Part of the patient that fits on a photo, in scene coordinates. */
 export const PHOTO_FRAME = new Rectangle(-480, -60, 960, 1060);
 /** Whether photos are kept on the device; `broken` if the browser refuses. */
-export type Keeping = 'off' | 'on' | 'broken';
+export type Keeping = 'off' | 'saving' | 'on' | 'broken';
 export type Snap = (target: Container, frame: Rectangle) => Texture;
 
 const PER_PAGE = 10;
@@ -52,6 +52,8 @@ export class GalleryView {
   private flashing = 0;
   private open = false;
   keeping: Keeping = 'off';
+  /** Photos that have safely reached the album. */
+  readonly saved = new WeakSet<Photo>();
   private two = false;
   private asked = false;
   private askedFor = 0;
@@ -79,6 +81,11 @@ export class GalleryView {
   /** All pictures of this round, oldest first. */
   get shots(): readonly { readonly photo: Photo; readonly texture: Texture; readonly background: number }[] {
     return this.photos;
+  }
+
+  /** Whether ending the round loses a photo. */
+  private get losing(): boolean {
+    return this.keeping !== 'on' && this.keeping !== 'saving' && this.photos.some(({ photo }) => !this.saved.has(photo));
   }
 
   /** Photos that the core has dropped are freed. */
@@ -119,7 +126,7 @@ export class GalleryView {
     if (index < 0) return false;
     const { photo, texture, background } = this.photos[this.start() + index]!;
     this.fileAge = 0;
-    this.file.addChild(new Graphics().rect(-width, 0, width * 2, 1000).fill({ color: INK, alpha: 0.6 }), patientFile(photo, polaroid(texture, background, photo, this.two)));
+    this.file.addChild(new Graphics().rect(-width, -300, width * 2, 1700).fill({ color: INK, alpha: 0.6 }), patientFile(photo, polaroid(texture, background, photo, this.two)));
     return true;
   }
 
@@ -153,14 +160,14 @@ export class GalleryView {
     this.clear(this.file);
     const half = layout.width / 2;
     const g = new Graphics();
-    g.rect(-half - 40, 0, layout.width + 80, 1000).fill(0xffd9a0);
+    g.rect(-half - 400, -300, layout.width + 800, 1700).fill(0xffd9a0);
     for (let x = -half - 40, i = 0; x < half + 40; x += 74, i++) if (i % 2) g.poly([x, 0, x + 74, 0, x + 68, 1000, x + 4, 1000]).fill(0xffc98a);
     for (let i = 0; i < 24; i++) {
       const [x, y] = [-half + ((i * 397) % layout.width), 150 + ((i * 211) % 640)];
       g.poly(flat(i % 2 ? starPoly(x, y, 4, 15, 5, i) : ellipse(x, y, 7, 7))).fill({ color: 0xff8f6b, alpha: 0.5 });
     }
     // Skirting board and a string of teeth.
-    g.rect(-half - 40, 846, layout.width + 80, 160).fill(0x7b3ff2).stroke({ color: INK, width: 9 });
+    g.rect(-half - 400, 846, layout.width + 800, 600).fill(0x7b3ff2).stroke({ color: INK, width: 9 });
     const string: Pt[] = Array.from({ length: 13 }, (_, i): Pt => [-half + (i / 12) * layout.width, 30 + Math.sin((i / 12) * Math.PI) * 44]);
     inkStroke(g, string, 6, INK, 1);
     string.forEach(([x, y], i) => {
@@ -203,9 +210,9 @@ export class GalleryView {
     const close = button(layout.wallClose, 0x19d3b0);
     close.addChild(Object.assign(label('Zurück zum Fest', 42, 'Bangers'), { y: -3 }));
     const finish = button(layout.finish, ask ? 0xff5f7e : 0xcdb5ff);
-    finish.addChild(Object.assign(label(ask ? (this.keeping === 'on' ? 'Echt? Schluss?' : 'Echt? Fotos weg!') : 'Feierabend', ask ? 30 : 38, 'Bangers'), { y: -3 }));
-    const keep = button(layout.keep, { off: 0xffffff, on: 0xa5e52d, broken: 0xc9c9d6 }[this.keeping]);
-    const [text, size] = ({ off: ['Fotos behalten?', 32], on: ['Fotos im Album!', 32], broken: ['Geht hier nicht', 32] } as const)[this.keeping];
+    finish.addChild(Object.assign(label(ask ? (this.losing ? 'Echt? Fotos weg!' : 'Echt? Schluss?') : 'Feierabend', ask ? 30 : 38, 'Bangers'), { y: -3 }));
+    const keep = button(layout.keep, { off: 0xffffff, saving: 0xffd21f, on: 0xa5e52d, broken: 0xc9c9d6 }[this.keeping]);
+    const [text, size] = ({ off: ['Fotos behalten?', 32], saving: ['Moment …', 32], on: ['Behalten: an', 32], broken: ['Geht hier nicht', 32] } as const)[this.keeping];
     keep.addChild(Object.assign(label(text, size, 'Bangers'), { y: -3 }));
     this.wall.addChild(close, finish, keep);
     if (this.pages() > 1) {
@@ -286,7 +293,7 @@ export class TurnCall {
     if (!active) return;
     this.age += dt;
     this.ready!.visible = this.age > CALL_SECONDS;
-    this.shade.clear().rect(-width, 0, width * 2, 1000).fill({ color: INK, alpha: Math.min(0.6, this.age * 2) });
+    this.shade.clear().rect(-width, -300, width * 2, 1700).fill({ color: INK, alpha: Math.min(0.6, this.age * 2) });
     const pop = Math.min(1, this.age * 3.2);
     this.card.position.set(0, 490);
     this.card.scale.set((pop + Math.sin(pop * Math.PI) * 0.3) * (1 + Math.sin(this.age * 5) * 0.015) * Math.min(1, (width - 40) / 1080));

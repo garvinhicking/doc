@@ -1,4 +1,6 @@
-import { ORDERS, type Order, type ToolId } from '../core/content';
+import { ORDERS, type Order, PINNED, type ToolId } from '../core/content';
+
+import { type Rail, createRail, visibleSlots } from './rail';
 
 /** Screen layout in scene coordinates (origin top centre, height 1000). Pure maths, shared by drawing and input. */
 export interface Rect {
@@ -20,16 +22,24 @@ export interface Layout {
   help: Rect;
   fullscreen: Rect;
   mute: Rect;
+  /** How close the camera comes while treating. */
+  zoom: number;
+  /** All lamps are done and out of the way, so their place can be used. */
+  lit: boolean;
   /** Small screens show bigger icons instead of labels. */
   compact: boolean;
   caption: Rect;
   tray: Rect;
+  /** Phones: the scrolling shelf that takes the place of the tray at the bottom. */
+  rail: Rail | null;
   /** Arrows at both ends of the tray. */
   trayPrev: Rect;
   trayNext: Rect;
   /** Name of the tray; also takes back a tool that belongs elsewhere. */
   sign: Rect;
   slots: { tool: ToolId; rect: Rect }[];
+  /** Tools that are always at hand while treating. */
+  pins: { tool: ToolId; rect: Rect }[];
   next: Rect;
   /** Opens the photo wall during the party. */
   wall: Rect;
@@ -48,48 +58,81 @@ export const LAMP_RADIUS = 105;
 
 export const contains = (r: Rect, x: number, y: number): boolean => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 
-export function createLayout(width: number, tools: readonly ToolId[], compact = false): Layout {
+/** Finger on the tray or the shelf. */
+export const onTray = (layout: Layout, x: number, y: number): boolean => (layout.rail ? contains(layout.tray, x, y) : y > layout.tray.y);
+
+/** Narrower screens have no room for a shelf beside the orders. */
+const RAIL_FROM = 1760;
+/** The magnifying glass with its rim; it must fit between the columns. */
+const LOUPE_REACH = 358;
+const ZOOM = 1.25;
+
+export function createLayout(width: number, tools: readonly ToolId[], compact = false, lit = false): Layout {
   const half = width / 2;
-  // On very wide screens the side panels stay close to the face.
   const edge = Math.min(half, 800) - 18;
-  const bubble: Rect = { x: edge - 288, y: 366, w: 288, h: 468 };
-  const cellW = 130;
-  const cellH = 104;
+  // Side columns start beside the face and use all the room up to the edge of the screen.
+  const shelf = compact && width >= RAIL_FROM;
+  const outer = half - 18;
+  const inner = shelf ? Math.max(380, outer - Math.min(646, Math.max(482, outer * 0.55))) : edge - 286;
+  const column = outer - inner;
+  const railW = Math.min(290, Math.max(230, column * 0.4));
+  const railTop = lit ? 16 : 300;
+  const rail = shelf ? createRail({ x: inner, y: railTop, w: railW, h: 984 - railTop }) : null;
+  const top = shelf ? 24 : compact && lit ? 120 : 366;
+  const bubble: Rect = { x: shelf ? inner + railW + 14 : inner - 2, y: top, w: shelf ? column - railW - 14 : column + 2, h: (shelf ? 976 : 834) - top };
+  const cellW = (bubble.w - 28) / 2;
+  const cellH = (bubble.h - 52) / 4;
   const orders = ORDERS.map((order, i) => {
     const wide = i === 0;
     const col = wide ? 0 : (i - 1) % 2;
     const row = wide ? 0 : 1 + Math.floor((i - 1) / 2);
     return { order, rect: { x: bubble.x + 10 + col * (cellW + 8), y: bubble.y + 14 + row * (cellH + 8), w: wide ? cellW * 2 + 8 : cellW, h: cellH } };
   });
-  const tray: Rect = { x: -Math.min(half - 14, 640), y: 862, w: 2 * Math.min(half - 14, 640), h: 150 };
+  // Small things in a row: in the corner, or below the lamp as long as it hangs there.
+  const icon = Math.min(lit ? 120 : shelf ? 110 : 76, (column - 24) / 4.5);
+  const row = lit ? 16 : 290;
+  const small = (n: number): Rect => ({ x: -outer + icon * 1.5 + 8 + n * (icon + 8), y: row, w: icon, h: icon });
+  const name: Rect = { x: -outer, y: row + icon + 10, w: Math.min(column, 340), h: 54 };
+  const pinW = shelf ? 200 : (column - 8) / 2;
+  const caption: Rect = shelf ? { x: -outer, y: 794, w: Math.min(560, outer - 470), h: 190 } : { x: -outer, y: 664, w: column, h: 170 };
+  const pinEnd = caption.y - 12;
+  const pinH = Math.min(shelf ? 172 : compact ? 200 : 146, (pinEnd - 2 - name.y - name.h - 18) / 2);
+  const reach = Math.min(half - 14, column > 400 ? 800 : 640);
+  const tray: Rect = rail?.view ?? { x: -reach, y: 862, w: 2 * reach, h: 150 };
   const arrowW = compact ? 128 : 104;
-  const inner = tray.x + arrowW + 16;
+  const first = tray.x + arrowW + 16;
   const slotW = (tray.w - 2 * (arrowW + 16)) / tools.length;
   return {
     width,
     compact,
+    zoom: shelf ? Math.min(ZOOM, (inner + 5) / LOUPE_REACH) : 1,
+    lit,
     lamps: [{ x: -(edge - 130), y: 176 }, { x: 0, y: 52 }, { x: edge - 130, y: 176 }],
     switches: [
       { x: -(edge - 250), y: 6, w: 104, h: 124 },
       { x: 128, y: 6, w: 104, h: 124 },
       { x: edge - 354, y: 6, w: 104, h: 124 },
     ],
-    bib: { x: -170, y: 866, w: 340, h: 134 },
+    // On phones nothing may be dragged up from the bottom, that is a gesture of the system.
+    bib: shelf ? { x: -outer + (column - 340) / 2, y: 530, w: 340, h: 134 } : { x: -170, y: 866, w: 340, h: 134 },
     bubble,
     orders,
-    counter: { x: -edge, y: 372, w: 180, h: 128 },
-    help: { x: -edge + 8, y: 520, w: 122, h: 122 },
-    fullscreen: { x: -edge + 144, y: 531, w: 100, h: 100 },
-    mute: { x: -edge + 190, y: 384, w: 100, h: 100 },
-    caption: { x: -edge, y: 664, w: 286, h: 170 },
+    counter: { x: -outer, y: row, w: icon * 1.5, h: icon },
+    help: small(0),
+    mute: small(1),
+    fullscreen: small(2),
+    caption,
     tray,
-    sign: { x: -170, y: tray.y - 34, w: 340, h: 76 },
-    trayPrev: { x: tray.x + 10, y: tray.y + 14, w: arrowW, h: 118 },
-    trayNext: { x: tray.x + tray.w - arrowW - 10, y: tray.y + 14, w: arrowW, h: 118 },
-    slots: tools.map((tool, i) => ({ tool, rect: { x: inner + 1 + i * slotW, y: tray.y + 4, w: slotW - 2, h: 134 } })),
+    rail,
+    sign: rail ? { x: tray.x, y: 984 - 104, w: tray.w, h: 104 } : { x: -170, y: tray.y - 34, w: 340, h: 76 },
+    // The shelf has no arrows; there these are only the places to point at.
+    trayPrev: rail ? { x: tray.x, y: tray.y, w: tray.w, h: 100 } : { x: tray.x + 10, y: tray.y + 14, w: arrowW, h: 118 },
+    trayNext: rail ? { x: tray.x, y: 884, w: tray.w, h: 100 } : { x: tray.x + tray.w - arrowW - 10, y: tray.y + 14, w: arrowW, h: 118 },
+    slots: rail ? visibleSlots(rail) : tools.map((tool, i) => ({ tool, rect: { x: first + 1 + i * slotW, y: tray.y + 4, w: slotW - 2, h: 134 } })),
+    pins: PINNED.map((tool, i) => ({ tool, rect: { x: -outer + (i % 2) * (pinW + 8), y: pinEnd - (2 - Math.floor(i / 2)) * (pinH + 8), w: pinW, h: pinH } })),
     next: { x: -300, y: 868, w: 420, h: 112 },
     wall: { x: 140, y: 868, w: 270, h: 112 },
-    name: { x: -edge, y: 278, w: 270, h: 62 },
+    name,
     finish: { x: -edge, y: 876, w: 250, h: 104 },
     keep: { x: edge - 250, y: 876, w: 250, h: 104 },
     wallClose: { x: -170, y: 876, w: 340, h: 104 },

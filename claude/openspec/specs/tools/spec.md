@@ -7,7 +7,7 @@ Beschreibt das Tablett am unteren Rand und wie Werkzeuge mit der Hand aufgenomme
 ## Requirements
 
 ### Requirement: Werkzeugtablett
-Am unteren Rand MUST genau ein Tablett mit fünf bis sieben Werkzeugen liegen. Es gibt vier Tabletts nach Aufgabe: Bohren, Putzen, Ziehen und Schönmachen. Häufig gebrauchte Werkzeuge SHALL auf mehreren Tabletts liegen dürfen.
+Auf Tablets MUST am unteren Rand genau ein Tablett mit fünf bis sieben Werkzeugen liegen. Es gibt vier Tabletts nach Aufgabe: Bohren, Putzen, Ziehen und Schönmachen. Mehrfach gebrauchte Werkzeuge SHALL auf mehreren Tabletts liegen dürfen.
 
 #### Scenario: Anzahl
 - **WHEN** die Behandlung läuft
@@ -40,19 +40,19 @@ Das aktive Werkzeug MUST an einer Hand der Berührung folgen und arbeiten, solan
 - **THEN** hört das Werkzeug auf zu arbeiten und bleibt aktiv
 
 ### Requirement: Vollständiger Werkzeugsatz
-Die Tabletts MUST zusammen 24 Werkzeuge enthalten. Jedes hat ein eigenes Bild, eine eigene Bewegung und ein eigenes Geräusch.
+Tabletts und Dauerwerkzeuge MUST zusammen 25 Werkzeuge enthalten. Jedes hat ein eigenes Bild, eine eigene Bewegung und ein eigenes Geräusch.
 
 #### Scenario: Bohren
 - **WHEN** das Tablett Bohren sichtbar ist
-- **THEN** liegen dort Bohrer, Spülbrause, Trockner, Füllung, Dichtung und Sabbersauger
+- **THEN** liegen dort Röntgengerät, Spritze, Bohrer, Füllung und Dichtung
 
 #### Scenario: Putzen
 - **WHEN** das Tablett Putzen sichtbar ist
-- **THEN** liegen dort Zahncreme, Bürste, Spülbrause, Zahnseide, Zieher, Kratzer und Zungenreiniger
+- **THEN** liegen dort Zahncreme, Bürste, Zahnseide, Zieher, Kratzer und Zungenreiniger
 
 #### Scenario: Ziehen
 - **WHEN** das Tablett Ziehen sichtbar ist
-- **THEN** liegen dort Röntgengerät, Spritze, Weitungszange, Zahnzange, Ersatzzahn und Spülwasser
+- **THEN** liegen dort Spritze, Weitungszange, Zahnzange, Ersatzzahn und Spülwasser
 
 #### Scenario: Schön machen
 - **WHEN** das Tablett Schön machen sichtbar ist
@@ -83,3 +83,55 @@ Liegt das nötige Werkzeug auf einem anderen Tablett, MUST die Hilfe zuerst auf 
 #### Scenario: Werkzeug nicht sichtbar
 - **WHEN** Hilfe angefordert wird und das nötige Werkzeug nicht auf dem sichtbaren Tablett liegt
 - **THEN** zeigt sie auf einen Pfeil und nach dem Blättern auf Zahn und Werkzeug
+
+### Requirement: Dauerwerkzeuge
+Keimlupe, Sabbersauger, Spülbrause und Trockner MUST während der Behandlung neben dem Gesicht immer greifbar sein, unabhängig vom sichtbaren Tablett. Sie lassen sich wie Tablettwerkzeuge aufnehmen und zurücklegen.
+
+#### Scenario: Blättern
+- **WHEN** ein anderes Tablett erscheint
+- **THEN** bleiben die Dauerwerkzeuge an ihrem Platz und lassen sich nehmen, ohne dass das Tablett wechselt
+
+#### Scenario: Stromausfall
+- **WHEN** während der Behandlung eine Lampe ausgeht
+- **THEN** bleiben die Dauerwerkzeuge greifbar
+
+### Requirement: Werkzeugregal auf Handys
+Auf Handys im Querformat MUST statt des Tabletts am unteren Rand rechts direkt neben dem Gesicht ein Regal stehen, das alle vier Tabletts untereinander zeigt und senkrecht scrollt. Antippen oder seitliches Herausziehen SHALL ein Werkzeug nehmen, senkrechtes Wischen MUST NOT eines nehmen.
+
+#### Scenario: Scrollen
+- **WHEN** ein Finger auf einem Werkzeug senkrecht wischt
+- **THEN** bewegt sich das Regal und kein Werkzeug wird genommen
+
+#### Scenario: Herausziehen
+- **WHEN** ein Finger ein Werkzeug zur Seite aus dem Regal zieht
+- **THEN** liegt es in der Hand und kann in derselben Bewegung benutzt werden
+
+#### Scenario: Zweiter Finger
+- **WHEN** ein zweiter Finger das Regal wischt, während der erste arbeitet
+- **THEN** scrollt es und das Werkzeug in der Hand bleibt
+
+#### Scenario: Ablegen
+- **WHEN** der Platz des benutzten Werkzeugs aus dem Bild gescrollt ist
+- **THEN** erscheint unten im Regal ein Feld, das es zurücklegt
+
+#### Scenario: Kurzer Weg
+- **WHEN** die Behandlung läuft
+- **THEN** liegt das Regal zwischen Gesicht und Anweisungen, die ganz außen stehen
+
+### Requirement: Regal führt zum Werkzeug
+Bei „Leicht“ MUST das Regal selbst fahren, bis das nächste Werkzeug zu sehen ist, aber nie gegen einen aufliegenden Finger. Ist das gesuchte Werkzeug nicht im Bild, SHALL die Hilfe sagen und zeigen, ob es weiter oben oder unten steht.
+
+#### Scenario: Neuer Schritt bei Leicht
+- **WHEN** der nächste Schritt ein Werkzeug braucht, das nicht im Bild ist
+- **THEN** fährt das Regal, bis es ganz zu sehen ist
+
+#### Scenario: Hilfe bei Knifflig
+- **WHEN** die Hilfe ein Werkzeug außerhalb des Bildes meint
+- **THEN** zeigt ein Schild am Rand des Regals die Richtung
+
+### Requirement: Freier unterer Rand auf Handys
+Auf Handys MUST NOT etwas vom unteren Bildschirmrand gezogen werden müssen, auch nicht das Lätzchen.
+
+#### Scenario: Lätzchen
+- **WHEN** auf einem Handy die Vorbereitung läuft
+- **THEN** liegt das Lätzchen links neben dem Patienten

@@ -56,7 +56,14 @@ async function treatment() {
   });
   const drill = layout.slots.find((s) => s.tool === 'drill').rect;
   await drag(mid(drill), [x, y]);
-  await until(`(s) => s.teeth[${tooth}].progress > 0.2`);
+  // Under the loupe the finger goes from one brown spot to the next.
+  for (let k = 0; k < 200; k++) {
+    const [p, next] = await page.evaluate((i) => { const a = window.debug.fineAim(); const p = a && window.debug.camera.toScreen(a); return [window.debug.game.state.teeth[i].progress, p && window.debug.toClient(p.x, p.y + 70)]; }, tooth);
+    if (p > 0.2) break;
+    if (next) await touch('touchMove', next);
+    await page.waitForTimeout(16);
+  }
+  await until(`(s) => s.closeup === ${tooth} && s.teeth[${tooth}].progress > 0.2`);
   await touch('touchEnd');
   await until('(s) => !s.tool.working && s.tool.active === "drill"');
   await tap(...mid(drill));
@@ -141,6 +148,77 @@ async function sign() {
   check((await active()) === null, 'tapping the sign does not put the tool away');
 }
 
+/** On a phone the tools are on a shelf at the right edge: swiping scrolls, a tap or pulling sideways takes. */
+async function shelf() {
+  const page = await open('shelf', () => { Element.prototype.requestFullscreen = undefined; }, '&problems=cavity,plaque&inset=59,59,21&angle=90');
+  await page.setViewportSize({ width: 852, height: 340 });
+  await page.waitForFunction(() => window.debug.layout().rail, null, { timeout: 5000 });
+  await page.evaluate(() => {
+    const { game } = window.debug;
+    game.state.greetings.length = 0;
+    game.dispatch({ type: 'wearBib' });
+    for (const lamp of [0, 1, 2]) { game.dispatch({ type: 'toggleLamp', lamp }); game.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
+  });
+  await page.waitForFunction(() => window.debug.layout().lit);
+  await page.waitForTimeout(500);
+  const cdp = await page.context().newCDPSession(page);
+  const active = () => page.evaluate(() => window.debug.game.state.tool.active);
+  const place = (tool) => page.evaluate((id) => { const r = window.debug.layout().slots.find((s) => s.tool === id)?.rect; return r && window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); }, tool);
+  const swipe = async (from, dx, dy) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+    for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (dx * i) / 8, y: from.y + (dy * i) / 8 }] }); await page.waitForTimeout(16); }
+    await page.waitForTimeout(200);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const drill = await place('drill');
+  await swipe({ x: drill.x, y: 290 }, 0, -270);
+  await page.waitForTimeout(500);
+  check((await active()) === null, 'scrolling takes a tool');
+  const tray = await page.evaluate(() => window.debug.game.state.tray);
+  check(tray > 0 && !(await place('drill')), `shelf did not scroll, tray ${tray}`);
+  const brush = await place('brush');
+  await page.touchscreen.tap(brush.x, brush.y);
+  check((await active()) === 'brush', 'tapping the shelf takes nothing');
+  await swipe({ x: drill.x, y: 60 }, 0, 260);
+  await page.waitForTimeout(300);
+  const sign = await page.evaluate(() => { const r = window.debug.layout().sign; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  if (!(await place('brush'))) { await page.touchscreen.tap(sign.x, sign.y); check((await active()) === null, 'the sign does not take the tool back'); }
+  // A bent swipe of the thumb scrolls and takes nothing.
+  const held = await active();
+  await swipe({ x: drill.x, y: 200 }, -50, -100);
+  await page.waitForTimeout(400);
+  check((await active()) === held, 'a bent swipe takes a tool');
+  await swipe({ x: drill.x, y: 100 }, 0, 200);
+  await page.waitForTimeout(400);
+  // The camera is close now; the tip must still land on the tooth under the finger.
+  check(await page.evaluate(() => window.debug.camera.zoom > 1.1), 'camera did not come closer');
+  await page.evaluate(() => window.debug.game.dispatch({ type: 'order', order: 'aah' }));
+  await page.waitForFunction(() => window.debug.game.state.patient.mouthOpen === 1);
+  const from = await place('drill');
+  const to = await page.evaluate(() => { const { game, toothBox, camera, toClient } = window.debug; const s = game.state; const b = toothBox(s.teeth.findIndex((t) => t.problem === 'cavity'), 1); const p = camera.toScreen({ x: b.x + s.patient.head.x, y: b.y + s.patient.head.y }); return toClient(p.x, p.y + 70); });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  for (let i = 1; i <= 40; i++) { const k = Math.min(1, i / 12); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (to.x - from.x) * k + (i % 2), y: from.y + (to.y - from.y) * k }] }); await page.waitForTimeout(16); }
+  check((await active()) === 'drill', 'pulling a tool off the shelf fails');
+  await page.waitForFunction(() => window.debug.game.state.closeup !== null, null, { timeout: 5000 }).catch(() => check(false, 'the tip misses the tooth under the finger'));
+  // Drills on under the glass; the finger keeps more distance on small screens.
+  const drilled = () => page.evaluate(() => window.debug.game.state.teeth.find((t) => t.problem === 'cavity').progress);
+  const before = await drilled();
+  for (let k = 0; k < 150 && (await drilled()) < before + 0.15; k++) {
+    const at = await page.evaluate(() => { const { fineAim, camera, toClient, layout, game } = window.debug; const a = fineAim(); if (!a) return null; const p = camera.toScreen(a); return toClient(p.x, p.y + game.state.tool.lift * camera.zoom); });
+    if (at) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at] });
+    await page.waitForTimeout(16);
+  }
+  check((await drilled()) >= before + 0.15, 'drilling under the glass gets nowhere on a phone');
+  // A resting finger keeps the tip while the camera moves back.
+  const off = async () => page.evaluate(() => { const { game, camera } = window.debug; const p = camera.toScreen(game.state.tool.tip); return [p.x, p.y + game.state.tool.lift * camera.zoom]; });
+  const rest = await off();
+  await page.evaluate(() => { const l = window.debug.game.state.lamps[0]; l.on = false; l.level = 0; });
+  await page.waitForFunction(() => window.debug.camera.zoom === 1, null, { timeout: 5000 });
+  const now = await off();
+  check(Math.hypot(now[0] - rest[0], now[1] - rest[1]) < 2, `tip slides ${rest} to ${now} while the camera moves`);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
 /** Pulls off a hat, strokes the head and gives a high five with a finger. */
 async function greetings() {
   const page = await open('greetings');
@@ -172,10 +250,22 @@ async function techniques() {
   const spot = (problem) => page.evaluate((id) => { const s = window.debug.game.state; const i = s.teeth.findIndex((t) => t.problem === id); const b = window.debug.toothBox(i, s.patient.mouthOpen); return { i, ...window.debug.toClient(b.x + s.patient.head.x, b.y + s.patient.head.y) }; }, problem);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const step = (i) => page.evaluate((k) => window.debug.game.state.teeth[k].step, i);
+  // A bare finger asks the patient what hurts.
+  const asked = await spot('broken');
+  await touch('touchStart', asked.x, asked.y);
+  await touch('touchEnd');
+  check(await page.evaluate((i) => window.debug.game.state.examined === i, asked.i), 'tapping a tooth did not examine it');
   await page.evaluate(() => window.debug.game.dispatch({ type: 'takeTool', tool: 'brush' }));
   const plaque = await spot('plaque');
+  const at = plaque;
   await touch('touchStart', plaque.x, plaque.y);
-  for (let k = 0; k < 120 && await step(plaque.i) === 1; k++) { await touch('touchMove', plaque.x + (k % 2 ? 14 : -14), plaque.y); await page.waitForTimeout(25); }
+  for (let k = 0; k < 500 && await step(plaque.i) === 1; k++) {
+    // Under the loupe the finger follows the rests; the tip is 70 units above it.
+    const rest = await page.evaluate(() => { const a = window.debug.fineAim(); const p = a && window.debug.camera.toScreen(a); return p && window.debug.toClient(p.x, p.y + 70); });
+    if (rest) Object.assign(at, rest);
+    await touch('touchMove', at.x + (k % 2 ? 12 : -12), at.y);
+    await page.waitForTimeout(16);
+  }
   await touch('touchEnd');
   check(await step(plaque.i) === 2, 'rubbing did not finish the brush step');
   await page.evaluate(() => window.debug.game.dispatch({ type: 'takeTool', tool: 'crown' }));
@@ -205,8 +295,8 @@ async function assistant() {
   await touch('touchStart', home);
   await touch('touchMove', cheek);
   await touch('touchStart', cheek, tooth);
-  for (let k = 0; k < 10; k++) { await touch('touchMove', { ...cheek, x: cheek.x + (k % 2) * 20 }, tooth); await page.waitForTimeout(20); }
-  await page.waitForFunction(() => { const s = window.debug.game.state; return s.tool.working && s.helpers[0].working; }, null, { timeout: 5000 }).catch(async () => { throw new Error('both at once: ' + await page.evaluate(() => { const s = window.debug.game.state; return JSON.stringify([s.phase, s.tool, s.helpers, s.patient.mouthOpen]); })); });
+  for (let k = 0; k < 25; k++) { await touch('touchMove', { ...cheek, x: cheek.x + (k % 2) * 20 }, tooth); await page.waitForTimeout(20); }
+  await page.waitForFunction(() => { const s = window.debug.game.state; return s.closeup !== null && s.tool.down && s.helpers[0].working; }, null, { timeout: 5000 }).catch(async () => { throw new Error('both at once: ' + await page.evaluate(() => { const s = window.debug.game.state; return JSON.stringify([s.phase, s.tool, s.helpers, s.patient.mouthOpen]); })); });
   // Only the finger with the drill lifts.
   await touch('touchEnd', tooth);
   await page.waitForFunction(() => { const s = window.debug.game.state; return !s.tool.down && s.helpers[0].held; }, null, { timeout: 5000 });
@@ -230,7 +320,7 @@ async function germs() {
   const cdp = await page.context().newCDPSession(page);
   const tooth = await page.evaluate(() => { const s = window.debug.game.state; const b = window.debug.toothBox(s.teeth.findIndex((t) => t.problem === 'cavity'), s.patient.mouthOpen); return { ...window.debug.toClient(b.x + s.patient.head.x, b.y + s.patient.head.y), id: 1 }; });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tooth] });
-  await page.waitForFunction(() => window.debug.game.state.tool.working, null, { timeout: 5000 });
+  await page.waitForFunction(() => window.debug.game.state.closeup !== null, null, { timeout: 5000 });
   const total = await page.evaluate(() => window.debug.game.state.surprise.germs.length);
   for (let k = 0; k < 20; k++) {
     const at = await page.evaluate(() => { const { game, germAt, toClient } = window.debug; const s = game.state; const g = s.surprise?.germs.find((x) => !x.caught); if (!g) return null; const p = germAt(g, s.time - s.surprise.startedAt + 0.05); return { ...toClient(p.x + s.patient.head.x, p.y + s.patient.head.y), id: 2 }; });
@@ -240,6 +330,22 @@ async function germs() {
   }
   const { caught, down } = await page.evaluate(() => { const s = window.debug.game.state; return { caught: s.surprise.germs.filter((g) => g.caught).length, down: s.tool.down }; });
   check(caught === total && down, `germs caught ${caught} of ${total}, drill down: ${down}`);
+}
+
+/** Turned phone: the browser first reports a height that is too tall and corrects it without an event. */
+async function rotation() {
+  // iPhones have no fullscreen for pages.
+  const page = await open('rotation', () => { Element.prototype.requestFullscreen = undefined; });
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.waitForTimeout(200);
+  await page.addStyleTag({ content: '#stage.tall { bottom: auto !important; height: 664px !important; }' });
+  await page.evaluate(() => document.getElementById('stage').classList.add('tall'));
+  await page.setViewportSize({ width: 844, height: 340 });
+  await page.waitForTimeout(200);
+  await page.evaluate(() => document.getElementById('stage').classList.remove('tall'));
+  await page.waitForTimeout(600);
+  const [w, h, tray] = await page.evaluate(() => { const c = document.querySelector('canvas').getBoundingClientRect(); return [c.width, c.height, window.debug.toClient(0, 1000).y]; });
+  check(w === 844 && h === 340 && tray <= 341, `after turning the canvas is ${w}x${h}, the tray ends at ${tray}`);
 }
 
 /** Ending the round needs a second tap and leads back to the title. */
@@ -282,18 +388,23 @@ async function album() {
   await page.click('.photo');
   check(await page.isVisible('.photo li'), 'photo does not show what was healed');
   await page.click('.wipe');
+  await page.waitForTimeout(1100);
+  await page.click('.photo');
+  await page.click('.wipe');
   await page.click('.wipe');
   check(await page.isVisible('#album'), 'a double tap wipes the album');
   await page.waitForTimeout(1100);
   await page.click('.wipe');
   await page.waitForSelector('#album', { state: 'hidden' });
   check(!(await page.isVisible('#open-album')) && (await count()).length === 0, 'album not empty after wiping');
+  check(await page.evaluate(() => localStorage.getItem('wackelzahn.keep') === null), 'still keeping after wiping');
 }
 
 /** Hints are read by a voice on the device, never by an online one. */
-const fakeVoice = (local) => `(() => {
+const fakeVoice = (local, late = false) => `(() => {
   const spoken = (window.spoken = []);
-  const synth = Object.assign(new EventTarget(), { getVoices: () => [{ lang: 'de-DE', localService: ${local}, voiceURI: 'x', name: 'x' }], speak(u) { if (u.volume > 0) spoken.push(u.text); setTimeout(() => u.onend?.(), 300); }, cancel() {} });
+  window.lateUntil = Infinity;
+  const synth = Object.assign(new EventTarget(), { getVoices: () => ${late} && performance.now() < window.lateUntil ? [] : [{ lang: 'de-DE', localService: ${local}, voiceURI: 'x', name: 'x' }], speak(u) { if (u.volume > 0) spoken.push(u.text); setTimeout(() => u.onend?.(), 300); }, cancel() {} });
   Object.defineProperty(window, 'speechSynthesis', { value: synth });
   window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; this.volume = 1; } };
 })()`;
@@ -309,6 +420,14 @@ async function voice() {
   for (let i = 0; i < 4; i++) { await page.click('#mute'); modes.push(await page.getAttribute('#mute', 'data-mode')); }
   check(modes.join() === 'quiet,effects,off,all', `modes with a voice: ${modes}`);
 }
+/** Some tablets deliver their voices late and do not tell. */
+async function lateVoice() {
+  const page = await open('lateVoice', fakeVoice(true, true));
+  check(await page.evaluate(() => window.spoken.length === 0), 'spoke without a voice');
+  await page.evaluate(() => { window.lateUntil = 0; });
+  await page.touchscreen.tap(5, 400);
+  await page.waitForFunction(() => window.spoken.length > 0, null, { timeout: 5000 });
+}
 async function onlineVoice() {
   const page = await open('onlineVoice', fakeVoice(false));
   await page.waitForTimeout(1500);
@@ -316,6 +435,34 @@ async function onlineVoice() {
 }
 
 /** The game goes on if the browser refuses to store anything. */
+async function collection() {
+  const page = await open('collection', undefined, '&guise=pirate&problems=goldTooth,cavity');
+  await page.evaluate(() => { const g = window.debug.game; const s = g.state; s.obstacle = null; for (const t of s.teeth) if (t.problem) t.healed = true; s.phase = 'party'; s.partyAt = s.time; for (let i = 0; i < 420; i++) g.tick(); });
+  await page.waitForFunction(() => localStorage.getItem('wackelzahn.book'), null, { timeout: 5000 });
+  await page.reload();
+  await page.waitForSelector('html[data-ready=true]');
+  check((await page.textContent('#open-book')).includes('3/31'), `book says ${await page.textContent('#open-book')}`);
+  await page.click('#open-book');
+  await page.waitForFunction(() => { const all = [...document.querySelectorAll('#book img')]; return all.length === 13 && all.every((i) => i.naturalWidth > 100); }, null, { timeout: 20000 });
+  check(await page.locator('#book .unknown').count() === 28, 'wrong number of unknown entries');
+  await page.click('#book button.case');
+  check(await page.isVisible('#book .turned li'), 'no fact on the back');
+  await page.click('#book .close');
+}
+
+/** After one visit the game starts without a network, fonts included. */
+async function withoutNet() {
+  const page = await open('withoutNet');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 8000 });
+  await page.context().setOffline(true);
+  await page.reload();
+  await page.waitForSelector('html[data-ready=true]', { timeout: 20000 });
+  check(await page.evaluate(async () => (await document.fonts.load("20px 'Bangers'")).length > 0), 'no fonts offline');
+  await page.click('#start');
+  await page.waitForSelector('#title', { state: 'hidden', timeout: 5000 });
+}
+
 async function noStorage() {
   const page = await open('noStorage', () => { IDBFactory.prototype.open = () => { throw new Error('blocked'); }; Storage.prototype.setItem = () => { throw new Error('blocked'); }; });
   await page.evaluate(() => { const g = window.debug.game; const s = g.state; s.obstacle = null; s.phase = 'party'; s.partyAt = s.time; for (let i = 0; i < 420; i++) g.tick(); g.dispatch({ type: 'openWall' }); });
@@ -377,7 +524,7 @@ async function sounds() {
     return { tools: tools.map(({ id, rms, peak }) => ({ id, rms, peak })), pairs: pairs.slice(0, 8), effects, music, mute, ducked, rest, loops };
   });
   const { tools, pairs, effects, music, mute, ducked, rest, loops } = result;
-  check(tools.length === 24, 'a tool has no sound');
+  check(tools.length === 25, 'a tool has no sound');
   for (const { id, rms, peak } of [...tools, ...music]) check(rms > 0.004 && peak < 1, `sound ${id}: level ${rms.toFixed(4)}, peak ${peak.toFixed(2)}`);
   // Short sounds are judged by their peak, the mean over a second says nothing about them.
   for (const { id, peak } of effects) check(peak > 0.08 && peak < 1, `sound ${id}: peak ${peak.toFixed(2)}`);
@@ -416,7 +563,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), sign(), greetings(), techniques(), assistant(), germs(), album(), noStorage(), voice(), onlineVoice(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), shelf(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

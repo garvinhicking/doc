@@ -6,6 +6,8 @@ export class Speaker {
   private readonly synth: SpeechSynthesis | null = typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined' ? null : speechSynthesis;
   private voice: SpeechSynthesisVoice | null = null;
   private until = 0;
+  private primed = false;
+  private stoppedAt = -Infinity;
   /** Kept so that the browser does not collect it before it ends. */
   private current: SpeechSynthesisUtterance | null = null;
   /** Reads new hints by itself. */
@@ -40,19 +42,30 @@ export class Speaker {
 
   /** Tablets only allow speech that began with a touch. */
   unlock(): void {
-    if (!this.synth || !this.voice) return;
+    if (!this.synth) return;
+    this.findVoice();
+    this.primed = this.available;
     const quiet = new SpeechSynthesisUtterance(' ');
     quiet.volume = 0;
-    quiet.voice = this.voice;
+    if (this.voice) quiet.voice = this.voice;
     this.synth.speak(quiet);
   }
 
+  /** Voices may turn up late and without notice, so every touch looks again. */
+  touched(): void {
+    if (this.primed || !this.synth) return;
+    this.findVoice();
+    if (this.voice) this.unlock();
+  }
+
   /** Every frame: `text` is the visible hint, empty while something covers it. */
-  update(text: string, now: number): void {
+  update(text: string, now: number, urgent = false): void {
     if (this.current && now > this.until) this.stop();
     if (!this.voice || this.silent || !this.auto || !text) return;
-    const words = this.reader.next(text, now, this.speaking);
-    if (words) this.say(words, now);
+    const words = this.reader.next(text, now, this.speaking, urgent);
+    if (!words) return;
+    this.stop();
+    this.say(words, now);
   }
 
   /** The hint was tapped. */
@@ -64,7 +77,9 @@ export class Speaker {
   }
 
   stop(): void {
+    if (!this.current) return;
     this.current = null;
+    this.stoppedAt = performance.now();
     this.synth?.cancel();
   }
 
@@ -79,6 +94,8 @@ export class Speaker {
     utterance.onerror = end;
     this.current = utterance;
     this.until = now + speakingTime(words);
-    this.synth!.speak(utterance);
+    // Some browsers swallow speech that follows a cancel at once.
+    if (performance.now() - this.stoppedAt > 80) this.synth!.speak(utterance);
+    else setTimeout(() => { if (this.current === utterance) this.synth!.speak(utterance); }, 80);
   }
 }

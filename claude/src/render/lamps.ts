@@ -21,6 +21,8 @@ export class LampsView {
   private readonly spring = [0, 0, 0];
   private darkness = 0.72;
   private raise = 0;
+  /** 1 when all lamps are pulled up out of the picture. */
+  private away = 0;
   private kick = [0, 0, 0];
 
   constructor() {
@@ -38,6 +40,9 @@ export class LampsView {
     // The old patient leaves in full light.
     const goal = farewell || state.phase === 'party' ? 0 : Math.max(0, 0.72 * (1 - lit / 3));
     this.darkness += (goal - this.darkness) * 0.12;
+    this.away += ((layout.lit ? 1 : 0) - this.away) * 0.09;
+    this.view.position.y = -430 * this.away * this.away;
+    this.view.visible = this.away < 0.985;
     this.dark.clear().rect(-layout.width, -500, layout.width * 2, 2000).fill({ color: 0x1b0c4d, alpha: this.darkness });
 
     const b = this.beams.clear();

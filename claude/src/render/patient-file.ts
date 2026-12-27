@@ -2,14 +2,14 @@ import { Container, Graphics } from 'pixi.js';
 import type { ProblemId } from '../core/content';
 import type { Photo } from '../core/round';
 import { label } from './controls';
-import { INK, type Pt, ellipse, inkShape, inkStroke, smooth, wonkyBox } from './ink';
+import { INK, type Pt, ellipse, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
 
 /** What the practice did, one and many. */
 const DONE: Record<ProblemId, readonly [one: string, many: string]> = {
   cavity: ['1 Loch gefüllt', 'Löcher gefüllt'], plaque: ['Belag weggeputzt', '× Belag weggeputzt'], rotten: ['1 fauler Zahn ersetzt', 'faule Zähne ersetzt'],
   broken: ['1 Krone aufgesetzt', 'Kronen aufgesetzt'], missing: ['1 Lücke geschlossen', 'Lücken geschlossen'], stuck: ['Essensrest geangelt', 'Essensreste geangelt'],
   wobbly: ['1 Wackelzahn versorgt', 'Wackelzähne versorgt'], gums: ['Zahnfleisch beruhigt', '× Zahnfleisch beruhigt'], tartar: ['Zahnstein abgekratzt', '× Zahnstein abgekratzt'],
-  root: ['1 Wurzel gerettet', 'Wurzeln gerettet'], crooked: ['1 Zahn geradegerückt', 'Zähne geradegerückt'], coatedTongue: ['Zunge entpelzt', '× Zunge entpelzt'],
+  root: ['1 Wurzel gerettet', 'Wurzeln gerettet'], crooked: ['1 Zahn geradegerückt', 'Zähne geradegerückt'], microbes: ['Keime ausgeleuchtet', '× Keime ausgeleuchtet'], coatedTongue: ['Zunge entpelzt', '× Zunge entpelzt'],
   dryLips: ['Lippen eingecremt', '× Lippen eingecremt'], chappedLips: ['Lippen gerettet', '× Lippen gerettet'], carrot: ['1 ganze Möhre befreit', 'Möhren befreit'],
   fishbone: ['1 Fischgräte gezogen', 'Fischgräten gezogen'], icicle: ['1 Eiszapfen getaut', 'Eiszapfen getaut'], goldTooth: ['Holz raus, Gold rein', '× Holz raus, Gold rein'],
   brokenFang: ['1 Eckzahn repariert', 'Eckzähne repariert'],
@@ -55,6 +55,12 @@ export function patientFile(photo: Photo, picture: Container): Container {
     line.position.set(58, y);
     c.addChild(tick, line);
   });
+  // How careful the work under the loupe was.
+  if (photo.stars > 0) for (let i = 0; i < 3; i++) {
+    const star = new Graphics();
+    inkShape(star, starPoly(-330 + i * 76, 262 + (i === 1 ? 8 : 0), 5, 36, 17, (i - 1) * 0.15), { fill: i < photo.stars ? 0xffd21f : 0xd9d2c0, line: 6, shade: true, lit: 0.8 });
+    c.addChild(star);
+  }
   const thanks = label(THANKS[(photo.patientNumber * 3) % THANKS.length]!, 27);
   thanks.scale.set(Math.min(1, 460 / thanks.width));
   thanks.position.set(205, 284);

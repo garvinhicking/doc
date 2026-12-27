@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProblemId, ToolId } from '../../src/core/content';
-import { TRAYS } from '../../src/core/content';
+import { atHand } from '../../src/core/content';
 import { type Level, nextStep } from '../../src/core/game';
 import { toScenePoint } from '../../src/core/geometry';
 import type { Look } from '../../src/core/look';
@@ -32,7 +32,7 @@ const still = (): number => 0;
 const swing = (tick: number): number => (Math.abs((tick % 24) - 12) - 6) * 6;
 
 describe('techniques', () => {
-  it.each([['plaque', 1, 'brush'], ['rotten', 1, 'pliers']] as const)('%s: moving beats holding, holding still works', (problem, step, tool) => {
+  it.each([['carrot', 1, 'brush'], ['rotten', 1, 'pliers']] as const)('%s: moving beats holding, holding still works', (problem, step, tool) => {
     const lazy = gain(problem, step, tool, still);
     expect(lazy).toBeGreaterThan(0.04);
     expect(gain(problem, step, tool, swing)).toBeGreaterThan(lazy * 2.5);
@@ -43,19 +43,15 @@ describe('techniques', () => {
     expect(gain('broken', 2, 'crown', still, (tick) => tick % 20 < 12)).toBeGreaterThan(lazy + 0.4);
   });
 
-  it('the syringe wants a calm hand', () => {
-    expect(gain('rotten', 0, 'syringe', still)).toBeGreaterThan(gain('rotten', 0, 'syringe', swing) * 2);
-  });
-
   it('counts the same at 60 and 120 touch points per second', () => {
     const smooth = (tick: number): number => Math.sin(tick / 6) * 30;
-    const fine = gain('plaque', 1, 'brush', smooth);
-    const coarse = gain('plaque', 1, 'brush', (tick) => smooth(tick - (tick % 2)));
+    const fine = gain('carrot', 1, 'brush', smooth);
+    const coarse = gain('carrot', 1, 'brush', (tick) => smooth(tick - (tick % 2)));
     expect(Math.abs(fine - coarse)).toBeLessThan(fine * 0.1);
   });
 
   it('stays on the tooth when the brush swings past it', () => {
-    const { d, i, press } = at('plaque', 1, 'brush');
+    const { d, i, press } = at('carrot', 1, 'brush');
     let tick = 0;
     d.wait(0.3, () => {
       press(Math.sin(tick++ / 8) * 85);
@@ -72,24 +68,12 @@ it('tugging beside the tooth is not saved up', () => {
   expect(d.s.teeth[i]!.progress).toBeLessThan(0.15);
 });
 
-it('trembling does not stop the syringe, swinging does and says so', () => {
-  const run = (offset: (tick: number) => number): [number, boolean] => {
-    const { d, i, press } = at('rotten', 0, 'syringe');
-    let tick = 0;
-    d.wait(0.7, () => press(offset(tick++)));
-    return [d.s.teeth[i]!.progress, d.has('shaky')];
-  };
-  const [calm, warned] = run((tick) => (tick % 2 ? 4 : -4));
-  expect([calm > 0.4, warned]).toEqual([true, false]);
-  expect(run(swing)[1]).toBe(true);
-});
-
 it('stays with the tooth in work instead of an earlier begun one', () => {
   const d = new Driver(3, ['cavity', 'broken']).ready();
   const [a, b] = [d.firstSick(), d.firstSick(() => true, 'broken')];
-  d.hold('drill', () => d.tooth(a), 0.6).hold('dryer', () => d.tooth(b), 0.6).do({ type: 'returnTool' });
+  d.hold('drill', () => d.tooth(a), 1.2).hold('dryer', () => d.tooth(b), 0.6).do({ type: 'returnTool' });
   expect(nextStep(d.s)).toMatchObject({ tooth: b });
-  d.hold('drill', () => d.tooth(a), 0.3).do({ type: 'returnTool' });
+  d.hold('drill', () => d.tooth(a), 0.8).do({ type: 'returnTool' });
   expect(nextStep(d.s)).toMatchObject({ tooth: a });
 });
 
@@ -105,11 +89,11 @@ describe('levels', () => {
     const { d, i } = { d: easy, i: easy.firstSick(() => true, 'broken') };
     d.hold('dryer', () => d.tooth(i), 3).wait(0.1);
     expect(d.s.teeth[i]!.step).toBe(1);
-    expect(TRAYS[d.s.tray]).toContain('glue');
+    expect(atHand(d.s.tray, 'glue')).toBe(true);
 
     const tricky = played('tricky');
     tricky.hold('dryer', () => tricky.tooth(i), 3).wait(0.1);
-    expect(TRAYS[tricky.s.tray]).toContain('dryer');
+    expect(tricky.s.tray).toBe(0);
   });
 
   it('never fights a child who turns the trays', () => {

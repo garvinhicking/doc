@@ -1,20 +1,24 @@
 import '@fontsource/bangers';
 import '@fontsource/baloo-2/700.css';
-import { Application, Container } from 'pixi.js';
+import { Application, Container, type Texture } from 'pixi.js';
 import { SOUND_MODES, Sound, type SoundMode } from '../audio/sound';
 import { Speaker } from '../audio/speaker';
 import { TOOL_SOUNDS } from '../audio/tool-sounds';
-import { Game, type GameEvent, eyeAreas, type Level } from '../core/game';
+import { fineAim, Game, type GameEvent, eyeAreas, type Level } from '../core/game';
 import { PROBLEMS, type ProblemId } from '../core/content';
 import { spotBox, toothBox } from '../core/geometry';
 import { GUISES, type GuiseId } from '../core/guises';
 import { OBSTACLES, type ObstacleId } from '../core/obstacles';
 import { FixedStepper } from '../core/stepper';
 import { Scene } from '../render/scene';
-import { fitViewport, toScene } from '../render/viewport';
+import { type Insets, fitViewport, toScene, freeSide } from '../render/viewport';
 import { attachInput } from './input';
 import { Album } from './album';
+import type { Snap } from '../render/gallery';
 import { setupAlbumPage } from './album-page';
+import { Book } from './book';
+import { setupBookPage } from './book-page';
+import { guisePicture, problemPicture } from '../render/book-art';
 import { SURPRISE_IDS, type SurpriseId, germAt } from '../core/surprises';
 import { Quality } from './quality';
 
@@ -111,13 +115,27 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'swallowedEarly': case 'blind': return sound.squeak();
     case 'helperWanted': case 'helperTaken': return sound.squeak();
     case 'teamwork': return sound.step();
-    case 'shaky': return sound.nope();
+    case 'fineOpened': case 'fineClosed': return sound.swish();
+    case 'fineNote':
+      switch (event.note) {
+        case 'ping': return sound.ping(game.state.closeup === null ? 0 : game.state.teeth[game.state.closeup]!.fine?.near ?? 0);
+        case 'hot': return sound.hot();
+        case 'cool': return sound.pop();
+        case 'found': return sound.step();
+        case 'caught': sound.pop(); return sound.squeak();
+        case 'friend': return sound.boing();
+        case 'spill': return sound.splat();
+        default: return sound.nope();
+      }
+    case 'fineDone': return sound.stars(event.stars);
     case 'toolKnocked': return event.tool === 'pliers' || event.tool === 'pick' ? sound.pop() : sound.plop();
     case 'stepDone': return event.tool === 'drill' ? sound.germ() : sound.step();
     case 'toothHealed': return sound.healed();
     case 'partyStarted': return sound.party();
     case 'trayTurned': return sound.swish();
     case 'helpShown': return sound.pop();
+    case 'examined': return event.tooth === null ? sound.clink() : sound.pop();
+    case 'diagnosed': return sound.stars(3);
     default: return undefined;
   }
 }
@@ -136,7 +154,7 @@ async function boot(): Promise<void> {
   await Promise.all([
     app.init({
       background: '#7b3ff2', antialias: true, autoDensity: true,
-      resolution: quality.resolution, resizeTo: stage, preference: 'webgl',
+      resolution: quality.resolution, width: stage.clientWidth, height: stage.clientHeight, preference: 'webgl',
     }),
     document.fonts.load('40px Bangers'),
     document.fonts.load('700 40px "Baloo 2"'),
@@ -154,18 +172,35 @@ async function boot(): Promise<void> {
   const stepper = new FixedStepper();
   const sound = new Sound();
 
-  let viewport = fitViewport(app.screen.width, app.screen.height);
+  const edges = Object.assign(document.createElement('div'), { id: 'edges' });
+  document.body.append(edges);
+  /** What notch, round corners and the home bar take away, in pixels. */
+  const measure = (): Insets => {
+    const [left, right, bottom] = wish.get('inset')?.split(',').map(Number) ?? [];
+    const css = getComputedStyle(edges);
+    const found = { left: left ?? parseFloat(css.paddingLeft), right: right ?? parseFloat(css.paddingRight), bottom: bottom ?? parseFloat(css.paddingBottom) };
+    // Swiping up from the home bar switches apps, so the tools keep a little more distance.
+    if (found.bottom > 0) found.bottom += 8;
+    return freeSide(found, Number(wish.get('angle') ?? screen.orientation?.angle ?? 0));
+  };
+  let insets = measure();
+  let viewport = fitViewport(app.screen.width, app.screen.height, insets);
   const scene = new Scene(viewport.width, (target, frame) => app.renderer.generateTexture({ target, frame, resolution: 0.45, antialias: true }));
   const root = new Container();
   root.addChild(scene.view);
   app.stage.addChild(root);
   const layout = (): void => {
-    viewport = fitViewport(app.screen.width, app.screen.height);
+    viewport = fitViewport(app.screen.width, app.screen.height, insets);
     root.position.set(viewport.offsetX + (viewport.width / 2) * viewport.scale, viewport.offsetY);
     root.scale.set(viewport.scale);
     scene.resize(viewport.width, viewport.scale < 0.55, game.state);
+    placeButtons();
+  };
+  let placed: unknown = null;
+  const placeButtons = (): void => {
+    placed = scene.layout;
     for (const [button, { x, y, w }] of [[fullscreenButton, scene.layout.fullscreen], [muteButton, scene.layout.mute]] as const) {
-      const size = Math.max(44, w * viewport.scale);
+      const size = w * viewport.scale;
       Object.assign(button.style, {
         left: `${viewport.offsetX + (x + viewport.width / 2) * viewport.scale}px`, top: `${viewport.offsetY + y * viewport.scale}px`,
         width: `${size}px`, height: `${size}px`, padding: `${size * 0.2}px`,
@@ -173,37 +208,72 @@ async function boot(): Promise<void> {
     }
   };
   app.renderer.on('resize', layout);
+  /** Phones correct their size late and silently after turning, so the visible area is measured again and again. */
+  const fit = (): void => {
+    const found = measure();
+    const turned = JSON.stringify(found) !== JSON.stringify(insets);
+    insets = found;
+    const [w, h] = [stage.clientWidth, Math.min(stage.clientHeight, window.innerHeight)];
+    if (w > 0 && h > 0 && (Math.abs(w - app.screen.width) > 0.5 || Math.abs(h - app.screen.height) > 0.5)) app.renderer.resize(w, h);
+    else if (turned) layout();
+    // The keyboard may leave the page scrolled.
+    if (title.hidden && window.scrollY) window.scrollTo(0, 0);
+  };
+  new ResizeObserver(fit).observe(stage);
+  window.addEventListener('resize', fit);
+  window.setInterval(fit, 300);
   layout();
 
   const speaker = new Speaker();
   speaker.onVoice = () => {
-    scene.readable = speaker.available;
+    scene.readable = speaker.available && !speaker.silent;
     muteButton.dataset.voice = String(speaker.available);
   };
   speaker.onVoice();
   const album = new Album();
   const round = `${Date.now()}-${seed}`;
   scene.gallery.keeping = album.keeping ? 'on' : 'off';
-  void setupAlbumPage(album);
-  /** Copies pictures of this round into the album; one that fails switches the button to "broken". */
-  const keepPhotos = async (shots: typeof scene.gallery.shots): Promise<void> => {
-    try {
-      const entries = await Promise.all(shots.map(async ({ photo, texture, background }) => {
+  void setupAlbumPage(album, () => { scene.gallery.keeping = 'off'; });
+  const book = new Book(() => localStorage);
+  const paint = async (picture: Texture): Promise<Blob> => {
+    const canvas = app.renderer.extract.canvas(picture) as HTMLCanvasElement;
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    picture.destroy(true);
+    if (!blob) throw new Error('no image');
+    return blob;
+  };
+  const snap = (resolution: number): Snap => (target, frame) => app.renderer.generateTexture({ target, frame, resolution, antialias: true });
+  setupBookPage(book, { guise: (id) => paint(guisePicture(id, snap(0.4))), problem: (id) => paint(problemPicture(id, snap(1.6 * (240 / 580)))) });
+  let saving: Promise<void> = Promise.resolve();
+  /** Copies pictures of this round into the album, one after the other; one that fails switches the button to "broken". */
+  const keepPhotos = (): void => {
+    const { gallery } = scene;
+    saving = saving.then(async () => {
+      for (const { photo, texture, background } of [...gallery.shots]) {
+        if (!album.keeping) return;
+        if (gallery.saved.has(photo) || texture.destroyed) continue;
         const canvas = app.renderer.extract.canvas(texture) as HTMLCanvasElement;
         const image = await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('no image'))), 'image/png'));
-        return { id: `${round}-${photo.patientNumber}`, time: Date.now() + photo.patientNumber, name: photo.name, problems: photo.problems, background, image };
-      }));
-      await album.add(entries);
-    } catch (error) {
+        await album.add({ id: `${round}-${photo.patientNumber}`, time: Date.now(), name: photo.name, problems: photo.problems, background, image });
+        gallery.saved.add(photo);
+      }
+      if (gallery.keeping !== 'saving') return;
+      gallery.keeping = 'on';
+      gallery.build(game.state, scene.layout);
+    }).catch((error: unknown) => {
       console.warn('Album:', error);
-      scene.gallery.keeping = 'broken';
-      scene.gallery.build(game.state, scene.layout);
-    }
+      gallery.keeping = 'broken';
+      gallery.build(game.state, scene.layout);
+      scene.notice('Das Foto passt nicht ins Album.', game.state);
+    });
   };
 
-  attachInput(app.canvas, {
+  const input = attachInput(app.canvas, {
     game,
+    scale: () => viewport.scale,
     layout: () => scene.layout,
+    rail: scene.rail,
+    camera: scene.camera,
     onSwitch: (lamp, drag) => scene.pullSwitch(lamp, drag),
     onRest: (resting) => { scene.resting = resting; },
     onWallTurn: (direction) => {
@@ -218,13 +288,13 @@ async function boot(): Promise<void> {
     },
     onKeep: () => {
       const { gallery } = scene;
-      const on = gallery.keeping !== 'on';
+      const on = gallery.keeping === 'off' || gallery.keeping === 'broken';
       try {
         album.keeping = on;
-        gallery.keeping = on ? 'on' : 'off';
+        gallery.keeping = on ? 'saving' : 'off';
         if (on) {
           void navigator.storage?.persist?.().catch(() => false);
-          void keepPhotos(gallery.shots);
+          keepPhotos();
         }
       } catch {
         gallery.keeping = 'broken';
@@ -234,7 +304,10 @@ async function boot(): Promise<void> {
     },
     onFinish: () => {
       sound.nope();
-      if (scene.gallery.finish(game.state, scene.layout)) location.reload();
+      if (!scene.gallery.finish(game.state, scene.layout)) return;
+      const lossAccepted = scene.gallery.keeping === 'broken';
+      // Photos on their way into the album arrive first; if one fails, the wall warns again.
+      void saving.then(() => { if (lossAccepted || scene.gallery.keeping !== 'broken') location.reload(); });
     },
     onWallTap: (x, y) => {
       const used = scene.gallery.tap(x, y, viewport.width);
@@ -296,7 +369,9 @@ async function boot(): Promise<void> {
     speaker.auto = mode === 'all';
     speaker.silent = mode === 'off';
     if (mode !== 'all') speaker.stop();
+    speaker.onVoice();
   });
+  document.addEventListener('pointerup', () => { if (game.state.phase !== 'title') speaker.touched(); });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('visibilitychange', () => {
     sound.suspend(document.hidden);
@@ -304,6 +379,8 @@ async function boot(): Promise<void> {
     stayAwake();
   });
 
+  let backdrop = -1;
+  let zoomed = 1;
   app.ticker.maxFPS = 0;
   app.ticker.add((t) => {
     if (quality.frame(t.elapsedMS)) app.renderer.resize(app.screen.width, app.screen.height, quality.resolution);
@@ -316,7 +393,12 @@ async function boot(): Promise<void> {
         updateFullscreenButton();
       }
       scene.handle(event, game.state);
-      if (event.type === 'photoTaken' && scene.gallery.keeping === 'on') void keepPhotos(scene.gallery.shots.slice(-1));
+      if (event.type === 'fineDone') book.rate(game.state.teeth[event.tooth]!.problem!, event.stars);
+      if (event.type === 'photoTaken') {
+        const fresh = book.add(game.state.patient.look.guise, event.photo.problems);
+        if (fresh.guise || fresh.problems.length) scene.discover(fresh.guise, fresh.problems, event.photo.stars, game.state);
+      }
+      if (event.type === 'photoTaken' && scene.gallery.keeping === 'on') keepPhotos();
       playSound(sound, game, event);
     }
     const { state } = game;
@@ -325,7 +407,18 @@ async function boot(): Promise<void> {
       muteButton.hidden = covered;
       updateFullscreenButton();
     }
-    app.renderer.background.color = state.patient.look.background;
+    if (scene.camera.zoom !== zoomed) {
+      zoomed = scene.camera.zoom;
+      input.follow();
+    }
+    if (placed !== scene.layout) placeButtons();
+    // Whoever scrolls the shelf turns the trays on the way.
+    const chosen = scene.chosenTray;
+    if (chosen !== null && state.phase === 'treat') for (let i = 0; i < 4 && state.tray !== chosen; i++) game.dispatch({ type: 'turnTray', direction: chosen > state.tray ? 1 : -1 });
+    if (backdrop !== state.patient.look.background) {
+      backdrop = state.patient.look.background;
+      app.renderer.background.color = backdrop;
+    }
     const slurping = state.helpers.some((h) => h.id === 'sucker' && h.working);
     if (!state.tool.down && slurping) sound.tool('suction', 1);
     else sound.tool(state.tool.down ? state.tool.active : null, state.tool.working || state.tool.target ? 1 : 0);
@@ -333,11 +426,11 @@ async function boot(): Promise<void> {
     sound.play(state.phase === 'title' || state.announcing ? null : state.phase !== 'party' ? 'sneak' : state.time > state.partyAt + 2.4 ? 'dance' : null);
     scene.update(state, Math.min(t.elapsedMS / 1000, 0.1));
     const now = performance.now() / 1000;
-    speaker.update(state.phase === 'title' || state.wallOpen || document.hidden ? '' : state.announcing ? callText(state) : scene.hint, now);
+    speaker.update(state.phase === 'title' || state.wallOpen || document.hidden || (scene.tone === 'silent' && !state.announcing) ? '' : state.announcing ? callText(state) : scene.hint, now, state.announcing || scene.tone === 'urgent');
     sound.duckForVoice(speaker.speaking);
   });
   // Read-only access for the browser smoke test.
-  if (params.has('debug')) Object.assign(window, { debug: { game, germAt, Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
+  if (params.has('debug')) Object.assign(window, { debug: { game, germAt, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
   startButton.textContent = '1 Spieler';
   startButton.disabled = false;
   pairButton.hidden = false;
@@ -352,3 +445,6 @@ boot().catch((error: unknown) => {
   startButton.disabled = false;
   startButton.addEventListener('click', () => location.reload());
 });
+
+// Starts without internet after the first visit. Only possible on https and localhost.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch((error: unknown) => console.warn('Offline:', error));

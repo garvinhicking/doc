@@ -18,9 +18,9 @@ export interface Helper {
 }
 
 /** Resting places beside the neck, in scene coordinates. */
-export const HELPER_HOME: Record<HelperId, Point> = { teddy: { x: -318, y: 770 }, sucker: { x: 292, y: 700 } };
+export const HELPER_HOME: Record<HelperId, Point> = { teddy: { x: -318, y: 770 }, sucker: { x: 250, y: 700 } };
 /** Where to grab them there; the sucker hangs below the tip of its trunk. */
-const HELPER_GRAB: Record<HelperId, Point> = { teddy: HELPER_HOME.teddy, sucker: { x: 316, y: 775 } };
+const HELPER_GRAB: Record<HelperId, Point> = { teddy: HELPER_HOME.teddy, sucker: { x: 286, y: 778 } };
 const HELPER_RADIUS = 78;
 const HELPER_ZONE = 135;
 const BESIDE_FACE = 265;

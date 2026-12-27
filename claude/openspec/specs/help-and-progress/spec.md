@@ -14,7 +14,7 @@ Während ein Schritt Zeit am Zahn braucht, MUST der Fortschritt in Prozent am Za
 - **THEN** steigt die Anzeige stetig von 0 auf 100 Prozent
 
 ### Requirement: Zähler
-Eine Anzeige MUST die Zahl der noch zu behandelnden Zähne nennen.
+Eine Anzeige MUST die Zahl der noch zu behandelnden Zähne nennen. Zähler, Hilfe, Ton und Vollbild SHALL klein nebeneinander in der oberen Ecke stehen; solange dort Lampen hängen, darunter.
 
 #### Scenario: Zahn fertig
 - **WHEN** ein Zahn geheilt ist
@@ -36,11 +36,15 @@ Ein Fragezeichen-Knopf MUST den nächsten sinnvollen Schritt zeigen: das Ziel un
 - **THEN** blinkt eine Lampe, die noch aus oder nicht ausgerichtet ist
 
 ### Requirement: Problem beim Namen nennen
-Die Anleitung SHALL das gerade zu behandelnde Problem in kindgerechten Worten nennen, zusammen mit dem nächsten Werkzeug.
+Die Anleitung SHALL bei „Leicht“ das gerade zu behandelnde Problem in kindgerechten Worten nennen, zusammen mit dem nächsten Werkzeug. Bei „Knifflig“ nennt sie beides nach dem Antippen der Hilfe.
 
 #### Scenario: Nächster Schritt
-- **WHEN** der nächste Schritt an einem kranken Zahn ansteht
+- **WHEN** bei „Leicht“ der nächste Schritt an einem kranken Zahn ansteht
 - **THEN** nennt die Anleitung Problem und Werkzeug
+
+#### Scenario: Hilfe bei Knifflig
+- **WHEN** bei „Knifflig“ die Hilfe angetippt wird
+- **THEN** nennt die Anleitung Problem und Werkzeug, solange sie blinkt
 
 ### Requirement: Kurze Wege
 Ist noch kein Problem begonnen, SHALL die Hilfe zuerst eines vorschlagen, das mit dem offenen Tablett beginnt.

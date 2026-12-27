@@ -39,15 +39,27 @@ Der Startbildschirm SHALL ein animiertes Zahn-Maskottchen zeigen, das beim Antip
 - **THEN** reagiert es mit wechselnden Sprüchen
 
 ### Requirement: Bildschirmfüllende Skalierung
-Die Szene MUST bei Seitenverhältnissen von 4:3 bis 20:9 ohne Verzerrung und ohne leere Ränder die Fläche füllen. Bedienelemente MUST vollständig sichtbar bleiben.
+Die Szene MUST bei Seitenverhältnissen von 4:3 bis 26:10 ohne Verzerrung und ohne leere Ränder die sichtbare Fläche füllen. Bedienelemente MUST vollständig sichtbar bleiben und Abstand zu Aussparungen und zum Streifen für Systemgesten halten. Das Bild MUST darunter weiterlaufen, und die Seite ohne Aussparung SHALL genutzt werden.
 
 #### Scenario: Verschiedene Querformate
-- **WHEN** die Anwendung in einem Querformat zwischen 4:3 und 20:9 läuft
+- **WHEN** die Anwendung in einem Querformat zwischen 4:3 und 26:10 läuft
 - **THEN** füllt die Szene das Fenster und der Kernbereich ist vollständig sichtbar
 
 #### Scenario: Größenänderung
 - **WHEN** sich die Fenstergröße ändert
 - **THEN** passt sich die Szene ohne Neustart an
+
+#### Scenario: Verspätete Größe nach dem Drehen
+- **WHEN** der Browser nach dem Drehen zuerst eine falsche Höhe meldet und sie ohne Ereignis berichtigt
+- **THEN** ist kurz darauf trotzdem die ganze Szene sichtbar
+
+#### Scenario: Systemgesten
+- **WHEN** das Gerät am unteren Rand einen Streifen für Gesten meldet
+- **THEN** liegen alle Werkzeuge darüber und das Tablett ist bis zum Rand gezeichnet
+
+#### Scenario: Aussparung links
+- **WHEN** ein iPhone mit der Aussparung nach links liegt
+- **THEN** reichen die Bedienelemente rechts bis kurz vor den Rand
 
 ### Requirement: Hinweis im Hochformat
 Die Anwendung SHALL im Hochformat darum bitten, das Gerät zu drehen.
@@ -62,3 +74,14 @@ Berührungen im Spiel MUST NOT Scrollen, Zoomen, Textauswahl oder Kontextmenüs 
 #### Scenario: Ziehen im Spiel
 - **WHEN** ein Finger über das Spielfeld zieht
 - **THEN** bewegt sich die Seite nicht
+
+### Requirement: Näher heran auf Handys
+Auf Handys im Querformat MUST der Kopf näher heranrücken, sobald Licht, Lätzchen und Begrüßung erledigt sind, damit das Gebiss größer zu sehen ist. Lupe und Werkzeugspitze SHALL mitwachsen und genau unter dem Finger bleiben. Alle Zähne und die ganze Lupe MUST sichtbar bleiben.
+
+#### Scenario: Behandlung beginnt
+- **WHEN** die Vorbereitung auf einem Handy abgeschlossen ist
+- **THEN** rückt der Kopf weich näher heran
+
+#### Scenario: Stromausfall
+- **WHEN** eine Lampe ausgeht
+- **THEN** geht das Bild zurück, bis alles wieder leuchtet
