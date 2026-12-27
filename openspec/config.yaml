@@ -1,0 +1,8 @@
+schema: spec-driven
+context: |
+  Zahnzirkus. Deutsch für Projekt und Oberfläche, Englisch für Code. GPL-3.0-or-later.
+  Für jedes Feature vor Code Proposal, Delta mit Szenarien, Design und Tasks streng validieren.
+  GPT-Rollen nach Freigabe B. Hauptmodell entwickelt und setzt Feedback um.
+  Separate GPT-Testausführung, unabhängige GPT-Testanalyse und 1 bis 3 Reviews je Change
+  nach Bedienbarkeit, Spielspaß, Zahnarztrelevanz und Detailverliebtheit. Ergebnisse dokumentieren.
+  Schnelle Headless-Tests mit Fixtures und generativen Fällen, wenig UI-Tests. Keine Musik.
