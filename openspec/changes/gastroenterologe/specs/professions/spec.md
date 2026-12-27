@@ -1,0 +1,29 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Beruf wählen
+Das Startbild MUST die Wahl zwischen Zahnarzt, Frisör und Gastroenterologe bieten. Titel und Untertitel SHALL zum gewählten Beruf passen. Ohne Auswahl gilt Zahnarzt.
+
+#### Scenario: Frisör wählen
+- **WHEN** „Frisör“ gewählt und eine Spielerzahl angetippt wird
+- **THEN** beginnt das Spiel im Frisörsalon
+
+#### Scenario: Gastroenterologe wählen
+- **WHEN** „Gastroenterologe“ gewählt und eine Spielerzahl angetippt wird
+- **THEN** beginnt der erste Besuch in der Bauchpraxis
+
+#### Scenario: Nichts gewählt
+- **WHEN** ohne Berufswahl gestartet wird
+- **THEN** beginnt das Spiel in der Zahnarztpraxis
+
+### Requirement: Einheitliche Bedienung
+Schwierigkeitsgrad, Spielerzahl, Namen und Optionen MUST für jeden Beruf gelten. Hinweiszettel, Hilfe und Optionen SHALL in jedem Beruf gleich aussehen und an derselben Seite liegen, ebenso die Werkzeugleiste, wo es Werkzeuge gibt.
+
+#### Scenario: Optionen im Salon
+- **WHEN** die Optionen im Salon geöffnet werden
+- **THEN** hält das Spiel an, und Ton, Vorlesen und Handversatz wirken wie in der Zahnarztpraxis
+
+#### Scenario: Optionen im Rennen
+- **WHEN** die Optionen während der Fahrt geöffnet und geschlossen werden
+- **THEN** geht die Fahrt an derselben Stelle weiter
