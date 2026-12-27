@@ -45,7 +45,7 @@ describe.each(devices)('grips of moved panels, width %i, compact %s', (width, co
     for (const lit of [true, false]) for (let x = -2400; x <= 2400; x += 120) for (let y = -900; y <= 900; y += 90) {
       const l = make(width, compact, { [panel]: { x, y } }, lit);
       const h = l.handles.find((e) => e.panel === panel)!;
-      for (const b of [l.counter, l.help, l.mute, l.fullscreen]) {
+      for (const b of [l.counter, l.help, l.options]) {
         const free = Math.hypot(h.x - Math.max(b.x, Math.min(b.x + b.w, h.x)), h.y - Math.max(b.y, Math.min(b.y + b.h, h.y)));
         expect(free).toBeGreaterThan(h.r * 0.9);
       }
@@ -64,7 +64,7 @@ describe.each(devices)('neighbours of moved panels, width %i, compact %s', (widt
       const l = make(width, compact, { [panel]: offset });
       const box = panelRects(l)[panel];
       const parts = { tools: [...l.slots.map((s) => s.rect), ...(l.rail ? [] : [l.trayPrev, l.trayNext, l.sign])], orders: l.orders.map((o) => o.rect), note: [l.caption], pins: l.pins.map((p) => p.rect) }[panel];
-      for (const rect of [box, ...parts]) for (const b of [l.counter, l.help, l.mute, l.fullscreen]) {
+      for (const rect of [box, ...parts]) for (const b of [l.counter, l.help, l.options]) {
         expect(rect.x < b.x + b.w && b.x < rect.x + rect.w && rect.y < b.y + b.h && b.y < rect.y + rect.h).toBe(false);
       }
       for (const rect of parts) expect(rect.y).toBeGreaterThanOrEqual(0);

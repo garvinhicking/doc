@@ -27,6 +27,8 @@ Der Ordner `dist/` lässt sich auf jeden Webserver kopieren.
 5. Sind alle Zähne gesund, gibt es ein Fest und ein Foto für die Praxis-Wand. Tippt es an, um die Patientenakte zu sehen.
 6. „Feierabend“ an der Praxis-Wand beendet die Runde. Danach sind die Fotos weg, ebenso beim Neuladen der Seite. Wer an der Wand „Fotos behalten?“ antippt, findet sie später im Album auf dem Startbild. Das Album liegt nur auf dem Gerät und enthält keine Namen der Kinder. Manche Browser löschen gespeicherte Daten, wenn eine Seite lange nicht geöffnet wird, dann ist auch das Album leer.
 
+In den Optionen (Zahnrad) stehen Ton und Vollbild. Dort legt auch „Handversatz“ fest, auf welcher Seite des Fingers das Instrument arbeitet, damit nichts verdeckt ist.
+
 Die Bedienfelder lassen sich am kleinen Griff oben links verschieben. Zweimal schnell auf den Griff tippen stellt sie zurück.
 
 Das Sammelheft auf dem Startbild zeigt, welche Figuren und Probleme ihr schon entdeckt habt.
@@ -52,4 +54,4 @@ MIT, siehe `LICENSE`. Schriften: Bangers und Baloo 2 (SIL Open Font License).
 
 ## Vorlesen
 
-Gibt es auf dem Gerät eine deutsche Vorlesestimme, liest das Spiel die Hinweise vor. Antippen des Hinweiszettels wiederholt den Text, der Ton-Knopf schaltet das Vorlesen ab. Online-Stimmen werden nie benutzt, damit kein Text und kein Name das Gerät verlässt.
+Gibt es auf dem Gerät eine deutsche Vorlesestimme, liest das Spiel die Hinweise vor. Antippen des Hinweiszettels wiederholt den Text, in den Optionen lässt sich das Vorlesen abschalten. Online-Stimmen werden nie benutzt, damit kein Text und kein Name das Gerät verlässt.

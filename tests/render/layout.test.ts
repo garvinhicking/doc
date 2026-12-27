@@ -10,7 +10,7 @@ const cases = [1334, 1440, 1600, 1778, 2222, 2500].flatMap((width) => [[false, f
 
 describe.each(cases)('layout at width $width, tray $tray, compact $compact, lit $lit', ({ width, tools, compact, lit }) => {
   const l = createLayout(width, tools, compact, lit);
-  const small: Rect[] = [l.counter, l.help, l.fullscreen, l.mute];
+  const small: Rect[] = [l.counter, l.help, l.options];
   // Lamps and switches leave once all is lit; orders come then.
   const controls: Rect[] = [...(l.rail ? [] : [l.trayPrev, l.trayNext]), ...l.pins.map((p) => p.rect), ...(lit ? l.orders.map((o) => o.rect) : l.switches), l.caption, ...l.slots.map((s) => s.rect)];
 

@@ -28,8 +28,7 @@ export interface Layout {
   orders: { order: Order; rect: Rect }[];
   counter: Rect;
   help: Rect;
-  fullscreen: Rect;
-  mute: Rect;
+  options: Rect;
   /** How close the camera comes while treating. */
   zoom: number;
   /** All lamps are done and out of the way, so their place can be used. */
@@ -97,7 +96,7 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     return { order, rect: { x: bubble.x + 10 + col * (cellW + 8), y: bubble.y + 14 + row * (cellH + 8), w: wide ? cellW * 2 + 8 : cellW, h: cellH } };
   });
   // Small things in a row: in the corner, or below the lamp as long as it hangs there.
-  const icon = Math.min(lit ? 120 : shelf ? 110 : 76, (column - 24) / 4.5);
+  const icon = Math.min(lit ? 120 : shelf ? 110 : 76, (column - 24) / 3.7);
   const row = lit ? 16 : 290;
   const small = (n: number): Rect => ({ x: -outer + icon * 1.5 + 8 + n * (icon + 8), y: row, w: icon, h: icon });
   const name: Rect = { x: -outer, y: row + icon + 10, w: Math.min(column, 340), h: 54 };
@@ -127,8 +126,7 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     orders,
     counter: { x: -outer, y: row, w: icon * 1.5, h: icon },
     help: small(0),
-    mute: small(1),
-    fullscreen: small(2),
+    options: small(1),
     caption,
     tray,
     rail,

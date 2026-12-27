@@ -1,0 +1,92 @@
+import { type HandOffset, OFFSETS, type Options, TONES, type Tone } from './options';
+
+const NAMES: Record<HandOffset, [string, string]> = {
+  auto: ['Automatisch', 'Knapp über dem Finger'], left: ['Links', 'Links vom Finger'], right: ['Rechts', 'Rechts vom Finger'], up: ['Oben', 'Weit über dem Finger'], down: ['Unten', 'Unter dem Finger'],
+};
+/** Place of the sparkling tip in the picture; the finger tip is at 50, 52. */
+const TIPS: Record<HandOffset, [number, number]> = { auto: [50, 27], left: [15, 50], right: [85, 50], up: [50, 13], down: [50, 88] };
+
+function picture(offset: HandOffset): string {
+  const [x, y] = TIPS[offset];
+  // For "down" the finger comes from above.
+  const finger = offset === 'down' ? '<g transform="rotate(180 50 50)">' : '<g>';
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${finger}<path d="M37 104V54a13 13 0 0 1 26 0v50z" fill="#ffc9a3" stroke="#1d1033" stroke-width="5"/><path d="M43 54a7 8 0 0 1 14 0v5H43z" fill="#fff" stroke="#1d1033" stroke-width="2.5"/></g>`
+    + `<path d="M0-13 3.5-4 13 0 3.5 4 0 13-3.5 4-13 0-3.5-4z" transform="translate(${x} ${y})" fill="#ff3d8b" stroke="#1d1033" stroke-width="3.5" stroke-linejoin="round"/></svg>`;
+}
+
+const TONE_NAMES: Record<Tone, string> = { all: 'Alles an', quiet: 'Ohne Vorlesen', effects: 'Nur Geräusche', off: 'Aus' };
+const SPEAKER = '<svg viewBox="0 0 40 40" aria-hidden="true"><path class="speaker" d="M5 15h7l10-9v28l-10-9H5z" fill="currentColor"/><path class="waves" d="M27 14c4 4 4 8 0 12M32 9c7 7 7 15 0 22"/><path class="bubble" d="M23 5h15v14h-7l-6 7v-7h-2z"/><path class="cross" d="M27 14l10 12M37 14L27 26"/><path class="note" d="M31 26V11l6 4M24 9l14 23"/><circle class="note" cx="28.5" cy="27" r="3.5"/></svg>';
+
+export interface OptionsHost {
+  /** Called for every choice, after it was written into the options. */
+  changed(): void;
+  /** Whether this device can read aloud. */
+  readonly voice: boolean;
+  /** Whether the game already runs; before that the switch only decides about the start. */
+  readonly playing: boolean;
+  setFullscreen(on: boolean): void;
+}
+
+export interface OptionsPage {
+  readonly open: boolean;
+  /** Something outside has changed: a voice arrived or the whole screen was left. */
+  refresh(): void;
+}
+
+/** Options on the start page and during the game. */
+export function setupOptionsPage(options: Options, openers: readonly HTMLElement[], host: OptionsHost): OptionsPage {
+  const page = document.getElementById('options')!;
+  const [hands, tones] = [...page.querySelectorAll<HTMLElement>('[role=radiogroup]')] as [HTMLElement, HTMLElement];
+  const screenSwitch = page.querySelector<HTMLButtonElement>('[role=switch]')!;
+  const choice = (html: string, data: Record<string, string>, pick: () => void): HTMLButtonElement => {
+    const card = Object.assign(document.createElement('button'), { type: 'button', innerHTML: html });
+    card.setAttribute('role', 'radio');
+    Object.assign(card.dataset, data);
+    card.addEventListener('click', () => {
+      pick();
+      refresh();
+      host.changed();
+    });
+    return card;
+  };
+  const handCards = OFFSETS.map((offset) => choice(`${picture(offset)}<b>${NAMES[offset][0]}</b><span>${NAMES[offset][1]}</span>`, { offset }, () => { options.handOffset = offset; }));
+  const toneCards = TONES.map((tone) => {
+    const card = choice(`${SPEAKER}${TONE_NAMES[tone]}`, { tone }, () => { options.tone = tone; });
+    card.classList.add('tone');
+    return card;
+  });
+  hands.replaceChildren(...handCards);
+  tones.replaceChildren(...toneCards);
+
+  const isFull = (): boolean => (host.playing ? document.fullscreenElement !== null : options.fullscreen);
+  const refresh = (): void => {
+    for (const card of handCards) card.setAttribute('aria-checked', String(card.dataset.offset === options.handOffset));
+    // Without a voice there is nothing to leave out.
+    const tone = options.tone === 'quiet' && !host.voice ? 'all' : options.tone;
+    for (const card of toneCards) {
+      card.setAttribute('aria-checked', String(card.dataset.tone === tone));
+      card.dataset.voice = String(host.voice);
+      card.hidden = card.dataset.tone === 'quiet' && !host.voice;
+    }
+    screenSwitch.hidden = !document.fullscreenEnabled;
+    // Started from the home screen it already fills everything.
+    (screenSwitch.nextElementSibling as HTMLElement).hidden = document.fullscreenEnabled;
+    (screenSwitch.parentElement as HTMLElement).hidden = !document.fullscreenEnabled && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+    screenSwitch.setAttribute('aria-checked', String(isFull()));
+    screenSwitch.textContent = isFull() ? 'An' : 'Aus';
+  };
+  screenSwitch.addEventListener('click', () => {
+    options.fullscreen = !isFull();
+    if (host.playing || !options.fullscreen) host.setFullscreen(options.fullscreen);
+    refresh();
+    host.changed();
+  });
+  document.addEventListener('fullscreenchange', refresh);
+  for (const opener of openers) opener.addEventListener('click', () => {
+    refresh();
+    page.hidden = false;
+  });
+  page.querySelector('.close')!.addEventListener('click', () => { page.hidden = true; });
+  refresh();
+  return { get open() { return !page.hidden; }, refresh };
+}

@@ -1,7 +1,7 @@
 import '@fontsource/bangers';
 import '@fontsource/baloo-2/700.css';
 import { Application, Container, type Texture } from 'pixi.js';
-import { SOUND_MODES, Sound, type SoundMode } from '../audio/sound';
+import { Sound } from '../audio/sound';
 import { Speaker } from '../audio/speaker';
 import { TOOL_SOUNDS } from '../audio/tool-sounds';
 import { fineAim, Game, type GameEvent, eyeAreas, type Level } from '../core/game';
@@ -17,6 +17,8 @@ import { Album } from './album';
 import type { Snap } from '../render/gallery';
 import { setupAlbumPage } from './album-page';
 import { loadArrangement, saveArrangement } from './arrangement';
+import { aimFor, loadOptions, saveOptions } from './options';
+import { type OptionsPage, setupOptionsPage } from './options-page';
 import { Book } from './book';
 import { setupBookPage } from './book-page';
 import { guisePicture, problemPicture } from '../render/book-art';
@@ -29,12 +31,11 @@ const startButton = document.getElementById('start') as HTMLButtonElement;
 
 const mascot = document.getElementById('mascot') as HTMLButtonElement;
 const gag = document.getElementById('gag') as HTMLElement;
-const fullscreenButton = document.getElementById('fullscreen') as HTMLButtonElement;
+const gearButton = document.getElementById('gear') as HTMLButtonElement;
 
 const pairButton = document.getElementById('pair') as HTMLButtonElement;
 const menu = document.getElementById('menu') as HTMLElement;
 const names = document.getElementById('names') as HTMLFormElement;
-const muteButton = document.getElementById('mute') as HTMLButtonElement;
 
 const GAGS = ['Hatschi!', 'Das kitzelt!', 'Ich wackle nur ein bisschen!', 'Hast du heute schon geputzt?', 'Aaaaah!'];
 let gagIndex = 0;
@@ -52,11 +53,6 @@ function requestFullscreen(): void {
 
 /** Photo wall or player call are in front of everything. */
 let covered = false;
-function updateFullscreenButton(): void {
-  fullscreenButton.hidden = covered || !title.hidden || !document.fullscreenEnabled || document.fullscreenElement !== null;
-}
-fullscreenButton.addEventListener('click', requestFullscreen);
-document.addEventListener('fullscreenchange', updateFullscreenButton);
 
 const GUISE_VOICES: Partial<Record<GuiseId, number>> = { hero: 150, rabbit: 420, lion: 92, dog: 260, cat: 400, yeti: 80, dino: 100, sloth: 105, meerkat: 450, pirate: 110, vampire: 190 };
 const VOICES = { boy: 290, girl: 330, man: 125, woman: 215 };
@@ -201,7 +197,7 @@ async function boot(): Promise<void> {
   let placed: unknown = null;
   const placeButtons = (): void => {
     placed = scene.layout;
-    for (const [button, { x, y, w }] of [[fullscreenButton, scene.layout.fullscreen], [muteButton, scene.layout.mute]] as const) {
+    for (const [button, { x, y, w }] of [[gearButton, scene.layout.options]] as const) {
       const size = w * viewport.scale;
       Object.assign(button.style, {
         left: `${viewport.offsetX + (x + viewport.width / 2) * viewport.scale}px`, top: `${viewport.offsetY + y * viewport.scale}px`,
@@ -227,9 +223,10 @@ async function boot(): Promise<void> {
   layout();
 
   const speaker = new Speaker();
+  let optionsPage: OptionsPage | null = null;
   speaker.onVoice = () => {
     scene.readable = speaker.available && !speaker.silent;
-    muteButton.dataset.voice = String(speaker.available);
+    optionsPage?.refresh();
   };
   speaker.onVoice();
   const album = new Album();
@@ -270,11 +267,36 @@ async function boot(): Promise<void> {
     });
   };
 
+  const options = loadOptions(() => localStorage);
+  const applyOptions = (): void => {
+    const { handOffset, tone } = options;
+    scene.handSide = handOffset === 'right' ? -1 : 1;
+    sound.setMode(tone === 'quiet' ? 'all' : tone);
+    speaker.auto = tone === 'all';
+    speaker.silent = tone === 'off';
+    if (tone !== 'all') speaker.stop();
+    speaker.onVoice();
+  };
+  applyOptions();
+  optionsPage = setupOptionsPage(options, [gearButton, document.getElementById('open-options')!], {
+    changed: () => {
+      applyOptions();
+      sound.pop();
+      saveOptions(() => localStorage, options);
+    },
+    get voice() { return speaker.available; },
+    get playing() { return Boolean(title.hidden); },
+    setFullscreen: (on) => {
+      if (on) requestFullscreen();
+      else if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    },
+  });
   const input = attachInput(app.canvas, {
     game,
     scale: () => viewport.scale,
     layout: () => scene.layout,
     rail: scene.rail,
+    aim: () => aimFor(options.handOffset, viewport.scale, game.state.closeup !== null),
     camera: scene.camera,
     carryPanel: (panel, dx, dy) => scene.carryPanel(panel, dx, dy),
     dropPanel: () => {
@@ -342,7 +364,7 @@ async function boot(): Promise<void> {
     for (const other of levels) other.setAttribute('aria-checked', String(other === button));
   });
   const start = (players?: string[]): void => {
-    requestFullscreen();
+    if (options.fullscreen) requestFullscreen();
     sound.unlock();
     speaker.unlock();
     game.dispatch({ type: 'start', level, ...(players && { players }) });
@@ -371,20 +393,6 @@ async function boot(): Promise<void> {
     (document.activeElement as HTMLElement | null)?.blur();
     start([...names.querySelectorAll('input')].map((input) => input.value));
   });
-  /** Each step takes one layer away; without a voice there is none to take. */
-  type Mode = SoundMode | 'quiet';
-  let mode: Mode = 'all';
-  muteButton.addEventListener('click', () => {
-    const modes: Mode[] = speaker.available ? ['all', 'quiet', 'effects', 'off'] : [...SOUND_MODES];
-    mode = modes[(modes.indexOf(mode) + 1) % modes.length]!;
-    muteButton.dataset.mode = mode;
-    muteButton.setAttribute('aria-label', { all: 'Ton: alles an', quiet: 'Ton: ohne Vorlesen', effects: 'Ton: ohne Musik', off: 'Ton: aus' }[mode]);
-    sound.setMode(mode === 'quiet' ? 'all' : mode);
-    speaker.auto = mode === 'all';
-    speaker.silent = mode === 'off';
-    if (mode !== 'all') speaker.stop();
-    speaker.onVoice();
-  });
   document.addEventListener('pointerup', () => { if (game.state.phase !== 'title') speaker.touched(); });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('visibilitychange', () => {
@@ -398,13 +406,12 @@ async function boot(): Promise<void> {
   app.ticker.maxFPS = 0;
   app.ticker.add((t) => {
     if (quality.frame(t.elapsedMS)) app.renderer.resize(app.screen.width, app.screen.height, quality.resolution);
-    for (let i = stepper.advance(t.elapsedMS / 1000); i > 0; i--) game.tick();
+    for (let i = stepper.advance(t.elapsedMS / 1000); i > 0; i--) if (!optionsPage?.open) game.tick();
     for (const event of game.drainEvents()) {
       if (event.type === 'gameStarted') {
         title.hidden = true;
         stayAwake();
-        muteButton.hidden = false;
-        updateFullscreenButton();
+        gearButton.hidden = false;
       }
       scene.handle(event, game.state);
       if (event.type === 'fineDone') book.rate(game.state.teeth[event.tooth]!.problem!, event.stars);
@@ -418,8 +425,7 @@ async function boot(): Promise<void> {
     const { state } = game;
     if (covered !== (state.wallOpen || state.announcing)) {
       covered = !covered;
-      muteButton.hidden = covered;
-      updateFullscreenButton();
+      gearButton.hidden = covered;
     }
     if (scene.camera.zoom !== zoomed) {
       zoomed = scene.camera.zoom;

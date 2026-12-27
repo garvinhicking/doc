@@ -53,9 +53,9 @@ const shift = (rect: Rect, { x, y }: Offset): void => {
 
 const overlap = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** Counter, help and sound in the corner always stay on top, so nothing may lie below them. */
-function cornerOf({ counter, fullscreen }: Pick<Layout, 'counter' | 'fullscreen'>): Rect {
-  return { x: counter.x, y: counter.y, w: fullscreen.x + fullscreen.w - counter.x, h: counter.h };
+/** Counter, help and options in the corner always stay on top, so nothing may lie below them. */
+function cornerOf({ counter, options }: Pick<Layout, 'counter' | 'options'>): Rect {
+  return { x: counter.x, y: counter.y, w: options.x + options.w - counter.x, h: counter.h };
 }
 
 /** Where a panel really ends up: on the screen and clear of the corner. */
@@ -126,9 +126,9 @@ export function findHandles(layout: Omit<Layout, 'handles' | 'offsets'>): Handle
     const [dx, dy] = panel === 'pins' ? [r * 0.9, -r * 0.75] : panel === 'tools' ? [4, 0] : [r * 0.6, r * 0.5];
     const at = { x: Math.max(edge, x + dx), y: Math.max(r + 2, y + dy) };
     // The buttons in the corner stay on top, so a grip below them could never be reached again.
-    const { counter, fullscreen } = layout;
+    const { counter, options } = layout;
     const bottom = counter.y + counter.h;
-    const hidden = at.x + r > counter.x && at.x - r < fullscreen.x + fullscreen.w && at.y + r > counter.y && at.y - r < bottom;
+    const hidden = at.x + r > counter.x && at.x - r < options.x + options.w && at.y + r > counter.y && at.y - r < bottom;
     const p = { x: at.x, y: hidden ? bottom + r + 6 : at.y };
     const covered = above[panel].some((other) => {
       const o = rects[other];

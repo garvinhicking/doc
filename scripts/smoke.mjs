@@ -275,6 +275,45 @@ async function panels() {
   check((await places()).pins === start.pins, 'double tap does not put the panel back');
 }
 
+/** The finger rests beside the tooth on the chosen side, the tip still works on it; the game waits while options are open. */
+async function handOffset() {
+  const page = await open('handOffset', undefined, '&problems=cavity', async (p) => {
+    await p.click('#open-options');
+    await p.click('[data-offset=left]');
+    await p.click('#options .close');
+    await p.click('#start');
+  });
+  await page.evaluate(() => {
+    const { game } = window.debug;
+    game.state.greetings.length = 0;
+    game.dispatch({ type: 'wearBib' });
+    for (const lamp of [0, 1, 2]) { game.dispatch({ type: 'toggleLamp', lamp }); game.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
+    game.dispatch({ type: 'order', order: 'aah' });
+    game.dispatch({ type: 'takeTool', tool: 'drill' });
+  });
+  await page.waitForFunction(() => window.debug.game.state.patient.mouthOpen === 1);
+  const cdp = await page.context().newCDPSession(page);
+  const client = (dx, dy) => page.evaluate(([a, b]) => { const { game, toothBox, camera, toClient } = window.debug; const s = game.state; const t = toothBox(s.teeth.findIndex((e) => e.problem === 'cavity'), 1); const p = camera.toScreen({ x: t.x + s.patient.head.x, y: t.y + s.patient.head.y }); const c = toClient(p.x, p.y); return { x: c.x + a, y: c.y + b }; }, [dx, dy]);
+  for (const [offset, dx, dy] of [['left', 72, 0], ['right', -72, 0], ['up', 0, 72], ['down', 0, -72]]) {
+    const time = await page.evaluate(() => window.debug.game.state.time);
+    await page.click('#gear');
+    const paused = await page.evaluate(() => window.debug.game.state.time);
+    await page.click(`[data-offset=${offset}]`);
+    await page.waitForTimeout(150);
+    check(paused >= time && Math.abs((await page.evaluate(() => window.debug.game.state.time)) - paused) < 0.1, 'game runs on behind the options');
+    await page.click('#options .close');
+    const at = await client(dx, dy);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    await page.waitForFunction(() => window.debug.game.state.closeup !== null, null, { timeout: 4000 }).catch(() => check(false, `tip misses the tooth with offset ${offset}`));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.evaluate(() => { const { game } = window.debug; game.dispatch({ type: 'returnTool' }); game.dispatch({ type: 'takeTool', tool: 'drill' }); });
+    await page.waitForFunction(() => window.debug.game.state.closeup === null);
+  }
+  await page.reload();
+  await page.waitForSelector('html[data-ready=true]');
+  check(await page.getAttribute('[data-offset=down]', 'aria-checked') === 'true', 'hand offset is not remembered');
+}
+
 /** Pulls off a hat, strokes the head and gives a high five with a finger. */
 async function greetings() {
   const page = await open('greetings');
@@ -472,9 +511,16 @@ async function voice() {
   await page.waitForTimeout(400);
   await page.touchscreen.tap(at.x, at.y);
   check(await page.evaluate((n) => window.spoken.length === n + 1 && window.spoken[n] === window.spoken[n - 1], before), 'tapping the note does not read it again');
-  const modes = [];
-  for (let i = 0; i < 4; i++) { await page.click('#mute'); modes.push(await page.getAttribute('#mute', 'data-mode')); }
-  check(modes.join() === 'quiet,effects,off,all', `modes with a voice: ${modes}`);
+  await page.click('#gear');
+  const tones = await page.locator('[data-tone]:visible').evaluateAll((all) => all.map((e) => e.dataset.tone).join());
+  check(tones === 'all,quiet,effects,off', `tones with a voice: ${tones}`);
+  // The game stands still behind the options, so only the choice counts.
+  await page.click('[data-tone=quiet]');
+  await page.click('#options .close');
+  await page.waitForTimeout(700);
+  const silent = await page.evaluate(() => window.spoken.length);
+  await page.touchscreen.tap(at.x, at.y);
+  check(await page.evaluate(() => window.spoken.length) === silent + 1, 'a tap on the note must still read it');
 }
 /** Some tablets deliver their voices late and do not tell. */
 async function lateVoice() {
@@ -592,17 +638,28 @@ async function sounds() {
   check(rest < 0.002, `old music goes on: ${rest}`);
   check(loops === 0, 'silent tools keep running');
   if (process.env.SOUNDS) console.log(JSON.stringify(result, (_, v) => (typeof v === 'number' ? +v.toFixed(3) : v)).replaceAll('},', '},\n'));
-  // The button cycles through its three steps.
-  const modes = [];
-  for (let i = 0; i < 3; i++) { await page.click('#mute'); modes.push(await page.getAttribute('#mute', 'data-mode')); }
-  check(modes.join() === 'effects,off,all', `sound button: ${modes}`);
+  // Without a voice there is nothing to leave out; the choice is remembered.
+  await page.click('#gear');
+  const tones = await page.locator('[data-tone]:visible').evaluateAll((all) => all.map((e) => e.dataset.tone).join());
+  check(tones === 'all,effects,off', `tones without a voice: ${tones}`);
+  await page.click('[data-tone=off]');
+  await page.reload();
+  await page.waitForSelector('html[data-ready=true]');
+  check(await page.getAttribute('[data-tone=off]', 'aria-checked') === 'true', 'tone is not remembered');
 }
 
 async function main() {
   const page = await open('main');
   await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 5000 });
   await page.evaluate(() => document.exitFullscreen());
-  await page.waitForSelector('#fullscreen', { state: 'visible' });
+  await page.waitForFunction(() => document.fullscreenElement === null);
+  await page.click('#gear');
+  check(await page.getAttribute('[role=switch]', 'aria-checked') === 'false', 'switch does not notice that the whole screen was left');
+  await page.click('[role=switch]');
+  await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 5000 });
+  await page.click('[role=switch]');
+  await page.waitForFunction(() => document.fullscreenElement === null, null, { timeout: 5000 });
+  await page.click('#options .close');
   await page.setViewportSize({ width: 820, height: 1180 });
   check(await page.isVisible('#rotate'), 'rotate hint missing in portrait');
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -619,7 +676,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), shelf(), panels(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), shelf(), panels(), handOffset(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();
