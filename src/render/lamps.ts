@@ -52,7 +52,11 @@ export class LampsView {
         this.drawHead(head, state.lampModel, COLORS[i]!, lamp.on);
       }
       this.drawSwitch(i, state.lampModel, lamp.level, layout, time);
-      this.panels[i]!.visible = !party;
+      const panel = this.panels[i]!;
+      panel.visible = !party;
+      // The next dark switch fidgets for attention.
+      const wanted = state.phase === 'lights' && i === state.lamps.findIndex((l) => !l.on) && !this.pulls[i];
+      panel.position.x = wanted && Math.sin(time * 2.4) > 0.3 ? Math.sin(time * 34) * 5 : 0;
       this.kick[i]! *= 0.93;
       const wobble = Math.sin(time * 26) * this.kick[i]! * 0.14;
       const angle = Math.atan2(lamp.aim.y - at.y, lamp.aim.x - at.x) - Math.PI / 2;
@@ -79,7 +83,7 @@ export class LampsView {
       const r = lamp.aligned ? 190 : 125;
       const from = 60;
       const [sx, sy] = [at.x + (dx / len) * 40, at.y + (dy / len) * 40];
-      const strength = (state.phase === 'lights' ? 0.2 : 0.05) * lamp.level;
+      const strength = (state.phase === 'lights' ? 0.2 / (1 + state.lamps.filter((l) => l.aligned).length) : 0.05) * lamp.level;
       b.poly([sx + nx * from, sy + ny * from, lamp.aim.x + nx * r, lamp.aim.y + ny * r, lamp.aim.x - nx * r, lamp.aim.y - ny * r, sx - nx * from, sy - ny * from])
         .fill({ color: 0xffe9a0, alpha: strength * 0.7 });
       b.poly(flat(ellipse(lamp.aim.x, lamp.aim.y, r, r * 0.86, 36))).fill({ color: 0xffe9a0, alpha: strength });
@@ -152,10 +156,10 @@ export class LampsView {
     const glow = on ? 0x5cf06a : 0xff4040;
     if (model === 'cord') {
       // The cord springs back after the pull.
-      const target = pull ? Math.min(70, Math.max(0, pull.dy)) : 0;
+      const target = pull ? Math.min(80, Math.max(0, pull.dy)) : 0;
       this.spring[i] = this.spring[i]! + (target - this.spring[i]!) * (pull ? 0.5 : 0.18);
       const y = cy + 8 + this.spring[i]! + (pull ? 0 : Math.sin(time * 2 + i) * 3);
-      inkStroke(g, [[cx, cy - 46], [cx + 4, (cy + y) / 2 - 20], [cx, y - 18]], 10, INK, 1);
+      inkStroke(g, [[cx, -20], [cx + 4, (cy + y) / 2 - 34], [cx, y - 18]], 10, INK, 1);
       inkShape(g, starPoly(cx, y + 12, 5, 42, 22, Math.sin(time * 2 + i) * 0.1), { fill: on ? 0xffd21f : 0xff9ac4, line: 7, shade: true, lit: 0.8 });
       return;
     }
@@ -169,20 +173,28 @@ export class LampsView {
         break;
       }
       case 'push': {
-        const down = on || pull ? 5 : 0;
-        inkShape(g, wonkyBox(cx - 29, cy - 24, 58, 54, 12, 2), { fill: INK, line: 3 });
-        inkShape(g, wonkyBox(cx - 27, cy - 30 + down, 54, 50, 12, 2), { fill: on ? 0xffd21f : 0x57b8ff, line: 5, shade: true, lit: 0.82 });
-        g.circle(cx, cy - 5 + down, 9).stroke({ color: INK, width: 5 });
+        // A rubber nose that gets squashed.
+        const flat = pull ? 0.62 : 1 + Math.sin(time * 3 + i) * 0.03;
+        inkShape(g, smooth([[-12, -34], [12, -34], [30, 2], [34, 20], [14, 30], [0, 26], [-14, 30], [-34, 20], [-30, 2]], true, 5).map(([x, y]): Pt => [cx + x * (2 - flat), cy + y * flat + (1 - flat) * 20]), { fill: on ? 0xff5f8a : 0xc9a2d8, line: 6, shade: true, lit: 0.82 });
+        for (const s of [-1, 1]) g.ellipse(cx + s * 15 * (2 - flat), cy + 20, 6, 5 * flat).fill(INK);
         break;
       }
       case 'knob': {
         const turn = (on ? 0.9 : -0.9) + (pull ? Math.min(1, Math.hypot(pull.dx, pull.dy) / 60) * (on ? -1.8 : 1.8) : 0);
         inkShape(g, starPoly(cx, cy, 10, 36, 30, turn), { fill: 0xff8a1f, line: 6, shade: true, lit: 0.82 });
         inkStroke(g, [[cx, cy], [cx + Math.sin(turn) * 26, cy - Math.cos(turn) * 26]], 11, 0xffffff, 0.8);
-        inkShape(g, ellipse(cx + 34, cy - 34, 8, 8), { fill: glow, line: 4 });
+        inkShape(g, ellipse(cx + 34, cy + 38, 8, 8), { fill: glow, line: 4 });
+        // Turning arrow.
+        inkStroke(g, [[cx - 38, cy - 20], [cx - 22, cy - 41], [cx + 4, cy - 47], [cx + 26, cy - 38]], 7, 0xff3d8b, 0.6);
+        inkShape(g, [[cx + 20, cy - 52], [cx + 42, cy - 26], [cx + 12, cy - 28]], { fill: 0xff3d8b, line: 3 });
         break;
       }
       case 'dimmer': {
+        // From moon to sun.
+        g.circle(cx - 30, cy - 38, 11).fill(0x7a5cff).circle(cx - 25, cy - 41, 9).fill(0xffffff);
+        inkShape(g, starPoly(cx + 30, cy - 37, 8, 14, 8, time * 0.5), { fill: 0xffd21f, line: 3 });
+        inkStroke(g, [[cx - 11, cy - 37], [cx, cy - 37], [cx + 8, cy - 37]], 5, 0xff3d8b, 0.9);
+        g.poly([cx + 5, cy - 45, cx + 15, cy - 37, cx + 5, cy - 29]).fill(0xff3d8b);
         inkStroke(g, [[cx - 36, cy], [cx, cy + 1], [cx + 36, cy]], 17, INK, 1);
         if (level > 0.04) inkStroke(g, [[cx - 34, cy], [cx - 34 + level * 34, cy], [cx - 34 + level * 68, cy]], 8, 0xffd21f, 1);
         inkShape(g, wonkyBox(cx - 47 + level * 68, cy - 25, 26, 50, 9, 2), { fill: glow, line: 5, shade: true, lit: 0.8 });

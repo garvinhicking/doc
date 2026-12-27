@@ -1,10 +1,16 @@
 import { Container, Graphics } from 'pixi.js';
 import type { ToolId } from '../core/content';
+import { INSTRUMENTS } from './instruments';
 import { INK, type Pt, ellipse, inkShape, inkStroke, smooth, wonkyBox } from './ink';
 
 export const TOOL_NAMES: Record<ToolId, string> = {
-  drill: 'Bohrer', shower: 'Spülbrause', dryer: 'Trockner', filling: 'Füllung', suction: 'Sabbersauger', brush: 'Bürste',
+  drill: 'Bohrer', shower: 'Spülbrause', dryer: 'Trockner', filling: 'Füllung', sealant: 'Dichtung', suction: 'Sabbersauger',
+  toothpaste: 'Zahncreme', brush: 'Bürste', floss: 'Zahnseide', pick: 'Zieher', scraper: 'Kratzer', tongueCleaner: 'Zungenreiniger',
+  xray: 'Röntgengerät', syringe: 'Spritze', spreader: 'Weitungszange', pliers: 'Zahnzange', spareTooth: 'Ersatzzahn', mouthwash: 'Spülwasser',
+  glue: 'Kleber', crown: 'Krone', bridge: 'Brücke', braces: 'Zahnspange', lipBalm: 'Mundcreme', razor: 'Rasierer',
 };
+export const TRAY_NAMES = ['Bohren', 'Putzen', 'Ziehen', 'Schön machen'] as const;
+export const TRAY_COLORS = [0x5fe0cf, 0xa5e52d, 0xff9ac4, 0xffb27a] as const;
 
 const STEEL = 0xdfe6ff;
 const GLOVE = 0x5fd0ff;
@@ -59,6 +65,9 @@ export class ToolArt {
         inkShape(g, smooth([[0, 82], [30, 82], [44, 140], [36, 300], [-16, 300], [-18, 140]], true, 6), { fill: 0xa5e52d, line: 7, shade: true, lit: 0.86 });
         inkShape(g, ellipse(13, 136, 15, 19), { fill: 0xff3d8b, line: 5, shade: true, lit: 0.75 });
         break;
+      default:
+        INSTRUMENTS[this.id]?.(g);
+        break;
     }
   }
 
@@ -98,7 +107,36 @@ export class ToolArt {
           this.moving.circle(Math.sin(i * 9) * 26 * (1 - phase), -34 * (1 - phase), 7 - phase * 3).fill(0x9be7ff).stroke({ color: INK, width: 2.5 });
         }
         break;
+      case 'syringe': {
+        const push = progress * 58;
+        inkShape(g, wonkyBox(-9, 196 + push * 0.4, 18, 84, 4, 1), { fill: STEEL, line: 5 });
+        inkShape(g, wonkyBox(-36, 278 - push * 0.4, 72, 20, 7, 2), { fill: 0xff8a1f, line: 6 });
+        break;
+      }
+      case 'xray':
+        for (let i = 0; i < 3 && working; i++) {
+          const r = 20 + ((time * 90 + i * 26) % 78);
+          g.moveTo(-r * 0.7, -14 - r * 0.7).arc(0, -14, r, -Math.PI * 0.75, -Math.PI * 0.25).stroke({ color: 0x7dffb0, width: 8 });
+        }
+        break;
+      case 'razor':
+        this.base.x = working ? Math.sin(time * 120) * 2.4 : 0;
+        break;
+      case 'floss':
+      case 'tongueCleaner':
+      case 'scraper':
+        this.base.x = working ? Math.sin(time * 22) * 9 : 0;
+        break;
+      case 'pliers':
+      case 'spreader':
+      case 'pick':
+        this.base.rotation = working ? Math.sin(time * 16) * 0.05 : 0;
+        break;
       case 'shower':
+        break;
+      default:
+        // Squeezed or pressed on.
+        this.base.y = working ? Math.abs(Math.sin(time * 9)) * 7 : 0;
         break;
     }
   }

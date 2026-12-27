@@ -1,4 +1,4 @@
-import { type Order, PROBLEMS, type ProblemId, TOOLS, TRAYS, type ToolId } from './content';
+import { type Order, PROBLEMS, type ProblemId, TOOLS, TRAYS, type ToolId, trayDirection } from './content';
 import {
   type Contact, type EyeArea, type HeadPose, MOUTH_TARGET, OPEN_ENOUGH, type Point, TOOTH_COUNT, contactAt, isUpper, toFace,
 } from './geometry';
@@ -24,6 +24,7 @@ export type Command =
   | { type: 'order'; order: Order }
   | { type: 'takeTool'; tool: ToolId }
   | { type: 'returnTool' }
+  | { type: 'turnTray'; direction: 1 | -1 }
   /** Position of the tool tip in scene coordinates; `down` while pressing, `lift` is the finger's distance below the tip. */
   | { type: 'pointer'; x: number; y: number; down: boolean; lift?: number }
   | { type: 'help' }
@@ -34,6 +35,8 @@ export type NextStep =
   | { type: 'lamp'; lamp: number; action: 'switch' | 'aim' }
   | { type: 'bib' }
   | { type: 'order'; order: Order }
+  /** The needed tool lies on another tray. */
+  | { type: 'tray'; direction: 1 | -1; tool: ToolId }
   | { type: 'tooth'; tooth: number; tool: ToolId }
   | { type: 'none' };
 
@@ -50,6 +53,7 @@ export type GameEvent =
   | { type: 'fidget'; what: 'mouth' | 'tongue' }
   | { type: 'toolTaken'; tool: ToolId }
   | { type: 'toolReturned'; tool: ToolId }
+  | { type: 'trayTurned'; tray: number; direction: 1 | -1 }
   | { type: 'wrongTool'; tooth: number; tool: ToolId; needed: ToolId }
   | { type: 'reaction'; reaction: Reaction; tool: ToolId }
   | { type: 'stepDone'; tooth: number; tool: ToolId }
@@ -127,6 +131,8 @@ export interface GameState {
   lamps: Lamp[];
   bib: Bib;
   teeth: Tooth[];
+  /** Index of the visible tray. */
+  tray: number;
   tool: ToolState;
   hint: { step: NextStep; until: number };
   partyAt: number;
@@ -180,7 +186,14 @@ export function nextStep(state: ReadonlyGameState): NextStep {
   const { t, i } = started ?? open[0]!;
   if (state.patient.tongueWanted && !isUpper(i)) return { type: 'order', order: 'tongueIn' };
   if (isSoaked(state, i)) return { type: 'order', order: 'swallow' };
-  return { type: 'tooth', tooth: i, tool: neededTool(t)! };
+  const tool = neededTool(t)!;
+  if (state.tool.active !== tool && !TRAYS[state.tray]!.includes(tool)) return { type: 'tray', direction: trayDirection(state.tray, nearestTray(state.tray, tool)), tool };
+  return { type: 'tooth', tooth: i, tool };
+}
+
+function nearestTray(from: number, tool: ToolId): number {
+  const distance = (tray: number): number => Math.min((tray - from + TRAYS.length) % TRAYS.length, (from - tray + TRAYS.length) % TRAYS.length);
+  return TRAYS.flatMap((tools, tray) => (tools.includes(tool) ? [tray] : [])).sort((a, b) => distance(a) - distance(b))[0]!;
 }
 
 /** Eyes where they are drawn, in face coordinates. */
@@ -210,6 +223,7 @@ export class Game {
       lampModel: this.rng.pick(LAMP_MODELS),
       lamps: this.createLamps(),
       bib: this.createBib(),
+      tray: 0,
       tool: this.createTool(),
       hint: { step: { type: 'none' } as NextStep, until: 0 },
       partyAt: Infinity,
@@ -266,6 +280,8 @@ export class Game {
         return this.takeTool(command.tool);
       case 'returnTool':
         return this.returnTool();
+      case 'turnTray':
+        return this.turnTray(command.direction);
       case 'pointer':
         if (!Number.isFinite(command.x) || !Number.isFinite(command.y)) return;
         s.tool.tip = { x: command.x, y: command.y };
@@ -371,6 +387,7 @@ export class Game {
     s.lamps = this.createLamps();
     s.bib = this.createBib(s.bib.style);
     s.tool = this.createTool();
+    s.tray = 0;
     s.hint = { step: { type: 'none' }, until: 0 };
     s.patientNumber++;
     s.partyAt = Infinity;
@@ -542,9 +559,20 @@ export class Game {
     if (s.phase === 'lights') return this.emit({ type: 'tooDark' });
     if (s.phase !== 'treat' || remainingTeeth(s) === 0 || !TRAYS.flat().includes(tool) || s.tool.active === tool) return;
     this.returnTool();
+    if (!TRAYS[s.tray]!.includes(tool)) s.tray = nearestTray(s.tray, tool);
     s.tool.active = tool;
     this.clearHint();
     this.emit({ type: 'toolTaken', tool });
+  }
+
+  private turnTray(direction: 1 | -1): void {
+    const { s } = this;
+    if (s.phase === 'lights') return this.emit({ type: 'tooDark' });
+    if (s.phase !== 'treat') return;
+    s.tray = (s.tray + direction + TRAYS.length) % TRAYS.length;
+    // A visible hint leads on to the next tray or to the tool itself.
+    if (s.time < s.hint.until) s.hint = { step: nextStep(s), until: s.time + HINT_SECONDS };
+    this.emit({ type: 'trayTurned', tray: s.tray, direction });
   }
 
   private returnTool(): void {

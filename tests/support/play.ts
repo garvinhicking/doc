@@ -104,6 +104,7 @@ export class Driver {
         this.wait(0.8);
       } else if (step.type === 'bib') this.do({ type: 'moveBib', x: 40, y: 760 }, { type: 'dropBib' }).wait(0.8);
       else if (step.type === 'order') this.do({ type: 'order', order: step.order }).wait(0.9);
+      else if (step.type === 'tray') this.do({ type: 'turnTray', direction: step.direction }).wait(0.5);
       else if (step.type === 'tooth') this.hold(step.tool, () => this.tooth(step.tooth), 0.5);
       else this.wait(0.2);
     }

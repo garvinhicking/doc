@@ -7,11 +7,12 @@ import { type SwitchDrag, dimLevel, togglesOnRelease } from './switches';
 /** Moves the tool tip above the finger so the tooth stays visible. */
 const TOUCH_LIFT = 70;
 const TAP_DISTANCE = 14;
+const SLOPPY_TAP = 60;
 
 type Gesture =
   | { kind: 'lamp'; lamp: number; startX: number; startY: number; offsetX: number; offsetY: number; moved: boolean; byBeam: boolean }
   | { kind: 'switch'; lamp: number; startX: number; startY: number; level: number; drag: SwitchDrag }
-  | { kind: 'bib'; startX: number; startY: number; moved: boolean }
+  | { kind: 'bib'; startX: number; startY: number; moved: boolean; distance: number }
   | { kind: 'tool'; lift: number };
 
 export interface InputHost {
@@ -45,7 +46,9 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
         const { tip, lift: held, down: pressed } = structuredClone(s.tool);
         game.dispatch(s.tool.active === swap.tool ? { type: 'returnTool' } : { type: 'takeTool', tool: swap.tool });
         game.dispatch({ type: 'pointer', ...tip, lift: held, down: pressed });
-      } else if (contains(layout.help, x, y)) game.dispatch({ type: 'help' });
+      } else if (contains(layout.trayPrev, x, y)) game.dispatch({ type: 'turnTray', direction: -1 });
+      else if (contains(layout.trayNext, x, y)) game.dispatch({ type: 'turnTray', direction: 1 });
+      else if (contains(layout.help, x, y)) game.dispatch({ type: 'help' });
       return;
     }
     pointer = e.pointerId;
@@ -64,9 +67,11 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       return;
     }
     if (s.phase === 'lights' && !s.bib.worn && contains(layout.bib, x, y)) {
-      gesture = { kind: 'bib', startX: x, startY: y, moved: false };
+      gesture = { kind: 'bib', startX: x, startY: y, moved: false, distance: 0 };
       return;
     }
+    if (contains(layout.trayPrev, x, y)) return game.dispatch({ type: 'turnTray', direction: -1 });
+    if (contains(layout.trayNext, x, y)) return game.dispatch({ type: 'turnTray', direction: 1 });
     const lift = e.pointerType === 'touch' ? TOUCH_LIFT : 0;
     const slot = layout.slots.find((entry) => contains(entry.rect, x, y));
     if (slot) {
@@ -117,7 +122,8 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
         }
       } else if (gesture.kind === 'bib') {
         const [dx, dy] = [x - gesture.startX, y - gesture.startY];
-        gesture.moved ||= Math.hypot(dx, dy) > TAP_DISTANCE;
+        gesture.distance = Math.hypot(dx, dy);
+        gesture.moved ||= gesture.distance > TAP_DISTANCE;
         if (gesture.moved) game.dispatch({ type: 'moveBib', x: BIB_HOME.x + dx, y: BIB_HOME.y + dy });
       } else {
         const [dx, dy] = [x - gesture.startX, y - gesture.startY];
@@ -141,7 +147,8 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       host.onSwitch(gesture.lamp, null);
       if (e.type === 'pointerup' && togglesOnRelease(game.state.lampModel, gesture.drag)) game.dispatch({ type: 'toggleLamp', lamp: gesture.lamp });
     } else if (gesture?.kind === 'bib') {
-      game.dispatch(gesture.moved || e.type !== 'pointerup' ? { type: 'dropBib' } : { type: 'wearBib' });
+      // A tap that slipped a little still counts.
+      game.dispatch(gesture.distance > SLOPPY_TAP || e.type !== 'pointerup' ? { type: 'dropBib' } : { type: 'wearBib' });
     } else if (gesture?.kind === 'tool') {
       game.dispatch({ type: 'pointer', ...game.state.tool.tip, down: false });
     }

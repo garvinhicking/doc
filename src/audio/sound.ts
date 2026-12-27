@@ -1,4 +1,5 @@
 import type { ToolId } from '../core/content';
+import type { BibStyle } from '../core/practice';
 
 /** All sounds are synthesised, no samples. */
 interface Loop {
@@ -73,12 +74,49 @@ export class Sound {
     this.loops.set(id, { gain, level });
   }
 
+  /** Wobbling tone, for motors, creaks and beeps. */
+  private toneLoop(ctx: AudioContext, id: ToolId, type: OscillatorType, frequency: number, level: number, wobble: number, rate: number): void {
+    const o = ctx.createOscillator();
+    const lfo = ctx.createOscillator();
+    const depth = ctx.createGain();
+    const gain = ctx.createGain();
+    o.type = type;
+    o.frequency.value = frequency;
+    lfo.frequency.value = rate;
+    depth.gain.value = wobble;
+    gain.gain.value = 0;
+    lfo.connect(depth).connect(o.frequency);
+    o.connect(gain).connect(this.out);
+    o.start();
+    lfo.start();
+    this.loops.set(id, { gain, level });
+  }
+
   private buildLoops(ctx: AudioContext): void {
     this.noiseLoop(ctx, 'shower', 'highpass', 2600, 0.6, 0.3);
     this.noiseLoop(ctx, 'dryer', 'bandpass', 750, 0.9, 0.7, 90, 5);
     this.noiseLoop(ctx, 'suction', 'bandpass', 900, 7, 1.3, 520, 11);
     this.noiseLoop(ctx, 'brush', 'bandpass', 3400, 2.2, 0.7, 1500, 24);
     this.noiseLoop(ctx, 'filling', 'bandpass', 420, 9, 1.1, 230, 7);
+
+    this.noiseLoop(ctx, 'mouthwash', 'bandpass', 620, 6, 1.2, 400, 9);
+    this.noiseLoop(ctx, 'toothpaste', 'highpass', 4200, 1.5, 0.35, 900, 13);
+    this.noiseLoop(ctx, 'floss', 'bandpass', 2300, 9, 1, 1100, 7);
+    this.noiseLoop(ctx, 'scraper', 'bandpass', 5200, 8, 1, 1800, 9);
+    this.noiseLoop(ctx, 'tongueCleaner', 'bandpass', 700, 4, 1, 420, 6);
+    this.noiseLoop(ctx, 'lipBalm', 'bandpass', 500, 8, 0.9, 260, 3);
+    this.noiseLoop(ctx, 'glue', 'bandpass', 380, 10, 1.1, 210, 5);
+    this.noiseLoop(ctx, 'sealant', 'bandpass', 460, 9, 1, 180, 4);
+    this.toneLoop(ctx, 'razor', 'sawtooth', 118, 0.16, 6, 31);
+    this.toneLoop(ctx, 'xray', 'square', 880, 0.05, 260, 5);
+    this.toneLoop(ctx, 'syringe', 'sine', 340, 0.2, 60, 3);
+    this.toneLoop(ctx, 'spreader', 'sawtooth', 92, 0.12, 26, 6);
+    this.toneLoop(ctx, 'pliers', 'sawtooth', 74, 0.15, 30, 9);
+    this.toneLoop(ctx, 'pick', 'triangle', 620, 0.16, 190, 8);
+    this.toneLoop(ctx, 'crown', 'triangle', 784, 0.14, 90, 6);
+    this.toneLoop(ctx, 'bridge', 'triangle', 523, 0.16, 70, 6);
+    this.toneLoop(ctx, 'braces', 'square', 1040, 0.05, 330, 7);
+    this.toneLoop(ctx, 'spareTooth', 'triangle', 440, 0.18, 110, 5);
 
     const gain = ctx.createGain();
     gain.gain.value = 0;
@@ -167,10 +205,19 @@ export class Sound {
   giggle(pitch: number): void { this.voice([1.5, 1.75, 1.5, 1.8, 1.55, 1.9].map((f) => pitch * f), [Sound.I, Sound.E], 0.09); }
   relief(pitch: number): void { this.voice([pitch * 1.5, pitch * 1.2, pitch * 0.85], [Sound.A, Sound.O], 0.17, 0.45); }
   boing(): void { [180, 420, 240, 360, 280].forEach((f, i, a) => this.note(f, a[i + 1] ?? 300, 0.09, 'triangle', 0.4 - i * 0.06, i * 0.08)); }
+  squeak(): void { this.note(700, 1500, 0.08, 'triangle', 0.3); this.note(1500, 620, 0.16, 'triangle', 0.3, 0.09); }
+  fasten(style: BibStyle): void {
+    if (style === 'elastic') return this.boing();
+    if (style === 'buttons') return [0, 1, 2, 3].forEach((i) => this.note(300 + i * 90, 760 + i * 160, 0.08, 'sine', 0.4, i * 0.14));
+    if (style === 'clamps') return [0.15, 0.4].forEach((t) => { this.note(1900, 500, 0.05, 'square', 0.18, t); this.note(240, 120, 0.08, 'triangle', 0.4, t); });
+    this.note(400, 1100, 0.14, 'triangle', 0.25);
+    this.note(1100, 700, 0.12, 'triangle', 0.25, 0.16);
+  }
   germ(): void { this.note(900, 2600, 0.22, 'sawtooth', 0.08); this.note(2600, 700, 0.5, 'sawtooth', 0.08, 0.22); }
   gulp(): void { this.note(320, 90, 0.16, 'sine', 0.6); this.note(130, 420, 0.12, 'sine', 0.45, 0.17); }
   click(on: boolean): void { this.note(on ? 900 : 600, on ? 1500 : 300, 0.05, 'square', 0.14); }
   snap(): void { this.note(660, 660, 0.12, 'triangle', 0.35); this.note(990, 990, 0.22, 'triangle', 0.35, 0.08); }
+  swish(): void { this.note(300, 900, 0.09, 'triangle', 0.22); this.note(1500, 1300, 0.12, 'sine', 0.07, 0.08); }
   pop(): void { this.note(260, 780, 0.08, 'sine', 0.4); }
   put(): void { this.note(520, 180, 0.09, 'triangle', 0.4); this.note(2100, 1900, 0.16, 'sine', 0.08, 0.02); }
   nope(): void { this.note(240, 200, 0.12, 'square', 0.1); this.note(190, 150, 0.18, 'square', 0.1, 0.13); }

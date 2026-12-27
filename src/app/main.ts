@@ -44,10 +44,10 @@ const VOICES = { boy: 290, girl: 330, man: 125, woman: 215 };
 function playSound(sound: Sound, game: Game, event: GameEvent): void {
   const pitch = VOICES[game.state.patient.look.kind];
   switch (event.type) {
-    case 'lampSwitched': return sound.click(event.on);
+    case 'lampSwitched': return game.state.lampModel === 'push' ? sound.squeak() : sound.click(event.on);
     case 'lampAligned': return sound.snap();
     case 'lightsReady': return sound.step();
-    case 'bibWorn': return sound.boing();
+    case 'bibWorn': return sound.fasten(game.state.bib.style);
     case 'bibMissed': return sound.put();
     case 'tooDark': case 'wrongTool': return sound.nope();
     case 'orderGiven':
@@ -61,6 +61,7 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'stepDone': return event.tool === 'drill' ? sound.germ() : sound.step();
     case 'toothHealed': return sound.healed();
     case 'partyStarted': return sound.party();
+    case 'trayTurned': return sound.swish();
     case 'helpShown': return sound.pop();
     default: return undefined;
   }

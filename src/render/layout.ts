@@ -24,6 +24,9 @@ export interface Layout {
   compact: boolean;
   caption: Rect;
   tray: Rect;
+  /** Arrows at both ends of the tray. */
+  trayPrev: Rect;
+  trayNext: Rect;
   slots: { tool: ToolId; rect: Rect }[];
   next: Rect;
 }
@@ -46,15 +49,17 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     return { order, rect: { x: bubble.x + 10 + col * (cellW + 8), y: bubble.y + 14 + row * (cellH + 8), w: wide ? cellW * 2 + 8 : cellW, h: cellH } };
   });
   const tray: Rect = { x: -Math.min(half - 14, 640), y: 862, w: 2 * Math.min(half - 14, 640), h: 150 };
-  const slotW = (tray.w - 40) / tools.length;
+  const arrowW = 104;
+  const inner = tray.x + arrowW + 16;
+  const slotW = (tray.w - 2 * (arrowW + 16)) / tools.length;
   return {
     width,
     compact,
     lamps: [{ x: -(edge - 130), y: 176 }, { x: 0, y: 52 }, { x: edge - 130, y: 176 }],
     switches: [
-      { x: -(edge - 72), y: 262, w: 104, h: 104 },
-      { x: 108, y: 10, w: 104, h: 104 },
-      { x: edge - 176, y: 256, w: 104, h: 104 },
+      { x: -(edge - 250), y: 6, w: 104, h: 124 },
+      { x: 128, y: 6, w: 104, h: 124 },
+      { x: edge - 354, y: 6, w: 104, h: 124 },
     ],
     bib: { x: -170, y: 866, w: 340, h: 134 },
     bubble,
@@ -65,7 +70,9 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     mute: { x: -edge + 190, y: 384, w: 100, h: 100 },
     caption: { x: -edge, y: 664, w: 286, h: 170 },
     tray,
-    slots: tools.map((tool, i) => ({ tool, rect: { x: tray.x + 21 + i * slotW, y: tray.y + 4, w: slotW - 2, h: 134 } })),
+    trayPrev: { x: tray.x + 10, y: tray.y + 14, w: arrowW, h: 118 },
+    trayNext: { x: tray.x + tray.w - arrowW - 10, y: tray.y + 14, w: arrowW, h: 118 },
+    slots: tools.map((tool, i) => ({ tool, rect: { x: inner + 1 + i * slotW, y: tray.y + 4, w: slotW - 2, h: 134 } })),
     next: { x: -230, y: 868, w: 460, h: 112 },
   };
 }

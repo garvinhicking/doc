@@ -40,7 +40,7 @@ describe('switch gestures', () => {
     expect([togglesOnRelease('cord', drag(0, 50)), togglesOnRelease('cord', drag(0, -50))]).toEqual([true, false]);
     expect([togglesOnRelease('knob', drag(30, 30)), togglesOnRelease('knob', drag(15, 5))]).toEqual([true, false]);
     expect(togglesOnRelease('dimmer', drag(40, 0))).toBe(false);
-    expect([dimLevel(0, drag(200, 0)), dimLevel(1, drag(-200, 0)), dimLevel(0, drag(39, 0))]).toEqual([1, 0, 0.5]);
+    expect([dimLevel(0, drag(200, 0)), dimLevel(1, drag(-200, 0)), dimLevel(0, drag(26, 0))]).toEqual([1, 0, 0.5]);
   });
 });
 

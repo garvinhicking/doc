@@ -15,7 +15,13 @@ import { HandView, TOOL_NAMES } from './tools';
 
 const NEEDED: Record<ToolId, string> = {
   drill: 'Erst das Faule wegbohren!', shower: 'Jetzt gründlich ausspülen!', dryer: 'Der Zahn muss erst trocken werden!',
-  filling: 'Jetzt kommt die Füllung rein!', suction: 'Erst den Sabber absaugen!', brush: 'Erst den Belag wegbürsten!',
+  filling: 'Jetzt kommt die Füllung rein!', sealant: 'Mit Dichtung versiegeln!', suction: 'Erst den Sabber absaugen!',
+  toothpaste: 'Erst schäumende Zahncreme drauf!', brush: 'Erst den Belag wegbürsten!', floss: 'Hier hilft Zahnseide!',
+  pick: 'Den Rest mit dem Zieher rausholen!', scraper: 'Erst das Harte abkratzen!', tongueCleaner: 'Die Zunge braucht den Zungenreiniger!',
+  xray: 'Erst mal röntgen, was da los ist!', syringe: 'Erst betäuben, dann tut nichts weh!', spreader: 'Erst mit der Weitungszange Platz machen!',
+  pliers: 'Jetzt hilft nur die Zahnzange!', spareTooth: 'Hier fehlt ein Ersatzzahn!', mouthwash: 'Keime weg: antibakteriell spülen!',
+  glue: 'Erst Kleber drauf!', crown: 'Jetzt krönen!', bridge: 'Da muss eine Brücke drüber!', braces: 'Die Zahnspange zieht ihn gerade!',
+  lipBalm: 'Mundcreme macht die Lippen weich!', razor: 'Erst muss der Bart weg!',
 };
 const ORDER_CAPTIONS: Record<Order, string> = {
   aah: '„Aaaaaah!“', tongueIn: '„Schlupp!“', tongueOut: '„Bäääh!“', swallow: '„Glucks!“', mouthClose: '„Mmpf!“',
@@ -58,10 +64,11 @@ export class Scene {
   private captionUntil = 0;
   private confetti = 0;
   private spray = 0;
+  private tray = 0;
 
   constructor(width: number) {
     this.layout = createLayout(width, TRAYS[0]!);
-    this.hud = new Hud(this.layout);
+    this.hud = new Hud(this.layout, this.tray);
     this.shaker.addChild(this.party.back, this.patientSlot, this.lamps.light, this.lamps.view, this.party.front);
     this.hudSlot.zIndex = 1;
     this.bibSlot.zIndex = 1.5;
@@ -76,11 +83,17 @@ export class Scene {
 
   resize(width: number, compact: boolean): void {
     if (Math.abs(width - this.layout.width) < 1 && compact === this.layout.compact) return;
-    this.layout = createLayout(width, TRAYS[0]!, compact);
+    this.layout = createLayout(width, TRAYS[this.tray]!, compact);
     this.hud.view.destroy({ children: true });
     this.hud.overlay.destroy({ children: true });
-    this.hud = new Hud(this.layout);
+    this.hud = new Hud(this.layout, this.tray);
     this.attachHud();
+  }
+
+  private showTray(tray: number, direction: 1 | -1): void {
+    this.tray = tray;
+    this.layout = createLayout(this.layout.width, TRAYS[tray]!, this.layout.compact);
+    this.hud.showTray(this.layout, tray, direction);
   }
 
   pullSwitch(lamp: number, drag: { dx: number; dy: number } | null): void {
@@ -113,6 +126,7 @@ export class Scene {
       case 'tooDark': this.say('Zu dunkel! Erst alle Lampen an.', state); break;
       case 'orderGiven': this.hud.press(event.order); this.say(event.order === 'eyesClose' && !state.patient.eyesResting ? '„Darf ich gucken?“' : ORDER_CAPTIONS[event.order], state, 1.5); break;
       case 'fidget': this.say(event.what === 'mouth' ? 'Ups! Der Mund ist wieder zu.' : 'He! Die Zunge ist im Weg.', state, 3.5); break;
+      case 'trayTurned': this.showTray(event.tray, event.direction); break;
       case 'wrongTool': this.say(NEEDED[event.needed], state, 3.5); break;
       case 'reaction':
         this.shake = event.reaction === 'dodge' ? 1 : 0;
@@ -159,6 +173,7 @@ export class Scene {
       }
     }
     if (!this.leaving || this.leaveTime > 0.6) this.arrival *= Math.exp(-dt * 5);
+    if (state.tray !== this.tray) this.showTray(state.tray, 1);
     this.patient!.view.position.y = this.arrival * 900;
     this.patient!.update(state, time);
     this.updateBib(state, dt);
@@ -210,17 +225,23 @@ export class Scene {
     this.bibAt.x += (bib.pos.x - this.bibAt.x) * ease;
     this.bibAt.y += (bib.pos.y - this.bibAt.y) * ease;
     // On the tray the folded cloth is centred on the finger, worn it hangs from the neckline.
-    view.position.set(this.bibAt.x, this.bibAt.y - (bib.worn ? 0 : 50));
+    view.position.set(this.bibAt.x, this.bibAt.y - (bib.worn ? 0 : 28));
     this.bib!.update(bib, state.time);
   }
+
+  private static readonly SWITCH_TEXT = {
+    toggle: 'Licht an! Schalter umlegen!', push: 'Licht an! Drück der Lampe die Nase!', knob: 'Licht an! Dreh am Knopf!',
+    dimmer: 'Licht an! Schieb den Regler zur Sonne!', cord: 'Licht an! Zieh am Stern!', button: 'Licht an! Drück den roten Knopf!',
+  } as const;
 
   private instruction(state: ReadonlyGameState): string {
     if (state.phase === 'party') return 'Geschafft! Was für ein Lächeln!';
     const step = nextStep(state);
     if (step.type === 'lamp' && state.phase === 'treat') return 'Huch, dunkel! Lampe wieder an.';
-    if (step.type === 'lamp') return step.action === 'switch' ? 'Licht an! Tipp auf die Lampen.' : 'Zieh das Licht auf den Mund!';
+    if (step.type === 'lamp') return step.action === 'switch' ? Scene.SWITCH_TEXT[state.lampModel] : 'Zieh das Licht auf den Mund!';
     if (step.type === 'bib') return 'Jetzt das Lätzchen um den Hals!';
     if (step.type === 'order') return step.order === 'aah' ? 'Sag: „Aaah machen!“' : step.order === 'swallow' ? 'Der Zahn wird wieder nass! Schlucken oder absaugen.' : 'Die Zunge muss wieder rein!';
+    if (step.type === 'tray') return `${TOOL_NAMES[step.tool]} gesucht! Blättere weiter.`;
     if (state.patient.drooling) return 'Igitt, Sabber! Absaugen oder schlucken lassen.';
     if (step.type === 'tooth') return state.tool.active === step.tool ? `${TOOL_NAMES[step.tool]} an den kranken Zahn halten!` : `Da ist noch ein kranker Zahn! Nimm: ${TOOL_NAMES[step.tool]}.`;
     return '';
@@ -235,6 +256,9 @@ export class Scene {
     for (let i = 0; i < ticks; i++) {
       if (tool.down && tool.active === 'shower') this.fx.spawn('water', x, y - 4, { angle: -Math.PI / 2 - 0.35, spread: 1.5, speed: 430, gravity: 1500, life: 0.5, scale: 0.9 });
       if (tool.down && tool.active === 'dryer' && i % 2 === 0) this.fx.spawn('puff', x, y - 10, { angle: -Math.PI / 2 - 0.35, spread: 0.7, speed: 260, gravity: -80, life: 0.35 });
+      if (tool.down && tool.active === 'mouthwash') this.fx.spawn('water', x, y - 4, { angle: -Math.PI / 2 - 0.35, spread: 0.7, speed: 520, gravity: 1300, life: 0.5, scale: 1.1 });
+      if (tool.down && tool.active === 'toothpaste' && i % 2 === 0) this.fx.spawn('foam', x, y, { speed: 210, gravity: 180, life: 0.9 });
+      if (tool.working && tool.active === 'scraper' && i % 2 === 0) this.fx.spawn('dust', x, y, { speed: 300, life: 0.5, scale: 0.8 });
       if (tool.working && tool.active === 'drill') this.fx.spawn('dust', x, y, { speed: 360, life: 0.5, scale: 0.9 });
       if (tool.active === 'brush' && (tool.contact.kind === 'tooth' || tool.contact.kind === 'mouth') && i % 2 === 0) this.fx.spawn('foam', x, y, { speed: 170, gravity: 260, life: 0.7 });
       if (state.phase === 'party') {

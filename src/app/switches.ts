@@ -7,8 +7,8 @@ export interface SwitchDrag {
 }
 
 export const PULL_LIMIT = 70;
-const SLIDE_WIDTH = 78;
-const TURN = 34;
+const SLIDE_WIDTH = 52;
+const TURN = 18;
 
 /** Level of a dimmer while it is being dragged. */
 export function dimLevel(startLevel: number, drag: SwitchDrag): number {

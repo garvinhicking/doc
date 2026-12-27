@@ -273,7 +273,7 @@ export class PatientView {
   private drawKidDetail(g: Graphics): void {
     const { kidDetail } = this.look;
     if (kidDetail === 'plaster') {
-      const at = (x: number, y: number): Pt => [168 + x * 0.88 - y * 0.47, 408 + x * 0.47 + y * 0.88];
+      const at = (x: number, y: number): Pt => [176 + x * 0.88 - y * 0.47, 452 + x * 0.47 + y * 0.88];
       inkShape(g, wonkyBox(-52, -17, 104, 34, 15, 2).map(([x, y]) => at(x, y)), { fill: 0xffc98f, line: 6 });
       inkShape(g, wonkyBox(-18, -15, 36, 30, 4, 1).map(([x, y]) => at(x, y)), { fill: 0xffe9d0, line: 3 });
     } else if (kidDetail === 'star') {

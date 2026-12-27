@@ -31,7 +31,7 @@ async function shoot(seed) {
   await send({ type: 'toggleLamp', lamp: 0 });
   await snap('1-lampen');
   await send(...[0, 1, 2].flatMap((lamp) => [...(lamp ? [{ type: 'toggleLamp', lamp }] : []), { type: 'aimLamp', lamp, x: 0, y: 625 }, { type: 'releaseLamp', lamp }]), { type: 'wearBib' });
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(900);
   await snap('2-mund-zu');
   await send({ type: 'order', order: 'aah' });
   await skip(0.8);
