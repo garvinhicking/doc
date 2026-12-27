@@ -41,7 +41,7 @@ const ORDER_CAPTIONS: Record<Order, string> = {
   eyesClose: '„Ich guck nicht!“', calm: '„Puh, danke!“',
 };
 
-const PROBLEM_NAMES: Record<ProblemId, string> = {
+export const PROBLEM_NAMES: Record<ProblemId, string> = {
   cavity: 'Ein Loch mit Untermieter', plaque: 'Klebriger Belag', rotten: 'Der Zahn ist faul', broken: 'Zahn abgebrochen', missing: 'Hier fehlt ein Zahn',
   stuck: 'Da klemmt Essen', wobbly: 'Ein Wackelzahn', gums: 'Entzündetes Zahnfleisch', tartar: 'Steinharter Zahnstein', root: 'Aua, die Wurzel',
   crooked: 'Ein schräger Zahn', microbes: 'Der Zahn kribbelt', coatedTongue: 'Pelzige Zunge', dryLips: 'Staubtrockene Lippen', carrot: 'Eine ganze Möhre klemmt fest', fishbone: 'Da steckt eine Fischgräte', icicle: 'Eiszapfen am Zahn',
@@ -92,6 +92,9 @@ const NOTE_TEXT = {
 } as const;
 const HAT_TEXT = ['Mütze ab, bitte! Zieh dran.', 'Ein Kochtopf? Runter damit!', 'Ein Verkehrskegel? Zieh ihn ab!'] as const;
 const GREETING_TEXT = { shades: 'Sonnenbrille ab! Zieh dran.', pat: 'Da hat jemand Angst. Streichle den Kopf!', highfive: 'Hallo! Schlag ein!' } as const;
+export const GUISE_NAMES: Record<GuiseId, string> = {
+  hero: 'Superheld', rabbit: 'Hase', lion: 'Löwe', dog: 'Hund', cat: 'Katze', yeti: 'Yeti', dino: 'Dinosaurier', sloth: 'Faultier', meerkat: 'Erdmännchen', pirate: 'Pirat', vampire: 'Vampir',
+};
 const GUISE_INTRO: Record<GuiseId, string> = {
   hero: 'Ein Superheld! Hoffentlich ohne Superangst.', rabbit: 'Hoppla, ein Hase! Der hat noch Möhre im Mund.', lion: 'Ein Löwe! Halt die Lampen fest!',
   dog: 'Wuff! Der Hund hat seine Zunge nicht im Griff.', cat: 'Miau! Sag ihr, dass alles gut ist.', yeti: 'Brrr, ein Yeti! Wer hat den Trockner?',
@@ -103,7 +106,7 @@ const QUIRK_TEXT: Partial<Record<GuiseId, string>> = {
 };
 
 /** Short, true facts after each healed problem. */
-const FACTS: Record<ProblemId, readonly [string, string]> = {
+export const FACTS: Record<ProblemId, readonly [string, string]> = {
   carrot: ['Möhren sind ein super Snack für Zähne!', 'Hasenzähne wachsen ein Leben lang nach!'],
   fishbone: ['Katzen haben 30 Zähne!', 'Milch und Käse enthalten Kalzium. Das macht Zähne stark!'],
   icicle: ['Auf Eis beißen macht Risse in den Zahnschmelz!', 'Tut Kaltes am Zahn weh? Sag es dem Zahnarzt!'],
@@ -213,6 +216,12 @@ export class Scene {
     this.tray = tray;
     this.layout = createLayout(this.layout.width, TRAYS[tray]!, this.layout.compact, this.layout.lit);
     this.hud.showTray(this.layout, tray, direction);
+  }
+
+  /** Tells what the collection has learned from this patient. */
+  discover(guise: GuiseId | null, problems: readonly ProblemId[], state: ReadonlyGameState): void {
+    const news = guise ? GUISE_NAMES[guise] : problems.length === 1 ? `„${PROBLEM_NAMES[problems[0]!]}“` : `${problems.length} Entdeckungen`;
+    this.say(`Neu im Sammelheft: ${news}!`, state, 3.5);
   }
 
   pullSwitch(lamp: number, drag: { dx: number; dy: number } | null): void {

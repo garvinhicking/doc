@@ -364,6 +364,21 @@ async function onlineVoice() {
 }
 
 /** The game goes on if the browser refuses to store anything. */
+async function collection() {
+  const page = await open('collection', undefined, '&guise=pirate&problems=goldTooth,cavity');
+  await page.evaluate(() => { const g = window.debug.game; const s = g.state; s.obstacle = null; for (const t of s.teeth) if (t.problem) t.healed = true; s.phase = 'party'; s.partyAt = s.time; for (let i = 0; i < 420; i++) g.tick(); });
+  await page.waitForFunction(() => localStorage.getItem('wackelzahn.book'), null, { timeout: 5000 });
+  await page.reload();
+  await page.waitForSelector('html[data-ready=true]');
+  check((await page.textContent('#open-book')).includes('3/31'), `book says ${await page.textContent('#open-book')}`);
+  await page.click('#open-book');
+  await page.waitForFunction(() => { const all = [...document.querySelectorAll('#book img')]; return all.length === 13 && all.every((i) => i.naturalWidth > 100); }, null, { timeout: 20000 });
+  check(await page.locator('#book .unknown').count() === 28, 'wrong number of unknown entries');
+  await page.click('#book button.case');
+  check(await page.isVisible('#book .turned li'), 'no fact on the back');
+  await page.click('#book .close');
+}
+
 async function noStorage() {
   const page = await open('noStorage', () => { IDBFactory.prototype.open = () => { throw new Error('blocked'); }; Storage.prototype.setItem = () => { throw new Error('blocked'); }; });
   await page.evaluate(() => { const g = window.debug.game; const s = g.state; s.obstacle = null; s.phase = 'party'; s.partyAt = s.time; for (let i = 0; i < 420; i++) g.tick(); g.dispatch({ type: 'openWall' }); });
@@ -464,7 +479,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), greetings(), techniques(), assistant(), germs(), album(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), greetings(), techniques(), assistant(), germs(), album(), collection(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

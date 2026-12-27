@@ -1,6 +1,6 @@
 import '@fontsource/bangers';
 import '@fontsource/baloo-2/700.css';
-import { Application, Container } from 'pixi.js';
+import { Application, Container, type Texture } from 'pixi.js';
 import { SOUND_MODES, Sound, type SoundMode } from '../audio/sound';
 import { Speaker } from '../audio/speaker';
 import { TOOL_SOUNDS } from '../audio/tool-sounds';
@@ -14,7 +14,11 @@ import { Scene } from '../render/scene';
 import { type Insets, fitViewport, toScene, freeSide } from '../render/viewport';
 import { attachInput } from './input';
 import { Album } from './album';
+import type { Snap } from '../render/gallery';
 import { setupAlbumPage } from './album-page';
+import { Book } from './book';
+import { setupBookPage } from './book-page';
+import { guisePicture, problemPicture } from '../render/book-art';
 import { SURPRISE_IDS, type SurpriseId, germAt } from '../core/surprises';
 import { Quality } from './quality';
 
@@ -230,6 +234,16 @@ async function boot(): Promise<void> {
   const round = `${Date.now()}-${seed}`;
   scene.gallery.keeping = album.keeping ? 'on' : 'off';
   void setupAlbumPage(album, () => { scene.gallery.keeping = 'off'; });
+  const book = new Book(() => localStorage);
+  const paint = async (picture: Texture): Promise<Blob> => {
+    const canvas = app.renderer.extract.canvas(picture) as HTMLCanvasElement;
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    picture.destroy(true);
+    if (!blob) throw new Error('no image');
+    return blob;
+  };
+  const snap = (resolution: number): Snap => (target, frame) => app.renderer.generateTexture({ target, frame, resolution, antialias: true });
+  setupBookPage(book, { guise: (id) => paint(guisePicture(id, snap(0.4))), problem: (id) => paint(problemPicture(id, snap(1.6 * (240 / 580)))) });
   let saving: Promise<void> = Promise.resolve();
   /** Copies pictures of this round into the album, one after the other; one that fails switches the button to "broken". */
   const keepPhotos = (): void => {
@@ -376,6 +390,11 @@ async function boot(): Promise<void> {
         updateFullscreenButton();
       }
       scene.handle(event, game.state);
+      if (event.type === 'fineDone') book.rate(game.state.teeth[event.tooth]!.problem!, event.stars);
+      if (event.type === 'photoTaken') {
+        const fresh = book.add(game.state.patient.look.guise, event.photo.problems);
+        if (fresh.guise || fresh.problems.length) scene.discover(fresh.guise, fresh.problems, game.state);
+      }
       if (event.type === 'photoTaken' && scene.gallery.keeping === 'on') keepPhotos();
       playSound(sound, game, event);
     }

@@ -63,14 +63,15 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 #level button[aria-checked=true] b::before { content: '✓ '; }
 #level button:focus-visible { outline: 0.14em solid #fff; outline-offset: 0.1em; }
 #open-album { position: absolute; right: max(2vw, env(safe-area-inset-right, 0px)); top: 2vh; margin: 0; font-size: min(5vh, 3.6vw); background: #fff; }
-#open-album[hidden], #title.naming #open-album { display: none; }
-#album {
+#open-album[hidden], #title.naming :is(#open-album, #open-book) { display: none; }
+#open-book { position: absolute; left: max(2vw, env(safe-area-inset-left, 0px)); top: 2vh; margin: 0; font-size: min(5vh, 3.6vw); background: var(--sun); }
+:is(#album, #book) {
   display: flex; flex-direction: column; position: fixed; inset: 0; z-index: 5; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 2vh 3vw 0;
   background: repeating-linear-gradient(90deg, #ffd9a0 0 5vw, #ffc98a 5vw 10vw);
 }
-#album[hidden] { display: none; }
-#album h2 { margin: 0; text-align: center; font: 400 min(10vh, 8vw)/1.2 'Bangers', cursive; letter-spacing: 0.03em; color: var(--sun); paint-order: stroke fill; -webkit-text-stroke: 0.16em var(--ink); }
-#album .photos { flex: 1 0 auto; align-content: start; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(140px, 17vw), 1fr)); gap: 3vh 2vw; padding: 2vh 1vw 4vh; }
+:is(#album, #book)[hidden] { display: none; }
+:is(#album, #book) h2 { margin: 0; text-align: center; font: 400 min(10vh, 8vw)/1.2 'Bangers', cursive; letter-spacing: 0.03em; color: var(--sun); paint-order: stroke fill; -webkit-text-stroke: 0.16em var(--ink); }
+:is(#album, #book) .photos { flex: 1 0 auto; align-content: start; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(140px, 17vw), 1fr)); gap: 3vh 2vw; padding: 2vh 1vw 4vh; }
 .photo {
   display: block; position: relative; padding: 5% 5% 3%; text-align: center; cursor: pointer; touch-action: pan-y;
   font: 700 max(14px, 1.7vw)/1.3 'Baloo 2', sans-serif; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 6px; box-shadow: 4px 6px 0 #1d103355;
@@ -80,11 +81,22 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 .photo ul { display: none; position: absolute; inset: 4.5% 5% 14%; margin: 0; padding: 0.4em; place-content: center; list-style: none; background: #fffbe8; border: 2px solid var(--ink); overflow: hidden; }
 .photo.turned ul { display: grid; gap: 0.3em; }
 .photo:focus-visible { outline: 4px solid var(--hot); }
-#album p { margin: 1vh 0 2vh; text-align: center; font-size: max(13px, 2vh); }
-#album nav { position: sticky; bottom: 0; display: flex; justify-content: space-between; margin: 0 -3vw; padding: 1vh 3vw 2vh; background: #7b3ff2; border-top: 0.6vh solid var(--ink); }
-#album nav button { margin: 0; font-size: min(6vh, 4.4vw); }
-#album .wipe { background: #cdb5ff; }
-#album .wipe.asking { background: #ff5f7e; }
+:is(#album, #book) p { margin: 1vh 0 2vh; text-align: center; font-size: max(13px, 2vh); }
+:is(#album, #book) nav { position: sticky; bottom: 0; display: flex; justify-content: space-between; margin: 0 -3vw; padding: 1vh 3vw 2vh; background: #7b3ff2; border-top: 0.6vh solid var(--ink); }
+:is(#album, #book) nav button { margin: 0; font-size: min(6vh, 4.4vw); }
+:is(#album, #book) .wipe { background: #cdb5ff; }
+:is(#album, #book) .wipe.asking { background: #ff5f7e; }
+#book h3 { margin: 2vh 0 0; font: 400 min(6vh, 5vw)/1.2 'Bangers', cursive; letter-spacing: 0.03em; color: var(--ink); }
+#book h3 b { font-weight: 400; color: #c0257a; }
+#book .photos { flex: none; }
+.photo > i { position: absolute; right: -4%; top: -4%; padding: 0.1em 0.5em; font: 400 1.3em/1.3 'Bangers', cursive; background: var(--sun); border: 3px solid var(--ink); border-radius: 1em; }
+.photo > em { display: block; font-style: normal; color: #e08a00; letter-spacing: 0.1em; line-height: 1; }
+.photo.case img, .photo.case strong { aspect-ratio: 4 / 3; object-fit: cover; }
+.photo.case { display: flex; flex-direction: column; justify-content: flex-start; }
+.photo.case ul { inset: 0; border: 0; border-radius: 4px; }
+.photo strong { display: grid; place-content: center; font: 400 4em/1 'Bangers', cursive; color: #fff; background: #8a7fc0; border: 2px solid var(--ink); }
+.photo.unknown { cursor: default; background: #e4dcf4; }
+.photo.unknown img { filter: brightness(0) opacity(0.55); border-color: #000; }
 #names { display: grid; gap: 2vh; justify-items: center; }
 #names > div { display: flex; gap: 3vw; }
 #names label { display: flex; align-items: center; gap: 2vw; font: 400 min(6vh, 4.4vw)/1.1 'Bangers', cursive; color: #fff; }
