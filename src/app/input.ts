@@ -37,6 +37,7 @@ export interface InputHost {
   /** Turns the pages of the photo wall. */
   onWallTurn(direction: 1 | -1): void;
   onFinish(): void;
+  onKeep(): void;
   /** Opens or closes a patient file on the wall; returns whether the tap was used. */
   onWallTap(x: number, y: number): boolean;
   /** The fresh photo at the party was tapped. */
@@ -94,6 +95,7 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       if (host.onWallTap(x, y)) return;
       if (contains(layout.wallClose, x, y)) return game.dispatch({ type: 'closeWall' });
       if (contains(layout.finish, x, y)) return host.onFinish();
+      if (contains(layout.keep, x, y)) return host.onKeep();
       if (contains(layout.wallPrev, x, y)) return host.onWallTurn(-1);
       if (contains(layout.wallNext, x, y)) return host.onWallTurn(1);
       return;

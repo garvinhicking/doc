@@ -9,6 +9,8 @@ import { patientFile } from './patient-file';
 export const PLAYER_COLORS = [0x2f9bff, 0xff3d8b] as const;
 /** Part of the patient that fits on a photo, in scene coordinates. */
 export const PHOTO_FRAME = new Rectangle(-480, -60, 960, 1060);
+/** Whether photos are kept on the device; `broken` if the browser refuses. */
+export type Keeping = 'off' | 'on' | 'broken';
 export type Snap = (target: Container, frame: Rectangle) => Texture;
 
 const PER_PAGE = 10;
@@ -49,6 +51,7 @@ export class GalleryView {
   private freshAge = 0;
   private flashing = 0;
   private open = false;
+  keeping: Keeping = 'off';
   private two = false;
   private asked = false;
   private askedFor = 0;
@@ -71,6 +74,11 @@ export class GalleryView {
     this.freshAge = 0;
     this.clear(this.fresh);
     this.fresh.addChild(polaroid(texture, background, photo, two));
+  }
+
+  /** All pictures of this round, oldest first. */
+  get shots(): readonly { readonly photo: Photo; readonly texture: Texture; readonly background: number }[] {
+    return this.photos;
   }
 
   /** Photos that the core has dropped are freed. */
@@ -195,8 +203,11 @@ export class GalleryView {
     const close = button(layout.wallClose, 0x19d3b0);
     close.addChild(Object.assign(label('Zurück zum Fest', 42, 'Bangers'), { y: -3 }));
     const finish = button(layout.finish, ask ? 0xff5f7e : 0xcdb5ff);
-    finish.addChild(Object.assign(label(ask ? 'Echt? Fotos weg!' : 'Feierabend', ask ? 30 : 38, 'Bangers'), { y: -3 }));
-    this.wall.addChild(close, finish);
+    finish.addChild(Object.assign(label(ask ? (this.keeping === 'on' ? 'Echt? Schluss?' : 'Echt? Fotos weg!') : 'Feierabend', ask ? 30 : 38, 'Bangers'), { y: -3 }));
+    const keep = button(layout.keep, { off: 0xffffff, on: 0xa5e52d, broken: 0xc9c9d6 }[this.keeping]);
+    const [text, size] = ({ off: ['Fotos behalten?', 32], on: ['Fotos im Album!', 32], broken: ['Geht hier nicht', 32] } as const)[this.keeping];
+    keep.addChild(Object.assign(label(text, size, 'Bangers'), { y: -3 }));
+    this.wall.addChild(close, finish, keep);
     if (this.pages() > 1) {
       const dots = new Graphics();
       for (let i = 0; i < this.pages(); i++) dots.circle((i - (this.pages() - 1) / 2) * 34, 816, i === this.page ? 12 : 8).fill(i === this.page ? 0xff3d8b : 0xffffff).stroke({ color: INK, width: 5 });

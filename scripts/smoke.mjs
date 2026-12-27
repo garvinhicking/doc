@@ -257,6 +257,50 @@ async function finish() {
   await page.waitForSelector('#title', { state: 'visible', timeout: 8000 });
 }
 
+/** Photos are kept only on request, survive a reload and can be wiped. */
+async function album() {
+  const page = await open('album');
+  const wall = () => page.evaluate(() => { const g = window.debug.game; const s = g.state; s.obstacle = null; s.phase = 'party'; s.partyAt = s.time; for (let i = 0; i < 420; i++) g.tick(); });
+  const keep = async () => { const at = await page.evaluate(() => { const r = window.debug.layout().keep; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); }); await page.touchscreen.tap(at.x, at.y); };
+  const count = () => page.evaluate(() => new Promise((resolve) => { const r = indexedDB.open('wackelzahn', 1); r.onsuccess = () => { const q = r.result.transaction('photos').objectStore('photos').getAll(); q.onsuccess = () => { r.result.close(); resolve(q.result.map((e) => Object.keys(e).sort().join())); }; }; }));
+  await wall();
+  await page.waitForTimeout(300);
+  check((await count()).length === 0, 'photo kept without being asked');
+  await page.evaluate(() => window.debug.game.dispatch({ type: 'openWall' }));
+  await page.waitForTimeout(150);
+  await keep();
+  await page.waitForTimeout(500);
+  await keep();
+  await keep();
+  await page.waitForTimeout(500);
+  const kept = await count();
+  check(kept.length === 1 && kept[0] === 'background,id,image,name,problems,time', `album holds ${JSON.stringify(kept)}`);
+  await page.reload();
+  await page.waitForSelector('html[data-ready=true]');
+  await page.click('#open-album');
+  await page.waitForFunction(() => document.querySelector('.photo img')?.naturalWidth > 100, null, { timeout: 5000 });
+  await page.click('.photo');
+  check(await page.isVisible('.photo li'), 'photo does not show what was healed');
+  await page.click('.wipe');
+  await page.click('.wipe');
+  check(await page.isVisible('#album'), 'a double tap wipes the album');
+  await page.waitForTimeout(1100);
+  await page.click('.wipe');
+  await page.waitForSelector('#album', { state: 'hidden' });
+  check(!(await page.isVisible('#open-album')) && (await count()).length === 0, 'album not empty after wiping');
+}
+
+/** The game goes on if the browser refuses to store anything. */
+async function noStorage() {
+  const page = await open('noStorage', () => { IDBFactory.prototype.open = () => { throw new Error('blocked'); }; Storage.prototype.setItem = () => { throw new Error('blocked'); }; });
+  await page.evaluate(() => { const g = window.debug.game; const s = g.state; s.obstacle = null; s.phase = 'party'; s.partyAt = s.time; for (let i = 0; i < 420; i++) g.tick(); g.dispatch({ type: 'openWall' }); });
+  await page.waitForTimeout(200);
+  const at = await page.evaluate(() => { const r = window.debug.layout().keep; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  await page.touchscreen.tap(at.x, at.y);
+  await page.waitForTimeout(300);
+  check(await page.evaluate(() => window.debug.game.state.wallOpen), 'wall closed without storage');
+}
+
 /** Renders every sound without a loudspeaker: audible, not clipping, no two tools alike. */
 async function sounds() {
   const page = await open('sounds');
@@ -347,7 +391,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), sign(), greetings(), techniques(), assistant(), germs(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), sign(), greetings(), techniques(), assistant(), germs(), album(), noStorage(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

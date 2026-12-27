@@ -12,6 +12,8 @@ import { FixedStepper } from '../core/stepper';
 import { Scene } from '../render/scene';
 import { fitViewport, toScene } from '../render/viewport';
 import { attachInput } from './input';
+import { Album } from './album';
+import { setupAlbumPage } from './album-page';
 import { SURPRISE_IDS, type SurpriseId, germAt } from '../core/surprises';
 import { Quality } from './quality';
 
@@ -168,6 +170,26 @@ async function boot(): Promise<void> {
   app.renderer.on('resize', layout);
   layout();
 
+  const album = new Album();
+  const round = `${Date.now()}-${seed}`;
+  scene.gallery.keeping = album.keeping ? 'on' : 'off';
+  void setupAlbumPage(album);
+  /** Copies pictures of this round into the album; one that fails switches the button to "broken". */
+  const keepPhotos = async (shots: typeof scene.gallery.shots): Promise<void> => {
+    try {
+      const entries = await Promise.all(shots.map(async ({ photo, texture, background }) => {
+        const canvas = app.renderer.extract.canvas(texture) as HTMLCanvasElement;
+        const image = await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('no image'))), 'image/png'));
+        return { id: `${round}-${photo.patientNumber}`, time: Date.now() + photo.patientNumber, name: photo.name, problems: photo.problems, background, image };
+      }));
+      await album.add(entries);
+    } catch (error) {
+      console.warn('Album:', error);
+      scene.gallery.keeping = 'broken';
+      scene.gallery.build(game.state, scene.layout);
+    }
+  };
+
   attachInput(app.canvas, {
     game,
     layout: () => scene.layout,
@@ -177,6 +199,22 @@ async function boot(): Promise<void> {
       if (game.state.photos.length <= 10) return;
       scene.gallery.turn(direction, game.state, scene.layout);
       sound.swish();
+    },
+    onKeep: () => {
+      const { gallery } = scene;
+      const on = gallery.keeping !== 'on';
+      try {
+        album.keeping = on;
+        gallery.keeping = on ? 'on' : 'off';
+        if (on) {
+          void navigator.storage?.persist?.().catch(() => false);
+          void keepPhotos(gallery.shots);
+        }
+      } catch {
+        gallery.keeping = 'broken';
+      }
+      (gallery.keeping === 'broken' ? sound.nope : sound.pop).call(sound);
+      gallery.build(game.state, scene.layout);
     },
     onFinish: () => {
       sound.nope();
@@ -255,6 +293,7 @@ async function boot(): Promise<void> {
         updateFullscreenButton();
       }
       scene.handle(event, game.state);
+      if (event.type === 'photoTaken' && scene.gallery.keeping === 'on') void keepPhotos(scene.gallery.shots.slice(-1));
       playSound(sound, game, event);
     }
     const { state } = game;

@@ -61,6 +61,28 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 #level button[aria-checked=true] { color: var(--ink); background: var(--sun); box-shadow: 0.12em 0.16em 0 var(--ink); transform: rotate(-1deg); }
 #level button[aria-checked=true] b::before { content: '✓ '; }
 #level button:focus-visible { outline: 0.14em solid #fff; outline-offset: 0.1em; }
+#open-album { position: absolute; right: 2vw; top: 2vh; margin: 0; font-size: min(5vh, 3.6vw); background: #fff; }
+#open-album[hidden], #title.naming #open-album { display: none; }
+#album {
+  display: flex; flex-direction: column; position: fixed; inset: 0; z-index: 5; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 2vh 3vw 0;
+  background: repeating-linear-gradient(90deg, #ffd9a0 0 5vw, #ffc98a 5vw 10vw);
+}
+#album[hidden] { display: none; }
+#album h2 { margin: 0; text-align: center; font: 400 min(10vh, 8vw)/1.2 'Bangers', cursive; letter-spacing: 0.03em; color: var(--sun); paint-order: stroke fill; -webkit-text-stroke: 0.16em var(--ink); }
+#album .photos { flex: 1 0 auto; align-content: start; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(140px, 17vw), 1fr)); gap: 3vh 2vw; padding: 2vh 1vw 4vh; }
+.photo {
+  display: block; position: relative; padding: 5% 5% 3%; text-align: center; cursor: pointer; touch-action: pan-y;
+  font: 700 max(14px, 1.7vw)/1.3 'Baloo 2', sans-serif; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 6px; box-shadow: 4px 6px 0 #1d103355;
+}
+.photo img { display: block; width: 100%; aspect-ratio: 145 / 160; object-fit: contain; border: 2px solid var(--ink); }
+.photo span { display: block; padding-top: 0.25em; }
+.photo ul { display: none; position: absolute; inset: 4.5% 5% 15.5%; margin: 0; padding: 0.4em; place-content: center; list-style: none; background: #fffbe8; border: 2px solid var(--ink); overflow: hidden; }
+.photo.turned ul { display: grid; gap: 0.3em; }
+.photo:focus-visible { outline: 4px solid var(--hot); }
+#album nav { position: sticky; bottom: 0; display: flex; justify-content: space-between; margin: 0 -3vw; padding: 1vh 3vw 2vh; background: #7b3ff2; border-top: 0.6vh solid var(--ink); }
+#album nav button { margin: 0; font-size: min(6vh, 4.4vw); }
+#album .wipe { background: #cdb5ff; }
+#album .wipe.asking { background: #ff5f7e; }
 #names { display: grid; gap: 2vh; justify-items: center; }
 #names > div { display: flex; gap: 3vw; }
 #names label { display: flex; align-items: center; gap: 2vw; font: 400 min(6vh, 4.4vw)/1.1 'Bangers', cursive; color: #fff; }

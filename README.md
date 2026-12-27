@@ -23,7 +23,7 @@ Der Ordner `dist/` lässt sich auf jeden Webserver kopieren.
 3. „Aaah machen!“ antippen, Werkzeug vom Tablett nehmen und den kranken Zahn behandeln.
 4. Steckt etwas im Mund, zieh es heraus. Mit den Pfeilen durch die vier Tabletts blättern. Das Fragezeichen zeigt den nächsten Schritt.
 5. Sind alle Zähne gesund, gibt es ein Fest und ein Foto für die Praxis-Wand. Tippt es an, um die Patientenakte zu sehen.
-6. „Feierabend“ an der Praxis-Wand beendet die Runde. Fotos und Namen werden nicht gespeichert und sind danach weg, ebenso beim Neuladen der Seite.
+6. „Feierabend“ an der Praxis-Wand beendet die Runde. Danach sind die Fotos weg, ebenso beim Neuladen der Seite. Wer an der Wand „Fotos behalten?“ antippt, findet sie später im Album auf dem Startbild. Das Album liegt nur auf dem Gerät und enthält keine Namen der Kinder.
 
 Verlieren kann man nicht. Falsche Werkzeuge lohnen sich trotzdem.
 
