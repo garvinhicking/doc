@@ -53,12 +53,37 @@ function drawSucker(g: Graphics, scarf: number, sucking: boolean, time: number):
   }
 }
 
+/** Little sign above a helper: a name, a call or a hint. */
+class Tag {
+  readonly view = new Container();
+  half = 0;
+  private key = '';
+
+  show(text: string, color: number): void {
+    this.view.visible = text !== '';
+    const key = `${text}|${color}`;
+    if (key === this.key || !text) return;
+    this.key = key;
+    for (const c of this.view.removeChildren()) c.destroy({ children: true });
+    const t = label(text, 25, 'Baloo 2', 0xffffff);
+    t.style.align = 'center';
+    t.style.lineHeight = 27;
+    // Long names must not reach over the teeth.
+    t.scale.set(Math.min(1, 120 / t.width));
+    this.half = t.width / 2 + 11;
+    const high = t.height / 2 + 2;
+    const g = new Graphics();
+    inkShape(g, wonkyBox(-this.half, -high, this.half * 2, high * 2, 9, 2), { fill: color, line: 5 });
+    this.view.addChild(g, t);
+  }
+}
+
+const NAMES: Record<HelperId, string> = { teddy: 'Teddy', sucker: 'Sauger' };
+
 /** Teddy and elephant of the player who assists. */
 export class AssistantView {
   readonly view = new Container();
-  private readonly items = new Map<HelperId, { box: Container; art: Graphics; x: number; y: number }>();
-  private readonly tag = new Container();
-  private name = '';
+  private readonly items = new Map<HelperId, { box: Container; art: Graphics; tag: Tag; x: number; y: number }>();
   private shown = 0;
 
   constructor() {
@@ -66,14 +91,15 @@ export class AssistantView {
       const box = new Container();
       const art = new Graphics();
       box.addChild(art);
-      this.items.set(id, { box, art, ...HELPER_HOME[id] });
+      this.items.set(id, { box, art, tag: new Tag(), ...HELPER_HOME[id] });
       this.view.addChild(box);
     }
-    this.view.addChild(this.tag);
+    for (const { tag } of this.items.values()) this.view.addChild(tag.view);
     this.view.visible = false;
   }
 
-  update(state: ReadonlyGameState, time: number, dt: number): void {
+  /** `left` and `right` are the edges of the panels beside the face. */
+  update(state: ReadonlyGameState, time: number, dt: number, left: number, right: number): void {
     const active = state.helpers.length > 0 && state.phase === 'treat';
     this.shown += ((active ? 1 : 0) - this.shown) * (1 - Math.exp(-dt * 6));
     this.view.visible = this.shown > 0.02;
@@ -81,31 +107,28 @@ export class AssistantView {
     const who = 1 - state.player;
     const color = PLAYER_COLORS[who]!;
     const name = state.players[who] ?? '';
-    if (name !== this.name) {
-      this.name = name;
-      for (const c of this.tag.removeChildren()) c.destroy({ children: true });
-      const text = label(name, 25, 'Baloo 2', 0xffffff);
-      const w = text.width / 2 + 12;
-      const g = new Graphics();
-      inkShape(g, wonkyBox(-w, -17, w * 2, 34, 9, 2), { fill: color, line: 5 });
-      this.tag.addChild(g, text);
-    }
-    const { fear, saliva } = state.patient;
-    for (const { id, held, working, pos } of state.helpers) {
+    const { tool } = state;
+    for (const { id, held, working, wanted, pos } of state.helpers) {
       const item = this.items.get(id)!;
       const follow = 1 - Math.exp(-dt * (held ? 40 : 9));
       item.x += (pos.x - item.x) * follow;
       item.y += (pos.y - item.y) * follow;
-      // Jumps up when it is needed.
-      const wanted = !held && (id === 'teddy' ? fear > 0.45 : saliva > 0.45);
+      const sink = (1 - this.shown) * 320;
       const hop = wanted ? Math.abs(Math.sin(time * 6)) * 26 : 0;
-      item.box.position.set(item.x, item.y - hop + (1 - this.shown) * 320);
-      item.box.rotation = held ? Math.sin(time * 5) * 0.05 : (id === 'teddy' ? 0.1 : -0.08) + Math.sin(time * 1.6 + pos.x) * 0.03;
+      item.box.position.set(item.x, item.y - hop + sink);
+      // The elephant hangs out of the mouth sideways instead of covering the teeth.
+      const lean = held && id === 'sucker' ? (item.x < 0 ? 1.1 : -1.1) : 0;
+      const sway = held ? Math.sin(time * 5) * 0.05 : (id === 'teddy' ? 0.1 : -0.08) + Math.sin(time * 1.6 + pos.x) * 0.03;
+      item.box.rotation += (lean + sway - item.box.rotation) * (1 - Math.exp(-dt * 12));
+      const close = held && tool.down && Math.hypot(tool.tip.x - item.x, tool.tip.y - item.y) < 170;
+      item.box.alpha += ((close ? 0.6 : 1) - item.box.alpha) * (1 - Math.exp(-dt * 10));
       item.art.clear();
       (id === 'teddy' ? drawTeddy : drawSucker)(item.art, color, working, time);
+
+      item.tag.show(held ? (working ? '' : 'Hin und her!') : wanted ? `${name}:\n${NAMES[id]}!` : id === 'teddy' ? name : '', color);
+      const { half } = item.tag;
+      item.tag.view.position.set(Math.min(right - half - 6, Math.max(left + half + 6, item.x)), item.y - (id === 'teddy' ? 104 : 40) - hop + sink);
+      item.tag.view.rotation = Math.sin(time * (wanted ? 12 : 1.5)) * 0.05;
     }
-    this.tag.position.set(HELPER_HOME.teddy.x, HELPER_HOME.teddy.y - 104 + (1 - this.shown) * 320);
-    this.tag.rotation = -0.06;
-    this.tag.visible = !state.helpers[0]?.held;
   }
 }

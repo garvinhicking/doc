@@ -205,6 +205,7 @@ async function assistant() {
   await touch('touchStart', home);
   await touch('touchMove', cheek);
   await touch('touchStart', cheek, tooth);
+  for (let k = 0; k < 10; k++) { await touch('touchMove', { ...cheek, x: cheek.x + (k % 2) * 20 }, tooth); await page.waitForTimeout(20); }
   await page.waitForFunction(() => { const s = window.debug.game.state; return s.tool.working && s.helpers[0].working; }, null, { timeout: 5000 }).catch(async () => { throw new Error('both at once: ' + await page.evaluate(() => { const s = window.debug.game.state; return JSON.stringify([s.phase, s.tool, s.helpers, s.patient.mouthOpen]); })); });
   // Only the finger with the drill lifts.
   await touch('touchEnd', tooth);

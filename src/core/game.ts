@@ -1,6 +1,6 @@
 import { EASY_PROBLEMS, LIP_PROBLEMS, type Order, PROBLEMS, TONGUE_PROBLEMS, SPECIAL_SPOTS, TOOTH_PROBLEMS, type ProblemId, TOOLS, TRAYS, type ToolId, trayDirection } from './content';
 import { FULL_ROUTINE, type Greeting, type GreetingId, type LampChore, PULL_OFF, STROKES, STROKE_LENGTH, TAP_PROGRESS, isPulled, prepare } from './greetings';
-import { type Helper, type HelperId, HELPER_HOME, TEAM_BONUS, createHelpers, helps } from './assistant';
+import { type Helper, type HelperId, HELPER_CALL, HELPER_HOME, HELPER_SECONDS, HELPER_STROKE, TEAM_BONUS, createHelpers, helps } from './assistant';
 import { Motion, STICKY_REACH, pace, techniqueOf } from './techniques';
 import {
   type Contact, type EyeArea, type HeadPose, LIPS, MOUTH_TARGET, OPEN_ENOUGH, type Point, SPOT_COUNT, TONGUE, TOOTH_COUNT, contactAt, isUpper, spotBox, toFace,
@@ -104,6 +104,8 @@ export type GameEvent =
   | { type: 'clipped'; what: Trinket; side: 0 | 1 }
   | { type: 'washedOff' }
   | { type: 'helperTaken'; helper: HelperId }
+  /** The patient needs the assisting player. */
+  | { type: 'helperWanted'; helper: HelperId }
   /** Both players help the patient at once; once per patient. */
   | { type: 'teamwork' }
   /** The syringe pauses because the hand moves too fast. */
@@ -394,7 +396,9 @@ export class Game {
         const helper = s.helpers.find((h) => h.id === command.helper);
         if (!helper || s.phase !== 'treat' || !Number.isFinite(command.x + command.y)) return;
         if (!helper.held) this.emit({ type: 'helperTaken', helper: helper.id });
+        else helper.energy = clamp01(helper.energy + Math.hypot(command.x - helper.pos.x, command.y - helper.pos.y) / HELPER_STROKE);
         helper.held = true;
+        helper.wanted = false;
         helper.pos = { x: command.x, y: command.y };
         return;
       }
@@ -909,20 +913,26 @@ export class Game {
 
   private dropHelper(id: HelperId): void {
     const helper = this.s.helpers.find((h) => h.id === id);
-    if (helper) Object.assign(helper, { held: false, working: false, pos: { ...HELPER_HOME[id] } });
+    if (helper) Object.assign(helper, { held: false, energy: 0, wanted: false, working: false, pos: { ...HELPER_HOME[id] } });
   }
 
   private updateHelpers(): void {
     const { s } = this;
     const p = s.patient;
     for (const helper of s.helpers) {
-      helper.working = helper.held && helps(helper.id, toFace(helper.pos, p.head), p.mouthOpen);
+      const need = helper.id === 'teddy' ? p.fear : p.saliva;
+      if (!helper.held && !helper.wanted && need > HELPER_CALL) {
+        helper.wanted = true;
+        this.emit({ type: 'helperWanted', helper: helper.id });
+      } else if (need < HELPER_CALL * 0.6) helper.wanted = false;
+      helper.energy = Math.max(0, helper.energy - STEP / HELPER_SECONDS);
+      helper.working = helper.held && helper.energy > 0 && helps(helper.id, toFace(helper.pos, p.head), p.mouthOpen);
       if (!helper.working) continue;
       if (helper.id === 'sucker') p.saliva = clamp01(p.saliva - STEP / 1.8);
       else {
         p.fear = clamp01(p.fear - STEP * 0.25);
-        // Whoever cuddles sits still.
-        p.fidgetAt += STEP;
+        // Whoever cuddles sits still. Dog and sloth keep their habits.
+        if (p.look.guise !== 'dog' && p.look.guise !== 'sloth') p.fidgetAt += STEP;
       }
     }
   }

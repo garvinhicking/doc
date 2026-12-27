@@ -264,7 +264,7 @@ export class Scene {
         this.say({ earring: 'Klips! Der Ohrring ist ab.', necklace: 'Klips! Tschüss, Kette!', piercing: 'Klips! Das Piercing ist ab.' }[event.what], state);
         break;
       case 'washedOff': this.say('Die ganze Schminke ist futsch!', state); break;
-      case 'helperTaken': break;
+      case 'helperTaken': case 'helperWanted': break;
       case 'teamwork':
         this.say('Teamwork! Zusammen geht es schneller!', state, 2.4);
         for (const { id } of state.helpers) this.fx.burst('star', 8, HELPER_HOME[id].x, HELPER_HOME[id].y, { speed: 420, gravity: 300, life: 0.7 });
@@ -343,7 +343,7 @@ export class Scene {
     this.fx.update(dt);
     this.germs.update(dt);
     this.trinkets.update(dt);
-    this.assistant.update(state, time, dt);
+    this.assistant.update(state, time, dt, this.layout.caption.x + this.layout.caption.w, Math.min(...this.layout.orders.map((o) => o.rect.x)) - 24);
     this.gallery.update(state, dt, this.layout.width);
     this.turnCall.update(state.announcing, dt, this.layout.width);
 

@@ -58,7 +58,8 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     const { x, y } = host.toScene(e.clientX, e.clientY);
     const layout = host.layout();
     const s = game.state;
-    const helper = s.phase === 'treat' && !s.announcing ? helperAt(s.helpers, { x, y }) : null;
+    const onButton = y > layout.tray.y || layout.orders.some((entry) => contains(entry.rect, x, y));
+    const helper = s.phase === 'treat' && !s.announcing && !onButton ? helperAt(s.helpers, { x, y }) : null;
     if (helper) {
       // It stays where it was grabbed, so nothing jumps.
       const home = HELPER_HOME[helper];

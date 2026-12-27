@@ -18,22 +18,33 @@ Zu zweit MUST während der Behandlung neben dem Patienten ein Teddy und ein Saug
 - **THEN** kehrt er an seinen Platz zurück
 
 ### Requirement: Gleichzeitig greifen
-Die Assistenz MUST ihre Sachen führen können, während die behandelnde Person arbeitet, egal wer zuerst berührt. Beide Finger MUST NOT einander stören.
+Die Assistenz MUST ihre Sachen führen können, während die behandelnde Person arbeitet, egal wer zuerst berührt. Beide Finger MUST NOT einander stören, auch wenn knapp neben Teddy oder Sauger gegriffen wird.
 
 #### Scenario: Assistenz zuerst
 - **WHEN** die Assistenz den Teddy hält und danach ein Werkzeug an den Zahn geführt wird
 - **THEN** arbeitet das Werkzeug und der Teddy bleibt am Patienten
 
 ### Requirement: Wirkung
-Der Teddy am Gesicht MUST die Angst senken und den Patienten ruhig halten. Der Sauger im offenen Mund MUST den Speichel entfernen.
+Der Teddy am Gesicht MUST die Angst senken und den Patienten ruhig halten. Der Sauger im offenen Mund MUST den Speichel entfernen. Beide wirken nur, solange sie bewegt werden, und der Teddy nicht vor den Zähnen. Hund und Faultier SHALL ihre Eigenarten behalten.
 
 #### Scenario: Teddy
-- **WHEN** der Teddy ans Gesicht gehalten wird
+- **WHEN** der Teddy am Gesicht hin und her bewegt wird
 - **THEN** sinkt die Angst, und der Mund klappt nicht von selbst zu
 
 #### Scenario: Sauger
-- **WHEN** der Sauger im offenen Mund ist
+- **WHEN** der Sauger im offenen Mund bewegt wird
 - **THEN** sinkt der Speichel
+
+#### Scenario: Geparkt
+- **WHEN** ein Helfer länger nur still gehalten wird
+- **THEN** wirkt er nicht mehr, und ein Schild fordert zum Bewegen auf
+
+### Requirement: Assistenz rufen
+Hat der Patient Angst oder viel Speichel, MUST das Spiel die assistierende Person beim Namen zu Teddy oder Sauger rufen.
+
+#### Scenario: Ruf
+- **WHEN** der Speichel steigt und der Sauger liegt
+- **THEN** hüpft er, quietscht und zeigt den Namen
 
 ### Requirement: Teamwork
 Hilft die Assistenz, während behandelt wird, MUST der Schritt schneller vorangehen, und das Spiel SHALL es einmal je Patient loben. Ohne Hilfe bleibt das Tempo wie allein.
