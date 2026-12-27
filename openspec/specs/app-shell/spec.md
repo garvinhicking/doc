@@ -36,11 +36,15 @@ Start MUST erst bedienbar sein, wenn das Spiel bereit ist. Scheitert das Laden, 
 - **THEN** bietet der Startknopf einen neuen Versuch an
 
 ### Requirement: Maskottchen
-Der Startbildschirm SHALL ein animiertes Zahn-Maskottchen zeigen, das beim Antippen wechselnd reagiert.
+Der Startbildschirm SHALL ein animiertes Maskottchen zeigen, das beim Antippen wechselnd reagiert. Es MUST zum gewählten Beruf gehören: der Zahn zum Zahnarzt, die Schere zum Frisör.
 
 #### Scenario: Antippen
 - **WHEN** das Maskottchen mehrmals angetippt wird
 - **THEN** reagiert es mit wechselnden Sprüchen
+
+#### Scenario: Beruf wechseln
+- **WHEN** ein anderer Beruf gewählt wird
+- **THEN** wechseln Maskottchen und Sprüche
 
 ### Requirement: Bildschirmfüllende Skalierung
 Die Szene MUST bei Seitenverhältnissen von 4:3 bis 26:10 ohne Verzerrung und ohne leere Ränder die sichtbare Fläche füllen. Bedienelemente MUST vollständig sichtbar bleiben und Abstand zu Aussparungen und zum Streifen für Systemgesten halten. Das Bild MUST darunter weiterlaufen, und die Seite ohne Aussparung SHALL genutzt werden.
