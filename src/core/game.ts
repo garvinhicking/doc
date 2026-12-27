@@ -166,6 +166,11 @@ export interface Tooth {
 }
 
 export interface Patient {
+  name: string;
+  /** Came back after an earlier treatment. */
+  returning: boolean;
+  /** Brings far more problems than usual. */
+  hard: boolean;
   look: Look;
   mess: Mess;
   fear: number;
@@ -270,6 +275,12 @@ const REACTION_GRACE = 2.5;
 const SALIVA_SECONDS = 28;
 const NUMB_SECONDS = 25;
 const GUISE_CHANCE = 0.4;
+const REGULAR_CHANCE = 0.22;
+/** So many others come first. */
+const REGULAR_REST = 3;
+const HARD_CHANCE = 0.3;
+const HARD_FROM = 5;
+const HARD_REST = 4;
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 /** Only children have milk teeth that come loose and grow again. */
@@ -367,6 +378,14 @@ export function eyeAreas(look: Look): EyeArea[] {
   return eyeBoxes(look).map((e) => ({ ...e, x: e.x + leanX(look.shape, e.y) }));
 }
 
+/** A human patient who may come back. */
+interface Regular {
+  look: Look;
+  name: string;
+  problems: readonly ProblemId[];
+  seen: number;
+}
+
 export class Game {
   private readonly s: GameState;
   private readonly rng: Rng;
@@ -375,6 +394,8 @@ export class Game {
   private readonly motion = new Motion();
   /** On the easy level the next needed tray comes once the tool is lifted. */
   private trayDue = false;
+  private readonly regulars: Regular[] = [];
+  private lastHard = -Infinity;
   private openedAt = -Infinity;
   /** The tool rests until the finger was lifted. */
   private spent = false;
@@ -394,7 +415,7 @@ export class Game {
   constructor(seed: number, options: { problems?: readonly ProblemId[]; obstacle?: ObstacleId; guise?: GuiseId; surprise?: SurpriseId } = {}) {
     const holder = { rngState: seed >>> 0 };
     this.rng = new Rng(holder);
-    const patient = this.createPatient(0, undefined, options.guise);
+    const patient = this.createPatient(0, 1, undefined, options.guise);
     const teeth = this.createTeeth(options.problems ?? (options.guise ? this.diagnose(patient.look.kind, options.guise) : undefined) ?? this.rng.shuffle<ProblemId>(['cavity', 'plaque', this.rng.pick(fitting(EASY_PROBLEMS, patient.look.kind))]));
     this.s = Object.assign(holder, {
       phase: 'title' as Phase,
@@ -593,9 +614,12 @@ export class Game {
 
   // --- setup -------------------------------------------------------------------------------------------------------
 
-  private createPatient(now: number, previous?: Look, guise: GuiseId | null = null): Patient {
-    const look = createLook(this.rng, previous, guise);
+  private createPatient(now: number, patientNumber: number, previous?: Look, guise: GuiseId | null = null, regular?: Regular): Patient {
+    const look = regular?.look ?? createLook(this.rng, previous, guise);
     return {
+      name: regular?.name ?? patientName(look, patientNumber),
+      returning: regular !== undefined,
+      hard: false,
       look,
       mess: createMess(look),
       fear: this.rng.range(0.25, 0.5),
@@ -628,9 +652,10 @@ export class Game {
   }
 
   /** Three to five different problems, at least two of them on teeth. */
-  private diagnose(kind: Kind, guise: GuiseId | null = null): ProblemId[] {
+  private diagnose(kind: Kind, guise: GuiseId | null = null, avoid: readonly ProblemId[] = [], hard = false): ProblemId[] {
     const { rng } = this;
-    const common = fitting(TOOTH_PROBLEMS, kind);
+    const common = fitting(TOOTH_PROBLEMS, kind).filter((p) => !avoid.includes(p));
+    if (hard) return rng.shuffle([...common]).slice(0, rng.int(6, 7));
     if (guise) {
       const own = GUISES[guise].problems;
       return [...own, ...rng.shuffle([...common]).slice(0, Math.max(2, 4 - own.length))];
@@ -681,11 +706,28 @@ export class Game {
     return { active: null, tip: { x: 0, y: 900 }, lift: 0, down: false, contact: { kind: 'none' }, dwell: 0, working: false, target: null };
   }
 
+  /** Notes who was here and what was healed. */
+  private remember(): void {
+    const { patient, teeth, patientNumber } = this.s;
+    if (patient.look.guise) return;
+    const problems = teeth.flatMap((t) => (t.problem ? [t.problem] : []));
+    const known = this.regulars.find((p) => p.name === patient.name);
+    // Two strangers may share a name; the latest one keeps it.
+    if (known) Object.assign(known, { look: patient.look, problems, seen: patientNumber });
+    else this.regulars.push({ look: patient.look, name: patient.name, problems, seen: patientNumber });
+  }
+
   private nextPatient(): void {
     const s = this.s;
-    const guise = this.rng.chance(GUISE_CHANCE) ? this.drawGuise() : null;
-    s.patient = this.createPatient(s.time, s.patient.look, guise);
-    s.teeth = this.createTeeth(this.diagnose(s.patient.look.kind, guise));
+    const number = s.patientNumber + 1;
+    this.remember();
+    const rested = this.regulars.filter((p) => number - p.seen > REGULAR_REST);
+    const regular = rested.length && this.rng.chance(REGULAR_CHANCE) ? this.rng.pick(rested) : undefined;
+    const guise = !regular && this.rng.chance(GUISE_CHANCE) ? this.drawGuise() : null;
+    s.patient = this.createPatient(s.time, number, s.patient.look, guise, regular);
+    s.patient.hard = !regular && !guise && number >= HARD_FROM && number - this.lastHard >= HARD_REST && this.rng.chance(HARD_CHANCE);
+    if (s.patient.hard) this.lastHard = number;
+    s.teeth = this.createTeeth(this.diagnose(s.patient.look.kind, guise, regular?.problems, s.patient.hard));
     s.obstacle = guise === null ? pickObstacle(this.rng, s.patient.look.kind, this.lastObstacle) : guise === 'dino' ? createObstacle('bone') : null;
     this.lastObstacle = s.obstacle?.id ?? null;
     s.lampModel = this.rng.pick(LAMP_MODELS.filter((m) => m !== s.lampModel));
@@ -724,7 +766,7 @@ export class Game {
 
   private takePhoto(): void {
     const { s } = this;
-    const photo = { patientNumber: s.patientNumber, player: s.player, name: patientName(s.patient.look, s.patientNumber), problems: s.teeth.flatMap((t) => (t.problem ? [t.problem] : [])), stars: s.stars.length ? Math.round(s.stars.reduce((a, b) => a + b, 0) / s.stars.length) : 0 };
+    const photo = { patientNumber: s.patientNumber, player: s.player, name: s.patient.name, problems: s.teeth.flatMap((t) => (t.problem ? [t.problem] : [])), stars: s.stars.length ? Math.round(s.stars.reduce((a, b) => a + b, 0) / s.stars.length) : 0 };
     s.photos.push(photo);
     if (s.photos.length > MAX_PHOTOS) s.photos.shift();
     this.emit({ type: 'photoTaken', photo });

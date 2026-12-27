@@ -6,7 +6,7 @@ import { germAt } from '../core/surprises';
 import { GREETING_SPOTS } from '../core/greetings';
 import { Container } from 'pixi.js';
 import { type FineKind, type Order, PROBLEMS, type ProblemId, TRAYS, type ToolId } from '../core/content';
-import { type GameEvent, type ReadonlyGameState, fineAim, isSecret, nextStep } from '../core/game';
+import { type GameEvent, type ReadonlyGameState, fineAim, isSecret, nextStep, remainingTeeth } from '../core/game';
 import { TOOTH_COUNT, mouthShape, spotBox, toFace, toScenePoint } from '../core/geometry';
 import { BibView } from './bib';
 import { Fx } from './fx';
@@ -274,7 +274,7 @@ export class Scene {
     switch (event.type) {
       case 'turnAnnounced': this.turnCall.announce(state.players[event.player]!, event.player, state.players[1 - event.player]!); break;
       case 'turnBegun': this.introduce(state); break;
-      case 'photoTaken': this.gallery.take(event.photo, this.patient!.view, state.patient.look.background, state.players.length > 0); this.say(`Klick! Foto von ${event.photo.name}.${event.photo.stars === 3 ? ' Du hast Zauberhände!' : ''}`, state, 3); break;
+      case 'photoTaken': this.gallery.take(event.photo, this.patient!.view, state.patient.look.background, state.players.length > 0); this.say(`Klick! Foto von ${event.photo.name}.${event.photo.stars === 3 ? ' Du hast Zauberhände!' : ''}${state.patient.hard ? ' Härtefall gemeistert!' : ''}`, state, 3); break;
       case 'wallToggled': this.gallery.toggle(event.open, state, this.layout); break;
       case 'patientArrived': {
         this.arrival = 1;
@@ -421,6 +421,10 @@ export class Scene {
 
   private introduce(state: ReadonlyGameState): void {
     const { guise } = state.patient.look;
+    const { name, returning, hard } = state.patient;
+    const long = state.greetings.some((g) => !g.done) ? 2.6 : 4;
+    if (returning) this.say(`${name} ist wieder da! Diesmal zwickt es woanders.`, state, long);
+    if (hard) this.say(`Härtefall! ${remainingTeeth(state)} Baustellen auf einmal!`, state, long);
     if (guise) this.say(GUISE_INTRO[guise], state, state.greetings.some((g) => !g.done) ? 2.4 : 4);
   }
 

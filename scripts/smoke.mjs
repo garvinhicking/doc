@@ -379,6 +379,19 @@ async function collection() {
   await page.click('#book .close');
 }
 
+/** After one visit the game starts without a network, fonts included. */
+async function withoutNet() {
+  const page = await open('withoutNet');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 8000 });
+  await page.context().setOffline(true);
+  await page.reload();
+  await page.waitForSelector('html[data-ready=true]', { timeout: 20000 });
+  check(await page.evaluate(async () => (await document.fonts.load("20px 'Bangers'")).length > 0), 'no fonts offline');
+  await page.click('#start');
+  await page.waitForSelector('#title', { state: 'hidden', timeout: 5000 });
+}
+
 async function noStorage() {
   const page = await open('noStorage', () => { IDBFactory.prototype.open = () => { throw new Error('blocked'); }; Storage.prototype.setItem = () => { throw new Error('blocked'); }; });
   await page.evaluate(() => { const g = window.debug.game; const s = g.state; s.obstacle = null; s.phase = 'party'; s.partyAt = s.time; for (let i = 0; i < 420; i++) g.tick(); g.dispatch({ type: 'openWall' }); });
@@ -479,7 +492,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), greetings(), techniques(), assistant(), germs(), album(), collection(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

@@ -435,3 +435,6 @@ boot().catch((error: unknown) => {
   startButton.disabled = false;
   startButton.addEventListener('click', () => location.reload());
 });
+
+// Starts without internet after the first visit. Only possible on https and localhost.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch((error: unknown) => console.warn('Offline:', error));
