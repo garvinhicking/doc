@@ -1,0 +1,28 @@
+{
+  "name": "zahnarztspiel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "typecheck": "tsc -p tsconfig.json && tsc -p src/core/tsconfig.json",
+    "test": "vitest run",
+    "smoke": "node scripts/smoke.mjs",
+    "check": "bash scripts/check.sh"
+  },
+  "dependencies": {
+    "@fontsource/baloo-2": "^6.0.1",
+    "@fontsource/bangers": "^6.0.1",
+    "pixi.js": "^8.24.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
