@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIP_PROBLEMS, PROBLEMS, SPECIAL_SPOTS, TONGUE_PROBLEMS, TOOLS, TRAYS, type ProblemId, type ToolId } from '../../src/core/content';
+import { LIP_PROBLEMS, PROBLEMS, SPECIAL_SPOTS, TONGUE_PROBLEMS, TOOLS, TRAYS, PINNED, type ProblemId, type ToolId } from '../../src/core/content';
 import { isSoaked, neededTool, nextStep, remainingTeeth } from '../../src/core/game';
 import { LIPS, NOSE, TONGUE, TOOTH_COUNT, contactAt, isUpper, toothBox } from '../../src/core/geometry';
 import { Driver } from '../support/play';
@@ -22,8 +22,8 @@ function withLowerCavity(): Driver {
 describe('tools', () => {
   it('has 5 to 7 tools per tray and every needed tool', () => {
     for (const tray of TRAYS) expect(tray.length >= 5 && tray.length <= 7).toBe(true);
-    for (const chain of Object.values(PROBLEMS)) for (const step of chain) expect(TRAYS.flat()).toContain(step.tool);
-    expect(new Set(TRAYS.flat())).toEqual(new Set(Object.keys(TOOLS)));
+    for (const chain of Object.values(PROBLEMS)) for (const step of chain) expect([...PINNED, ...TRAYS.flat()]).toContain(step.tool);
+    expect(new Set([...PINNED, ...TRAYS.flat()])).toEqual(new Set(Object.keys(TOOLS)));
   });
 
   it('swaps and returns', () => {

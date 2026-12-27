@@ -4,16 +4,18 @@ import { LAMP_RADIUS, type Rect, createLayout } from '../../src/render/layout';
 
 const overlap = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-const cases = [1334, 1440, 1600, 1778, 2222].flatMap((width) => TRAYS.map((tools, tray) => ({ width, tray, tools })));
+const cases = [1334, 1440, 1600, 1778, 2222, 2500].flatMap((width) => [[false, false], [true, false], [false, true], [true, true]].flatMap(([compact, lit]) => TRAYS.map((tools, tray) => ({ width, tray, tools, compact, lit }))));
 
-describe.each(cases)('layout at width $width, tray $tray', ({ width, tools }) => {
-  const l = createLayout(width, tools);
-  const controls: Rect[] = [l.counter, l.help, l.fullscreen, l.mute, ...l.switches, l.trayPrev, l.trayNext, l.caption, ...l.orders.map((o) => o.rect), ...l.slots.map((s) => s.rect)];
+describe.each(cases)('layout at width $width, tray $tray, compact $compact, lit $lit', ({ width, tools, compact, lit }) => {
+  const l = createLayout(width, tools, compact, lit);
+  const small: Rect[] = [l.counter, l.help, l.fullscreen, l.mute];
+  // Lamps and switches leave once all is lit; orders and pinned tools come then.
+  const controls: Rect[] = [...(lit ? [...l.orders.map((o) => o.rect), ...l.pins.map((p) => p.rect)] : l.switches), l.trayPrev, l.trayNext, l.caption, ...l.slots.map((s) => s.rect)];
 
   it('keeps every control on screen and at finger size', () => {
-    for (const r of controls) {
+    for (const r of [...controls, ...small]) {
       expect(r.x >= -width / 2 && r.x + r.w <= width / 2 && r.y >= 0 && r.y + r.h <= 1002).toBe(true);
-      expect(Math.min(r.w, r.h)).toBeGreaterThanOrEqual(100);
+      expect(Math.min(r.w, r.h)).toBeGreaterThanOrEqual(small.includes(r) ? 56 : 100);
     }
   });
 
@@ -27,7 +29,7 @@ describe.each(cases)('layout at width $width, tray $tray', ({ width, tools }) =>
 
   it('has no overlapping controls and leaves the mouth free', () => {
     const mouth: Rect = { x: -270, y: 490, w: 540, h: 300 };
-    [...controls, mouth].forEach((a, i, all) => all.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)));
+    [...controls, ...small, l.name, mouth].forEach((a, i, all) => all.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)));
   });
 
   it('keeps the buttons of party and photo wall apart and at finger size', () => {

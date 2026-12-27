@@ -62,10 +62,11 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     const { x, y } = host.toScene(e.clientX, e.clientY);
     const layout = host.layout();
     const s = game.state;
+    const tools = s.phase === 'treat' ? [...layout.slots, ...layout.pins] : layout.slots;
     // Loose germs can be caught with any finger.
     const germ = s.announcing || s.wallOpen ? -1 : germUnder(s.surprise as Surprise | null, toFace({ x, y }, s.patient.head), s.time);
     if (germ >= 0) return game.dispatch({ type: 'tapGerm', germ });
-    const onButton = y > layout.tray.y || layout.orders.some((entry) => contains(entry.rect, x, y));
+    const onButton = y > layout.tray.y || [...layout.orders, ...layout.pins].some((entry) => contains(entry.rect, x, y));
     const helper = s.phase === 'treat' && !s.announcing && !onButton ? helperAt(s.helpers, { x, y }) : null;
     if (helper) {
       // It stays where it was grabbed, so nothing jumps.
@@ -76,9 +77,9 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     }
     if (!s.announcing && !s.wallOpen && s.phase !== 'title' && contains(layout.caption, x, y) && host.onNote()) return;
     if (busy) {
-      const extra = s.phase === 'treat' ? layout.orders.find((entry) => contains(entry.rect, x, y)) : undefined;
+      const extra = s.phase === 'treat' && layout.lit ? layout.orders.find((entry) => contains(entry.rect, x, y)) : undefined;
       if (extra) game.dispatch({ type: 'order', order: extra.order });
-      const swap = layout.slots.find((entry) => contains(entry.rect, x, y));
+      const swap = tools.find((entry) => contains(entry.rect, x, y));
       if (swap) {
         const { tip, lift: held, down: pressed } = structuredClone(s.tool);
         game.dispatch(s.tool.active === swap.tool ? { type: 'returnTool' } : { type: 'takeTool', tool: swap.tool });
@@ -109,7 +110,7 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       return;
     }
     if (contains(layout.help, x, y)) return game.dispatch({ type: 'help' });
-    const knob = layout.switches.findIndex((r) => contains(r, x, y));
+    const knob = layout.lit ? -1 : layout.switches.findIndex((r) => contains(r, x, y));
     if (knob >= 0) {
       gesture = { kind: 'switch', lamp: knob, startX: x, startY: y, level: s.lamps[knob]!.level, drag: { dx: 0, dy: 0 } };
       return;
@@ -121,7 +122,7 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     if (contains(layout.trayPrev, x, y)) return game.dispatch({ type: 'turnTray', direction: -1 });
     if (contains(layout.trayNext, x, y)) return game.dispatch({ type: 'turnTray', direction: 1 });
     const lift = e.pointerType === 'touch' ? TOUCH_LIFT : 0;
-    const slot = layout.slots.find((entry) => contains(entry.rect, x, y));
+    const slot = tools.find((entry) => contains(entry.rect, x, y));
     if (slot) {
       if (s.tool.active === slot.tool) return game.dispatch({ type: 'returnTool' });
       game.dispatch({ type: 'takeTool', tool: slot.tool });
@@ -129,7 +130,7 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       if (s.tool.active === slot.tool) gesture = { kind: 'tool', lift };
       return;
     }
-    if (s.phase === 'treat') {
+    if (s.phase === 'treat' && layout.lit) {
       const order = layout.orders.find((entry) => contains(entry.rect, x, y));
       if (order) return game.dispatch({ type: 'order', order: order.order });
     }
@@ -138,7 +139,7 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       return;
     }
     // With a tool in the hand only the switches work, otherwise reaching for the hair turns off a lamp.
-    const lampAt = s.tool.active ? -1 : layout.lamps.findIndex((l) => Math.hypot(x - l.x, y - l.y) < LAMP_RADIUS);
+    const lampAt = s.tool.active || layout.lit ? -1 : layout.lamps.findIndex((l) => Math.hypot(x - l.x, y - l.y) < LAMP_RADIUS);
     // The upper lamp hangs in front of hats; below its shade the hat wins.
     const greeting = s.phase === 'lights' && (lampAt < 0 || (lampAt === 1 && y > HAT_FROM)) ? greetingAt(s.greetings, toFace({ x, y }, s.patient.head), { x, y }) : null;
     if (greeting && (lampAt < 0 || greeting === 'hat')) {

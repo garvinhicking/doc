@@ -126,7 +126,7 @@ export class GalleryView {
     if (index < 0) return false;
     const { photo, texture, background } = this.photos[this.start() + index]!;
     this.fileAge = 0;
-    this.file.addChild(new Graphics().rect(-width, 0, width * 2, 1000).fill({ color: INK, alpha: 0.6 }), patientFile(photo, polaroid(texture, background, photo, this.two)));
+    this.file.addChild(new Graphics().rect(-width, -300, width * 2, 1700).fill({ color: INK, alpha: 0.6 }), patientFile(photo, polaroid(texture, background, photo, this.two)));
     return true;
   }
 
@@ -160,14 +160,14 @@ export class GalleryView {
     this.clear(this.file);
     const half = layout.width / 2;
     const g = new Graphics();
-    g.rect(-half - 40, 0, layout.width + 80, 1000).fill(0xffd9a0);
+    g.rect(-half - 400, -300, layout.width + 800, 1700).fill(0xffd9a0);
     for (let x = -half - 40, i = 0; x < half + 40; x += 74, i++) if (i % 2) g.poly([x, 0, x + 74, 0, x + 68, 1000, x + 4, 1000]).fill(0xffc98a);
     for (let i = 0; i < 24; i++) {
       const [x, y] = [-half + ((i * 397) % layout.width), 150 + ((i * 211) % 640)];
       g.poly(flat(i % 2 ? starPoly(x, y, 4, 15, 5, i) : ellipse(x, y, 7, 7))).fill({ color: 0xff8f6b, alpha: 0.5 });
     }
     // Skirting board and a string of teeth.
-    g.rect(-half - 40, 846, layout.width + 80, 160).fill(0x7b3ff2).stroke({ color: INK, width: 9 });
+    g.rect(-half - 400, 846, layout.width + 800, 600).fill(0x7b3ff2).stroke({ color: INK, width: 9 });
     const string: Pt[] = Array.from({ length: 13 }, (_, i): Pt => [-half + (i / 12) * layout.width, 30 + Math.sin((i / 12) * Math.PI) * 44]);
     inkStroke(g, string, 6, INK, 1);
     string.forEach(([x, y], i) => {
@@ -293,7 +293,7 @@ export class TurnCall {
     if (!active) return;
     this.age += dt;
     this.ready!.visible = this.age > CALL_SECONDS;
-    this.shade.clear().rect(-width, 0, width * 2, 1000).fill({ color: INK, alpha: Math.min(0.6, this.age * 2) });
+    this.shade.clear().rect(-width, -300, width * 2, 1700).fill({ color: INK, alpha: Math.min(0.6, this.age * 2) });
     const pop = Math.min(1, this.age * 3.2);
     this.card.position.set(0, 490);
     this.card.scale.set((pop + Math.sin(pop * Math.PI) * 0.3) * (1 + Math.sin(this.age * 5) * 0.015) * Math.min(1, (width - 40) / 1080));

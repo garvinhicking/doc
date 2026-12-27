@@ -33,7 +33,7 @@ const NEEDED: Record<ToolId, string> = {
   pick: 'Den Rest mit dem Zieher rausholen!', scraper: 'Erst das Harte abkratzen!', tongueCleaner: 'Die Zunge braucht den Zungenreiniger!',
   xray: 'Erst mal röntgen, was da los ist!', syringe: 'Erst betäuben, dann tut nichts weh!', spreader: 'Erst mit der Weitungszange Platz machen!',
   pliers: 'Jetzt hilft nur die Zahnzange!', spareTooth: 'Hier fehlt ein Ersatzzahn!', mouthwash: 'Keime weg: antibakteriell spülen!',
-  loupe: 'Da stimmt was nicht. Nimm die Keim-Lupe!', glue: 'Erst Kleber drauf!', crown: 'Jetzt krönen!', bridge: 'Da muss eine Brücke drüber!', braces: 'Die Zahnspange zieht ihn gerade!',
+  loupe: 'Da stimmt was nicht. Nimm die Keimlupe!', glue: 'Erst Kleber drauf!', crown: 'Jetzt krönen!', bridge: 'Da muss eine Brücke drüber!', braces: 'Die Zahnspange zieht ihn gerade!',
   lipBalm: 'Mundcreme macht die Lippen weich!', razor: 'Erst muss der Bart weg!',
 };
 const ORDER_CAPTIONS: Record<Order, string> = {
@@ -195,19 +195,23 @@ export class Scene {
     this.attachHud();
   }
 
-  resize(width: number, compact: boolean, state?: ReadonlyGameState): void {
-    if (Math.abs(width - this.layout.width) < 1 && compact === this.layout.compact) return;
-    this.layout = createLayout(width, TRAYS[this.tray]!, compact);
+  resize(width: number, compact: boolean, state?: ReadonlyGameState, lit = this.layout.lit): void {
+    if (Math.abs(width - this.layout.width) < 1 && compact === this.layout.compact && lit === this.layout.lit) return;
+    const moved = lit !== this.layout.lit;
+    const { hint } = this.hud;
+    this.layout = createLayout(width, TRAYS[this.tray]!, compact, lit);
     this.hud.view.destroy({ children: true });
     this.hud.overlay.destroy({ children: true });
     this.hud = new Hud(this.layout, this.tray);
+    this.hud.caption(hint);
+    if (moved) this.hud.entrance = 1;
     this.attachHud();
     if (state) this.gallery.build(state, this.layout);
   }
 
   private showTray(tray: number, direction: 1 | -1): void {
     this.tray = tray;
-    this.layout = createLayout(this.layout.width, TRAYS[tray]!, this.layout.compact);
+    this.layout = createLayout(this.layout.width, TRAYS[tray]!, this.layout.compact, this.layout.lit);
     this.hud.showTray(this.layout, tray, direction);
   }
 
@@ -441,10 +445,13 @@ export class Scene {
     this.updateBib(state, dt);
     this.xray.update(state, time, dt);
     this.loupe.update(state, dt);
+    // Once everything is lit the lamps leave; they return when one goes out.
+    const lit = (state.phase === 'treat' || state.phase === 'party') && state.lamps.every((l) => l.on);
+    if (lit !== this.layout.lit) this.resize(this.layout.width, this.layout.compact, state, lit);
     this.lamps.update(state, this.layout, time, this.leaving !== null);
 
     this.roar *= Math.exp(-dt * 1.6);
-    this.lamps.view.position.set(Math.sin(time * 34) * this.roar * 26, Math.cos(time * 41) * this.roar * 12);
+    this.lamps.view.position.x = Math.sin(time * 34) * this.roar * 26;
     this.bibSlot.position.set(Math.sin(time * 52) * this.roar * 16, 0);
     this.shake *= Math.exp(-dt * 5);
     this.shaker.position.set(Math.sin(time * 71) * this.shake * 14, Math.cos(time * 63) * this.shake * 10);

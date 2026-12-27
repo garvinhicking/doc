@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProblemId, ToolId } from '../../src/core/content';
-import { TRAYS } from '../../src/core/content';
+import { atHand } from '../../src/core/content';
 import { type Level, nextStep } from '../../src/core/game';
 import { toScenePoint } from '../../src/core/geometry';
 import type { Look } from '../../src/core/look';
@@ -89,11 +89,11 @@ describe('levels', () => {
     const { d, i } = { d: easy, i: easy.firstSick(() => true, 'broken') };
     d.hold('dryer', () => d.tooth(i), 3).wait(0.1);
     expect(d.s.teeth[i]!.step).toBe(1);
-    expect(TRAYS[d.s.tray]).toContain('glue');
+    expect(atHand(d.s.tray, 'glue')).toBe(true);
 
     const tricky = played('tricky');
     tricky.hold('dryer', () => tricky.tooth(i), 3).wait(0.1);
-    expect(TRAYS[tricky.s.tray]).toContain('dryer');
+    expect(tricky.s.tray).toBe(0);
   });
 
   it('never fights a child who turns the trays', () => {

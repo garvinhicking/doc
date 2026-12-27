@@ -11,7 +11,7 @@ import { GUISES, type GuiseId } from '../core/guises';
 import { OBSTACLES, type ObstacleId } from '../core/obstacles';
 import { FixedStepper } from '../core/stepper';
 import { Scene } from '../render/scene';
-import { fitViewport, toScene } from '../render/viewport';
+import { type Insets, fitViewport, toScene, freeSide } from '../render/viewport';
 import { attachInput } from './input';
 import { Album } from './album';
 import { setupAlbumPage } from './album-page';
@@ -167,20 +167,37 @@ async function boot(): Promise<void> {
   const stepper = new FixedStepper();
   const sound = new Sound();
 
-  let viewport = fitViewport(app.screen.width, app.screen.height);
+  const edges = Object.assign(document.createElement('div'), { id: 'edges' });
+  document.body.append(edges);
+  /** What notch, round corners and the home bar take away, in pixels. */
+  const measure = (): Insets => {
+    const [left, right, bottom] = wish.get('inset')?.split(',').map(Number) ?? [];
+    const css = getComputedStyle(edges);
+    const found = { left: left ?? parseFloat(css.paddingLeft), right: right ?? parseFloat(css.paddingRight), bottom: bottom ?? parseFloat(css.paddingBottom) };
+    // Swiping up from the home bar switches apps, so the tools keep a little more distance.
+    if (found.bottom > 0) found.bottom += 8;
+    return freeSide(found, Number(wish.get('angle') ?? screen.orientation?.angle ?? 0));
+  };
+  let insets = measure();
+  let viewport = fitViewport(app.screen.width, app.screen.height, insets);
   const scene = new Scene(viewport.width, (target, frame) => app.renderer.generateTexture({ target, frame, resolution: 0.45, antialias: true }));
   const root = new Container();
   root.addChild(scene.view);
   app.stage.addChild(root);
   const layout = (): void => {
-    viewport = fitViewport(app.screen.width, app.screen.height);
+    viewport = fitViewport(app.screen.width, app.screen.height, insets);
     root.position.set(viewport.offsetX + (viewport.width / 2) * viewport.scale, viewport.offsetY);
     root.scale.set(viewport.scale);
     scene.resize(viewport.width, viewport.scale < 0.55, game.state);
+    placeButtons();
+  };
+  let placed: unknown = null;
+  const placeButtons = (): void => {
+    placed = scene.layout;
     for (const [button, { x, y, w }] of [[fullscreenButton, scene.layout.fullscreen], [muteButton, scene.layout.mute]] as const) {
-      const size = Math.max(44, w * viewport.scale);
+      const size = w * viewport.scale;
       Object.assign(button.style, {
-        left: `${stage.offsetLeft + viewport.offsetX + (x + viewport.width / 2) * viewport.scale}px`, top: `${viewport.offsetY + y * viewport.scale}px`,
+        left: `${viewport.offsetX + (x + viewport.width / 2) * viewport.scale}px`, top: `${viewport.offsetY + y * viewport.scale}px`,
         width: `${size}px`, height: `${size}px`, padding: `${size * 0.2}px`,
       });
     }
@@ -188,8 +205,12 @@ async function boot(): Promise<void> {
   app.renderer.on('resize', layout);
   /** Phones correct their size late and silently after turning, so the visible area is measured again and again. */
   const fit = (): void => {
+    const found = measure();
+    const turned = JSON.stringify(found) !== JSON.stringify(insets);
+    insets = found;
     const [w, h] = [stage.clientWidth, Math.min(stage.clientHeight, window.innerHeight)];
     if (w > 0 && h > 0 && (Math.abs(w - app.screen.width) > 0.5 || Math.abs(h - app.screen.height) > 0.5)) app.renderer.resize(w, h);
+    else if (turned) layout();
     // The keyboard may leave the page scrolled.
     if (title.hidden && window.scrollY) window.scrollTo(0, 0);
   };
@@ -277,7 +298,7 @@ async function boot(): Promise<void> {
     },
     isOnPhoto: (x, y) => scene.gallery.isOnFresh(x, y),
     toScene: (x, y) => {
-      const p = toScene(viewport, x - stage.offsetLeft, y);
+      const p = toScene(viewport, x, y);
       return { x: p.x - viewport.width / 2, y: p.y };
     },
   });
@@ -362,11 +383,10 @@ async function boot(): Promise<void> {
       muteButton.hidden = covered;
       updateFullscreenButton();
     }
+    if (placed !== scene.layout) placeButtons();
     if (backdrop !== state.patient.look.background) {
       backdrop = state.patient.look.background;
       app.renderer.background.color = backdrop;
-      // Beside the notch the page shows through.
-      document.body.style.backgroundColor = `#${backdrop.toString(16).padStart(6, '0')}`;
     }
     const slurping = state.helpers.some((h) => h.id === 'sucker' && h.working);
     if (!state.tool.down && slurping) sound.tool('suction', 1);
@@ -379,7 +399,7 @@ async function boot(): Promise<void> {
     sound.duckForVoice(speaker.speaking);
   });
   // Read-only access for the browser smoke test.
-  if (params.has('debug')) Object.assign(window, { debug: { game, germAt, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: stage.offsetLeft + viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
+  if (params.has('debug')) Object.assign(window, { debug: { game, germAt, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
   startButton.textContent = '1 Spieler';
   startButton.disabled = false;
   pairButton.hidden = false;

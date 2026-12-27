@@ -1,4 +1,4 @@
-import { EASY_PROBLEMS, LIP_PROBLEMS, type Order, PROBLEMS, TONGUE_PROBLEMS, SPECIAL_SPOTS, TOOTH_PROBLEMS, type ProblemId, TOOLS, TRAYS, type ToolId, trayDirection } from './content';
+import { atHand, EASY_PROBLEMS, PINNED, LIP_PROBLEMS, type Order, PROBLEMS, TONGUE_PROBLEMS, SPECIAL_SPOTS, TOOTH_PROBLEMS, type ProblemId, TOOLS, TRAYS, type ToolId, trayDirection } from './content';
 import { FULL_ROUTINE, type Greeting, type GreetingId, type LampChore, PULL_OFF, STROKES, STROKE_LENGTH, TAP_PROGRESS, isPulled, prepare } from './greetings';
 import { FACT_PAUSE, HICCUP_BEAT, SURPRISE_SECONDS, type Surprise, type SurpriseId, createSurprise, drawSurprise, hiccup } from './surprises';
 import { type Helper, type HelperId, HELPER_CALL, HELPER_HOME, HELPER_SECONDS, HELPER_STROKE, TEAM_BONUS, createHelpers, helps } from './assistant';
@@ -288,7 +288,7 @@ export function neededTool(tooth: DeepReadonly<Tooth>): ToolId | null {
 
 /** The tool in the hand has no place on the visible tray. */
 export function isAwayFromTray(state: ReadonlyGameState): boolean {
-  return state.tool.active !== null && !TRAYS[state.tray]!.includes(state.tool.active);
+  return state.tool.active !== null && !atHand(state.tray, state.tool.active);
 }
 
 /** Drool keeps lower teeth wet, which slows drying and filling. */
@@ -332,7 +332,7 @@ export function nextStep(state: ReadonlyGameState): NextStep {
   const asked = open.find(({ i }) => i === state.examined);
   const started = asked ?? begun.find(({ i }) => i === state.lastTooth) ?? begun[0];
   // Nothing begun: prefer what the open tray can start, so there is less paging.
-  const handy = open.find(({ t }) => TRAYS[state.tray]!.includes(neededTool(t)!));
+  const handy = open.find(({ t }) => atHand(state.tray, neededTool(t)!));
   const { t, i } = started ?? handy ?? open[0]!;
   const { mouthWanted, tongueWanted } = state.patient;
   if (i === TONGUE && !tongueWanted) return { type: 'order', order: 'tongueOut' };
@@ -351,7 +351,7 @@ export function isSecret(state: ReadonlyGameState, index: number): boolean {
 
 /** The way to the tray that holds the tool, if it is not at hand. */
 function trayStep(state: ReadonlyGameState, tool: ToolId, tooth: number | null): NextStep | null {
-  if (state.tool.active === tool || TRAYS[state.tray]!.includes(tool)) return null;
+  if (state.tool.active === tool || atHand(state.tray, tool)) return null;
   return { type: 'tray', direction: trayDirection(state.tray, nearestTray(state.tray, tool)), tooth, tool };
 }
 
@@ -1070,9 +1070,9 @@ export class Game {
   private takeTool(tool: ToolId): void {
     const { s } = this;
     if (s.phase === 'lights') return this.emit({ type: 'tooDark' });
-    if (s.phase !== 'treat' || remainingTeeth(s) === 0 || !TRAYS.flat().includes(tool) || s.tool.active === tool) return;
+    if (s.phase !== 'treat' || remainingTeeth(s) === 0 || !(PINNED.includes(tool) || TRAYS.flat().includes(tool)) || s.tool.active === tool) return;
     this.returnTool();
-    if (!TRAYS[s.tray]!.includes(tool)) s.tray = nearestTray(s.tray, tool);
+    if (!atHand(s.tray, tool)) s.tray = nearestTray(s.tray, tool);
     s.tool.active = tool;
     this.clearHint();
     this.emit({ type: 'toolTaken', tool });

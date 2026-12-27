@@ -45,11 +45,15 @@ export const TOOLS: Record<ToolId, ToolSpec> = {
 
 /** Tools per tray, in display order. Frequently used tools may lie on several trays. */
 export const TRAYS: readonly (readonly ToolId[])[] = [
-  ['drill', 'shower', 'dryer', 'filling', 'sealant', 'suction'],
-  ['toothpaste', 'brush', 'shower', 'floss', 'pick', 'scraper', 'tongueCleaner'],
-  ['xray', 'syringe', 'spreader', 'pliers', 'spareTooth', 'mouthwash', 'loupe'],
+  ['xray', 'syringe', 'drill', 'filling', 'sealant'],
+  ['toothpaste', 'brush', 'floss', 'pick', 'scraper', 'tongueCleaner'],
+  ['syringe', 'spreader', 'pliers', 'spareTooth', 'mouthwash'],
   ['glue', 'crown', 'bridge', 'braces', 'lipBalm', 'razor'],
 ];
+
+/** Always at hand, whatever tray is visible. */
+export const PINNED: readonly ToolId[] = ['loupe', 'suction', 'shower', 'dryer'];
+export const atHand = (tray: number, tool: ToolId): boolean => PINNED.includes(tool) || TRAYS[tray]!.includes(tool);
 
 /** Direction of the shorter way between two trays. */
 export function trayDirection(from: number, to: number): 1 | -1 {
