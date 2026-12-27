@@ -1,4 +1,5 @@
 import type { GameEngine } from '@core/engine';
+import { classifyViewportLayout, type ViewportLayoutMode } from '@core/input';
 import type { PrepStepHint, SpeechCommand } from '@core/practiceRoom';
 import {
   DEFAULT_PLAYER_NAMES,
@@ -29,6 +30,15 @@ const ICON_RETURN_SLOT = `<svg viewBox="0 0 28 28" width="26" height="26" aria-h
 
 const ICON_BACK = `<svg viewBox="0 0 28 28" width="24" height="24" aria-hidden="true">
   <path d="M19 5 L9 14 L19 23" fill="none" stroke="#16121f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+
+const ICON_DRAG_HANDLE = `<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+  <circle cx="6" cy="5" r="2.1" fill="#16121f"/>
+  <circle cx="14" cy="5" r="2.1" fill="#16121f"/>
+  <circle cx="6" cy="10" r="2.1" fill="#16121f"/>
+  <circle cx="14" cy="10" r="2.1" fill="#16121f"/>
+  <circle cx="6" cy="15" r="2.1" fill="#16121f"/>
+  <circle cx="14" cy="15" r="2.1" fill="#16121f"/>
 </svg>`;
 
 interface SpeechButtonSpec {
@@ -153,8 +163,94 @@ export class OverlayController {
   private playerNames: [string, string] = ['', ''];
   private allowAdultExtras = true;
   private lastRenderKey = '';
+  private panelOffsets: Record<'speech' | 'tray', { x: number; y: number }> = {
+    speech: { x: 0, y: 0 },
+    tray: { x: 0, y: 0 },
+  };
+  private lastViewportWidth =
+    typeof window !== 'undefined' ? window.innerWidth : 0;
+  private lastLayoutMode: ViewportLayoutMode =
+    typeof window !== 'undefined'
+      ? classifyViewportLayout(window.innerWidth, window.innerHeight)
+      : 'desktop';
+  private activePanelDrag: {
+    readonly key: 'speech' | 'tray';
+    readonly pointerId: number;
+    readonly startClientX: number;
+    readonly startClientY: number;
+    readonly startOffsetX: number;
+    readonly startOffsetY: number;
+    readonly minDx: number;
+    readonly maxDx: number;
+    readonly minDy: number;
+    readonly maxDy: number;
+  } | null = null;
 
   private readonly unsubscribers: (() => void)[] = [];
+
+  private getPanelElement(key: 'speech' | 'tray'): HTMLElement | null {
+    return this.host.querySelector<HTMLElement>(
+      key === 'speech' ? '.speech-bubble' : '.tool-tray-dock',
+    );
+  }
+
+  private readonly handlePanelDragMove = (event: PointerEvent): void => {
+    const drag = this.activePanelDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    event.preventDefault();
+    const rawDx = drag.startOffsetX + (event.clientX - drag.startClientX);
+    const rawDy = drag.startOffsetY + (event.clientY - drag.startClientY);
+    const dx = Math.max(drag.minDx, Math.min(drag.maxDx, rawDx));
+    const dy = Math.max(drag.minDy, Math.min(drag.maxDy, rawDy));
+    this.panelOffsets[drag.key] = { x: dx, y: dy };
+    // Always query live DOM node so mid-drag HUD re-renders never detach the dragged panel!
+    const liveEl = this.getPanelElement(drag.key);
+    liveEl?.classList.add('is-dragging-panel');
+    liveEl?.style.setProperty('--panel-dx', `${dx}px`);
+    liveEl?.style.setProperty('--panel-dy', `${dy}px`);
+  };
+
+  private readonly handlePanelDragEnd = (event: PointerEvent): void => {
+    const drag = this.activePanelDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    this.stopPanelDrag();
+  };
+
+  private readonly handleViewportResize = (): void => {
+    const nextWidth = window.innerWidth;
+    const nextMode = classifyViewportLayout(nextWidth, window.innerHeight);
+    // Ignore minor vertical iOS Safari address-bar jitter; reset only on real orientation/width change
+    if (
+      nextMode === this.lastLayoutMode &&
+      Math.abs(nextWidth - this.lastViewportWidth) <= 20
+    ) {
+      return;
+    }
+    this.lastViewportWidth = nextWidth;
+    this.lastLayoutMode = nextMode;
+    this.stopPanelDrag();
+    this.panelOffsets = {
+      speech: { x: 0, y: 0 },
+      tray: { x: 0, y: 0 },
+    };
+    const speechEl = this.getPanelElement('speech');
+    const trayEl = this.getPanelElement('tray');
+    speechEl?.style.setProperty('--panel-dx', '0px');
+    speechEl?.style.setProperty('--panel-dy', '0px');
+    trayEl?.style.setProperty('--panel-dx', '0px');
+    trayEl?.style.setProperty('--panel-dy', '0px');
+  };
+
+  private stopPanelDrag(): void {
+    if (!this.activePanelDrag) return;
+    this.getPanelElement(this.activePanelDrag.key)?.classList.remove(
+      'is-dragging-panel',
+    );
+    this.activePanelDrag = null;
+    window.removeEventListener('pointermove', this.handlePanelDragMove);
+    window.removeEventListener('pointerup', this.handlePanelDragEnd);
+    window.removeEventListener('pointercancel', this.handlePanelDragEnd);
+  }
 
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && this.engine.getPhase() === 'gallery') {
@@ -198,6 +294,7 @@ export class OverlayController {
       engine.events.on('tray:updated', () => this.render()),
     );
     window.addEventListener('keydown', this.handleKeyDown);
+    window.addEventListener('resize', this.handleViewportResize);
 
     this.render();
   }
@@ -423,7 +520,8 @@ export class OverlayController {
           : null;
 
     const speechHtml = showSpeechBubble
-      ? `<aside class="speech-bubble" aria-label="Patienten-Kommandos">
+      ? `<aside class="speech-bubble" style="--panel-dx: ${this.panelOffsets.speech.x}px; --panel-dy: ${this.panelOffsets.speech.y}px" aria-label="Patienten-Kommandos">
+          <button type="button" class="panel-drag-handle" data-drag-panel="speech" title="Verschieben" aria-label="Patienten-Aktionen verschieben">${ICON_DRAG_HANDLE}</button>
           <div class="speech-grid">
             ${SPEECH_BUTTONS.map((btn) => {
               const isHighlighted = highlightedCommand === btn.command;
@@ -460,7 +558,8 @@ export class OverlayController {
       : '';
 
     const toolDockHtml = showSpeechBubble
-      ? `<section class="tool-tray-dock" aria-label="Zahnarzt-Werkzeugtablett">
+      ? `<section class="tool-tray-dock" style="--panel-dx: ${this.panelOffsets.tray.x}px; --panel-dy: ${this.panelOffsets.tray.y}px" aria-label="Zahnarzt-Werkzeugtablett">
+          <button type="button" class="panel-drag-handle" data-drag-panel="tray" title="Verschieben" aria-label="Werkzeugtablett verschieben">${ICON_DRAG_HANDLE}</button>
           <div class="tray-tabs" role="tablist">
             ${TRAY_DEFINITIONS.map((t) => {
               const isCurrent = t.index === tray.activeTrayIndex;
@@ -641,6 +740,46 @@ export class OverlayController {
       });
 
     this.host
+      .querySelectorAll<HTMLButtonElement>('[data-drag-panel]')
+      .forEach((handle) => {
+        handle.addEventListener('pointerdown', (event) => {
+          const key = handle.dataset.dragPanel as 'speech' | 'tray' | undefined;
+          const panelEl = handle.parentElement;
+          if (!key || !panelEl) return;
+          event.preventDefault();
+          event.stopPropagation();
+          this.stopPanelDrag();
+          const rect = panelEl.getBoundingClientRect();
+          const current = this.panelOffsets[key];
+          const baseLeft = rect.left - current.x;
+          const baseTop = rect.top - current.y;
+          const pad = 6;
+          const minDx = pad - baseLeft;
+          const maxDx = Math.max(minDx, window.innerWidth - pad - rect.width - baseLeft);
+          const minDy = pad - baseTop;
+          const maxDy = Math.max(minDy, window.innerHeight - pad - rect.height - baseTop);
+          panelEl.classList.add('is-dragging-panel');
+          this.activePanelDrag = {
+            key,
+            pointerId: event.pointerId,
+            startClientX: event.clientX,
+            startClientY: event.clientY,
+            startOffsetX: current.x,
+            startOffsetY: current.y,
+            minDx,
+            maxDx,
+            minDy,
+            maxDy,
+          };
+          window.addEventListener('pointermove', this.handlePanelDragMove, {
+            passive: false,
+          });
+          window.addEventListener('pointerup', this.handlePanelDragEnd);
+          window.addEventListener('pointercancel', this.handlePanelDragEnd);
+        });
+      });
+
+    this.host
       .querySelectorAll<HTMLButtonElement>('[data-speech-cmd]')
       .forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -756,7 +895,9 @@ export class OverlayController {
   }
 
   destroy(): void {
+    this.stopPanelDrag();
     window.removeEventListener('keydown', this.handleKeyDown);
+    window.removeEventListener('resize', this.handleViewportResize);
     for (const unsub of this.unsubscribers) unsub();
     this.host.innerHTML = '';
   }

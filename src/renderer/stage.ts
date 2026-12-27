@@ -1,5 +1,11 @@
 import { Application, Container, Graphics, Rectangle, Text, TextStyle } from 'pixi.js';
-import { computeViewportMetrics } from '@core/input';
+import {
+  DEFAULT_CAMERA_VIEW,
+  classifyViewportLayout,
+  computeTargetCamera,
+  computeViewportMetrics,
+  type CameraView,
+} from '@core/input';
 import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
@@ -40,6 +46,11 @@ export class ComicStage {
   };
 
   private readonly backgroundRect = new Graphics();
+  private viewportWidth = WORLD_WIDTH;
+  private viewportHeight = WORLD_HEIGHT;
+  private treatmentZoomActive = false;
+  private currentCamera: CameraView = { ...DEFAULT_CAMERA_VIEW };
+  private targetCamera: CameraView = { ...DEFAULT_CAMERA_VIEW };
   private metrics: ViewportMetrics = computeViewportMetrics(
     WORLD_WIDTH,
     WORLD_HEIGHT,
@@ -61,12 +72,12 @@ export class ComicStage {
 
     host.appendChild(this.app.canvas);
 
-    // Mount world layers in strict painter's order
+    // Mount world layers in strict painter's order (lamps ABOVE patient so no lamp hides behind hair!)
     this.layers.background.addChild(this.backgroundRect);
     this.world.addChild(
       this.layers.background,
-      this.layers.lamps,
       this.layers.patient,
+      this.layers.lamps,
       this.layers.effects,
       this.layers.ui,
       this.layers.hand,
@@ -142,8 +153,54 @@ export class ComicStage {
     }
   }
 
+  setTreatmentZoomActive(active: boolean): void {
+    if (this.treatmentZoomActive === active) return;
+    this.treatmentZoomActive = active;
+    const mode = classifyViewportLayout(this.viewportWidth, this.viewportHeight);
+    this.targetCamera = computeTargetCamera(mode, active);
+  }
+
+  updateCamera(dtMs: number): void {
+    const t = Number.isFinite(dtMs) && dtMs > 0 ? 1 - Math.exp(-dtMs / 160) : 1;
+    const dz = this.targetCamera.zoom - this.currentCamera.zoom;
+    const dx = this.targetCamera.focusX - this.currentCamera.focusX;
+    const dy = this.targetCamera.focusY - this.currentCamera.focusY;
+
+    if (Math.abs(dz) < 0.002 && Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
+      if (
+        this.currentCamera.zoom !== this.targetCamera.zoom ||
+        this.currentCamera.focusX !== this.targetCamera.focusX ||
+        this.currentCamera.focusY !== this.targetCamera.focusY
+      ) {
+        this.currentCamera = { ...this.targetCamera };
+        this.applyCameraMetrics();
+      }
+      return;
+    }
+
+    this.currentCamera = {
+      zoom: this.currentCamera.zoom + dz * t,
+      focusX: this.currentCamera.focusX + dx * t,
+      focusY: this.currentCamera.focusY + dy * t,
+    };
+    this.applyCameraMetrics();
+  }
+
   updateLayout(viewportWidth: number, viewportHeight: number): void {
-    this.metrics = computeViewportMetrics(viewportWidth, viewportHeight);
+    this.viewportWidth = viewportWidth;
+    this.viewportHeight = viewportHeight;
+    const mode = classifyViewportLayout(viewportWidth, viewportHeight);
+    this.targetCamera = computeTargetCamera(mode, this.treatmentZoomActive);
+    this.currentCamera = { ...this.targetCamera };
+    this.applyCameraMetrics();
+  }
+
+  private applyCameraMetrics(): void {
+    this.metrics = computeViewportMetrics(
+      this.viewportWidth,
+      this.viewportHeight,
+      this.currentCamera,
+    );
     this.world.scale.set(this.metrics.scale);
     this.world.position.set(this.metrics.offsetX, this.metrics.offsetY);
   }

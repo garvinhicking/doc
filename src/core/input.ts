@@ -24,6 +24,18 @@ export type ViewportLayoutMode =
   | 'tablet'
   | 'desktop';
 
+export interface CameraView {
+  readonly zoom: number;
+  readonly focusX: number;
+  readonly focusY: number;
+}
+
+export const DEFAULT_CAMERA_VIEW: CameraView = {
+  zoom: 1,
+  focusX: WORLD_WIDTH / 2,
+  focusY: WORLD_HEIGHT / 2,
+};
+
 /**
  * Classifies any browser/fullscreen viewport into its collision-free responsive UI mode,
  * matching the CSS breakpoints in `src/styles/main.css` (`max-height: 520px`, `max-width: 640px`).
@@ -44,27 +56,61 @@ export function classifyViewportLayout(
 }
 
 /**
- * Computes uniform scale and centered letterboxing offsets so the 1920x1080
- * world always fits inside any browser/fullscreen viewport without distortion.
+ * Computes the target treatment camera framing once lamps are aimed (bigger zoom in
+ * mobile portrait so the head & teeth become large and easy for kids to tap & scrub).
+ */
+export function computeTargetCamera(
+  layoutMode: ViewportLayoutMode,
+  treatmentZoomActive: boolean,
+): CameraView {
+  if (!treatmentZoomActive) {
+    return DEFAULT_CAMERA_VIEW;
+  }
+  switch (layoutMode) {
+    case 'mobile-portrait':
+      return { zoom: 2.05, focusX: 960, focusY: 515 };
+    case 'mobile-landscape':
+      return { zoom: 1.28, focusX: 960, focusY: 530 };
+    case 'tablet':
+      return { zoom: 1.32, focusX: 960, focusY: 525 };
+    case 'desktop':
+    default:
+      return { zoom: 1.24, focusX: 960, focusY: 525 };
+  }
+}
+
+/**
+ * Computes uniform scale and centered letterboxing offsets (with optional camera zoom)
+ * so the 1920x1080 world renders and hit-tests 1:1 without distortion.
  */
 export function computeViewportMetrics(
   viewportWidth: number,
   viewportHeight: number,
+  camera?: CameraView,
 ): ViewportMetrics {
   const safeWidth =
     Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 1;
   const safeHeight =
     Number.isFinite(viewportHeight) && viewportHeight > 0 ? viewportHeight : 1;
-  const scale = Math.min(safeWidth / WORLD_WIDTH, safeHeight / WORLD_HEIGHT);
-  const renderedWidth = WORLD_WIDTH * scale;
-  const renderedHeight = WORLD_HEIGHT * scale;
+  const baseScale = Math.min(safeWidth / WORLD_WIDTH, safeHeight / WORLD_HEIGHT);
+  const safeZoom =
+    camera && Number.isFinite(camera.zoom) ? clamp(camera.zoom, 1, 3) : 1;
+  const focusX =
+    camera && Number.isFinite(camera.focusX)
+      ? clamp(camera.focusX, 0, WORLD_WIDTH)
+      : WORLD_WIDTH / 2;
+  const focusY =
+    camera && Number.isFinite(camera.focusY)
+      ? clamp(camera.focusY, 0, WORLD_HEIGHT)
+      : WORLD_HEIGHT / 2;
+  const scale = baseScale * safeZoom;
 
   return {
     viewportWidth: safeWidth,
     viewportHeight: safeHeight,
     scale,
-    offsetX: (safeWidth - renderedWidth) / 2,
-    offsetY: (safeHeight - renderedHeight) / 2,
+    offsetX: safeWidth / 2 - focusX * scale,
+    offsetY: safeHeight / 2 - focusY * scale,
   };
 }
 
