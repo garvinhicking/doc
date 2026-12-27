@@ -190,8 +190,17 @@ async function shelf() {
   check((await active()) === held, 'a bent swipe takes a tool');
   await swipe({ x: drill.x, y: 100 }, 0, 200);
   await page.waitForTimeout(400);
-  await swipe(await place('drill'), -300, 10);
+  // The camera is close now; the tip must still land on the tooth under the finger.
+  check(await page.evaluate(() => window.debug.camera.zoom > 1.1), 'camera did not come closer');
+  await page.evaluate(() => window.debug.game.dispatch({ type: 'order', order: 'aah' }));
+  await page.waitForFunction(() => window.debug.game.state.patient.mouthOpen === 1);
+  const from = await place('drill');
+  const to = await page.evaluate(() => { const { game, toothBox, camera, toClient } = window.debug; const s = game.state; const b = toothBox(s.teeth.findIndex((t) => t.problem === 'cavity'), 1); const p = camera.toScreen({ x: b.x + s.patient.head.x, y: b.y + s.patient.head.y }); return toClient(p.x, p.y + 70); });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  for (let i = 1; i <= 40; i++) { const k = Math.min(1, i / 12); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (to.x - from.x) * k + (i % 2), y: from.y + (to.y - from.y) * k }] }); await page.waitForTimeout(16); }
   check((await active()) === 'drill', 'pulling a tool off the shelf fails');
+  await page.waitForFunction(() => window.debug.game.state.closeup !== null, null, { timeout: 5000 }).catch(() => check(false, 'the tip misses the tooth under the finger'));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
 /** Pulls off a hat, strokes the head and gives a high five with a finger. */

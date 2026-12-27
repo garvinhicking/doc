@@ -5,6 +5,7 @@ import { Container, Graphics, type Text } from 'pixi.js';
 import { type Order, TRAYS, type ToolId } from '../core/content';
 import { type ReadonlyGameState, isAwayFromTray, remainingTeeth } from '../core/game';
 import { button, centre, label } from './controls';
+import type { Camera } from './camera';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
 import { PLAYER_COLORS } from './gallery';
 import type { Layout, Rect } from './layout';
@@ -152,9 +153,11 @@ export class Hud {
     const { bubble, orders } = this.layout;
     const g = new Graphics();
     const y = bubble.y + 250;
-    inkShape(g, [[bubble.x + 8, y - 30], [bubble.x - 58, y + 8], [bubble.x + 8, y + 34]], { fill: 0xffffff, line: 8 });
+    // Beside the shelf there is no room for the tip of the bubble.
+    const { rail } = this.layout;
+    if (!rail) inkShape(g, [[bubble.x + 8, y - 30], [bubble.x - 58, y + 8], [bubble.x + 8, y + 34]], { fill: 0xffffff, line: 8 });
     inkShape(g, wonkyBox(bubble.x, bubble.y, bubble.w, bubble.h, 38, 4), { fill: 0xffffff, line: 8 });
-    g.poly([bubble.x + 14, y - 26, bubble.x - 48, y + 7, bubble.x + 14, y + 30]).fill(0xffffff);
+    if (!rail) g.poly([bubble.x + 14, y - 26, bubble.x - 48, y + 7, bubble.x + 14, y + 30]).fill(0xffffff);
     this.bubble.addChild(g);
     for (const { order, rect } of orders) {
       const b = button(rect, ORDER_COLORS[order]);
@@ -324,7 +327,7 @@ export class Hud {
     box.position.set(...centre(rect));
     const grow = Math.min(rect.w / 138, rect.h / 134);
     const onTray = layer === this.toolLayer;
-    box.scale.set(onTray ? (compact ? Math.min(1.3, rect.w / 146) : 1) : grow);
+    box.scale.set(onTray ? (compact ? Math.min(1.3, rect.w / 146) : 1) : this.layout.rail ? grow * 0.88 : grow);
     const hole = new Graphics();
     hole.poly(flat(wonkyBox(-62, -31, 124, 60, 26, 3))).fill(0xa9b5ea).stroke({ color: INK, width: 4 });
     inkStroke(hole, [[0, -25], [0, -3]], 10, INK, 1);
@@ -346,13 +349,13 @@ export class Hud {
       // Down where the home bar floats there is room for names, but not for fingers.
       text.scale.set(Math.min(1.25, (rect.w / box.scale.x - 12) / text.width));
       text.position.y = 82;
-    } else text.visible = !compact || box.scale.x > 1.25;
+    } else text.visible = !compact || grow > 1.25;
     box.addChild(hole, art.view, text);
     layer.addChild(box);
     return { art, hole };
   }
 
-  update(state: ReadonlyGameState, time: number, dt: number, target: Pt | null, progress: number | null): void {
+  update(state: ReadonlyGameState, time: number, dt: number, target: Pt | null, progress: number | null, camera: Camera): void {
     const treat = state.phase === 'treat';
     const party = state.phase === 'party';
     const left = remainingTeeth(state);
@@ -415,7 +418,7 @@ export class Hud {
       b.scale.set(1 - v * 0.15);
     }
     this.updateGauge(target, progress);
-    this.updatePointer(state, time);
+    this.updatePointer(state, time, camera);
   }
 
   private updateName(state: ReadonlyGameState): void {
@@ -450,7 +453,7 @@ export class Hud {
     this.percent.position.set(x, y);
   }
 
-  private updatePointer(state: ReadonlyGameState, time: number): void {
+  private updatePointer(state: ReadonlyGameState, time: number, camera: Camera): void {
     const g = this.pointer.clear();
     const { step, until } = state.hint;
     if (state.time >= until) return;
@@ -463,7 +466,7 @@ export class Hud {
       const { surprise } = state;
       const germ = surprise?.germs[step.germ];
       if (surprise && germ && !germ.caught) {
-        const p = toScenePoint(germAt(germ, state.time - surprise.startedAt), state.patient.head);
+        const p = camera.toScreen(toScenePoint(germAt(germ, state.time - surprise.startedAt), state.patient.head));
         spots.push([[p.x, p.y], 70]);
       }
     } else if (step.type === 'greet') {

@@ -22,6 +22,8 @@ export interface Layout {
   help: Rect;
   fullscreen: Rect;
   mute: Rect;
+  /** How close the camera comes while treating. */
+  zoom: number;
   /** All lamps are done and out of the way, so their place can be used. */
   lit: boolean;
   /** Small screens show bigger icons instead of labels. */
@@ -60,21 +62,24 @@ export const contains = (r: Rect, x: number, y: number): boolean => x >= r.x && 
 export const onTray = (layout: Layout, x: number, y: number): boolean => (layout.rail ? contains(layout.tray, x, y) : y > layout.tray.y);
 
 /** Narrower screens have no room for a shelf beside the orders. */
-const RAIL_FROM = 1676;
+const RAIL_FROM = 1760;
+/** The magnifying glass with its rim; it must fit between the columns. */
+const LOUPE_REACH = 358;
+const ZOOM = 1.25;
 
 export function createLayout(width: number, tools: readonly ToolId[], compact = false, lit = false): Layout {
   const half = width / 2;
   const edge = Math.min(half, 800) - 18;
   // Side columns start beside the face and use all the room up to the edge of the screen.
   const shelf = compact && width >= RAIL_FROM;
-  const inner = shelf ? Math.max(380, half - 744) : edge - 286;
   const outer = half - 18;
+  const inner = shelf ? Math.max(380, outer - Math.min(646, Math.max(482, outer * 0.55))) : edge - 286;
   const column = outer - inner;
   const railW = Math.min(290, Math.max(230, column * 0.4));
   const railTop = lit ? 16 : 300;
-  const rail = shelf ? createRail({ x: outer - railW, y: railTop, w: railW, h: 984 - railTop }) : null;
+  const rail = shelf ? createRail({ x: inner, y: railTop, w: railW, h: 984 - railTop }) : null;
   const top = shelf ? 24 : compact && lit ? 120 : 366;
-  const bubble: Rect = { x: inner - 2, y: top, w: column + 2 - (shelf ? railW + 16 : 0), h: (shelf ? 976 : 834) - top };
+  const bubble: Rect = { x: shelf ? inner + railW + 14 : inner - 2, y: top, w: shelf ? column - railW - 14 : column + 2, h: (shelf ? 976 : 834) - top };
   const cellW = (bubble.w - 28) / 2;
   const cellH = (bubble.h - 52) / 4;
   const orders = ORDERS.map((order, i) => {
@@ -88,10 +93,10 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
   const row = lit ? 16 : 290;
   const small = (n: number): Rect => ({ x: -outer + icon * 1.5 + 8 + n * (icon + 8), y: row, w: icon, h: icon });
   const name: Rect = { x: -outer, y: row + icon + 10, w: Math.min(column, 340), h: 54 };
-  const pinW = (column - 8) / 2;
-  const caption: Rect = shelf ? { x: -outer, y: 794, w: column, h: 190 } : { x: -outer, y: 664, w: column, h: 170 };
+  const pinW = shelf ? 200 : (column - 8) / 2;
+  const caption: Rect = shelf ? { x: -outer, y: 794, w: Math.min(560, outer - 470), h: 190 } : { x: -outer, y: 664, w: column, h: 170 };
   const pinEnd = caption.y - 12;
-  const pinH = Math.min(shelf ? 240 : compact ? 200 : 146, (pinEnd - 2 - name.y - name.h - 18) / 2);
+  const pinH = Math.min(shelf ? 172 : compact ? 200 : 146, (pinEnd - 2 - name.y - name.h - 18) / 2);
   const reach = Math.min(half - 14, column > 400 ? 800 : 640);
   const tray: Rect = rail?.view ?? { x: -reach, y: 862, w: 2 * reach, h: 150 };
   const arrowW = compact ? 128 : 104;
@@ -100,6 +105,7 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
   return {
     width,
     compact,
+    zoom: shelf ? Math.min(ZOOM, (inner + 5) / LOUPE_REACH) : 1,
     lit,
     lamps: [{ x: -(edge - 130), y: 176 }, { x: 0, y: 52 }, { x: edge - 130, y: 176 }],
     switches: [

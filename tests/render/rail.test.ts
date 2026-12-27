@@ -6,7 +6,7 @@ import { RailScroll, trayAt, visibleSlots } from '../../src/render/rail';
 const shelf = (width = 2400) => createLayout(width, TRAYS[0]!, true, true).rail!;
 const settle = (scroll: RailScroll, rail: ReturnType<typeof shelf>) => { for (let i = 0; i < 240; i++) scroll.update(rail, 1 / 60); };
 
-describe.each([1700, 2015, 2400, 2600])('shelf on a phone, width %i', (width) => {
+describe.each([1778, 2015, 2400, 2600])('shelf on a phone, width %i', (width) => {
   it('reaches every tool and every tray by scrolling', () => {
     const rail = shelf(width);
     const seen = new Set<string>();

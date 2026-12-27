@@ -23,6 +23,7 @@ import type { ObstacleId } from '../core/obstacles';
 import type { Pt } from './ink';
 import { LampsView } from './lamps';
 import { type Layout, createLayout } from './layout';
+import { Camera } from './camera';
 import { RailScroll, trayAt, visibleSlots } from './rail';
 import { PartyView } from './party';
 import { PatientView } from './patient';
@@ -179,6 +180,10 @@ export class Scene {
   private wanted: ToolId | null = null;
   /** Moves the shelf of tools on phones. */
   readonly rail = new RailScroll();
+  readonly camera = new Camera();
+  /** Everything the camera shows, behind and in front of the controls. */
+  private readonly back = new Container();
+  private readonly front = new Container();
 
   /** `snap` turns the patient into a texture for the photo wall. */
   private readonly assistant = new AssistantView();
@@ -201,8 +206,11 @@ export class Scene {
     this.assistant.view.zIndex = 0.8;
     this.surprise.view.zIndex = 0.7;
     this.overlaySlot.zIndex = 5;
-    this.view.sortableChildren = true;
-    this.view.addChild(this.shaker, this.loupe.view, this.hudSlot, this.bibSlot, this.trinkets.view, this.hand.view, this.germs.view, this.assistant.view, this.surprise.view, this.fx.view, this.overlaySlot, this.gallery.view, this.turnCall.view);
+    this.front.zIndex = 1.5;
+    for (const c of [this.view, this.back, this.front]) c.sortableChildren = true;
+    this.back.addChild(this.shaker, this.loupe.view, this.hand.view, this.assistant.view, this.surprise.view);
+    this.front.addChild(this.bibSlot, this.trinkets.view, this.germs.view, this.fx.view);
+    this.view.addChild(this.back, this.hudSlot, this.front, this.overlaySlot, this.gallery.view, this.turnCall.view);
     this.attachHud();
   }
 
@@ -502,6 +510,11 @@ export class Scene {
     // Once everything is lit the lamps leave; they return when one goes out.
     const lit = (state.phase === 'treat' || state.phase === 'party') && state.lamps.every((l) => l.on);
     if (lit !== this.layout.lit) this.resize(this.layout.width, this.layout.compact, state, lit);
+    this.camera.approach(lit && state.phase === 'treat' ? this.layout.zoom : 1, dt);
+    for (const c of [this.back, this.front]) {
+      c.scale.set(this.camera.zoom);
+      c.position.y = this.camera.top;
+    }
     this.lamps.update(state, this.layout, time, this.leaving !== null);
 
     this.roar *= Math.exp(-dt * 1.6);
@@ -517,7 +530,7 @@ export class Scene {
     this.germs.update(dt);
     this.trinkets.update(dt);
     this.surprise.update(state, time, dt);
-    this.assistant.update(state, time, dt, this.layout.caption.x + this.layout.caption.w, Math.min(...this.layout.orders.map((o) => o.rect.x)) - 24);
+    this.assistant.update(state, time, dt, (this.layout.caption.x + this.layout.caption.w) / this.camera.zoom, (Math.min(this.layout.rail ? this.layout.tray.x : Infinity, ...this.layout.orders.map((o) => o.rect.x)) - 24) / this.camera.zoom);
     this.gallery.update(state, dt, this.layout.width);
     this.turnCall.update(state.announcing, dt, this.layout.width);
 
@@ -528,25 +541,35 @@ export class Scene {
     this.hand.ghost = state.closeup !== null;
     this.rest += ((this.resting ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
     const tip = this.visibleTip(state);
-    const parked = tool.tip.y > 780 || (this.layout.rail !== null && tool.tip.x > this.layout.tray.x);
+    const { rail, tray } = this.layout;
+    const parked = rail ? this.camera.toScreen(tool.tip).x > tray.x : tool.tip.y > 780;
     const home: Pt = parked ? [272, 690] : [tip[0] + 150, tip[1] + 70];
     const at = (k: 0 | 1): number => tip[k] + (home[k] - tip[k]) * this.rest;
     this.hand.update(at(0), at(1), time, tool.down, progress ?? 0);
     this.hand.view.alpha = parked ? 1 : 1 - this.rest * 0.35;
     // The sleeve stays behind tray and buttons while treating, so everything remains visible.
-    this.hand.view.zIndex = at(1) < 800 && !(this.layout.rail && at(0) > this.layout.tray.x) ? 0.5 : 2;
+    const behind = rail ? at(0) * this.camera.zoom <= tray.x : at(1) < 800;
+    this.hand.view.zIndex = behind ? 0.5 : 2;
+    const layer = behind ? this.back : this.front;
+    if (this.hand.view.parent !== layer) layer.addChild(this.hand.view);
     const inLoupe = state.closeup !== null;
     const aim = fineAim(state);
     const target: Pt | null = inLoupe ? [-172, 262] : tool.contact.kind === 'tooth' ? this.toothPoint(state, tool.contact.tooth) : null;
     const { step } = state.hint;
     const mouth = toScenePoint({ x: 0, y: 590 }, state.patient.head);
-    this.hud.hintTooth = aim ? [aim.x, aim.y] : step.type === 'obstacle' || (step.type === 'tray' && step.tooth === null) ? [mouth.x, mouth.y]
+    const hint: Pt | null = aim ? [aim.x, aim.y] : step.type === 'obstacle' || (step.type === 'tray' && step.tooth === null) ? [mouth.x, mouth.y]
       : (step.type === 'tooth' || step.type === 'tray') && step.tooth !== null ? this.toothPoint(state, step.tooth) : null;
+    const onScreen = (p: Pt | null): Pt | null => {
+      if (!p) return null;
+      const { x, y } = this.camera.toScreen({ x: p[0], y: p[1] });
+      return [x, y];
+    };
+    this.hud.hintTooth = onScreen(hint);
     if (time > this.captionUntil) {
       this.tone = 'normal';
       this.hud.caption(this.instruction(state));
     }
-    this.hud.update(state, time, dt, target, progress);
+    this.hud.update(state, time, dt, onScreen(target), progress, this.camera);
   }
 
   /** The hand visibly snaps to the sick tooth it is helping with. */
