@@ -136,8 +136,21 @@ export async function bootstrap(): Promise<AppRuntime> {
     toolHandRenderer.render(tray, elapsedMs);
   };
 
+  const pointerBridge = new PointerBridge({
+    element: stage.getCanvas(),
+    getMetrics: () => stage.getMetrics(),
+    onSamples: (samples) => engine.handlePointerSamples(samples),
+    onReset: () => engine.resetPointer(),
+    onFirstInteraction: () => sound.unlock(),
+  });
+
   const overlays = hudOverlay
-    ? new OverlayController(hudOverlay, engine, () => sound.unlock())
+    ? new OverlayController(
+        hudOverlay,
+        engine,
+        () => sound.unlock(),
+        (event) => pointerBridge.startExternalDrag(event),
+      )
     : null;
 
   engine.events.on('audio:cue', (cue) => {
@@ -167,14 +180,6 @@ export async function bootstrap(): Promise<AppRuntime> {
     if (phase === 'handoff' || phase === 'playing' || phase === 'victory') {
       renderScene(elapsedMs);
     }
-  });
-
-  const pointerBridge = new PointerBridge({
-    element: stage.getCanvas(),
-    getMetrics: () => stage.getMetrics(),
-    onSamples: (samples) => engine.handlePointerSamples(samples),
-    onReset: () => engine.resetPointer(),
-    onFirstInteraction: () => sound.unlock(),
   });
 
   const cleanups: (() => void)[] = [];
