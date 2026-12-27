@@ -40,6 +40,7 @@ try {
           hard ? 1 : medium ? 12 : 5,
         )
       await p.goto('http://127.0.0.1:5190')
+      assert.match(await p.locator('.build-info').innerText(), /^Build .+ · \d{4}-\d{2}-\d{2}$/)
       if (hard) await tap('level2')
       if (medium) await tap('level1')
       await tap('two')
@@ -129,6 +130,17 @@ try {
       assert.equal(await p.locator('#cmd0.hint').count(), 1)
       await tap('cmd0')
       await p.waitForTimeout(500)
+      for (const id of ['count', 'status', 'tray', 'actions']) {
+        assert.equal(await p.locator(`[data-panel="${id}"] .panel-handle`).count(), 1)
+      }
+      const statusHandle = p.locator('#status .panel-handle')
+      const beforeStatus = await statusHandle.boundingBox()
+      await p.mouse.move(beforeStatus.x + beforeStatus.width / 2, beforeStatus.y + beforeStatus.height / 2)
+      await p.mouse.down()
+      await p.mouse.move(beforeStatus.x + 24, beforeStatus.y, { steps: 3 })
+      await p.mouse.up()
+      const afterStatus = await statusHandle.boundingBox()
+      assert.ok(Math.abs(afterStatus.x - beforeStatus.x) > 2, `status panel follows its drag handle (${beforeStatus.x} -> ${afterStatus.x})`)
       if (medium) {
         await tap('help')
         assert.ok((await p.locator('#status').innerText()).length > 0)
