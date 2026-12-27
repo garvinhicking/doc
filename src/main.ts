@@ -14,7 +14,17 @@ import {
   type Patient,
 } from './game'
 import { fixture, lightsLayer, directLights, anatomy } from './lights'
-import { cloth, clasp, svg, face, icon, star, tooth, person } from './art'
+import {
+  instrument,
+  cloth,
+  clasp,
+  svg,
+  face,
+  icon,
+  star,
+  tooth,
+  person,
+} from './art'
 
 const app = document.querySelector('main')!
 const get = (id: string) => document.getElementById(id)!
@@ -139,7 +149,7 @@ function trayContents() {
         button(
           'tool' + i,
           tools[i],
-          icon(i) +
+          instrument(i) +
             '<svg class="return" viewBox="0 0 64 64" aria-hidden="true"><path d="M22 9L7 24L22 39M9 24H40C62 24 61 53 40 53H31" stroke="#241c40" stroke-linecap="round" stroke-linejoin="round" stroke-width="7" fill="none"/></svg><span>' +
             tools[i] +
             '</span>',
@@ -347,6 +357,7 @@ function finish() {
       .forEach((node) => node.removeAttribute('style'))
   }
   drag = undefined
+  get('hand')?.classList.remove('contact')
   if (get('hand')) get('hand').innerHTML = get('progress').innerHTML = ''
 }
 function apply(d: Drag, now: number, release = false) {
@@ -370,14 +381,15 @@ function apply(d: Drag, now: number, release = false) {
   const result = game.use(id, Math.max(0, Math.min(50, now - d.last)))
   if (now > d.soundAt) {
     fx(
-      [320, 145, 820, 245, 960][t],
-      [730, 195, 350, 95, 450][t],
+      [320, 145, 820, 245, 960, 620, 170, 1280, 330, 214, 1050][t],
+      [730, 195, 350, 95, 450, 890, 440, 990, 210, 535, 1520][t],
       0.22,
-      t === 1 ? 'sawtooth' : t === 3 ? 'square' : 'triangle',
+      t === 5 ? 'sine' : t === 1 ? 'sawtooth' : t === 3 ? 'square' : 'triangle',
     )
     d.soundAt = now + 170
   }
   if (result === 'working') {
+    get('hand').classList.add('contact')
     const task = game.tasks.find((a) => a.id === id)!
     get('progress').textContent =
       Math.floor((task.time / durations[t]) * 100) + '%'
@@ -385,6 +397,12 @@ function apply(d: Drag, now: number, release = false) {
   }
   d.used = true
   chair()
+  if (t === 10 && (result === 'happy' || result === 'victory')) {
+    get('patient').insertAdjacentHTML(
+      'beforeend',
+      `<i class="cap-glow" style="left:${game.open && !game.won ? 17 + (id % 6) * 11.2 : 45}%;top:${game.open && !game.won && id > 5 ? 71 : 59}%">${instrument(10)}</i>`,
+    )
+  }
   if (result === 'wrong' || result === 'wet') {
     flash('shake')
     fx(240, 110, 0.4)
@@ -461,7 +479,7 @@ function tick(now: number) {
       hand.innerHTML =
         d.source === 'bib'
           ? svg(cloth(game, 'hand'), '114 435 272 127')
-          : icon(game.tool) + icon(14)
+          : instrument(game.tool) + icon(14)
     hand.dataset.tool = String(game.tool)
     hand.style.transform = `translate3d(${d.x}px,${d.y}px,0)`
     if (d.source.startsWith('tool') || !d.source) apply(d, now)

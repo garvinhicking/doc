@@ -1,4 +1,4 @@
-import type { Animal, Patient, Game } from './game'
+import type { Repair, Animal, Patient, Game } from './game'
 const ink = '#241c40'
 export const path = (d: string, c = 'none', w = 5) =>
   `<path d="${d}" fill="${c}" stroke-width="${w}"/>`
@@ -35,14 +35,16 @@ function teeth(g: Game, bunny: boolean) {
             x = 110 + 56 * i,
             y = row ? 421 : 294
           const size = bunny && !row && (i === 2 || i === 3) ? 1.35 : 1
+          const broken = t?.repair === 'fracture'
           const step = t?.steps[0]
           const colors = ['#ddc949', '#fffdf5', '#faf2b4', '#b9efff', '#fffce9']
           return `<g transform="translate(${x} ${y}) scale(1 ${row ? -1 : size}) rotate(${(i - 2.5) * 1.25} 0 25)" data-tooth="${id}">
- ${path('M-28 1 Q0 -7 28 1 L26 40 Q25 55 0 54 Q-25 55 -26 40Z', colors[step ?? 4], 3)}
+ ${path(broken ? 'M-28 1Q0 -7 28 1L26 27L17 31L10 15L-4 34L-13 22L-26 40Z' : 'M-28 1 Q0 -7 28 1 L26 40 Q25 55 0 54 Q-25 55 -26 40Z', colors[step ?? 4] ?? '#fffce9', 3)}
  ${path('M-23 5 Q0 0 23 5 L23 14 Q0 8 -23 14', '#99064a', 0).replace('<path', '<path opacity=".13"')}
- <path d="M-23 39 Q9 59 19 24L24 9L24 40Q20 57 -13 51Z" fill="#594790" opacity=".2" stroke="none"/>
+ <path d="M-23 39 Q9 59 19 24L24 9L24 40Q20 57 -13 51Z" fill="#594790" opacity="${broken ? 0 : 0.2}" stroke="none"/>
  <path d="M-19 29L-19 16Q-15 11 1 14L-12 18Z" fill="white" opacity=".8" stroke="none"/>
  ${step === 0 ? ellipse(-5, 26, 13, 10, '#ad8b30') + ellipse(12, 39, 6, 6, '#ad8b30') : step === 1 ? path('M-22 35 Q-35 19 -13 21 Q-10 2 6 18 Q33 12 20 34Z', '#73eeee', 2) : step === 3 ? path('M0 6 Q-25 34 0 46 Q25 34 0 6', '#40c3ff', 2) + ellipse(-4, 30, 4, 5, 'white') : step === 2 ? ellipse(-8, 23, 11, 11, 'white', 2) + ellipse(10, 36, 9, 9, 'white', 2) : ''}
+ ${t?.repair ? damage(t.repair, step!) : ''}
  ${step === 4 ? `<g transform="translate(20 23) rotate(-15)">${g.patient.animal === 'cat' ? path('M0 -12V21M-8 -7L0 0L8 -7M-9 4L0 10L9 4', 'none', 4) + ellipse(0, -17, 9, 7, 'white', 3) + ellipse(2, -18, 2, 2, ink) + path('M0 17L-8 26H8Z', 'white', 3) : bunny ? path('M-13 0 Q0 -12 13 0 L2 31 Q0 38 -3 32Z', '#ff8027', 3) + path('M-3 -4 Q-23 -29 -4 -17 Q3 -39 7 -17 Q25 -24 4 -4', '#83db39', 3) + path('M-10 7h8 M6 16h-5', 'none', 2) : path('M0 26 Q-32 -2 -5 -20 Q25 -18 13 9Z', '#7adb3d', 3) + path('M0 23L2 -6M2 7L-5 0', 'none', 2)}</g>` : ''}
  <rect x="-28" width="56" height="62" fill="transparent" stroke="none"/></g>`
         })
@@ -442,4 +444,78 @@ function animalArt(species: Animal, s: string) {
         snout: '<g class="snout">' + nose + whiskers + '</g>',
       }
   }
+}
+
+function damage(repair: Repair, step: number) {
+  if (step === 8)
+    return path(
+      'M-19 10H6Q18 10 13 4M-17 17H-6Q5 17 2 22M-23 23H-15',
+      'none',
+      4,
+    ).replace('<path', '<path stroke="#208fc9"')
+  if (repair === 'fracture')
+    return step === 9
+      ? path('M-19 22L-13 15L-3 26L9 9L17 20', 'none', 5).replace(
+          '<path',
+          '<path stroke="#ff9a08"',
+        )
+      : path(
+          'M-23 30L-14 19L-5 30L9 12L17 24L24 21L21 43Q0 58 -23 42Z',
+          '#ffde51',
+          2,
+        )
+  if (step === 5)
+    return (
+      (repair === 'decay'
+        ? path('M-22 8Q-12 15 5 6L23 16L17 43L-14 47L-23 32Z', '#bb773d', 1) +
+          ellipse(14, 15, 4, 4, ink)
+        : '') +
+      path('M-13 32L-17 23L-6 10L9 16L16 25L10 39L-5 41Z', '#452238', 3) +
+      ellipse(-7, 21, 5, 3, '#9b6163')
+    )
+  if (step === 6)
+    return (
+      ellipse(0, 27, 15, 16, '#a4aada', 3) + ellipse(3, 30, 10, 9, '#736a9f')
+    )
+  if (step === 7)
+    return (
+      ellipse(0, 27, 14, 15, '#f8e9ff', 2) + path('M-7 28H8M1 20V36', 'none', 3)
+    )
+  return ''
+}
+
+export function instrument(i: number) {
+  if (i < 5) return icon(i)
+  const drawings = [
+    path('M43 58L39 26L56 11L69 25L57 34L57 58Z', metal, 4) +
+      path('M62 15L82 4M70 6L77 13', 'none', 5) +
+      handle('#ff824e') +
+      ellipse(50, 63, 5, 5, 'white', 2),
+    path('M46 35V19L61 6M39 32H62V72H39Z', metal, 4) +
+      path('M39 41H62V69H39Z M29 73H72V79H29Z M43 79H57V91H43Z', mint, 4) +
+      path('M40 48H49M40 59H49', 'none', 3),
+    path('M30 46H69L78 87H22Z', '#a78bfa', 4) +
+      ellipse(50, 67, 13, 13, '#fff', 3) +
+      path('M33 20L47 4L62 20V46H33Z', metal, 4) +
+      path('M50 58V76M42 67H58', 'none', 3),
+    handle('#55d6ec') +
+      path('M13 18L68 10Q98 31 68 51L13 43Z', '#ff7662', 4) +
+      ellipse(16, 30, 7, 14, metal, 4) +
+      ellipse(67, 30, 12, 12, ink) +
+      path('M60 26H74M60 34H74', 'none', 3).replace(
+        '<path',
+        '<path stroke="white"',
+      ),
+    path('M25 42H74L70 88H30Z', '#ffd340', 4) +
+      path(
+        'M35 42V32L45 22L49 4L57 22L66 32V42Z M26 55H73V73H26Z',
+        'white',
+        4,
+      ) +
+      path('M39 64H61', 'none', 4),
+    path('M16 73L10 26L35 44L51 13L67 44L91 26L83 73Q50 89 16 73Z', yellow, 5) +
+      path('M18 61Q48 72 83 61L82 75Q50 86 18 74Z', '#ff9921', 4) +
+      ellipse(50, 50, 8, 10, pink, 3),
+  ]
+  return svg(drawings[i - 5])
 }

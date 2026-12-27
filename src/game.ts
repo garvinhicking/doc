@@ -10,10 +10,23 @@ export type Patient = {
   hair: string
   bib: number
 }
-export const tools = ['Zahnpasta', 'Bürste', 'Brause', 'Sauger', 'Pinzette']
+export const tools = [
+  'Zahnpasta',
+  'Bürste',
+  'Brause',
+  'Sauger',
+  'Pinzette',
+  'Bohrer',
+  'Füllung',
+  'Siegel',
+  'Trockner',
+  'Kleber',
+  'Krone',
+]
 export const trays = [
   { name: 'Reinigung', ids: [0, 1] },
-  { name: 'Pflege', ids: [2, 3, 4] },
+  { name: 'Pflege', ids: [2, 3, 4, 8] },
+  { name: 'Reparatur', ids: [5, 6, 7, 9, 10] },
 ]
 export const commands = [
   'Aaah machen',
@@ -24,7 +37,9 @@ export const commands = [
   'Augen zu',
   'Alles gut',
 ]
-export const durations = [400, 1100, 650, 650, 400]
+export const durations = [
+  400, 1100, 650, 650, 400, 940, 690, 540, 680, 610, 530,
+]
 export function random(seed: number) {
   return () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -97,7 +112,18 @@ export class Session {
     this.photos.push({ patient: game.patient, owner: this.turn })
   }
 }
-export type Task = { id: number; steps: number[]; time: number }
+export const repairs = {
+  cavity: [5, 6, 7],
+  decay: [5, 2, 8, 6, 7],
+  fracture: [8, 9, 10],
+}
+export type Repair = keyof typeof repairs
+export type Task = {
+  repair?: Repair
+  id: number
+  steps: number[]
+  time: number
+}
 export class Game {
   models: number[]
   brightness = [0, 0, 0]
@@ -151,6 +177,12 @@ export class Game {
         steps: level === 0 ? [0, 1] : level === 1 ? [0, 1, 2] : [0, 1, 2, 3],
         time: 0,
       })
+    }
+    const types = Object.keys(repairs) as Repair[]
+    for (let i = 0; i < level; i++) {
+      const id = pool.splice(Math.floor(rng() * pool.length), 1)[0]
+      const repair = types.splice(Math.floor(rng() * types.length), 1)[0]
+      this.tasks.push({ id, repair, steps: [...repairs[repair]], time: 0 })
     }
     if (level < 2)
       this.tasks.push({ id: 3, steps: level ? [3] : [2, 3], time: 0 })

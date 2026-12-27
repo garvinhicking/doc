@@ -25,16 +25,21 @@ try {
       const errors = []
       p.on('pageerror', (e) => errors.push(e.message))
       const tap = (id) => p.locator('#' + id).tap()
-      // A stable desktop fixture puts the dimmer on the middle lamp.
-      if (width === 1200)
-        await p.addInitScript(() => {
-          const original = crypto.getRandomValues.bind(crypto)
-          crypto.getRandomValues = (values) =>
-            values instanceof Uint32Array && values.length === 1
-              ? values.fill(5)
-              : original(values)
-        })
+      // Stable seeds for a desktop dimmer and a tablet with decay and a fracture.
+      const hard = width === 768
+      if (width === 1200 || hard)
+        await p.addInitScript(
+          (seed) => {
+            const original = crypto.getRandomValues.bind(crypto)
+            crypto.getRandomValues = (values) =>
+              values instanceof Uint32Array && values.length === 1
+                ? values.fill(seed)
+                : original(values)
+          },
+          hard ? 1 : 5,
+        )
       await p.goto('http://127.0.0.1:5190')
+      if (hard) await tap('level2')
       await tap('two')
       await p.locator('input').first().fill('Kim')
       await p.locator('input').last().fill('Jona')
@@ -138,8 +143,9 @@ try {
         await tap('help')
         return p.locator('button.hint').getAttribute('id')
       }
+      const toolsUsed = new Set()
       let firstTool = true
-      for (let i = 0; i < 16 && !(await p.locator('#next').count()); i++) {
+      for (let i = 0; i < 40 && !(await p.locator('#next').count()); i++) {
         const key = await hint()
 
         if (key.startsWith('cmd')) {
@@ -169,8 +175,13 @@ try {
           await p.touchscreen.tap(x, y)
           await before.waitForElementState('hidden')
         }
+        toolsUsed.add(key)
         firstTool = false
         await p.waitForFunction(() => !document.querySelector('#hand svg'))
+      }
+      if (hard) {
+        for (const id of [5, 6, 7, 8, 9, 10])
+          assert.ok(toolsUsed.has('tool' + id), 'Missing repair tool ' + id)
       }
       await tap('next')
       assert.match(await p.locator('p').innerText(), /Jona/)

@@ -5,7 +5,6 @@ import {
   Session,
   candidates,
   durations,
-  tools,
   type Patient,
 } from '../src/game'
 
@@ -202,7 +201,6 @@ describe('treatment', () => {
       [0, 1, 2],
       [0, 1, 2, 3],
     ])
-    expect(new Set(sequences.flat().concat(4)).size).toBe(tools.length)
   })
 
   it('keeps partial progress during mistakes, reassurance and tool changes', () => {

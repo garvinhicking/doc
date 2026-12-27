@@ -1359,3 +1359,80 @@ aside:before {
     font-size: clamp(10px, 2.4vw, 16px);
   }
 }
+#hand[data-tool='5'] svg:first-child {
+  animation: drill 0.055s infinite alternate;
+}
+@keyframes drill {
+  to {
+    translate: 2px -2px;
+    rotate: -33deg;
+  }
+}
+#hand[data-tool='6'] svg:first-child {
+  animation: push 0.34s infinite alternate;
+}
+@keyframes push {
+  to {
+    scale: 1 0.8;
+  }
+}
+#hand[data-tool='7'] svg:first-child {
+  animation: cure 0.28s infinite alternate;
+}
+@keyframes cure {
+  to {
+    filter: drop-shadow(0 0 9px #9023ff);
+    rotate: -49deg;
+  }
+}
+#hand[data-tool='8'] svg:first-child {
+  animation: blow 0.25s infinite alternate;
+}
+@keyframes blow {
+  to {
+    translate: 1.4vmin 0;
+    rotate: -12deg;
+  }
+}
+#hand[data-tool='9'] svg:first-child {
+  animation: squeeze 0.36s infinite alternate;
+}
+@keyframes squeeze {
+  to {
+    scale: 0.75 1;
+    rotate: -55deg;
+  }
+}
+#hand.contact[data-tool='10'] svg:first-child {
+  animation: cap 0.5s ease-out both;
+}
+@keyframes cap {
+  from {
+    scale: 1.5;
+    rotate: 4deg;
+  }
+  to {
+    scale: 0.62;
+    rotate: 0deg;
+    filter: drop-shadow(0 0 5px #fff46a);
+  }
+}
+.cap-glow {
+  position: absolute;
+  width: 10%;
+  pointer-events: none;
+  animation: shine-cap 0.88s ease-out both;
+}
+@keyframes shine-cap {
+  0% {
+    scale: 0.45;
+  }
+  40% {
+    scale: 1.28;
+    filter: drop-shadow(0 0 7px #fff898);
+  }
+  to {
+    opacity: 0;
+    translate: 0 -4vmin;
+  }
+}
