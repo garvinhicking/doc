@@ -13,3 +13,7 @@ Reihenfolge der Berufe. Vorschläge liegen in `openspec/changes/`.
 ## Verworfen
 
 - Monsterdoktor
+
+## Fragen an Garvin
+
+Entscheidungen, die ich nachts selbst getroffen habe, stehen mit meiner Annahme dabei.
