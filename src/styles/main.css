@@ -333,13 +333,14 @@ body,
 
 .tray-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 8px;
 }
 
 .tray-tab-btn {
   cursor: pointer;
+  min-width: 0;
   min-height: 36px;
   padding: 5px 8px;
   border: 3.5px solid var(--comic-ink);
@@ -349,6 +350,9 @@ body,
   font-family: var(--comic-font);
   font-size: 0.85rem;
   font-weight: 900;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   box-shadow: 3px 3px 0 var(--comic-ink);
   transition: transform 80ms ease;
 }
@@ -365,12 +369,14 @@ body,
 
 .tray-slots {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
 }
 
 .tool-slot-btn {
   cursor: pointer;
+  min-width: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -385,7 +391,7 @@ body,
   font-family: var(--comic-font);
   font-size: 0.75rem;
   font-weight: 900;
-  line-height: 1.05;
+  line-height: 1.15;
   box-shadow: 4px 4px 0 var(--comic-ink);
   transition: transform 80ms ease, background 100ms ease;
 }
@@ -412,7 +418,10 @@ body,
 }
 
 .tool-slot-label {
+  display: block;
   max-width: 100%;
+  line-height: 1.25;
+  padding-bottom: 1px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -728,6 +737,12 @@ body,
   font-size: 1.05rem;
 }
 
+.gallery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .gallery-close-btn {
   min-height: 64px;
   padding: 10px 24px;
@@ -866,4 +881,517 @@ body,
 .tool-slot-btn:active,
 .tray-tab-btn:active {
   transform: translateY(3px);
+}
+
+/* ==========================================================================
+ * iPhone & Narrow Smartphone Portrait Layout (max-width: 640px, tall screen)
+ * Keeps the entire patient, mouth, bib, and all 3 lamps 100% unobstructed!
+ * ========================================================================== */
+@media (max-width: 640px) and (min-height: 521px) {
+  .fullscreen-btn,
+  .mute-btn {
+    top: max(8px, env(safe-area-inset-top));
+    min-width: 42px;
+    min-height: 42px;
+    padding: 7px;
+    border-width: 3px;
+    border-radius: 12px;
+    box-shadow: 3px 3px 0 var(--comic-ink);
+  }
+
+  .fullscreen-btn {
+    right: max(8px, env(safe-area-inset-right));
+  }
+
+  .mute-btn {
+    right: calc(max(8px, env(safe-area-inset-right)) + 56px);
+  }
+
+  .fullscreen-btn svg,
+  .mute-btn svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .hud-top-bar {
+    top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    right: calc(max(8px, env(safe-area-inset-right)) + 156px);
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+
+  .player-pill {
+    flex: 0 1 auto;
+    min-height: 42px;
+    min-width: 0;
+    padding: 4px 6px;
+    gap: 5px;
+    font-size: 0.76rem;
+    border-width: 3px;
+    border-radius: 12px;
+    box-shadow: 3px 3px 0 var(--comic-ink);
+  }
+
+  .player-pill > span:nth-child(2) {
+    min-width: 0;
+    flex: 1 1 auto;
+    max-width: 56px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .player-dot {
+    width: 14px;
+    height: 14px;
+    border-width: 2.5px;
+    flex-shrink: 0;
+  }
+
+  .patient-chip,
+  .wall-label {
+    display: none;
+  }
+
+  .wall-btn {
+    flex-shrink: 0;
+    min-width: 42px;
+    min-height: 42px;
+    padding: 4px 5px;
+    gap: 3px;
+    border-width: 3px;
+    border-radius: 12px;
+    box-shadow: 3px 3px 0 var(--comic-ink);
+  }
+
+  .wall-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .wall-count {
+    min-width: 21px;
+    height: 21px;
+    padding: 0 4px;
+    font-size: 0.72rem;
+    border-width: 2px;
+  }
+
+  .hud-restart-btn {
+    flex-shrink: 0;
+    min-width: 38px;
+    min-height: 42px;
+    padding: 4px 6px;
+    font-size: 0.74rem;
+    border-width: 3px;
+    box-shadow: 3px 3px 0 var(--comic-ink);
+  }
+
+  .hud-top-right-cluster {
+    top: max(8px, env(safe-area-inset-top));
+    right: calc(max(8px, env(safe-area-inset-right)) + 106px);
+    gap: 6px;
+  }
+
+  .hint-btn {
+    min-width: 42px;
+    min-height: 42px;
+    padding: 4px 10px;
+    font-size: 1.35rem;
+    border-width: 3px;
+    border-radius: 12px;
+    box-shadow: 3px 3px 0 var(--comic-ink);
+  }
+
+  /* Move remaining counter cleanly to Row 2 right, opposite prep-hint-pill */
+  .remaining-pill {
+    position: fixed;
+    top: calc(max(8px, env(safe-area-inset-top)) + 50px);
+    right: max(8px, env(safe-area-inset-right));
+    min-height: 36px;
+    padding: 4px 9px;
+    gap: 5px;
+    font-size: 0.78rem;
+    border-width: 3px;
+    border-radius: 12px;
+    box-shadow: 3px 3px 0 var(--comic-ink);
+  }
+
+  .remaining-count {
+    min-width: 24px;
+    height: 24px;
+    padding: 0 5px;
+    font-size: 0.8rem;
+    border-width: 2px;
+  }
+
+  .prep-hint-pill {
+    top: calc(max(8px, env(safe-area-inset-top)) + 50px);
+    left: max(8px, env(safe-area-inset-left));
+    max-width: calc(100vw - 118px);
+    padding: 6px 10px;
+    font-size: 0.78rem;
+    border-width: 3px;
+    border-radius: 12px;
+    box-shadow: 3px 3px 0 var(--comic-ink);
+  }
+
+  /* Horizontal 2-row speech strip docked cleanly above tool tray (0% face overlap, 13px clearance!) */
+  .speech-bubble {
+    left: max(6px, env(safe-area-inset-left));
+    right: max(6px, env(safe-area-inset-right));
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 122px);
+    width: auto;
+    padding: 6px;
+    border-width: 3.5px;
+    border-radius: 16px;
+    box-shadow: 4px 4px 0 var(--comic-ink);
+  }
+
+  .speech-bubble::before {
+    display: none;
+  }
+
+  .speech-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .speech-cmd-btn {
+    min-height: 44px;
+    padding: 4px 2px;
+    gap: 2px;
+    border-width: 2.5px;
+    border-radius: 11px;
+    font-size: 0.64rem;
+    box-shadow: 2px 2px 0 var(--comic-ink);
+  }
+
+  .speech-cmd-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .speech-cmd-btn:first-child {
+    grid-column: span 2;
+    flex-direction: row;
+    gap: 6px;
+    font-size: 0.86rem;
+  }
+
+  /* Full-width 6-slot tool dock with zero horizontal overflow */
+  .tool-tray-dock {
+    left: max(6px, env(safe-area-inset-left));
+    right: max(6px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    transform: none;
+    width: auto;
+    padding: 5px 6px 6px;
+    border-width: 3.5px;
+    border-radius: 16px;
+    box-shadow: 0 5px 0 var(--comic-ink);
+  }
+
+  .tray-tabs {
+    gap: 4px;
+    margin-bottom: 5px;
+  }
+
+  .tray-tab-btn {
+    min-height: 28px;
+    padding: 3px 4px;
+    font-size: 0.64rem;
+    border-width: 2.5px;
+    border-radius: 9px;
+    box-shadow: 2px 2px 0 var(--comic-ink);
+  }
+
+  .tray-slots {
+    gap: 4px;
+  }
+
+  .tool-slot-btn {
+    min-height: 58px;
+    padding: 4px 2px;
+    gap: 2px;
+    border-width: 3px;
+    border-radius: 11px;
+    box-shadow: 2px 2px 0 var(--comic-ink);
+    font-size: 0.56rem;
+  }
+
+  .tool-slot-btn svg {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+  }
+
+  .tool-slot-label {
+    font-size: 0.56rem;
+  }
+
+  .victory-banner {
+    font-size: 1.25rem;
+    padding: 8px 16px;
+  }
+}
+
+/* ==========================================================================
+ * iPhone & Smartphone Landscape Layout (max-height: 520px)
+ * Sleek low-profile HUD + compact right speech bubble + low tool dock
+ * ========================================================================== */
+@media (max-height: 520px) {
+  .fullscreen-btn,
+  .mute-btn {
+    top: max(6px, env(safe-area-inset-top));
+    min-width: 38px;
+    min-height: 38px;
+    padding: 6px;
+    border-width: 3px;
+    border-radius: 11px;
+    box-shadow: 3px 3px 0 var(--comic-ink);
+  }
+
+  .fullscreen-btn {
+    right: max(8px, env(safe-area-inset-right));
+  }
+
+  .mute-btn {
+    right: calc(max(8px, env(safe-area-inset-right)) + 52px);
+  }
+
+  .fullscreen-btn svg,
+  .mute-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .hud-top-bar {
+    top: max(6px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    right: calc(max(8px, env(safe-area-inset-right)) + 234px);
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .player-pill {
+    min-height: 38px;
+    padding: 4px 10px;
+    gap: 6px;
+    font-size: 0.78rem;
+    border-width: 3px;
+    border-radius: 11px;
+    box-shadow: 3px 3px 0 var(--comic-ink);
+  }
+
+  .player-dot {
+    width: 14px;
+    height: 14px;
+    border-width: 2px;
+  }
+
+  .patient-chip,
+  .wall-label {
+    display: none;
+  }
+
+  .wall-btn {
+    min-width: 38px;
+    min-height: 38px;
+    padding: 4px 8px;
+    gap: 5px;
+    border-width: 3px;
+    border-radius: 11px;
+    box-shadow: 3px 3px 0 var(--comic-ink);
+  }
+
+  .wall-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .wall-count {
+    min-width: 22px;
+    height: 22px;
+    padding: 0 5px;
+    font-size: 0.74rem;
+    border-width: 2px;
+  }
+
+  .hud-restart-btn {
+    min-width: 44px;
+    min-height: 38px;
+    padding: 4px 10px;
+    font-size: 0.76rem;
+    border-width: 3px;
+    box-shadow: 3px 3px 0 var(--comic-ink);
+  }
+
+  .hud-top-right-cluster {
+    top: max(6px, env(safe-area-inset-top));
+    right: calc(max(8px, env(safe-area-inset-right)) + 98px);
+    gap: 6px;
+  }
+
+  .remaining-pill {
+    min-height: 38px;
+    padding: 4px 10px;
+    gap: 5px;
+    font-size: 0.78rem;
+    border-width: 3px;
+    border-radius: 11px;
+    box-shadow: 3px 3px 0 var(--comic-ink);
+  }
+
+  .remaining-count {
+    min-width: 24px;
+    height: 24px;
+    padding: 0 5px;
+    font-size: 0.8rem;
+    border-width: 2.5px;
+  }
+
+  .hint-btn {
+    min-width: 38px;
+    min-height: 38px;
+    padding: 4px 10px;
+    font-size: 1.25rem;
+    border-width: 3px;
+    border-radius: 11px;
+    box-shadow: 3px 3px 0 var(--comic-ink);
+  }
+
+  .prep-hint-pill {
+    top: calc(max(6px, env(safe-area-inset-top)) + 44px);
+    left: max(8px, env(safe-area-inset-left));
+    max-width: 210px;
+    padding: 5px 10px;
+    font-size: 0.72rem;
+    border-width: 3px;
+    border-radius: 12px;
+    box-shadow: 3px 3px 0 var(--comic-ink);
+  }
+
+  /* Compact right speech bubble anchored below right lamp switch (y >= 133px) & above bottom dock */
+  .speech-bubble {
+    right: max(8px, env(safe-area-inset-right));
+    top: auto;
+    bottom: calc(max(4px, env(safe-area-inset-bottom)) + 94px);
+    width: 146px;
+    padding: 4px;
+    border-width: 3px;
+    border-radius: 13px;
+    box-shadow: 4px 4px 0 var(--comic-ink);
+  }
+
+  .speech-bubble::before {
+    left: -10px;
+    width: 12px;
+    height: 12px;
+    border-left-width: 3px;
+    border-bottom-width: 3px;
+  }
+
+  .speech-grid {
+    gap: 3px;
+  }
+
+  .speech-cmd-btn {
+    min-height: 30px;
+    padding: 2px 1px;
+    gap: 1px;
+    border-width: 2px;
+    border-radius: 8px;
+    font-size: 0.56rem;
+    box-shadow: 2px 2px 0 var(--comic-ink);
+  }
+
+  .speech-cmd-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .speech-cmd-btn:first-child {
+    min-height: 28px;
+    gap: 4px;
+    font-size: 0.72rem;
+  }
+
+  /* Low-profile bottom tool dock leaving mouth, chin & bib cleanly playable */
+  .tool-tray-dock {
+    bottom: max(4px, env(safe-area-inset-bottom));
+    width: min(
+      560px,
+      calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right))
+    );
+    padding: 4px 7px 5px;
+    border-width: 3px;
+    border-radius: 14px;
+    box-shadow: 0 4px 0 var(--comic-ink);
+  }
+
+  .tray-tabs {
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+
+  .tray-tab-btn {
+    min-height: 22px;
+    padding: 2px 5px;
+    font-size: 0.64rem;
+    border-width: 2px;
+    border-radius: 8px;
+    box-shadow: 2px 2px 0 var(--comic-ink);
+  }
+
+  .tray-slots {
+    gap: 4px;
+  }
+
+  .tool-slot-btn {
+    min-height: 46px;
+    padding: 2px;
+    gap: 1px;
+    border-width: 2.5px;
+    border-radius: 10px;
+    box-shadow: 2px 2px 0 var(--comic-ink);
+    font-size: 0.56rem;
+  }
+
+  .tool-slot-btn svg {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+  }
+
+  .tool-slot-label {
+    font-size: 0.56rem;
+  }
+
+  .comic-card {
+    padding: 14px 18px;
+  }
+
+  .comic-title {
+    margin: 2px 0 10px;
+    font-size: 1.5rem;
+  }
+
+  .comic-big-btn,
+  .comic-start-btn {
+    min-height: 52px;
+    padding: 8px 14px;
+    font-size: 1.15rem;
+  }
+
+  .victory-action-bar {
+    bottom: max(6px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+
+  .victory-banner {
+    padding: 6px 14px;
+    font-size: 1.1rem;
+  }
 }

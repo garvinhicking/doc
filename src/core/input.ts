@@ -18,6 +18,31 @@ export const DRAG_THRESHOLD_PX = 28;
 /** Minimum positive timestamp delta (ms) accepted for instantaneous speed calculation. */
 const MIN_SPEED_DT_MS = 4;
 
+export type ViewportLayoutMode =
+  | 'mobile-landscape'
+  | 'mobile-portrait'
+  | 'tablet'
+  | 'desktop';
+
+/**
+ * Classifies any browser/fullscreen viewport into its collision-free responsive UI mode,
+ * matching the CSS breakpoints in `src/styles/main.css` (`max-height: 520px`, `max-width: 640px`).
+ */
+export function classifyViewportLayout(
+  viewportWidth: number,
+  viewportHeight: number,
+): ViewportLayoutMode {
+  const safeWidth =
+    Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 1;
+  const safeHeight =
+    Number.isFinite(viewportHeight) && viewportHeight > 0 ? viewportHeight : 1;
+
+  if (safeHeight <= 520) return 'mobile-landscape';
+  if (safeWidth <= 640) return 'mobile-portrait';
+  if (safeWidth <= 1100) return 'tablet';
+  return 'desktop';
+}
+
 /**
  * Computes uniform scale and centered letterboxing offsets so the 1920x1080
  * world always fits inside any browser/fullscreen viewport without distortion.
