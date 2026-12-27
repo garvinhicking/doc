@@ -380,13 +380,13 @@ function finish() {
 function apply(d: Drag, now: number, release = false) {
   const target = document.elementFromPoint(d.x, d.y)
   if (!target?.closest('#patient') || d.used || game.tool < 0) return
-  if (!game.ready || game.tongue !== (game.tool === 13)) {
-    showHint()
-    return
-  }
   const tooth = target.closest('[data-tooth]')
   if (!tooth && !release) return
   const id = Number(tooth?.getAttribute('data-tooth') ?? -1)
+  if (!game.ready || game.tongue !== (id === 12)) {
+    showHint()
+    return
+  }
   const t = game.tool
   // Passing an unrelated tooth on the way from the tray is harmless.
   if (
@@ -404,11 +404,11 @@ function apply(d: Drag, now: number, release = false) {
     fx(
       [
         320, 145, 820, 245, 960, 620, 170, 1280, 330, 214, 1050, 445, 720, 330,
-        640, 420,
+        640, 420, 1200, 460, 155, 760, 270, 910, 610,
       ][t],
       [
         730, 195, 350, 95, 450, 890, 440, 990, 210, 535, 1520, 810, 255, 140,
-        1020, 560,
+        1020, 560, 780, 180, 405, 1020, 150, 1180, 940,
       ][t],
       0.22,
       t === 5 ? 'sine' : t === 1 ? 'sawtooth' : t === 3 ? 'square' : 'triangle',

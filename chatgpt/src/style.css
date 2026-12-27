@@ -1502,3 +1502,58 @@ aside:before {
     font-size: clamp(9px, 2.3vh, 12px);
   }
 }
+.missing {
+  display: none;
+}
+.wobbly {
+  transform-box: fill-box;
+  transform-origin: top;
+  animation: wobble 0.55s infinite alternate;
+}
+@keyframes wobble {
+  from {
+    rotate: -7deg;
+  }
+  to {
+    rotate: 7deg;
+  }
+}
+#hand[data-tool='16'] svg:first-child {
+  animation: scan 0.41s infinite alternate;
+}
+@keyframes scan {
+  to {
+    filter: drop-shadow(0 0 12px cyan);
+    translate: 0 2vmin;
+  }
+}
+#hand[data-tool='17'] svg:first-child {
+  animation: push 0.5s infinite alternate;
+}
+#hand[data-tool='18'] svg:first-child {
+  animation: pull 0.3s infinite alternate;
+}
+@keyframes pull {
+  to {
+    rotate: -48deg;
+    translate: 0 -1.5vmin;
+  }
+}
+#hand[data-tool='19'] svg:first-child {
+  animation: cap 0.5s ease-out both;
+}
+#hand[data-tool='20'] svg:first-child {
+  animation: spread 0.32s infinite alternate;
+}
+@keyframes spread {
+  to {
+    scale: 1.28 0.95;
+    rotate: -25deg;
+  }
+}
+#hand[data-tool='21'] svg:first-child {
+  animation: pinch 0.25s infinite alternate;
+}
+#hand[data-tool='22'] svg:first-child {
+  animation: cure 0.33s infinite alternate;
+}

@@ -1,4 +1,4 @@
-import type { Repair, Animal, Patient, Game } from './game'
+import type { Repair, Special, Animal, Patient, Game } from './game'
 const ink = '#241c40'
 export const path = (d: string, c = 'none', w = 5) =>
   `<path d="${d}" fill="${c}" stroke-width="${w}"/>`
@@ -35,10 +35,13 @@ function teeth(g: Game, bunny: boolean) {
             x = 110 + 56 * i,
             y = row ? 421 : 294
           const size = bunny && !row && (i === 2 || i === 3) ? 1.35 : 1
+          const crooked = t?.special === 'crooked'
+          const gap = t?.steps[0] === 19 || t?.steps[0] === 22
           const broken = t?.repair === 'fracture'
           const step = t?.steps[0]
           const colors = ['#ddc949', '#fffdf5', '#faf2b4', '#b9efff', '#fffce9']
-          return `<g transform="translate(${x} ${y}) scale(1 ${row ? -1 : size}) rotate(${(i - 2.5) * 1.25} 0 25)" data-tooth="${id}">
+          return `<g transform="translate(${x} ${y}) scale(1 ${row ? -1 : size}) rotate(${crooked ? -17 : (i - 2.5) * 1.25} 0 25)" data-tooth="${id}">
+ <g class="${gap ? 'missing' : t?.special === 'loose' && step === 17 ? 'wobbly' : ''}">
  ${path(broken ? 'M-28 1Q0 -7 28 1L26 27L17 31L10 15L-4 34L-13 22L-26 40Z' : 'M-28 1 Q0 -7 28 1 L26 40 Q25 55 0 54 Q-25 55 -26 40Z', colors[step ?? 4] ?? '#fffce9', 3)}
  ${path('M-23 5 Q0 0 23 5 L23 14 Q0 8 -23 14', '#99064a', 0).replace('<path', '<path opacity=".13"')}
  <path d="M-23 39 Q9 59 19 24L24 9L24 40Q20 57 -13 51Z" fill="#594790" opacity="${broken ? 0 : 0.2}" stroke="none"/>
@@ -47,6 +50,7 @@ function teeth(g: Game, bunny: boolean) {
  ${t?.repair ? damage(t.repair, step!) : ''}
  ${step === 11 ? `<g transform="scale(${i === 5 ? -1 : 1} 1)">${path('M18 5 Q36 13 22 36 L11 29Z', '#72bc3f', 3) + path('M25 14L18 28', 'none', 2)}</g>` : step === 12 ? path('M-25 4Q0 21 24 4V17Q-5 40 -25 17Z', '#cb933a', 3) : step === 14 ? path('M-24 4Q0 18 24 4L24 17Q0 28 -24 17Z', '#ff6673', 2) + ellipse(0, 14, 5, 5, '#fff') : ''}
  ${step === 4 ? `<g transform="translate(20 23) rotate(-15)">${g.patient.animal === 'cat' ? path('M0 -12V21M-8 -7L0 0L8 -7M-9 4L0 10L9 4', 'none', 4) + ellipse(0, -17, 9, 7, 'white', 3) + ellipse(2, -18, 2, 2, ink) + path('M0 17L-8 26H8Z', 'white', 3) : bunny ? path('M-13 0 Q0 -12 13 0 L2 31 Q0 38 -3 32Z', '#ff8027', 3) + path('M-3 -4 Q-23 -29 -4 -17 Q3 -39 7 -17 Q25 -24 4 -4', '#83db39', 3) + path('M-10 7h8 M6 16h-5', 'none', 2) : path('M0 26 Q-32 -2 -5 -20 Q25 -18 13 9Z', '#7adb3d', 3) + path('M0 23L2 -6M2 7L-5 0', 'none', 2)}</g>` : ''}
+ </g>${specialSigns(t?.special, step, g.restored[id])}
  <rect x="-28" width="56" height="62" fill="transparent" stroke="none"/></g>`
         })
         .join(''),
@@ -495,6 +499,7 @@ function damage(repair: Repair, step: number) {
 
 export function instrument(i: number) {
   if (i < 5) return icon(i)
+  if (i >= 16) return specialist(i)
   if (i >= 11) return hygiene(i)
   const drawings = [
     path('M43 58L39 26L56 11L69 25L57 34L57 58Z', metal, 4) +
@@ -555,4 +560,85 @@ function hygiene(i: number) {
       path('M31 48H69M31 79H69', 'none', 4),
   ]
   return svg(art[i - 11])
+}
+function specialSigns(
+  type: Special | undefined,
+  step: number | undefined,
+  fixed: number | undefined,
+) {
+  if (fixed === 21)
+    return (
+      path('M-25 27H25', 'none', 6) +
+      path('M-10 18H10V36H-10Z', metal, 3) +
+      ellipse(0, 27, 6, 6, pink)
+    )
+  if (fixed === 22)
+    return path('M-28 16Q0 3 28 16L26 27Q0 19 -26 27Z', yellow, 3)
+  if (!type) return ''
+  if (step === 19 || step === 22)
+    return (
+      '<rect x="-22" y="6" rx="9" width="44" height="43" fill="#45132e" stroke="white" stroke-width="2" stroke-dasharray="6 4"/>' +
+      path('M-9 28H9M0 19V37', 'none', 4).replace(
+        '<path',
+        '<path stroke="#fff9bd"',
+      )
+    )
+  if (step === 18)
+    return (
+      ellipse(0, 27, 18, 18, '#b3edff', 2) + path('M-8 19H8L-8 35H8', 'none', 4)
+    )
+  if (step === 16)
+    return (
+      path('M-20 1Q0 16 20 1L12 20Q0 31 -12 20Z', '#fa4965', 3) +
+      path('M0 4L-6 15H4L0 22', 'white', 2)
+    )
+  if (type === 'root')
+    return (
+      path('M-22 5H22V49H-22Z', '#37305c', 2) +
+      path('M-13 40L-9 12L0 25L9 12L13 40Z', '#b6ecff', 2) +
+      ellipse(-7, 12, 6, 6, '#ff4779')
+    )
+  if (step === 21) return path('M-24 27H23L14 17M23 27L14 37', 'none', 5)
+  if (step === 20)
+    return path('M-21 25H21M-12 15L-21 25L-12 35M12 15L21 25L12 35', 'none', 4)
+  return path('M-18 25L-11 16L-4 30L3 16L10 30L18 22', 'none', 4)
+}
+function specialist(i: number) {
+  const pliers =
+    path('M27 8Q27 35 73 83 M73 8Q73 35 27 83', 'none', 11) +
+    ellipse(50, 49, 10, 10, metal, 4)
+  const art = [
+    handle('#b195ff') +
+      path('M15 9H85V64H15Z', metal, 4) +
+      path('M24 18H76V54H24Z', '#32275e', 3) +
+      '<g transform="translate(30 16) scale(.4)">' +
+      tooth +
+      '</g>',
+    path('M50 5V23M29 66H71M50 69V88M36 88H64', 'none', 5) +
+      path('M36 22H64V65H36Z', '#89edff', 4) +
+      path('M37 33H49M37 44H45M37 55H49', 'none', 3),
+    pliers +
+      path('M25 7L38 15L29 28M75 7L62 15L71 28', metal, 5) +
+      path('M25 86L38 65M75 86L62 65', 'none', 8).replace(
+        '<path',
+        '<path stroke="#ff5c69"',
+      ),
+    tooth,
+    pliers +
+      path('M14 13H31V25M86 13H69V25', metal, 6) +
+      path('M25 86L38 65M75 86L62 65', 'none', 8).replace(
+        '<path',
+        '<path stroke="#4cf7c9"',
+      ),
+    path('M6 38Q50 56 94 38L93 55Q50 74 7 55Z', metal, 4) +
+      [20, 50, 80]
+        .map((x) => ellipse(x, x === 50 ? 54 : 47, 10, 13, pink, 4))
+        .join(''),
+    [0, 30, 60]
+      .map(
+        (x) => `<g transform="translate(${x} 23) scale(.4 .55)">${tooth}</g>`,
+      )
+      .join('') + path('M5 38Q50 25 95 38V52Q50 41 5 52Z', yellow, 4),
+  ]
+  return svg(art[i - 16])
 }
