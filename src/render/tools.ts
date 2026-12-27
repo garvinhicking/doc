@@ -1,7 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 import type { ToolId } from '../core/content';
 import { INSTRUMENTS } from './instruments';
-import { INK, type Pt, ellipse, inkShape, inkStroke, smooth, wonkyBox } from './ink';
+import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
 
 export const TOOL_NAMES: Record<ToolId, string> = {
   drill: 'Bohrer', shower: 'Spülbrause', dryer: 'Trockner', filling: 'Füllung', sealant: 'Dichtung', suction: 'Sabbersauger',
@@ -48,12 +48,6 @@ export class ToolArt {
         inkShape(g, smooth([[-20, 142], [32, 140], [36, 300], [-14, 300]], true, 5), { fill: 0xff8ac6, line: 7, shade: true, lit: 0.86 });
         inkShape(g, ellipse(0, 96, 26, 26), { fill: 0xffd21f, line: 5 });
         break;
-      case 'filling':
-        inkShape(g, smooth([[-6, 0], [6, 0], [13, 46], [-13, 46]], true, 4), { fill: STEEL, line: 5 });
-        inkShape(g, wonkyBox(-27, 44, 54, 128, 10, 2), { fill: 0xe9fbff, line: 7 });
-        for (const y of [78, 102, 126]) inkStroke(g, [[26, y], [10, y + 1]], 7, INK, 0.4);
-        inkShape(g, wonkyBox(-46, 170, 92, 20, 8, 2), { fill: 0xff8a1f, line: 6 });
-        break;
       case 'suction':
         inkShape(g, smooth([[-17, 0], [17, -3], [21, 24], [16, 62], [42, 110], [10, 126], [-15, 72], [-21, 24]], true, 6), { fill: 0xd9f7ff, line: 6, shade: 0x8fd6ee, lit: 0.82 });
         inkShape(g, smooth([[-8, 112], [48, 100], [50, 160], [38, 300], [-22, 300], [-18, 160]], true, 6), { fill: 0x9b59f0, line: 7, shade: true, lit: 0.86 });
@@ -75,6 +69,10 @@ export class ToolArt {
   update(time: number, working: boolean, progress: number): void {
     const g = this.moving.clear();
     this.base.position.set(0, 0);
+    this.base.scale.set(1);
+    this.base.rotation = 0;
+    const beat = (rate: number): number => (working ? Math.sin(time * rate) : 0);
+    const hop = (rate: number): number => Math.abs(beat(rate));
     switch (this.id) {
       case 'drill': {
         const turn = working ? time * 40 : 0;
@@ -90,10 +88,13 @@ export class ToolArt {
         for (let i = 0; i < 5 && working; i++) inkStroke(g, [[-20 + i * 10, -4], [-24 + i * 12, -16 - ((time * 160 + i * 17) % 24)]], 5, 0xffb03a, 0.3);
         break;
       case 'filling': {
-        const push = progress * 62;
-        inkShape(g, wonkyBox(-11, 150 + push * 0.6, 22, 120 - push * 0.6, 4, 1), { fill: STEEL, line: 5 });
-        inkShape(g, wonkyBox(-34, 268, 68, 18, 7, 2), { fill: 0xff8a1f, line: 6 });
-        this.base.y = working ? Math.sin(time * 20) * 1.5 : 0;
+        // A wobbly blob that watches where it goes.
+        const k = 1 - progress * 0.65;
+        const w = Math.sin(time * 6) * 3;
+        inkShape(g, smooth([[-30, 12], [-34 + w, -8], [-14, -26 - w], [6 + w, -22], [18, -34 + w], [32, -12], [30, 12]], true, 5).map(([x, y]): Pt => [x * k, 8 + (y - 8) * k]), { fill: 0xffffff, line: 5, shade: 0xbfe9ff, lit: 0.8 });
+        g.circle(-6 * k + w * 0.3, -6 * k, 9 * k).fill(0xffffff).stroke({ color: INK, width: 3 });
+        g.circle(-4 * k + w * 0.5, -9 * k, 4 * k).fill(INK);
+        this.base.rotation = beat(12) * 0.06;
         break;
       }
       case 'brush': {
@@ -123,20 +124,71 @@ export class ToolArt {
         this.base.x = working ? Math.sin(time * 120) * 2.4 : 0;
         break;
       case 'floss':
+        this.base.x = beat(24) * 13;
+        break;
       case 'tongueCleaner':
+        this.base.y = hop(7) * 22;
+        break;
       case 'scraper':
-        this.base.x = working ? Math.sin(time * 22) * 9 : 0;
+        // Short jerks: slow push, quick pull.
+        this.base.y = working ? ((time * 5) % 1) * -12 + 6 : 0;
+        this.base.rotation = beat(31) * 0.03;
         break;
       case 'pliers':
+        this.base.scale.x = 1 - hop(8) * 0.34;
+        this.base.y = hop(8) * 8;
+        break;
       case 'spreader':
+        this.base.scale.x = 1 + progress * 0.45 + beat(20) * 0.04;
+        break;
       case 'pick':
-        this.base.rotation = working ? Math.sin(time * 16) * 0.05 : 0;
+        this.base.rotation = beat(9) * 0.2;
+        this.base.y = hop(9) * 9;
         break;
       case 'shower':
+        // Recoil of the water jet.
+        this.base.position.set(beat(70) * 1.6, hop(37) * 6);
         break;
-      default:
-        // Squeezed or pressed on.
-        this.base.y = working ? Math.abs(Math.sin(time * 9)) * 7 : 0;
+      case 'sealant':
+        this.base.position.set(beat(10) * 12, 0);
+        this.base.rotation = beat(10) * -0.12;
+        break;
+      case 'toothpaste': {
+        const squeeze = hop(8);
+        this.base.scale.set(1 - squeeze * 0.16, 1 + squeeze * 0.05);
+        const long = 10 + squeeze * 26;
+        inkShape(g, smooth([[-12, 4], [-14, -long * 0.5], [-4 - squeeze * 9, -long], [10, -long * 0.8], [13, 4]], true, 5), { fill: 0x9ff3e4, line: 4 });
+        break;
+      }
+      case 'spareTooth':
+        this.base.rotation = beat(19) * 0.12;
+        this.base.x = beat(13) * 4;
+        break;
+      case 'mouthwash':
+        this.base.rotation = beat(8) * 0.11;
+        this.base.scale.y = 1 - hop(16) * 0.05;
+        break;
+      case 'glue': {
+        this.base.scale.x = 1 - hop(5) * 0.12;
+        // Sticky strings.
+        for (let i = -1; i <= 1 && working; i++) inkStroke(g, [[i * 4, 4], [i * 13 + Math.sin(time * 9 + i) * 5, -14], [i * 20, -30 - hop(5) * 10]], 6, i ? 0x9fd8ff : 0xffffff, 0.3);
+        break;
+      }
+      case 'crown':
+        this.base.y = -hop(10) * 14;
+        for (let i = 0; i < 3; i++) g.poly(flat(starPoly(-46 + i * 46, -56 - (i % 2) * 16, 4, 13 * Math.abs(Math.sin(time * 4 + i * 2)), 3))).fill(0xffffff).stroke({ color: INK, width: 2 });
+        break;
+      case 'bridge':
+        // See-saw.
+        this.base.rotation = beat(11) * 0.17;
+        break;
+      case 'braces':
+        // Snaps like a set of teeth.
+        this.base.scale.y = 1 - hop(14) * 0.16;
+        this.base.y = -hop(14) * 10;
+        break;
+      case 'lipBalm':
+        this.base.position.set(beat(7) * 10, (working ? Math.cos(time * 7) : 0) * 6);
         break;
     }
   }

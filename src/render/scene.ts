@@ -1,7 +1,7 @@
 import { Container } from 'pixi.js';
-import { type Order, TRAYS, type ToolId } from '../core/content';
+import { type Order, type ProblemId, TRAYS, type ToolId } from '../core/content';
 import { type GameEvent, type ReadonlyGameState, nextStep } from '../core/game';
-import { mouthShape, toFace, toScenePoint, toothBox } from '../core/geometry';
+import { TOOTH_COUNT, mouthShape, spotBox, toFace, toScenePoint } from '../core/geometry';
 import { BibView } from './bib';
 import { Fx } from './fx';
 import { Germs } from './germs';
@@ -16,7 +16,7 @@ import { HandView, TOOL_NAMES } from './tools';
 const NEEDED: Record<ToolId, string> = {
   drill: 'Erst das Faule wegbohren!', shower: 'Jetzt gründlich ausspülen!', dryer: 'Der Zahn muss erst trocken werden!',
   filling: 'Jetzt kommt die Füllung rein!', sealant: 'Mit Dichtung versiegeln!', suction: 'Erst den Sabber absaugen!',
-  toothpaste: 'Erst schäumende Zahncreme drauf!', brush: 'Erst den Belag wegbürsten!', floss: 'Hier hilft Zahnseide!',
+  toothpaste: 'Erst schäumende Zahncreme drauf!', brush: 'Hier muss die Bürste ran!', floss: 'Hier hilft Zahnseide!',
   pick: 'Den Rest mit dem Zieher rausholen!', scraper: 'Erst das Harte abkratzen!', tongueCleaner: 'Die Zunge braucht den Zungenreiniger!',
   xray: 'Erst mal röntgen, was da los ist!', syringe: 'Erst betäuben, dann tut nichts weh!', spreader: 'Erst mit der Weitungszange Platz machen!',
   pliers: 'Jetzt hilft nur die Zahnzange!', spareTooth: 'Hier fehlt ein Ersatzzahn!', mouthwash: 'Keime weg: antibakteriell spülen!',
@@ -28,11 +28,29 @@ const ORDER_CAPTIONS: Record<Order, string> = {
   eyesClose: '„Ich guck nicht!“', calm: '„Puh, danke!“',
 };
 
-/** One short, true fact after each healed tooth. */
-const FACTS = [
-  'Karies-Keime lieben Zucker. Du nicht mehr!', 'Zweimal täglich putzen, je zwei Minuten!', 'Zahnschmelz ist das Härteste im ganzen Körper!',
-  'Auch zwischen den Zähnen putzen: mit Zahnseide!', 'Abends nach dem Putzen: nichts Süßes mehr!', 'Erwachsene haben bis zu 32 Zähne!', 'Wasser löscht Durst ohne Zucker!',
-];
+const PROBLEM_NAMES: Record<ProblemId, string> = {
+  cavity: 'Ein Loch mit Untermieter', plaque: 'Klebriger Belag', rotten: 'Der Zahn ist faul', broken: 'Zahn abgebrochen', missing: 'Hier fehlt ein Zahn',
+  stuck: 'Da klemmt Essen', wobbly: 'Ein Wackelzahn', gums: 'Entzündetes Zahnfleisch', tartar: 'Steinharter Zahnstein', root: 'Aua, die Wurzel',
+  crooked: 'Ein schräger Zahn', coatedTongue: 'Pelzige Zunge', dryLips: 'Staubtrockene Lippen', chappedLips: 'Spröde Lippen',
+};
+
+/** Short, true facts after each healed problem. */
+const FACTS: Record<ProblemId, readonly [string, string]> = {
+  cavity: ['Karies-Keime machen aus Zucker Säure. Die frisst Löcher!', 'Zahnschmelz ist das Härteste im ganzen Körper!'],
+  plaque: ['Zweimal täglich putzen, je zwei Minuten!', 'Abends nach dem Putzen: nichts Süßes mehr!'],
+  rotten: ['Kleine Löcher früh füllen, dann muss kein Zahn raus!', 'Zweimal im Jahr zur Kontrolle, dann fault nichts!'],
+  broken: ['Beim Skaten und Hockey schützt ein Zahnschutz!', 'Zähne sind keine Flaschenöffner!'],
+  missing: ['Zahn ausgeschlagen? In eine Zahnrettungsbox und schnell zum Zahnarzt!', 'Eine Brücke hält sich an den Nachbarzähnen fest!'],
+  stuck: ['Zahnseide kommt dahin, wo keine Bürste hinkommt!', 'Auch die Zwischenräume wollen geputzt werden!'],
+  wobbly: ['Kinder haben 20 Milchzähne. Alle fallen mal aus!', 'Erwachsene haben bis zu 32 Zähne!'],
+  gums: ['Blutet das Zahnfleisch oft? Dann ab zum Zahnarzt!', 'Gesundes Zahnfleisch ist rosa und fest!'],
+  tartar: ['Zahnstein ist harter Belag. Den schafft nur die Praxis!', 'Wer gründlich putzt, bekommt weniger Zahnstein!'],
+  root: ['Im Zahn stecken Nerven. Darum tut er manchmal weh!', 'Röntgen zeigt, was unter dem Zahnfleisch steckt!'],
+  crooked: ['Eine Zahnspange schiebt Zähne ganz langsam gerade!', 'Mit Spange heißt es: besonders gut putzen!'],
+  coatedTongue: ['Auch auf der Zunge wohnen Bakterien!', 'Eine saubere Zunge hilft gegen Mundgeruch!'],
+  dryLips: ['Ablecken macht Lippen noch trockener!', 'Wasser trinken hilft auch den Lippen!'],
+  chappedLips: ['Kälte und Wind machen Lippen spröde!', 'Nicht an den Lippen knabbern, lieber eincremen!'],
+};
 
 /** Draws the read-only game state. Never changes the game. */
 export class Scene {
@@ -111,7 +129,7 @@ export class Scene {
   }
 
   private toothPoint(state: ReadonlyGameState, tooth: number): Pt {
-    const p = toScenePoint(toothBox(tooth, state.patient.mouthOpen), state.patient.head);
+    const p = toScenePoint(spotBox(tooth, state.patient.mouthOpen), state.patient.head);
     return [p.x, p.y];
   }
 
@@ -126,6 +144,7 @@ export class Scene {
       case 'tooDark': this.say('Zu dunkel! Erst alle Lampen an.', state); break;
       case 'orderGiven': this.hud.press(event.order); this.say(event.order === 'eyesClose' && !state.patient.eyesResting ? '„Darf ich gucken?“' : ORDER_CAPTIONS[event.order], state, 1.5); break;
       case 'fidget': this.say(event.what === 'mouth' ? 'Ups! Der Mund ist wieder zu.' : 'He! Die Zunge ist im Weg.', state, 3.5); break;
+      case 'toolTaken': this.say(`${TOOL_NAMES[event.tool]}!`, state, 1); break;
       case 'trayTurned': this.showTray(event.tray, event.direction); break;
       case 'wrongTool': this.say(NEEDED[event.needed], state, 3.5); break;
       case 'reaction':
@@ -135,13 +154,14 @@ export class Scene {
       case 'stepDone': {
         const [x, y] = this.toothPoint(state, event.tooth);
         this.fx.burst('star', 5, x, y, { speed: 320, gravity: 200, life: 0.6, scale: 0.8 });
+        if (event.tool === 'syringe') this.say('Alles taub! Jetzt tut nichts mehr weh.', state);
         if (event.tool === 'drill') this.germs.escape(x, y);
         break;
       }
       case 'toothHealed': {
         const [x, y] = this.toothPoint(state, event.tooth);
         this.fx.burst('star', 16, x, y, { speed: 520, gravity: 260, life: 0.95, scale: 1.25 });
-        this.say(FACTS[this.fact++ % FACTS.length]!, state, 4);
+        this.say(FACTS[state.teeth[event.tooth]!.problem!][this.fact++ % 2]!, state, 4.5);
         break;
       }
       case 'partyStarted': this.fx.burst('confetti', 70, 0, 500, { speed: 1200, gravity: 700, life: 3 }); break;
@@ -201,7 +221,7 @@ export class Scene {
     // The sleeve stays behind tray and buttons while treating, so everything remains visible.
     this.hand.view.zIndex = at(1) < 800 ? 0.5 : 2;
     const target = tool.contact.kind === 'tooth' ? this.toothPoint(state, tool.contact.tooth) : null;
-    this.hud.hintTooth = state.hint.step.type === 'tooth' ? this.toothPoint(state, state.hint.step.tooth) : null;
+    this.hud.hintTooth = state.hint.step.type === 'tooth' || state.hint.step.type === 'tray' ? this.toothPoint(state, state.hint.step.tooth) : null;
     if (time > this.captionUntil) this.hud.caption(this.instruction(state));
     this.hud.update(state, time, dt, target, progress);
   }
@@ -209,8 +229,8 @@ export class Scene {
   /** The hand visibly snaps to the sick tooth it is helping with. */
   private visibleTip(state: ReadonlyGameState): Pt {
     const { tip, contact } = state.tool;
-    if (contact.kind !== 'tooth') return [tip.x, tip.y];
-    const box = toothBox(contact.tooth, state.patient.mouthOpen);
+    if (contact.kind !== 'tooth' || contact.tooth >= TOOTH_COUNT) return [tip.x, tip.y];
+    const box = spotBox(contact.tooth, state.patient.mouthOpen);
     const p = toFace(tip, state.patient.head);
     const near = (v: number, c: number, half: number): number => Math.min(c + half, Math.max(c - half, v));
     const q = toScenePoint({ x: near(p.x, box.x, box.width * 0.3), y: near(p.y, box.y, box.height * 0.3) }, state.patient.head);
@@ -240,10 +260,13 @@ export class Scene {
     if (step.type === 'lamp' && state.phase === 'treat') return 'Huch, dunkel! Lampe wieder an.';
     if (step.type === 'lamp') return step.action === 'switch' ? Scene.SWITCH_TEXT[state.lampModel] : 'Zieh das Licht auf den Mund!';
     if (step.type === 'bib') return 'Jetzt das Lätzchen um den Hals!';
-    if (step.type === 'order') return step.order === 'aah' ? 'Sag: „Aaah machen!“' : step.order === 'swallow' ? 'Der Zahn wird wieder nass! Schlucken oder absaugen.' : 'Die Zunge muss wieder rein!';
-    if (step.type === 'tray') return `${TOOL_NAMES[step.tool]} gesucht! Blättere weiter.`;
+    if (step.type === 'order') return step.order === 'aah' ? 'Sag: „Aaah machen!“' : step.order === 'swallow' ? 'Der Zahn wird wieder nass! Schlucken oder absaugen.' : step.order === 'tongueOut' ? 'Pelzige Zunge! Sag: „Zunge raus!“' : 'Die Zunge muss wieder rein!';
+    if (step.type === 'tray') return `${PROBLEM_NAMES[state.teeth[step.tooth]!.problem!]}! ${TOOL_NAMES[step.tool]} suchen: ${step.direction > 0 ? 'weiterblättern' : 'zurückblättern'}.`;
     if (state.patient.drooling) return 'Igitt, Sabber! Absaugen oder schlucken lassen.';
-    if (step.type === 'tooth') return state.tool.active === step.tool ? `${TOOL_NAMES[step.tool]} an den kranken Zahn halten!` : `Da ist noch ein kranker Zahn! Nimm: ${TOOL_NAMES[step.tool]}.`;
+    if (step.type === 'tooth') {
+      const name = PROBLEM_NAMES[state.teeth[step.tooth]!.problem!];
+      return state.tool.active === step.tool ? `${name}! ${TOOL_NAMES[step.tool]} dranhalten.` : `${name}! Nimm: ${TOOL_NAMES[step.tool]}.`;
+    }
     return '';
   }
 

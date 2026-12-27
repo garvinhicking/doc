@@ -34,11 +34,21 @@ function tube(g: Graphics, color: number, band: number, cap: number): void {
 
 /** Drawings with the tip at the origin and the handle pointing down. */
 export const INSTRUMENTS: Partial<Record<ToolId, (g: Graphics) => void>> = {
+  filling: (g) => {
+    // Spatula; the blob on top is drawn while moving.
+    neck(g, [[0, 10], [4, 52], [0, 104]], 14);
+    inkShape(g, smooth([[-34, 4], [0, 14], [34, 4], [26, 34], [0, 44], [-26, 34]], true, 5), steel);
+    handle(g, 0xff8a1f, 0xffffff, 100);
+  },
   sealant: (g) => {
-    inkShape(g, smooth([[-5, 0], [6, 0], [20, 58], [-18, 58]], true, 4), { fill: 0x8be9d6, line: 5 });
-    inkShape(g, wonkyBox(-32, 54, 64, 170, 16, 3), { fill: 0x19b8d3, line: 7, shade: true, lit: 0.86 });
-    inkShape(g, smooth([[0, 92], [18, 122], [12, 146], [-12, 146], [-18, 122]], true, 5), { fill: 0xffffff, line: 5 });
-    inkShape(g, wonkyBox(-24, 220, 48, 80, 10, 2), { fill: 0xffd21f, line: 7 });
+    // Little brush sticking out of its varnish bottle.
+    inkShape(g, smooth([[-4, -4], [8, 0], [17, 34], [-15, 34]], true, 4), { fill: 0x6b3f1d, line: 5 });
+    inkShape(g, wonkyBox(-15, 32, 30, 22, 5, 1), steel);
+    neck(g, [[0, 54], [2, 86], [0, 116]], 12);
+    inkShape(g, wonkyBox(-24, 112, 48, 34, 8, 2), { fill: 0xffd21f, line: 6 });
+    inkShape(g, smooth([[-26, 146], [26, 146], [54, 176], [54, 296], [-54, 298], [-54, 176]], true, 5), { fill: 0x19b8d3, line: 7, shade: true, lit: 0.86 });
+    inkShape(g, smooth([[0, 186], [26, 226], [18, 256], [-18, 256], [-26, 226]], true, 5), { fill: 0xffffff, line: 5 });
+    g.poly(flat(starPoly(9, 226, 4, 13, 4))).fill(0x19b8d3);
   },
   toothpaste: (g) => {
     tube(g, 0xffffff, 0xff3d6e, 0x3a7bff);
@@ -54,12 +64,17 @@ export const INSTRUMENTS: Partial<Record<ToolId, (g: Graphics) => void>> = {
     handle(g, 0x57e0c8, 0xff3d8b, 100);
   },
   pick: (g) => {
-    neck(g, [[-4, 2], [18, 14], [10, 56], [0, 112]], 10);
+    // A curly hook with a skewered pea.
+    neck(g, [[-20, 16], [-12, -4], [10, -2], [16, 22], [4, 60], [0, 112]], 9);
+    inkShape(g, ellipse(-22, 20, 15, 14), { fill: 0x5fc93a, line: 5, shade: true, lit: 0.75 });
+    g.circle(-26, 17, 2.6).circle(-18, 18, 2.6).fill(INK);
     handle(g, 0xff8a1f, 0xfff3b0);
   },
   scraper: (g) => {
-    inkShape(g, smooth([[-30, 4], [-4, -6], [22, 12], [20, 58], [8, 60], [4, 24], [-12, 14]], true, 5), steel);
-    neck(g, [[14, 54], [4, 84], [0, 118]], 12);
+    // Broad jagged shovel.
+    inkShape(g, [[-42, 8], [-30, -8], [-20, 6], [-9, -10], [2, 5], [13, -10], [24, 6], [35, -7], [44, 10], [36, 52], [16, 66], [-14, 66], [-36, 52]], steel);
+    for (const x of [-18, 2, 21]) inkStroke(g, [[x, 22], [x + 1, 46]], 6, INK, 0.4);
+    neck(g, [[0, 64], [3, 86], [0, 118]], 14);
     handle(g, 0x7a5cff, 0xa5e52d);
   },
   tongueCleaner: (g) => {

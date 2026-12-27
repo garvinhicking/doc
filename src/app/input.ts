@@ -1,4 +1,4 @@
-import type { Game } from '../core/game';
+import { type Game, isAwayFromTray } from '../core/game';
 import { BIB_HOME } from '../core/practice';
 import { LAMP_RADIUS, type Layout, contains } from '../render/layout';
 
@@ -70,6 +70,7 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       gesture = { kind: 'bib', startX: x, startY: y, moved: false, distance: 0 };
       return;
     }
+    if (isAwayFromTray(s) && contains(layout.sign, x, y)) return game.dispatch({ type: 'returnTool' });
     if (contains(layout.trayPrev, x, y)) return game.dispatch({ type: 'turnTray', direction: -1 });
     if (contains(layout.trayNext, x, y)) return game.dispatch({ type: 'turnTray', direction: 1 });
     const lift = e.pointerType === 'touch' ? TOUCH_LIFT : 0;

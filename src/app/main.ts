@@ -3,7 +3,8 @@ import '@fontsource/baloo-2/700.css';
 import { Application, Container } from 'pixi.js';
 import { Sound } from '../audio/sound';
 import { Game, type GameEvent, eyeAreas } from '../core/game';
-import { toothBox } from '../core/geometry';
+import { PROBLEMS, type ProblemId } from '../core/content';
+import { spotBox, toothBox } from '../core/geometry';
 import { FixedStepper } from '../core/stepper';
 import { Scene } from '../render/scene';
 import { fitViewport, toScene } from '../render/viewport';
@@ -81,7 +82,7 @@ async function boot(): Promise<void> {
 
   const params = new URLSearchParams(location.search);
   const seed = Number(params.get('seed')) || crypto.getRandomValues(new Uint32Array(1))[0]!;
-  const game = new Game(seed);
+  const game = new Game(seed, params.has('debug') && params.has('problems') ? { problems: params.get('problems')!.split(',').filter((p): p is ProblemId => p in PROBLEMS) } : {});
   const stepper = new FixedStepper();
   const sound = new Sound();
 
@@ -149,7 +150,7 @@ async function boot(): Promise<void> {
     scene.update(state, Math.min(t.elapsedMS / 1000, 0.1));
   });
   // Read-only access for the browser smoke test.
-  if (params.has('debug')) Object.assign(window, { debug: { game, toothBox, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
+  if (params.has('debug')) Object.assign(window, { debug: { game, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
   startButton.textContent = 'Praxis öffnen';
   startButton.disabled = false;
   document.documentElement.dataset.ready = 'true';

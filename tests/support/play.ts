@@ -1,6 +1,6 @@
 import type { ProblemId, ToolId } from '../../src/core/content';
 import { Game, type Command, type GameEvent, eyeAreas, nextStep } from '../../src/core/game';
-import { MOUTH_TARGET, type Point, toScenePoint, toothBox } from '../../src/core/geometry';
+import { MOUTH_TARGET, type Point, spotBox, toScenePoint } from '../../src/core/geometry';
 import type { Look } from '../../src/core/look';
 import { FixedStepper, STEP } from '../../src/core/stepper';
 
@@ -30,8 +30,8 @@ export class Driver {
   readonly game: Game;
   readonly log: GameEvent[] = [];
 
-  constructor(seed = 1) {
-    this.game = new Game(seed);
+  constructor(seed = 1, problems?: readonly ProblemId[]) {
+    this.game = new Game(seed, problems ? { problems } : {});
   }
 
   get s() {
@@ -85,7 +85,7 @@ export class Driver {
   }
 
   tooth(index: number): Point {
-    return toothBox(index, this.s.patient.mouthOpen);
+    return spotBox(index, this.s.patient.mouthOpen);
   }
 
   firstSick(filter: (i: number) => boolean = () => true, problem: ProblemId = 'cavity'): number {

@@ -24,6 +24,10 @@ const LIP_TOP = 502;
 export const JAW_TRAVEL = 205;
 export const MOUTH_HALF_WIDTH = 232;
 export const TOOTH_COUNT = 16;
+/** Tongue and lips are treated like two more teeth. */
+export const TONGUE = 16;
+export const LIPS = 17;
+export const SPOT_COUNT = 18;
 /** Widths from the centre outwards. */
 const TOOTH_WIDTHS = [62, 54, 47, 40];
 const TOOTH_HEIGHTS = [84, 78, 72, 64];
@@ -62,6 +66,13 @@ export function mouthShape(open: number) {
     topY: LIP_TOP + 42 * (1 - open),
     bottomY: LIP_TOP + 52 + open * (JAW_TRAVEL + 18),
   };
+}
+
+/** Like `toothBox`, but also knows tongue and lips. */
+export function spotBox(spot: number, open: number): ToothBox {
+  if (spot < TOOTH_COUNT) return toothBox(spot, open);
+  const { bottomY } = mouthShape(open);
+  return spot === TONGUE ? { x: 0, y: bottomY + 8, width: 210, height: 150, upper: false } : { x: 0, y: bottomY + 6, width: 300, height: 36, upper: false };
 }
 
 export function toFace(p: Point, head: HeadPose): Point {
@@ -116,11 +127,28 @@ function outside(p: Point, box: ToothBox): number {
   return Math.hypot(Math.max(0, Math.abs(p.x - box.x) - box.width / 2), Math.max(0, Math.abs(p.y - box.y) - box.height / 2));
 }
 
+/** Tongue or lips under tip or finger. */
+function softSpot({ tip, finger, open, tongueOut, sick, waiting }: Aim): Contact | null {
+  if (waiting.includes(LIPS)) {
+    const m = mouthShape(open);
+    const cy = (m.topY + m.bottomY) / 2;
+    const on = (p: Point): boolean => (p.x / (m.halfWidth + 48)) ** 2 + ((p.y - cy) / ((m.bottomY - m.topY) / 2 + 48)) ** 2 < 1;
+    if (on(tip) || on(finger)) return { kind: 'tooth', tooth: LIPS };
+  }
+  if (sick.includes(TONGUE) && tongueOut > 0.6) {
+    const box = spotBox(TONGUE, open);
+    if (outside(tip, box) < TOOTH_REACH || outside(finger, box) < TOOTH_REACH) return { kind: 'tooth', tooth: TONGUE };
+  }
+  return null;
+}
+
 /**
  * What the player means to touch: a tooth under tip or finger, else a sick tooth close to the line between both,
  * else whatever lies under the tip.
  */
-export function contactAt({ eyes, tip, finger, open, tongueOut, sick, waiting }: Aim): Contact {
+export function contactAt(aim: Aim): Contact {
+  const { eyes, tip, finger, open, tongueOut, sick, waiting } = aim;
+  const soft = softSpot(aim);
   if (open >= OPEN_ENOUGH) {
     const visible = Array.from({ length: TOOTH_COUNT }, (_, tooth) => ({ tooth, box: toothBox(tooth, open) }))
       .filter(({ box }) => box.upper || tongueOut <= 0.4);
@@ -133,7 +161,8 @@ export function contactAt({ eyes, tip, finger, open, tongueOut, sick, waiting }:
     const bonus = (tooth: number): number => (waiting.includes(tooth) ? -30 : 0);
     const direct = closest(touched.filter(isSick), ({ tooth, box }) => Math.abs(finger.x - box.x) + bonus(tooth))
       ?? closest(touched, ({ box }) => outside(tip, box));
-    if (direct) return direct;
+    if (direct && (!soft || (direct.kind === 'tooth' && waiting.includes(direct.tooth)))) return direct;
+    if (soft) return soft;
 
     const line = [0, 0.25, 0.5, 0.75, 1].map((t): Point => ({ x: tip.x + (finger.x - tip.x) * t, y: tip.y + (finger.y - tip.y) * t }));
     const gap = (box: ToothBox): number => Math.min(...line.map((p) => outside(p, box)));
@@ -142,6 +171,7 @@ export function contactAt({ eyes, tip, finger, open, tongueOut, sick, waiting }:
       ?? closest(visible.filter(({ box }) => outside(tip, box) <= TOOTH_REACH), ({ box }) => outside(tip, box));
     if (near) return near;
   }
+  if (soft) return soft;
   const eye = eyes.findIndex((e) => ((tip.x - e.x) / e.rx) ** 2 + ((tip.y - e.y) / e.ry) ** 2 < 1);
   if (eye >= 0) return { kind: 'eye', eye };
   if (Math.hypot(tip.x - NOSE.x, tip.y - NOSE.y) < NOSE_RADIUS) return { kind: 'nose' };

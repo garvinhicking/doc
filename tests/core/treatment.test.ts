@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { PROBLEMS, TOOLS, TRAYS, type ProblemId, type ToolId } from '../../src/core/content';
+import { LIP_PROBLEMS, PROBLEMS, TONGUE_PROBLEMS, TOOLS, TRAYS, type ProblemId, type ToolId } from '../../src/core/content';
 import { isSoaked, neededTool, nextStep, remainingTeeth } from '../../src/core/game';
-import { NOSE, contactAt, isUpper, toothBox } from '../../src/core/geometry';
+import { LIPS, NOSE, TONGUE, TOOTH_COUNT, contactAt, isUpper, toothBox } from '../../src/core/geometry';
 import { Driver } from '../support/play';
 
 const CHEEK = { x: -230, y: 450 };
 
 /** Holds a tool on a tooth and repeats "aah" whenever the patient fidgets. */
 function treat(d: Driver, tooth: number, tool: ToolId, seconds: number): void {
-  d.do({ type: 'order', order: 'aah' }).wait(0.6);
+  d.do({ type: 'order', order: tooth === TONGUE ? 'tongueOut' : 'aah' }).wait(0.8);
   d.hold(tool, () => d.tooth(tooth), seconds);
 }
 
@@ -46,7 +46,7 @@ describe('tools', () => {
 
 describe('treatment', () => {
   it.each(Object.keys(PROBLEMS) as ProblemId[])('heals %s in the right order', (problem) => {
-    const d = new Driver().ready();
+    const d = new Driver(1, [problem, problem === 'stuck' ? 'cavity' : 'stuck']).ready();
     const i = d.firstSick(undefined, problem);
     const left = remainingTeeth(d.s);
     for (const step of PROBLEMS[problem]) treat(d, i, step.tool, step.seconds + 0.1);
@@ -86,6 +86,61 @@ describe('treatment', () => {
     d.do({ type: 'order', order: 'mouthClose' }).wait(1);
     expect(d.s.teeth[i]!.progress).toBe(progress);
   });
+});
+
+describe('diagnosis', () => {
+  it('spreads three to five different problems over both jaws and uses every problem', () => {
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 25; seed++) {
+      const d = new Driver(seed);
+      for (let patient = 0; patient < 4; patient++) {
+        const sick = d.s.teeth.flatMap((t, spot) => (t.problem ? [{ spot, problem: t.problem }] : []));
+        expect(sick.length >= 3 && sick.length <= 5).toBe(true);
+        expect(new Set(sick.map((x) => x.problem)).size).toBe(sick.length);
+        expect(sick.some((x) => isUpper(x.spot)) && sick.some((x) => !isUpper(x.spot) && x.spot < TOOTH_COUNT)).toBe(true);
+        for (const { spot, problem } of sick) {
+          expect(spot === TONGUE).toBe(TONGUE_PROBLEMS.includes(problem));
+          expect(spot === LIPS).toBe(LIP_PROBLEMS.includes(problem));
+          if (patient) seen.add(problem);
+        }
+        expect(d.autoplay(), `seed ${seed}, patient ${patient}`).toBeLessThan(300);
+        d.wait(3.1).do({ type: 'nextPatient' });
+      }
+    }
+    expect(seen).toEqual(new Set(Object.keys(PROBLEMS)));
+  });
+
+  it('gives every tool but the razor a job', () => {
+    const used = new Set(Object.values(PROBLEMS).flatMap((chain) => chain.map((step) => step.tool)));
+    // Suction works on drool, the razor on beards.
+    expect(Object.keys(TOOLS).filter((t) => !used.has(t as ToolId)).sort()).toEqual(['razor', 'suction']);
+  });
+});
+
+describe('tongue and lips', () => {
+  it('asks for the tongue and only then treats it', () => {
+    const d = new Driver(1, ['coatedTongue']).ready();
+    d.hold('tongueCleaner', () => d.tooth(TONGUE), 0.5);
+    expect([d.s.teeth[TONGUE]!.progress, nextStep(d.s)]).toEqual([0, { type: 'order', order: 'tongueOut' }]);
+    treat(d, TONGUE, 'tongueCleaner', 0.5);
+    expect(d.s.teeth[TONGUE]!.progress).toBeGreaterThan(0.1);
+  });
+
+  it.each([true, false])('treats lips with an open mouth: %s', (open) => {
+    const d = new Driver(1, ['dryLips']).lights();
+    if (open) d.do({ type: 'order', order: 'aah' }).wait(0.6);
+    d.hold('lipBalm', () => d.tooth(LIPS), 0.8);
+    expect([d.s.teeth[LIPS]!.progress > 0.3, d.has('reaction')]).toEqual([true, false]);
+  });
+});
+
+it('the injection takes the fear away', () => {
+  const d = new Driver(1, ['rotten']).ready();
+  const i = d.firstSick(undefined, 'rotten');
+  treat(d, i, 'syringe', 1.5);
+  const { fear } = d.s.patient;
+  treat(d, i, 'pliers', 1.5);
+  expect([d.s.teeth[i]!.progress > 0.5, d.s.patient.fear]).toEqual([true, fear]);
 });
 
 describe('wrong use', () => {
@@ -132,7 +187,7 @@ describe('forgiving touch', () => {
   it.each([-0.4, 0, 0.4])('treats the tooth under the finger, wherever it is hit (%f)', (part) => {
     for (let seed = 0; seed < 40; seed++) {
       const d = new Driver(seed).ready();
-      const sick = d.s.teeth.flatMap((t, i) => (t.problem ? [i] : []));
+      const sick = d.s.teeth.flatMap((t, i) => (t.problem && i < TOOTH_COUNT ? [i] : []));
       for (const tooth of sick) {
         const box = toothBox(tooth, 1);
         const finger = { x: box.x, y: box.y + part * box.height };

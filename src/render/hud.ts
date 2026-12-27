@@ -1,6 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { type Order, TRAYS, type ToolId } from '../core/content';
-import { type ReadonlyGameState, remainingTeeth } from '../core/game';
+import { type ReadonlyGameState, isAwayFromTray, remainingTeeth } from '../core/game';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
 import type { Layout, Rect } from './layout';
 import { TOOL_NAMES, TRAY_COLORS, TRAY_NAMES, ToolArt } from './tools';
@@ -89,6 +89,8 @@ export class Hud {
   private readonly tray = new Container();
   private readonly toolLayer = new Container();
   private readonly traySign = new Container();
+  private signKey = '';
+  private signPop = 0;
   private traySlide = 0;
   private readonly arrows = new Map<1 | -1, Container>();
   private readonly arrowPress = new Map<1 | -1, number>();
@@ -202,19 +204,40 @@ export class Hud {
     this.fillTray(tray);
   }
 
+  /** Shows the name of the tray, or a place to put a tool from another tray. */
+  private updateSign(state: ReadonlyGameState): void {
+    const away = isAwayFromTray(state) ? state.tool.active : null;
+    const key = `${state.tray}|${away}`;
+    if (key === this.signKey) return;
+    this.signKey = key;
+    this.signPop = 1;
+    for (const c of this.traySign.removeChildren()) c.destroy({ children: true });
+    const { sign } = this.layout;
+    this.traySign.position.set(...centre(sign));
+    const g = new Graphics();
+    if (away) {
+      g.poly(flat(wonkyBox(-sign.w / 2 + 4, -sign.h / 2 + 7, sign.w - 4, sign.h - 6, 20, 4))).fill(INK);
+      inkShape(g, wonkyBox(-sign.w / 2, -sign.h / 2, sign.w - 4, sign.h - 8, 20, 4), { fill: 0xffffff, line: 7 });
+      inkShape(g, [[-146, -19], [-130, -19], [-130, -4], [-116, -4], [-138, 20], [-160, -4], [-146, -4]], { fill: 0xff3d8b, line: 5 });
+      const text = label(`${TOOL_NAMES[away]} ablegen`, 34, 'Bangers');
+      text.scale.set(Math.min(1, 250 / text.width));
+      this.traySign.addChild(g, Object.assign(text, { x: 22, y: -4 }));
+      return;
+    }
+    const { tray } = state;
+    inkShape(g, wonkyBox(-146, -25, 292, 44, 14, 4), { fill: TRAY_COLORS[tray]!, line: 6 });
+    TRAYS.forEach((_, i) => g.circle(58 + i * 20, -3, i === tray ? 8 : 6).fill(i === tray ? 0xffffff : 0x8a7fc0).stroke({ color: INK, width: 3 }));
+    this.traySign.addChild(g, Object.assign(label(TRAY_NAMES[tray]!, 30, 'Bangers'), { x: -44, y: -4 }));
+  }
+
   private fillTray(tray: number): void {
     const { layout } = this;
-    for (const c of [...this.toolLayer.removeChildren(), ...this.traySign.removeChildren()]) c.destroy({ children: true });
+    for (const c of this.toolLayer.removeChildren()) c.destroy({ children: true });
     this.slots.clear();
-    const sign = new Graphics();
-    inkShape(sign, wonkyBox(-128, -23, 256, 44, 14, 4), { fill: TRAY_COLORS[tray]!, line: 6 });
-    TRAYS.forEach((_, i) => sign.circle((i - (TRAYS.length - 1) / 2) * 20, 31, i === tray ? 7 : 5).fill(i === tray ? TRAY_COLORS[tray]! : 0xffffff).stroke({ color: INK, width: 3 }));
-    this.traySign.position.set(0, layout.tray.y - 4);
-    this.traySign.addChild(sign, Object.assign(label(TRAY_NAMES[tray]!, 30, 'Bangers'), { y: -1 }));
     for (const { tool, rect } of layout.slots) {
       const [cx] = centre(rect);
       const hole = new Graphics();
-      const poly = wonkyBox(cx - 62, rect.y + 34, 124, 66, 26, 3);
+      const poly = wonkyBox(cx - 62, rect.y + 40, 124, 60, 26, 3);
       hole.poly(flat(poly)).fill(0xa9b5ea).stroke({ color: INK, width: 4 });
       inkStroke(hole, [[cx, rect.y + 46], [cx, rect.y + 68]], 10, INK, 1);
       hole.poly([cx - 17, rect.y + 64, cx + 17, rect.y + 64, cx, rect.y + 86]).fill(INK);
@@ -222,7 +245,7 @@ export class Hud {
       const art = new ToolArt(tool);
       art.view.scale.set(this.layout.compact ? 0.48 : 0.42);
       art.view.rotation = -1.18;
-      art.view.position.set(cx - 58, rect.y + 42);
+      art.view.position.set(cx - 58, rect.y + 47);
       const text = label(TOOL_NAMES[tool], 23);
       text.scale.set(Math.min(1, (rect.w - 4) / text.width));
       text.position.set(cx, rect.y + 116);
@@ -268,6 +291,9 @@ export class Hud {
     this.traySlide *= Math.exp(-dt * 11);
     this.toolLayer.position.x = this.traySlide * 260;
     this.toolLayer.alpha = 1 - Math.abs(this.traySlide) * 0.8;
+    this.updateSign(state);
+    this.signPop *= Math.exp(-dt * 8);
+    this.traySign.scale.set(1 + this.signPop * 0.18);
     this.traySign.rotation = this.traySlide * 0.12;
     // The sign makes room for the bib during preparation.
     this.traySign.visible = treat;
@@ -309,6 +335,7 @@ export class Hud {
       const o = this.layout.orders.find((entry) => entry.order === step.order)!;
       spots.push([centre(o.rect), 74]);
     } else if (step.type === 'tray') {
+      if (this.hintTooth) spots.push([this.hintTooth, 50]);
       spots.push([centre(step.direction > 0 ? this.layout.trayNext : this.layout.trayPrev), 62]);
     } else if (step.type === 'tooth') {
       if (this.hintTooth) spots.push([this.hintTooth, 50]);

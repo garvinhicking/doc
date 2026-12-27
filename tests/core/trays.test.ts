@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TOOLS, TRAYS, type ToolId, trayDirection } from '../../src/core/content';
-import { neededTool, nextStep } from '../../src/core/game';
+import { isAwayFromTray, neededTool, nextStep } from '../../src/core/game';
 import { Driver } from '../support/play';
 
 describe('trays', () => {
@@ -15,6 +15,13 @@ describe('trays', () => {
     const seen = TRAYS.map(() => d.do({ type: 'turnTray', direction: 1 }).s.tray);
     expect([seen, d.s.tool.active]).toEqual([[1, 2, 3, 0], 'drill']);
     expect(d.do({ type: 'turnTray', direction: -1 }).s.tray).toBe(3);
+  });
+
+  it('know when the tool belongs elsewhere', () => {
+    const d = new Driver().ready().do({ type: 'takeTool', tool: 'shower' });
+    const away = TRAYS.map(() => isAwayFromTray(d.do({ type: 'turnTray', direction: 1 }).s));
+    expect(away).toEqual([false, true, true, false]);
+    expect(isAwayFromTray(d.do({ type: 'returnTool' }).s)).toBe(false);
   });
 
   it('stay put before the light is on', () => {

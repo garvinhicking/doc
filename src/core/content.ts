@@ -3,7 +3,9 @@ export type ToolId =
   | 'toothpaste' | 'brush' | 'floss' | 'pick' | 'scraper' | 'tongueCleaner'
   | 'xray' | 'syringe' | 'spreader' | 'pliers' | 'spareTooth' | 'mouthwash'
   | 'glue' | 'crown' | 'bridge' | 'braces' | 'lipBalm' | 'razor';
-export type ProblemId = 'cavity' | 'plaque';
+export type ProblemId =
+  | 'cavity' | 'plaque' | 'rotten' | 'broken' | 'missing' | 'stuck' | 'wobbly' | 'gums' | 'tartar' | 'root' | 'crooked'
+  | 'coatedTongue' | 'dryLips' | 'chappedLips';
 export type Order = 'aah' | 'tongueIn' | 'tongueOut' | 'swallow' | 'mouthClose' | 'eyesClose' | 'calm';
 
 export interface ToolSpec {
@@ -66,10 +68,31 @@ export const PROBLEMS: Record<ProblemId, readonly TreatmentStep[]> = {
     { tool: 'dryer', seconds: 1.4 },
     { tool: 'filling', seconds: 1.8 },
   ],
-  plaque: [
-    { tool: 'brush', seconds: 2.4 },
-    { tool: 'shower', seconds: 1.2 },
+  plaque: [{ tool: 'toothpaste', seconds: 1.3 }, { tool: 'brush', seconds: 2 }, { tool: 'shower', seconds: 1.2 }],
+  rotten: [{ tool: 'syringe', seconds: 1.4 }, { tool: 'pliers', seconds: 2 }, { tool: 'mouthwash', seconds: 1.2 }, { tool: 'spareTooth', seconds: 1.3 }],
+  broken: [{ tool: 'dryer', seconds: 1.2 }, { tool: 'glue', seconds: 1.3 }, { tool: 'crown', seconds: 1.4 }],
+  missing: [{ tool: 'glue', seconds: 1.4 }, { tool: 'bridge', seconds: 1.6 }],
+  stuck: [{ tool: 'pick', seconds: 1.8 }, { tool: 'floss', seconds: 1.6 }],
+  wobbly: [{ tool: 'floss', seconds: 2 }, { tool: 'mouthwash', seconds: 1.3 }],
+  gums: [{ tool: 'scraper', seconds: 1.8 }, { tool: 'mouthwash', seconds: 1.5 }],
+  tartar: [{ tool: 'scraper', seconds: 2 }, { tool: 'toothpaste', seconds: 1 }, { tool: 'brush', seconds: 1.4 }],
+  root: [
+    { tool: 'xray', seconds: 1.4 },
+    { tool: 'syringe', seconds: 1.3 },
+    { tool: 'drill', seconds: 1.6 },
+    { tool: 'shower', seconds: 1.1 },
+    { tool: 'sealant', seconds: 1.4 },
   ],
+  crooked: [{ tool: 'spreader', seconds: 1.8 }, { tool: 'braces', seconds: 1.8 }],
+  coatedTongue: [{ tool: 'tongueCleaner', seconds: 2.2 }, { tool: 'shower', seconds: 1.2 }],
+  dryLips: [{ tool: 'lipBalm', seconds: 2 }],
+  chappedLips: [{ tool: 'brush', seconds: 1.4 }, { tool: 'lipBalm', seconds: 1.8 }],
 };
+
+export const TONGUE_PROBLEMS: readonly ProblemId[] = ['coatedTongue'];
+export const LIP_PROBLEMS: readonly ProblemId[] = ['dryLips', 'chappedLips'];
+export const TOOTH_PROBLEMS = (Object.keys(PROBLEMS) as ProblemId[]).filter((p) => !TONGUE_PROBLEMS.includes(p) && !LIP_PROBLEMS.includes(p));
+/** Third problem of the very first patient. */
+export const EASY_PROBLEMS: readonly ProblemId[] = ['stuck', 'wobbly', 'gums', 'coatedTongue', 'dryLips'];
 
 export const ORDERS: readonly Order[] = ['aah', 'mouthClose', 'tongueIn', 'tongueOut', 'swallow', 'eyesClose', 'calm'];

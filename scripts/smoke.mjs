@@ -60,8 +60,13 @@ async function treatment() {
   await until('(s) => !s.tool.working && s.tool.active === "drill"');
   await tap(...mid(drill));
   await until('(s) => s.tool.active === null');
+  // Carry a tool to another tray and put it down there.
+  await tap(...mid(drill));
+  await until('(s) => s.tool.active === "drill"');
   await tap(...mid(layout.trayNext));
   await page.waitForFunction(() => window.debug.layout().slots.some((s) => s.tool === 'brush'), null, { timeout: 5000 });
+  await tap(...mid(layout.sign));
+  await until('(s) => s.tool.active === null');
 }
 
 async function main() {

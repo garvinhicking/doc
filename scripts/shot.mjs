@@ -19,8 +19,8 @@ async function shoot(seed) {
   /** Holds a tool on a tooth until the step is done or the time is over. */
   const work = (tooth, tool, seconds) => page.evaluate(([i, t, s]) => {
     const g = window.debug.game;
-    const box = window.debug.toothBox(i, 1);
-    g.dispatch({ type: 'order', order: 'aah' });
+    const box = window.debug.spotBox(i, 1);
+    g.dispatch({ type: 'order', order: i === 16 ? 'tongueOut' : 'aah' });
     for (let k = 0; k < 60; k++) g.tick();
     g.dispatch({ type: 'takeTool', tool: t });
     g.dispatch({ type: 'pointer', x: box.x, y: box.y, down: true });
@@ -51,7 +51,8 @@ async function shoot(seed) {
   await snap('6-zunge');
   let first = true;
   for (const [tooth, problem] of sick) {
-    for (const [tool, s] of problem === 'cavity' ? [['drill', 2.4], ['shower', 1.7], ['dryer', 3.6], ['filling', 4.6]] : [['brush', 1.4], ['brush', 1.4], ['shower', 1.4]]) {
+    const chain = await page.evaluate((p) => window.debug.problems[p], problem);
+    for (const [tool, s] of chain.map((c) => [c.tool, c.tool === 'dryer' || c.tool === 'filling' ? c.seconds * 2.6 : c.seconds + 0.2])) {
       await work(tooth, tool, s);
       if (first && tool === 'drill') { await page.waitForTimeout(350); await snap('6b-keim'); }
       if (tool === 'brush') await snap('6c-buerste');

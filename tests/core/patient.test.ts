@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ORDERS } from '../../src/core/content';
-import { Game, eyeAreas } from '../../src/core/game';
-import { type Point, NOSE, TOOTH_COUNT, contactAt, isUpper, toFace, toScenePoint, toothBox } from '../../src/core/geometry';
+import { eyeAreas } from '../../src/core/game';
+import { type Point, NOSE, TOOTH_COUNT, contactAt, toFace, toScenePoint, toothBox } from '../../src/core/geometry';
 import {
   BACKGROUNDS, BEARDS, BROW_SHAPES, EARRINGS, EYE_COLORS, EYE_SHAPES, HAIR_COLORS, HAIR_STYLES, KID_DETAILS, KINDS, MIN_CONTRAST, NECKLACES, PIERCINGS, SILHOUETTES, SKINS,
   TOOTH_SHAPES, colorDistance, createLook, isChild,
@@ -68,18 +68,6 @@ describe('look', () => {
   });
 });
 
-describe('problems', () => {
-  it('gives 3 to 5 sick teeth in both jaws', () => {
-    const counts = new Set<number>();
-    for (const s of SEEDS) {
-      const sick = new Game(s).state.teeth.flatMap((t, i) => (t.problem ? [i] : []));
-      counts.add(sick.length);
-      expect(new Set(new Game(s).state.teeth.map((t) => t.problem))).toEqual(new Set([null, 'cavity', 'plaque']));
-      expect(sick.some(isUpper) && sick.some((i) => !isUpper(i))).toBe(true);
-    }
-    expect([...counts].sort()).toEqual([3, 4, 5]);
-  });
-});
 
 const at = (p: Point, open: number, tongueOut: number) => contactAt({ eyes: [], tip: p, finger: p, open, tongueOut, sick: [], waiting: [] });
 

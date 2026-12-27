@@ -27,6 +27,8 @@ export interface Layout {
   /** Arrows at both ends of the tray. */
   trayPrev: Rect;
   trayNext: Rect;
+  /** Name of the tray; also takes back a tool that belongs elsewhere. */
+  sign: Rect;
   slots: { tool: ToolId; rect: Rect }[];
   next: Rect;
 }
@@ -49,7 +51,7 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     return { order, rect: { x: bubble.x + 10 + col * (cellW + 8), y: bubble.y + 14 + row * (cellH + 8), w: wide ? cellW * 2 + 8 : cellW, h: cellH } };
   });
   const tray: Rect = { x: -Math.min(half - 14, 640), y: 862, w: 2 * Math.min(half - 14, 640), h: 150 };
-  const arrowW = 104;
+  const arrowW = compact ? 128 : 104;
   const inner = tray.x + arrowW + 16;
   const slotW = (tray.w - 2 * (arrowW + 16)) / tools.length;
   return {
@@ -70,6 +72,7 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     mute: { x: -edge + 190, y: 384, w: 100, h: 100 },
     caption: { x: -edge, y: 664, w: 286, h: 170 },
     tray,
+    sign: { x: -170, y: tray.y - 34, w: 340, h: 76 },
     trayPrev: { x: tray.x + 10, y: tray.y + 14, w: arrowW, h: 118 },
     trayNext: { x: tray.x + tray.w - arrowW - 10, y: tray.y + 14, w: arrowW, h: 118 },
     slots: tools.map((tool, i) => ({ tool, rect: { x: inner + 1 + i * slotW, y: tray.y + 4, w: slotW - 2, h: 134 } })),
