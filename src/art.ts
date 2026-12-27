@@ -1,0 +1,80 @@
+import type {Patient, Game} from './game'
+const ink='#241c40'
+export const path=(d:string,c='none',w=5)=>`<path d="${d}" fill="${c}" stroke-width="${w}"/>`
+export const ellipse=(x:number,y:number,r:number,h:number,c:string,w=0)=>`<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${h}" fill="${c}" stroke-width="${w}"/>`
+const pair=(s:string)=>s+`<g transform="translate(500 0) scale(-1 1)">${s}</g>`
+export const svg=(content:string,box='0 0 100 100')=>`<svg viewBox="${box}" fill="none" stroke="${ink}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${content}</svg>`
+export const star=path('M50 4 Q54 45 93 50 Q55 54 50 96 Q46 55 6 50 Q46 46 50 4','#ffed68',4)
+export function eye(){
+ return `<g class="blink">${ellipse(187,221,56,63,'white',6)}${path('M136 221 Q155 311 234 248 Q206 303 155 268 Q134 252 136 221','#cedff9',0)}
+ ${ellipse(201,226,29,39,'#29cfe2',5)}${ellipse(203,222,22,32,ink)}${ellipse(193,207,10,12,'white')}${ellipse(215,231,5,5,'white')}</g>`
+}
+function teeth(g:Game,bunny:boolean){
+ return [0,1].map(row=>Array.from({length:6},(_,i)=>{
+ const id=row*6+i, t=g.tasks.find(t=>t.id===id), x=110+56*i, y=row?421:294
+ const size=bunny&&!row&&(i===2||i===3)?1.35:1
+ const step=t?.steps[0]
+ const colors=['#ddc949','#fffdf5','#faf2b4','#b9efff','#fffce9']
+ return `<g transform="translate(${x} ${y}) scale(1 ${row?-1:size})" data-tooth="${id}">
+ ${path('M-28 1 Q0 -7 28 1 L26 40 Q25 55 0 54 Q-25 55 -26 40Z',colors[step??4],3)}
+ ${path('M-23 5 Q0 0 23 5 L23 14 Q0 8 -23 14','#99064a',0).replace('<path','<path opacity=".13"')}
+ ${step===0?ellipse(-5,26,13,10,'#ad8b30')+ellipse(12,39,6,6,'#ad8b30'):step===1?path('M-22 35 Q-35 19 -13 21 Q-10 2 6 18 Q33 12 20 34Z','#73eeee',2):step===2||step===3?ellipse(-8,23,11,11,'white',2)+ellipse(10,36,9,9,'white',2):''}
+ ${step===4?`<g transform="translate(19 22) rotate(-23)">${bunny?path('M-13 0 Q0 -12 13 0 L2 31 Q0 38 -3 32Z','#ff8027',3)+path('M-3 -4 Q-23 -29 -4 -17 Q3 -39 7 -17 Q25 -24 4 -4','#83db39',3)+path('M-10 7h8 M6 16h-5','none',2):path('M0 26 Q-32 -2 -5 -20 Q25 -18 13 9Z','#7adb3d',3)+path('M0 23L2 -6M2 7L-5 0','none',2)}</g>`:''}
+ <rect x="-28" width="56" height="62" fill="transparent" stroke="none"/></g>`
+ }).join('')).join('')
+}
+function mouth(g:Game|undefined,bunny:boolean){
+ if(g?.open&&!g.won)return path('M76 303 Q70 273 132 275 L368 275 Q430 273 424 303 L415 401 Q410 444 357 444 H143 Q90 444 85 401Z','#ef5568',7)+
+ path('M81 299 Q250 279 419 299 L410 416 Q250 444 90 416Z','#521738')+
+ path('M115 409 Q250 310 385 409 Q250 450 115 409','#f85b88',4)+teeth(g,bunny)+
+ (g.tongue?path('M171 394 Q190 363 250 383 Q326 362 326 404 Q329 491 250 491 Q173 491 171 394','#fb6286',6)+path('M250 383v35'):'')
+ if(g?.upset)return path('M150 390 Q250 293 350 390 Q250 346 150 390','#742342',7)
+ return path('M113 318 Q246 363 387 309 Q344 442 255 435 Q166 440 113 318','#5b1935',7)+
+ path('M186 409 Q196 377 251 390 Q298 364 328 404 Q261 460 186 409','#ff6281',4)+
+ path('M113 318 Q246 363 387 309 L365 350 Q246 400 138 356Z','#fffef2',5)+
+ (bunny?path('M203 338L207 397Q228 403 251 395L251 342L252 395Q276 401 298 393L300 335Q250 343 203 338Z','#fffef2',5):path('M215 340l3 15 M288 338l-3 15 M163 332l7 12 M339 325l-4 14','none',3))+
+ path('M99 327Q98 312 123 310 M372 300Q393 298 401 317','none',6)
+}
+export function face(p:Patient,g?:Game){
+ const {skin:s,hair:h,bunny:b}=p
+ const shadow=b?'#c4b8dc':'#ce5941'
+ const ears=b?pair(path('M160 163 C-49 -76 128 -172 179 41 L208 149Z',s,8)+path('M166 121 C45 -78 131 -89 166 48 L187 118Z','#ff90a7',4)):
+ pair(ellipse(66,277,46,54,s,7)+path('M42 266 Q57 241 76 279 Q50 267 60 300','#ed7154',5))
+ const hair=b?path('M190 117 Q161 76 225 93 Q213 43 262 93 Q318 62 301 113',s,6):
+ path('M78 242 Q15 195 58 128 L20 121 Q52 80 114 87 Q67 74 75 37 Q130 63 178 40 Q260 -6 327 34 L318 9 Q372 18 382 69 Q472 67 450 152 Q465 203 419 247 L394 165 Q359 143 359 107 Q298 172 189 157 L222 125 Q159 161 110 159Z',h,8)+
+ path('M81 124 Q119 91 181 94 Q149 102 125 124 M187 76 Q241 27 310 58 Q271 54 227 81','#ffb254',0)+path('M394 94Q442 113 415 179 M113 140 Q160 139 200 112 M250 132 Q305 124 330 96','none',5)
+ const head=path('M73 252 Q57 71 250 86 Q441 73 427 249 Q489 309 419 379 Q360 474 250 472 Q138 473 81 379 Q9 310 73 252Z',s,8)+
+ path('M64 325 Q128 442 251 449 Q366 441 437 316 Q407 425 295 462 Q135 490 64 325',shadow,0).replace('<path','<path opacity=".55"')
+ const cheek=ellipse(108,292,35,22,b?'#ffa1aa':'#fa795f')+[0,1,2].map((n)=>ellipse(94+n*12,285+n%2*10,3.8,4,'#a54040')).join('')
+ const body=path('M74 551 Q85 474 196 478 L196 419 H304 L304 478 Q424 478 426 551Z',p.color,8)+path('M196 423H304V481 Q251 535 196 481Z',s,6)+
+ (g?.bib?path('M164 471Q250 545 335 471L372 560H130Z',['#fff','#ffde53','#90e8ff'][p.bib],5)+pair(ellipse(176,495,8,8,'white',3)):'')
+ return svg(body+`<g class="head">${ears+head+hair+pair(cheek+eye()+path(g?.upset?'M135 172Q172 169 213 143':'M134 174 Q166 136 203 158','none',12))+mouth(g,b)}
+ ${b?path('M220 261Q251 247 279 261Q281 278 250 287Q222 278 220 261','#ff7996',5)+pair(path('M70 300L13 286 M68 312L6 320','none',4)):path('M232 257Q210 287 245 290Q291 291 274 265','#ff8962',5)}
+ ${ellipse(241,266,8,4,'#ffe7ce')}
+ ${g?.upset?pair(path('M156 264 Q125 311 152 310 Q180 309 156 264','#92f4ff',3)):''}</g>`,'0 -70 500 620')
+}
+const metal='#b7d8f6', pink='#ff6386', yellow='#ffda47', mint='#5deaca'
+const handle=(color:string)=>path('M39 44H61V84Q50 99 39 84Z',color,4)+path('M45 55V77','none',3).replace('<path','<path stroke="white"')
+const tube=path('M42 54V13Q51 2 69 11L66 21L53 20V54Z',metal,4)
+export const icons=[
+ path('M30 88L37 29H63L70 88Z',mint,4)+path('M40 28V18H60V28Z M31 80H69V90H31Z','white',4)+ellipse(50,53,11,11,'white',3)+path('M45 18Q38 3 62 8Q53 10 54 18',pink,3),
+ path('M43 52V10H54V52Z',mint,4)+path('M54 12H77V36H54Z M56 20H75M56 28H75','white',3)+handle(pink),
+ tube+handle('#57beff')+path('M76 17l12 -6M75 26l12 6M74 21h17','none',4).replace('<path','<path stroke="#258fea"'),
+ path('M45 57V26L23 14L31 5L57 20V57Z',metal,4)+handle('#b390ff')+ellipse(50,60,6,6,'white',3),
+ path('M25 10L45 84Q50 96 55 84L76 9L63 21L50 64L37 21Z',metal,4)+path('M40 64L60 64L56 86Q50 94 44 86Z',yellow,4),
+ path('M23 18L36 12Q50 45 64 12L77 18L87 77Q50 96 13 77Z',yellow,5)+ellipse(50,56,15,15,'white',3)+ellipse(50,56,7,7,pink),
+ path('M20 17Q50 32 80 17L94 43Q51 84 6 43Z',yellow)+path('M7 43Q50 70 93 43Q53 92 7 43Z',metal)+ellipse(50,58,14,12,'white',4)+path('M24 72L16 82M50 78V91M76 72L85 82'),
+ path('M12 43H32L56 21V79L32 58H12Z','white')+path('M68 39Q79 50 68 61 M78 27Q99 50 78 73'),
+ path('M33 16H15V35M67 16H85V35M15 66V85H33M67 85H85V66','none',8),
+ path('M9 49L50 12L91 49H78V85H57V60H43V85H22V49Z','white'),
+ path('M12 15H88V87H12Z','white')+path('M22 24H78V69H22Z',mint,4)+ellipse(60,39,7,7,yellow)+path('M22 68L43 44L57 56L66 50L78 69Z','#52b293',3),
+ path('M62 15L26 50L62 85','none',12),
+ path('M32 14L70 50L32 86','none',12),
+ path('M25 54L42 71L79 28','none',12),
+ path('M28 66L41 58L24 31Q19 18 31 16L49 38L58 29L69 32L78 40Q93 46 86 66L62 91Q45 89 28 79Q17 69 28 66','white'),
+ ...[0,1,2,3,4,5,6].map(i=>ellipse(50,50,42,42,yellow,4)+(i===5?path('M23 43q9 9 18 0 M59 43q9 9 18 0'):ellipse(34,37,5,8,ink)+ellipse(66,37,5,8,ink))+
+ [ellipse(50,66,16,19,'#9b3753',4),path('M32 68H68M50 72V51M40 60L50 50L60 60'),path('M25 56Q50 65 75 56Q71 97 50 95Q30 94 25 56',pink,4)+path('M50 63v13'),path('M33 52Q50 83 67 52 M42 76l8 7 8-7'),path('M30 62H70'),path('M34 65Q50 76 66 65'),path('M50 80C-2 49 47 42 50 56C60 38 93 52 50 80',pink,4)][i])
+]
+export const icon=(i:number)=>svg(icons[i])
+export const tooth=path('M50 17 C14 -4 1 32 16 53 C21 65 19 95 35 93 C46 91 40 61 50 63 C60 61 54 91 65 93 C82 95 78 65 84 53 C100 21 80 3 50 17Z','white',4)+path('M18 45Q27 59 30 82L36 86Q42 55 50 56Q63 52 66 86Q71 92 76 58Q48 70 18 45','#cde9ff',0)+ellipse(34,36,4,6,ink)+ellipse(66,36,4,6,ink)+path('M40 44Q50 62 60 44Z',pink,3)+ellipse(25,45,6,3,pink)+ellipse(75,45,6,3,pink)
+export const person=path('M11 88Q15 54 50 54Q85 54 89 88Z','#fff',7)+ellipse(50,34,25,25,'#fff',7)

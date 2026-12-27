@@ -1,0 +1,205 @@
+import '@fontsource/lilita-one/latin-400.css'
+import '@fontsource/nunito/latin-800.css'
+import './style.css'
+import {Game,Session,candidates,commands,tools,durations, type Patient} from './game'
+import {svg,face,icon,star,tooth,person} from './art'
+
+const app=document.querySelector('main')!
+const get=(id:string)=>document.getElementById(id)!
+const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
+let level=0, sound=true, session:Session, game:Game, patients:Patient[], screen='home'
+let audio:AudioContext|undefined
+function fx(freq=550,end=850,length=.16,kind:OscillatorType='sine'){
+ if(!sound||!window.AudioContext)return
+ const ctx=audio??=new AudioContext(),osc=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime
+ osc.type=kind
+ osc.frequency.setValueAtTime(freq,t)
+ osc.frequency.exponentialRampToValueAtTime(end,t+length)
+ gain.gain.setValueAtTime(.08,t)
+ gain.gain.exponentialRampToValueAtTime(.001,t+length)
+ osc.connect(gain).connect(ctx.destination)
+ osc.start();osc.stop(t+length)
+}
+const button=(id:string,label:string,html:string,cls='round')=>`<button id="${id}" aria-label="${label}" class="${cls}">${html}</button>`
+const sparkle=(x:number,y:number,n:number)=>`<i class="spark" style="left:${x}%;top:${y}%;width:${n}vmin;animation-delay:-${x/5}s">${svg(star)}</i>`
+function page(name:string,content:string){
+ screen=name
+ app.className=name
+ app.innerHTML=`<nav>${name==='home'?'':button('back','Zurück',icon(11))}${name==='waiting'||name==='chair'?button('gallery','Praxis-Wand',icon(10)):''}<span></span>${button('sound',sound?'Ton ausschalten':'Ton einschalten',icon(7),sound?'round':'round muted')}${button('full','Vollbild',icon(8))}</nav>${content}`
+}
+const boy={...candidates(1)[0],skin:'#ffba78',hair:'#af4129',color:'#ff6e51',bunny:false}
+const rabbit={...boy,bunny:true,skin:'#fff8e4',color:'#9775ff'}
+function home(){
+ page('home',`<div class="burst"></div>
+ <div class="guest left">${face(boy)}</div><div class="guest right">${face(rabbit)}</div>
+ ${[[10,19,6],[24,12,4],[32,22,5],[68,14,7],[82,10,3],[91,35,5],[26,68,4],[72,75,5]].map(([x,y,n])=>sparkle(x,y,n)).join('')}
+ <section class="intro">
+ <div class="logo"><div>${icon(1)}</div>${svg(tooth)}<div>${icon(0)}</div></div>
+ <h1 aria-label="Zahnzirkus">${[...'Zahnzirkus'].map((l,i)=>`<b style="--i:${i-4.5}">${l}</b>`).join('')}</h1>
+ <h2>Wie viele Spieler?</h2>
+ <div class="choices">${button('one','1 Spieler',svg(person)+'1 Spieler','big yellow')}${button('two','2 Spieler',svg(person+ `<g transform="translate(48 12) scale(.87)">${person}</g>`,'0 0 135 100')+'2 Spieler','big coral')}</div>
+ <div class="levels">${['Leicht','Mittel','Schwer'].map((l,i)=>button('level'+i,l,(level===i?icon(13):'')+l,level===i?'selected':'')).join('')}</div>
+ </section>`)
+}
+function names(){
+ page('names',`<form><h2>Wie heißt ihr?</h2>${[1,2].map(n=>`<label>Spieler ${n}<input maxlength="14" required pattern=".*\\S.*" autocomplete="off" placeholder="Name"></label>`).join('')}<button class="big yellow">Los geht’s! ${icon(12)}</button></form>`)
+ app.querySelector('form')!.onsubmit=e=>{e.preventDefault();start(Array.from(app.querySelectorAll('input'),i=>i.value.trim()))}
+}
+function start(names:string[]){session=new Session(names,level);waiting()}
+const escapeName=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;')
+function waiting(refresh=true){
+ if(refresh)patients=candidates(seed())
+ page('waiting',`<section><h2>Wartezimmer</h2><p>${session.names.length===2?escapeName(session.names[session.turn])+', du bist dran!':'Wer ist als Nächstes dran?'}</p><div class="cards">${patients.map((p,i)=>button('patient'+i,p.name,`<div style="background:${p.color}">${face(p)}</div>${p.name}`,'card')).join('')}</div></section>`)
+}
+function gallery(){
+ const dialog=document.createElement('dialog')
+ dialog.innerHTML=button('close','Schließen','×')+'<h2>Praxis-Wand</h2><div class="photos">'+(session.photos.map(({patient:p,owner})=>`<article style="border-color:${owner?'#fc6682':'#3294fa'}"><div style="background:${p.color}">${face(p)}</div>${p.name} · ${escapeName(session.names[owner])}</article>`).join('')||'Hier erscheinen deine geheilten Patienten.')+'</div>'
+ app.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal()
+}
+function chair(){
+ const g=game
+ page('chair',`
+ <div id="count">${svg(tooth)} <strong>${g.tasks.length}</strong></div>
+ <div id="patient" class="${g.open?'zoom':''}">${face(g.patient,g)}</div>
+ ${g.lamps.map((v,i)=>button('lamp'+i,'Lampe '+(i+1)+[' einschalten',' ausrichten',' ausschalten'][v],icon(6)+`<em>${['⏻','↘','✓'][v]}</em>`,'lamp l'+i+' state'+v)).join('')}
+ ${g.bib?`<aside>${commands.map((c,i)=>button('cmd'+i,c,icon(15+i)+`<span>${c}</span>`,'cmd')).join('')}</aside>`:''}
+ <div id="status" aria-live="polite">${g.bib&&g.ready?'Wähle ein Werkzeug':g.hint().text}</div>
+ <div class="tray">${g.bib?tools.map((t,i)=>button('tool'+i,t,icon(i)+`<span>${t}</span>`,g.tool===i?'tool active':'tool')).join(''):button('bib','Lätzchen anlegen',icon(5)+'Lätzchen','tool bib')}</div>
+ ${button('help','Hilfe','?','round yellow')}
+ <div id="hand"></div><div id="progress"></div>`)
+ if(!g.ready&&!g.won)showHint()
+ if(g.won)celebrate()
+}
+function showHint(){
+ const {key,text,id}=game.hint()
+ app.querySelectorAll('.hint').forEach(e=>e.classList.remove('hint'))
+ get(key)?.classList.add('hint')
+ if(id!==undefined)app.querySelector(`[data-tooth="${id}"]`)?.classList.add('hint')
+ get('status').textContent=text
+}
+function celebrate(){
+ session.complete(game)
+ app.insertAdjacentHTML('beforeend',`<div class="win"><div class="disco"></div>${[0,1].map(i=>`<div class="arm a${i}">${icon(14)}</div>`).join('')}
+ ${Array.from({length:65},(_,i)=>`<i style="left:${Math.random()*100}%;background:hsl(${i*73} 95% 66%);animation-delay:-${Math.random()*3}s"></i>`).join('')}
+ ${sparkle(42,53,8)+sparkle(54,58,6)+sparkle(48,55,5)}
+ ${button('next','Weiter','Super! Weiter '+icon(12),'big yellow')}</div>`)
+ fx(320,1300,.65,'triangle')
+}
+function flash(cls:string,length=600){
+ const el=get('patient')
+ el?.classList.add(cls);setTimeout(()=>el?.classList.remove(cls),length)
+}
+function act(id:string){
+ const n=Number(id.at(-1))
+ if(id==='sound'){sound=!sound;get(id).classList.toggle('muted',!sound);get(id).ariaLabel=sound?'Ton ausschalten':'Ton einschalten'}
+ fx()
+ if(id==='full'){
+  if(document.fullscreenElement)void document.exitFullscreen()
+  else document.documentElement.requestFullscreen?.().catch(()=>{})
+ }else if(id==='back')screen==='chair'?waiting(false):home()
+ else if(id==='gallery')gallery()
+ else if(id==='close')app.querySelector('dialog')?.close()
+ else if(id.startsWith('level')){level=n;home()}
+ else if(id==='one')start(['Du'])
+ else if(id==='two')names()
+ else if(id==='next')waiting()
+ else if(id.startsWith('patient')){game=new Game(patients[n],level,seed());chair()}
+ else if(id.startsWith('lamp')){game.lamp(n);chair()}
+ else if(id==='bib'){game.dress();chair()}
+ else if(id.startsWith('cmd')){
+  game.command(n);chair()
+  flash(['ah','nod','nod','gulp','nod','shut','happy'][n],n===5?2000:550)
+  fx([250,480,340,380,280,540,470][n],n===3?100:625,.4,'triangle')
+ }else if(id.startsWith('tool')){
+  game.tool=game.tool===n?-1:n
+  app.querySelectorAll('.tool').forEach((el,i)=>el.classList.toggle('active',i===game.tool))
+  get('status').textContent=game.ready&&!game.tongue?(game.tool<0?'Wähle ein Werkzeug':tools[n]+' · Tippen oder ziehen'):game.hint().text
+ }else if(id==='help')showHint()
+}
+app.onclick=e=>{
+ const b=(e.target as Element).closest('button')
+ if(b?.id)act(b.id)
+}
+home()
+type Drag={pointer:number,source:string,x:number,y:number,startX:number,startY:number,last:number,frame:number,used:boolean,soundAt:number}
+let drag:Drag|undefined
+function finish(){
+ if(!drag)return
+ cancelAnimationFrame(drag.frame)
+ drag=undefined
+ if(get('hand'))get('hand').innerHTML=get('progress').innerHTML=''
+}
+function apply(d:Drag,now:number,tap=false){
+ const target=document.elementFromPoint(d.x,d.y)
+ if(!target?.closest('#patient')||d.used||game.tool<0)return
+ if(!game.ready||game.tongue){showHint();return}
+ const tooth=target.closest('[data-tooth]')
+ const id=Number(tooth?.getAttribute('data-tooth')??-1)
+ const t=game.tool
+ const result=game.use(id,tap?durations[t]:Math.min(50,now-d.last))
+ if(now>d.soundAt){
+  fx([320,145,820,245,960][t],[730,195,350,95,450][t],.22,t===1?'sawtooth':t===3?'square':'triangle');d.soundAt=now+170
+ }
+ if(result==='working'){
+  const task=game.tasks.find(a=>a.id===id)!
+  get('progress').textContent=Math.floor(task.time/durations[t]*100)+'%'
+  return
+ }
+ d.used=true
+ chair()
+ if(result==='wrong'||result==='wet'){
+  flash('shake')
+  fx(240,110,.4)
+  if(result==='wet'){
+   flash('wet',2800)
+   get('patient').insertAdjacentHTML('beforeend','<div class="drops">'+Array.from({length:12},(_,i)=>`<i style="left:${18+i*6}%;animation-delay:${i*.095}s"></i>`).join('')+'</div>')
+  }
+  if(game.ready)get('status').textContent='Huch! Versuch’s noch mal.'
+ }else if(!game.won){
+  flash('happy');fx(570,1050)
+  if(game.ready)get('status').textContent=result==='step'?'Prima! Weiter geht’s.':'Ein Zahn ist fertig!'
+ }
+}
+function tick(now:number){
+ const d=drag
+ if(!d||d.used)return
+ const moved=Math.hypot(d.x-d.startX,d.y-d.startY)>6
+ if(moved||!d.source){
+  if(d.source.startsWith('tool')){game.tool=Number(d.source.at(-1));get(d.source).classList.add('active')}
+  const hand=get('hand')
+  if(!hand.innerHTML)hand.innerHTML=d.source==='bib'?icon(5):d.source.startsWith('lamp')?icon(6):icon(game.tool)+icon(14)
+  hand.style.transform=`translate3d(${d.x}px,${d.y}px,0)`
+  if(d.source.startsWith('tool')||!d.source)apply(d,now)
+ }
+ d.last=now
+ d.frame=requestAnimationFrame(tick)
+}
+app.onpointerdown=e=>{
+ if(screen!=='chair'||game.won||drag||!e.isPrimary||app.querySelector('dialog'))return
+ const target=e.target as Element
+ const source=target.closest('button')?.id||''
+ if(!/^(tool|lamp|bib)/.test(source)&&!(target.closest('#patient')&&game.tool>=0))return
+ drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,last:performance.now(),frame:requestAnimationFrame(tick),source,used:false,soundAt:0}
+}
+window.onpointermove=e=>{if(drag?.pointer===e.pointerId){drag.x=e.clientX;drag.y=e.clientY}}
+window.onpointerup=e=>{
+ const d=drag
+ if(!d||e.pointerId!==d.pointer)return
+ const moved=Math.hypot(d.startX-e.clientX,d.startY-e.clientY)>6
+ d.x=e.clientX;d.y=e.clientY
+ if(!d.used&&(!d.source||moved)){
+  if(d.source.startsWith('lamp')||d.source==='bib'){
+   if(document.elementFromPoint(d.x,d.y)?.closest('#patient')){
+    if(d.source==='bib')game.dress()
+    else game.lamp(Number(d.source.at(-1)),true)
+    chair()
+   }
+  }else{
+   if(d.source)game.tool=Number(d.source.at(-1))
+   apply(d,performance.now(),true)
+  }
+ }
+ finish()
+}
+window.onpointercancel=finish
+window.onblur=finish
