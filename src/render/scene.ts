@@ -1,3 +1,4 @@
+import { techniqueOf } from '../core/techniques';
 import { GREETING_SPOTS } from '../core/greetings';
 import { Container } from 'pixi.js';
 import { type Order, type ProblemId, TRAYS, type ToolId } from '../core/content';
@@ -57,6 +58,7 @@ const NEEDED_FOR: Partial<Record<ProblemId, Partial<Record<ToolId, string>>>> = 
   icicle: { dryer: 'Das Eis muss warm weggepustet werden!' },
   brokenFang: { spareTooth: 'Jetzt eine neue Spitze ankleben!' },
 };
+const TECHNIQUE_TEXT = { hold: 'dranhalten.', rub: 'hin und her reiben!', tug: 'dranhalten und ruckeln!', tap: 'mehrmals festklopfen!', steady: 'ganz ruhig halten.' } as const;
 const HAT_TEXT = ['Mütze ab, bitte! Zieh dran.', 'Ein Kochtopf? Runter damit!', 'Ein Verkehrskegel? Zieh ihn ab!'] as const;
 const GREETING_TEXT = { shades: 'Sonnenbrille ab! Zieh dran.', pat: 'Da hat jemand Angst. Streichle den Kopf!', highfive: 'Hallo! Schlag ein!' } as const;
 const GUISE_INTRO: Record<GuiseId, string> = {
@@ -201,6 +203,11 @@ export class Scene {
       case 'lampSwitched': this.lamps.bump(event.lamp); break;
       case 'lampAligned': this.lamps.bump(event.lamp); this.fx.burst('star', 5, 0, 625, { speed: 420, gravity: 0, life: 0.5 }); break;
       case 'lightsReady': this.say('Volle Beleuchtung!', state, 1.6); break;
+      case 'stroked': {
+        const [x, y] = [(Math.random() - 0.5) * 260, 150];
+        this.fx.burst('star', 3, x, y, { speed: 260, gravity: -200, life: 0.8, tint: 0xff7fb4 });
+        break;
+      }
       case 'greetingTugged': this.patient?.greeting.bump(); break;
       case 'greeted': {
         this.patient?.greeting.release(event.greeting, [event.pull.x, event.pull.y]);
@@ -215,7 +222,7 @@ export class Scene {
       case 'tooDark': this.say('Zu dunkel! Erst alle Lampen an.', state); break;
       case 'orderGiven': this.hud.press(event.order); this.say(event.order === 'eyesClose' && !state.patient.eyesResting ? '„Darf ich gucken?“' : ORDER_CAPTIONS[event.order], state, 1.5); break;
       case 'fidget': this.say(event.what === 'sleep' ? 'Zzzzz … Eingeschlafen! Weck es auf!' : event.what === 'mouth' ? 'Ups! Der Mund ist wieder zu.' : state.patient.look.guise === 'dog' ? 'Hechel, hechel! Zunge rein!' : 'He! Die Zunge ist im Weg.', state, 3.5); break;
-      case 'toolTaken': if (state.time > this.factUntil) this.say(`${TOOL_NAMES[event.tool]}!`, state, 1); break;
+      case 'toolTaken': if (state.time > this.factUntil) this.say(`${TOOL_NAMES[event.tool]}: ${TECHNIQUE_TEXT[techniqueOf(event.tool)]}`, state, 1.8); break;
       // Help wins over whatever is written there.
       case 'helpShown': this.captionUntil = this.factUntil = 0; break;
       case 'trayTurned': this.showTray(event.tray, event.direction); break;
@@ -252,6 +259,12 @@ export class Scene {
         this.say({ earring: 'Klips! Der Ohrring ist ab.', necklace: 'Klips! Tschüss, Kette!', piercing: 'Klips! Das Piercing ist ab.' }[event.what], state);
         break;
       case 'washedOff': this.say('Die ganze Schminke ist futsch!', state); break;
+      case 'toolKnocked': {
+        const [x, y] = this.visibleTip(state);
+        this.fx.burst('star', 3, x, y, { speed: 300, gravity: 500, life: 0.4, scale: 0.8 });
+        this.shake = Math.max(this.shake, 0.12);
+        break;
+      }
       case 'stepDone': {
         const [x, y] = this.toothPoint(state, event.tooth);
         this.fx.burst('star', 5, x, y, { speed: 320, gravity: 200, life: 0.6, scale: 0.8 });
@@ -273,7 +286,7 @@ export class Scene {
 
   private introduce(state: ReadonlyGameState): void {
     const { guise } = state.patient.look;
-    if (guise) this.say(GUISE_INTRO[guise], state, 4);
+    if (guise) this.say(GUISE_INTRO[guise], state, state.greetings.some((g) => !g.done) ? 2.4 : 4);
   }
 
   update(state: ReadonlyGameState, dt: number): void {
@@ -383,7 +396,7 @@ export class Scene {
     if (step.type === 'tray') return `${step.tooth === null ? 'Wo ist der Mund? Bart ab' : PROBLEM_NAMES[state.teeth[step.tooth]!.problem!]}! ${TOOL_NAMES[step.tool]} suchen: ${step.direction > 0 ? 'weiterblättern' : 'zurückblättern'}.`;
     if (step.type === 'tooth') {
       const name = PROBLEM_NAMES[state.teeth[step.tooth]!.problem!];
-      return state.tool.active === step.tool ? `${name}! ${TOOL_NAMES[step.tool]} dranhalten.` : `${name}! Nimm: ${TOOL_NAMES[step.tool]}.`;
+      return state.tool.active === step.tool ? `${name}! ${TOOL_NAMES[step.tool]}: ${TECHNIQUE_TEXT[techniqueOf(step.tool)]}` : `${name}! Nimm: ${TOOL_NAMES[step.tool]}.`;
     }
     return '';
   }

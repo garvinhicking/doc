@@ -106,7 +106,7 @@ async function pair() {
     const i = s.teeth.findIndex((t) => t.problem);
     for (const tool of ['pick', 'floss']) {
       game.dispatch({ type: 'takeTool', tool });
-      for (let k = 0; k < 330; k++) { const b = toothBox(i, s.patient.mouthOpen); game.dispatch({ type: 'pointer', x: b.x + s.patient.head.x, y: b.y + s.patient.head.y, down: true }); game.tick(); }
+      for (let k = 0; k < 640; k++) { const b = toothBox(i, s.patient.mouthOpen); game.dispatch({ type: 'pointer', x: b.x + s.patient.head.x, y: b.y + s.patient.head.y, down: true }); game.tick(); }
     }
   });
   await state('(s) => s.canContinue && s.photos.length === 1');
@@ -148,12 +148,40 @@ async function greetings() {
   const cdp = await page.context().newCDPSession(page);
   const touch = async (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [await page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y])] });
   const swipe = async (...points) => { await touch('touchStart', ...points[0]); for (const p of points.slice(1)) await touch('touchMove', ...p); await touch('touchEnd'); };
-  await swipe([0, 225], [80, 225], [200, 225]);
+  await swipe([0, 115], [80, 115], [200, 115]);
   await swipe([-105, 330], [-200, 340], [-300, 340]);
   await swipe(...Array.from({ length: 14 }, (_, i) => [i % 2 ? 110 : -110, 225]));
   await swipe([405, 500], [406, 500]);
   const open_ = await page.evaluate(() => window.debug.game.state.greetings.filter((g) => !g.done).map((g) => g.id));
   check(open_.length === 0, `greetings left: ${open_}`);
+}
+
+/** Chooses the tricky level, brushes with a rubbing finger and taps a crown on. */
+async function techniques() {
+  const page = await open('techniques', undefined, '&problems=plaque,broken', async (p) => { await p.click('[data-level=tricky]'); await p.click('#start'); });
+  check(await page.evaluate(() => window.debug.game.state.level) === 'tricky', 'level not taken over');
+  await page.evaluate(() => {
+    const g = window.debug.game;
+    g.dispatch({ type: 'wearBib' });
+    for (const lamp of [0, 1, 2]) { g.dispatch({ type: 'toggleLamp', lamp }); g.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
+    g.dispatch({ type: 'order', order: 'aah' });
+    for (const t of g.state.teeth) { if (t.problem === 'plaque') t.step = 1; if (t.problem === 'broken') t.step = 2; }
+  });
+  await page.waitForTimeout(700);
+  const cdp = await page.context().newCDPSession(page);
+  const spot = (problem) => page.evaluate((id) => { const s = window.debug.game.state; const i = s.teeth.findIndex((t) => t.problem === id); const b = window.debug.toothBox(i, s.patient.mouthOpen); return { i, ...window.debug.toClient(b.x + s.patient.head.x, b.y + s.patient.head.y) }; }, problem);
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const step = (i) => page.evaluate((k) => window.debug.game.state.teeth[k].step, i);
+  await page.evaluate(() => window.debug.game.dispatch({ type: 'takeTool', tool: 'brush' }));
+  const plaque = await spot('plaque');
+  await touch('touchStart', plaque.x, plaque.y);
+  for (let k = 0; k < 120 && await step(plaque.i) === 1; k++) { await touch('touchMove', plaque.x + (k % 2 ? 14 : -14), plaque.y); await page.waitForTimeout(25); }
+  await touch('touchEnd');
+  check(await step(plaque.i) === 2, 'rubbing did not finish the brush step');
+  await page.evaluate(() => window.debug.game.dispatch({ type: 'takeTool', tool: 'crown' }));
+  const broken = await spot('broken');
+  for (let k = 0; k < 9 && await step(broken.i) === 2; k++) { await touch('touchStart', broken.x, broken.y); await page.waitForTimeout(90); await touch('touchEnd'); await page.waitForTimeout(60); }
+  check(await step(broken.i) === 3, 'tapping did not finish the crown');
 }
 
 /** Ending the round needs a second tap and leads back to the title. */
@@ -261,7 +289,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), sign(), greetings(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), sign(), greetings(), techniques(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

@@ -19,7 +19,7 @@ Der erste Patient MUST ohne Begrüßung und mit drei dunklen Lampen beginnen. Da
 
 #### Scenario: Keine Wiederholung
 - **WHEN** ein Patient mit Begrüßung auf einen mit Begrüßung folgt
-- **THEN** beginnt er mit einer anderen
+- **THEN** beginnt er mit einer anderen, und solange andere passen, kommt keine doppelt
 
 ### Requirement: Kopfbedeckung und Sonnenbrille
 Wollmütze, Kochtopf oder Verkehrskegel und eine alberne Sonnenbrille MUST sich durch Ziehen oder mehrfaches Antippen abnehmen lassen. Verkleidete Figuren tragen keine zusätzliche Kopfbedeckung.

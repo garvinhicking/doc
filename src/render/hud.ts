@@ -346,7 +346,7 @@ export class Hud {
       else spots.push([[at.x, at.y], 112], [[0, 625], 90]);
     } else if (step.type === 'greet') {
       const [x, y] = GREETING_SPOTS[step.greeting][0]!;
-      spots.push([[x, step.greeting === 'shades' ? 330 : y], step.greeting === 'shades' ? 190 : 120]);
+      spots.push([[x, step.greeting === 'shades' ? 330 : step.greeting === 'hat' ? 225 : y], step.greeting === 'shades' ? 190 : 120]);
     } else if (step.type === 'bib') {
       spots.push([centre(this.layout.bib), 84]);
     } else if (step.type === 'order') {

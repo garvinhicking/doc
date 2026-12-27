@@ -111,9 +111,12 @@ export class GreetingView {
         g.visible = flight.age < 1.4;
         continue;
       }
+      // A hop now and then shows that it is loose.
+      const beat = (time + (id === 'hat' ? 0 : 1.6)) % 3.2;
+      const hop = beat < 0.7 ? Math.abs(Math.sin((beat / 0.7) * Math.PI * 2)) * (1 - beat / 0.7) : 0;
       const strain = Math.min(1, Math.hypot(pull.x, pull.y) / PULL_OFF);
-      g.position.set(pull.x * 0.75 + Math.sin(time * 70) * strain * 4, (id === 'hat' ? HAT_DROP : 0) + pull.y * 0.75 - progress * 40 + Math.sin(time * 1.4) * 2);
-      g.rotation = Math.sin(time * 0.9) * 0.012 + this.tug * Math.sin(time * 34) * 0.05;
+      g.position.set(pull.x * 0.75 + Math.sin(time * 70) * strain * 4, (id === 'hat' ? HAT_DROP : 0) + pull.y * 0.75 - progress * 40 + Math.sin(time * 1.4) * 2 - hop * 46);
+      g.rotation = Math.sin(time * 0.9) * 0.012 + hop * 0.09 + this.tug * Math.sin(time * 34) * 0.05;
     }
     this.updateBird(time, dt);
   }

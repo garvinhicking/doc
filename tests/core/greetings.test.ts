@@ -25,7 +25,7 @@ describe('variety', () => {
       const { lamps, greetings } = prepare(rng, { guise: null }, before);
       const work = lampWork(lamps) + greetings.length + 1;
       expect(work >= 3 && work <= 7 && lampWork(lamps) > 0, `${work}`).toBe(true);
-      if (before.length && greetings.length) expect(greetings[0]!.id).not.toBe(before[0]!.id);
+      for (const g of greetings) expect(before.map((b) => b.id)).not.toContain(g.id);
       seen.add(`${[...lamps].sort()}|${greetings.map((g) => g.id)}`);
       before = greetings;
     }
@@ -51,6 +51,17 @@ describe('rituals', () => {
     (d.s.patient as { fear: number }).fear = 0.85;
     for (let i = 0; i < 10; i++) d.do({ type: 'greet', greeting: 'pat', dx: ((i % 2 ? -1 : 1) * STROKE_LENGTH) / 9, dy: 0 }).wait(0.1);
     expect([d.s.greetings[0]!.done, d.s.patient.mood, d.s.patient.fear <= 0.1]).toEqual([true, 'relieved', true]);
+  });
+
+  it('glasses win where hat and glasses overlap', () => {
+    const d = guest('hat', 'shades');
+    for (const y of [290, 340]) expect(greetingAt(d.s.greetings, { x: -105, y }, { x: -105, y })).toBe('shades');
+    expect(greetingAt(d.s.greetings, { x: 0, y: 120 }, { x: 0, y: 120 })).toBe('hat');
+  });
+
+  it('answers while being stroked', () => {
+    const d = guest('pat').do({ type: 'greet', greeting: 'pat', dx: STROKE_LENGTH / 4, dy: 0 });
+    expect([d.has('stroked'), d.has('greeted')]).toEqual([true, false]);
   });
 
   it('one tap is a high five, and only on the hand', () => {

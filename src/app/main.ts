@@ -3,7 +3,7 @@ import '@fontsource/baloo-2/700.css';
 import { Application, Container } from 'pixi.js';
 import { SOUND_MODES, Sound } from '../audio/sound';
 import { TOOL_SOUNDS } from '../audio/tool-sounds';
-import { Game, type GameEvent, eyeAreas } from '../core/game';
+import { Game, type GameEvent, eyeAreas, type Level } from '../core/game';
 import { PROBLEMS, type ProblemId } from '../core/content';
 import { spotBox, toothBox } from '../core/geometry';
 import { GUISES, type GuiseId } from '../core/guises';
@@ -60,6 +60,7 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'lampAligned': return sound.snap();
     case 'lightsReady': return sound.step();
     case 'bibWorn': return sound.fasten(game.state.bib.style);
+    case 'stroked': return sound.stroke(event.progress);
     case 'greetingTugged': return sound.pop();
     case 'greeted':
       if (event.greeting === 'highfive') return sound.clap();
@@ -99,6 +100,7 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'shaved': return event.what === 'beard' ? sound.giggle(pitch) : sound.ouch(pitch);
     case 'clipped': return sound.clink();
     case 'washedOff': return sound.boing();
+    case 'toolKnocked': return event.tool === 'pliers' || event.tool === 'pick' ? sound.pop() : sound.plop();
     case 'stepDone': return event.tool === 'drill' ? sound.germ() : sound.step();
     case 'toothHealed': return sound.healed();
     case 'partyStarted': return sound.party();
@@ -183,10 +185,16 @@ async function boot(): Promise<void> {
     },
   });
 
+  const levels = [...document.querySelectorAll<HTMLButtonElement>('#level button')];
+  let level: Level = 'easy';
+  for (const button of levels) button.addEventListener('click', () => {
+    level = button.dataset.level as Level;
+    for (const other of levels) other.setAttribute('aria-checked', String(other === button));
+  });
   const start = (players?: string[]): void => {
     requestFullscreen();
     sound.unlock();
-    game.dispatch({ type: 'start', ...(players && { players }) });
+    game.dispatch({ type: 'start', level, ...(players && { players }) });
   };
   startButton.addEventListener('click', () => start());
   pairButton.addEventListener('click', () => {
@@ -258,6 +266,7 @@ async function boot(): Promise<void> {
   startButton.disabled = false;
   pairButton.hidden = false;
   document.getElementById('question')!.hidden = false;
+  document.getElementById('level')!.hidden = false;
   document.documentElement.dataset.ready = 'true';
 }
 

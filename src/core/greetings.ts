@@ -35,12 +35,15 @@ export const GREETING_SPOTS: Record<GreetingId, readonly (readonly [x: number, y
 export const PULL_OFF = 150;
 /** Length of all strokes that calm a patient. */
 export const STROKE_LENGTH = 1300;
+/** Answers of the patient on the way. */
+export const STROKES = 6;
 export const TAP_PROGRESS: Record<GreetingId, number> = { hat: 0.5, shades: 0.5, pat: 0.25, highfive: 1 };
 
 export const isPulled = (id: GreetingId): boolean => id === 'hat' || id === 'shades';
 
 export function greetingAt(greetings: readonly { readonly id: GreetingId; readonly done: boolean }[], face: Point, scene: Point): GreetingId | null {
-  for (const { id, done } of greetings) {
+  // Glasses lie on top of hat and head.
+  for (const { id, done } of [...greetings].sort((a, b) => Number(b.id === 'shades') - Number(a.id === 'shades'))) {
     const p = id === 'highfive' ? scene : face;
     if (!done && GREETING_SPOTS[id].some(([x, y, r]) => Math.hypot(p.x - x, p.y - y) < r)) return id;
   }
@@ -62,8 +65,11 @@ export function prepare(rng: Rng, look: Pick<Look, 'guise'>, previous: readonly 
   const lamps = rng.shuffle<LampChore>([0, 1, 2].map((i) => (i === 0 ? 'both' : i < open ? rng.pick<LampChore>(['switch', 'aim', 'both']) : 'none')));
   const work = lampWork(lamps);
   const count = work <= 3 ? rng.int(1, 2) : work <= 5 ? 1 : 0;
-  const first = previous[0]?.id;
-  const chosen = rng.shuffle(GREETING_IDS.filter((id) => id !== first && fits(id, look))).slice(0, count);
+  const last = previous.map((g) => g.id);
+  const fitting = rng.shuffle(GREETING_IDS.filter((id) => id !== last[0] && fits(id, look)));
+  // New ones first; a repeated one only if nothing else fits.
+  const fresh = fitting.filter((id) => !last.includes(id));
+  const chosen = (fresh.length ? fresh : fitting).slice(0, count);
   const greetings = GREETING_IDS.filter((id) => chosen.includes(id)).map((id): Greeting => ({ id, style: rng.int(0, GREETING_STYLES - 1), progress: 0, pull: { x: 0, y: 0 }, done: false }));
   return { lamps, greetings };
 }

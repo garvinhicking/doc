@@ -1,7 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 import type { ProblemId } from '../core/content';
 import type { ReadonlyGameState } from '../core/game';
-import { toothBox } from '../core/geometry';
+import { toFace, toothBox } from '../core/geometry';
 import type { Look } from '../core/look';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, outline, smooth, starPoly, wonkyBox } from './ink';
 
@@ -73,7 +73,11 @@ export class ToothView {
     const side = this.index % 8 < 4 ? 1 : -1;
     let turn = this.tilt * (problem === 'crooked' ? 0 : 1) + at.turn * side;
     if (!healed && problem === 'wobbly' && step === 0) turn += Math.sin(time * (working ? 26 : 5)) * (working ? 0.3 : 0.2);
-    if (working && state.tool.active === 'pliers') turn += Math.sin(time * 24) * 0.16;
+    if (working && state.tool.active === 'pliers') {
+      // Leans the way the hand pulls.
+      const lean = toFace(state.tool.tip, state.patient.head).x - box.x;
+      turn += Math.max(-1, Math.min(1, lean / 60)) * 0.4 * f + Math.sin(time * 24) * 0.05;
+    }
     this.body.rotation = turn;
     this.body.scale.set(at.scale);
     this.body.position.y = f * box.height * (at.out - (1 - at.scale) / 2);

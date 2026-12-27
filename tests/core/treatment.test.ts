@@ -139,7 +139,7 @@ it('the injection takes the fear away', () => {
   const i = d.firstSick(undefined, 'rotten');
   treat(d, i, 'syringe', 1.5);
   const { fear } = d.s.patient;
-  treat(d, i, 'pliers', 1.5);
+  treat(d, i, 'pliers', 0.8);
   expect([d.s.teeth[i]!.progress > 0.5, d.s.patient.fear]).toEqual([true, fear]);
 });
 

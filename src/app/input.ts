@@ -13,6 +13,9 @@ const TAP_DISTANCE = 14;
 const SLOPPY_TAP = 60;
 const TAP_MS = 350;
 
+/** Below this height a touch on the upper lamp grabs the hat behind it. */
+const HAT_FROM = 95;
+
 type Gesture =
   | { kind: 'lamp'; lamp: number; startX: number; startY: number; offsetX: number; offsetY: number; moved: boolean; byBeam: boolean }
   | { kind: 'switch'; lamp: number; startX: number; startY: number; level: number; drag: SwitchDrag }
@@ -115,9 +118,9 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     }
     // With a tool in the hand only the switches work, otherwise reaching for the hair turns off a lamp.
     const lampAt = s.tool.active ? -1 : layout.lamps.findIndex((l) => Math.hypot(x - l.x, y - l.y) < LAMP_RADIUS);
-    // The upper lamp hangs close to the hat and wins.
-    const greeting = s.phase === 'lights' && lampAt < 0 ? greetingAt(s.greetings, toFace({ x, y }, s.patient.head), { x, y }) : null;
-    if (greeting) {
+    // The upper lamp hangs in front of hats; below its shade the hat wins.
+    const greeting = s.phase === 'lights' && (lampAt < 0 || (lampAt === 1 && y > HAT_FROM)) ? greetingAt(s.greetings, toFace({ x, y }, s.patient.head), { x, y }) : null;
+    if (greeting && (lampAt < 0 || greeting === 'hat')) {
       gesture = { kind: 'greeting', id: greeting, startX: x, startY: y, lastX: x, lastY: y, distance: 0 };
       if (greeting === 'highfive') game.dispatch({ type: 'tapGreeting', greeting });
       return;

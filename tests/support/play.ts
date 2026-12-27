@@ -4,6 +4,7 @@ import { MOUTH_TARGET, type Point, spotBox, toScenePoint } from '../../src/core/
 import type { Look } from '../../src/core/look';
 import type { GuiseId } from '../../src/core/guises';
 import type { ObstacleId } from '../../src/core/obstacles';
+import { techniqueOf } from '../../src/core/techniques';
 import { FixedStepper, STEP } from '../../src/core/stepper';
 
 export interface ScriptEntry {
@@ -75,9 +76,14 @@ export class Driver {
   /** Presses a tool on a face point for some time and follows the moving head. */
   hold(tool: ToolId, face: Point | (() => Point), seconds: number): this {
     this.do({ type: 'takeTool', tool });
+    // Moves the way the tool wants it as soon as it works: rubs, tugs or taps.
+    const technique = techniqueOf(tool);
+    let tick = 0;
     this.wait(seconds, () => {
+      const moving = this.s.tool.working && ++tick;
+      const swing = moving && (technique === 'rub' || technique === 'tug') ? (Math.abs((tick % 30) - 15) - 7.5) * 4 : 0;
       const p = toScenePoint(typeof face === 'function' ? face() : face, this.s.patient.head);
-      this.game.dispatch({ type: 'pointer', x: p.x, y: p.y, down: true });
+      this.game.dispatch({ type: 'pointer', x: p.x + swing, y: p.y, down: !(moving && technique === 'tap' && tick % 30 === 0) });
     });
     return this.do({ type: 'pointer', ...this.s.tool.tip, down: false });
   }
@@ -99,6 +105,8 @@ export class Driver {
     const start = this.s.time;
     this.do({ type: 'start' });
     while (this.s.phase !== 'party' && this.s.time - start < limit) {
+      // On the easy level the tray comes by itself.
+      if (this.s.level === 'easy' && nextStep(this.s).type === 'tray') this.wait(0.05);
       const step = nextStep(this.s);
       if (step.type === 'lamp') {
         if (step.action === 'switch') this.do({ type: 'toggleLamp', lamp: step.lamp });

@@ -276,6 +276,8 @@ export class Sound {
   pant(): void { for (let i = 0; i < 7; i++) this.rumble(i % 2 ? 900 : 1500, 0.13, 0.7, i * 0.17); }
   arr(pitch: number): void { this.voice([1, 1.35, 1.2, 1.1, 0.8].map((f) => pitch * f), [Sound.A, Sound.A, Sound.O], 0.17, 0.8); this.rumble(260, 0.8, 0.4, 0); }
   hiss(): void { this.rumble(5200, 0.7, 0.7, 0); this.note(900, 1900, 0.5, 'sawtooth', 0.08); }
+  /** A sigh that rises with every stroke. */
+  stroke(progress: number): void { this.note(300 + progress * 260, 380 + progress * 340, 0.22, 'triangle', 0.4); }
   clap(): void { this.rumble(1500, 0.05, 1, 0); this.rumble(2600, 0.09, 0.8, 0.02); this.note(1320, 1760, 0.2, 'triangle', 0.2, 0.1); }
   tweet(): void { [0.1, 0.3, 0.42].forEach((t) => this.note(2300, 3300, 0.09, 'sine', 0.3, t)); }
   /** Doorbell and a silly hello. */
