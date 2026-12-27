@@ -38,7 +38,7 @@ export function candidates(seed: number) {
         ? pick(['#fff9e9', '#ffdcaa', '#e3e1ff'])
         : pick(['#ffb17a', '#c37147', '#ffca90']),
       hair: pick(['#863a38', '#482743', '#e85627']),
-      bib: Math.floor(rng() * 3),
+      bib: Math.floor(rng() * 4),
     }
   })
 }
@@ -54,15 +54,21 @@ export function lampModels(seed: number, previous: number[] = []) {
 }
 
 // Coordinates use the same normalized anatomical frame for every patient.
+export function nearNeck(x: number, y: number) {
+  return Math.abs(x - 250) < 155 && y >= 402 && y <= 580
+}
 export function nearMouth(x: number, y: number) {
   return ((x - 250) / 192) ** 2 + ((y - 357) / 105) ** 2 <= 1
 }
 
 export class Session {
+  private lastBib = -1
   private lastModels: number[] = []
   admit(patient: Patient, seed: number) {
     const game = new Game(patient, this.level, seed, this.lastModels)
     this.lastModels = game.models
+    if (game.fabric === this.lastBib) game.fabric = (game.fabric + 1) % 4
+    this.lastBib = game.fabric
     return game
   }
   photos: { patient: Patient; owner: number }[] = []
@@ -84,6 +90,9 @@ export class Game {
   models: number[]
   brightness = [0, 0, 0]
   lamps = [0, 0, 0]
+  fabric: number
+  fastening: number
+  draped = false
   bib = false
   open = false
   tongue = false
@@ -107,6 +116,8 @@ export class Game {
     seed: number,
     previous: number[] = [],
   ) {
+    this.fabric = patient.bib % 4
+    this.fastening = (random(seed ^ 0xb1b)() * 3) | 0
     this.models = lampModels(seed, previous)
     const rng = random(seed),
       pool = [0, 1, 4, 5, 6, 7, 8, 9, 10, 11]
@@ -142,7 +153,10 @@ export class Game {
     if (!this.lamps[i]) this.brightness[i] = 0
   }
   dress() {
-    if (this.lit) this.bib = true
+    if (this.lit) this.draped = true
+  }
+  fasten() {
+    if (this.lit && this.draped) this.bib = true
   }
   command(i: number) {
     if (!this.bib || this.won) return
@@ -166,7 +180,12 @@ export class Game {
             ? 'Licht an · Drücken'
             : directions[this.models[lamp]] + ' oder tippen',
       }
-    if (!this.bib) return { key: 'bib', text: 'Lätzchen anlegen' }
+    if (!this.draped) return { key: 'bib', text: 'Lätzchen anlegen' }
+    if (!this.bib)
+      return {
+        key: 'fasten',
+        text: ['Zuknöpfen', 'Festklipsen', 'Gummi einhaken'][this.fastening],
+      }
     if (this.upset || !this.open || this.tongue) {
       const i = this.upset ? 6 : !this.open ? 0 : 1
       return { key: 'cmd' + i, text: commands[i] }

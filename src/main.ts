@@ -4,6 +4,7 @@ import '@fontsource/nunito/latin-800.css'
 import './style.css'
 import {
   Game,
+  nearNeck,
   Session,
   candidates,
   commands,
@@ -12,7 +13,7 @@ import {
   type Patient,
 } from './game'
 import { fixture, lightsLayer, directLights, anatomy } from './lights'
-import { svg, face, icon, star, tooth, person } from './art'
+import { cloth, clasp, svg, face, icon, star, tooth, person } from './art'
 
 const app = document.querySelector('main')!
 const get = (id: string) => document.getElementById(id)!
@@ -135,9 +136,10 @@ function chair() {
  <div id="patient" class="${g.open ? 'zoom' : ''}">${face(g.patient, g)}</div>
  ${lightsLayer()}
  ${g.lamps.map((v, i) => button('lamp' + i, 'Lampe ' + (i + 1) + [' einschalten', ' ausrichten', ' ausschalten'][v], fixture(g.models[i], i, v, g.brightness[i]), 'lamp l' + i + ' state' + v)).join('')}
+ ${g.draped && !g.bib ? button('fasten', 'Lätzchen schließen', clasp(g.fastening), 'fasten') : ''}
  ${g.bib ? `<aside>${commands.map((c, i) => button('cmd' + i, c, icon(15 + i) + `<span>${c}</span>`, 'cmd')).join('')}</aside>` : ''}
  <div id="status" aria-live="polite">${g.bib && g.ready ? 'Wähle ein Werkzeug' : g.hint().text}</div>
- <div class="tray">${g.bib ? tools.map((t, i) => button('tool' + i, t, icon(i) + `<span>${t}</span>`, g.tool === i ? 'tool active' : 'tool')).join('') : button('bib', 'Lätzchen anlegen', icon(5) + 'Lätzchen', 'tool bib')}</div>
+ <div class="tray">${g.bib ? tools.map((t, i) => button('tool' + i, t, icon(i) + `<span>${t}</span>`, g.tool === i ? 'tool active' : 'tool')).join('') : g.draped ? '' : button('bib', 'Lätzchen anlegen', svg(cloth(g), '114 435 272 127') + 'Lätzchen', 'tool bib')}</div>
  ${button('help', 'Hilfe', '?', 'round yellow')}
  <div id="hand"></div><div id="progress"></div>`,
   )
@@ -216,6 +218,13 @@ function act(id: string) {
     game.lamp(n)
     chair()
     lampFeedback(n)
+  } else if (id === 'fasten') {
+    game.fasten()
+    chair()
+    if (game.bib) {
+      flash('nod')
+      fx([820, 380, 230][game.fastening], 1300, 0.24, 'triangle')
+    }
   } else if (id === 'bib') {
     game.dress()
     chair()
@@ -272,6 +281,8 @@ type Drag = {
 let drag: Drag | undefined
 function finish() {
   if (!drag) return
+  if (drag.source === 'bib')
+    get('patient')?.classList.remove('neck-target', 'neck-hit')
   cancelAnimationFrame(drag.frame)
   if (drag.source.startsWith('lamp')) {
     directLights(game)
@@ -381,9 +392,19 @@ function tick(now: number) {
         .querySelectorAll('.tool')
         .forEach((el) => el.classList.toggle('active', el.id === d.source))
     }
+    if (d.source === 'bib' && game.lit) {
+      get('patient').classList.add('neck-target')
+      get('patient').classList.toggle(
+        'neck-hit',
+        nearNeck(...anatomy(d.x, d.y)),
+      )
+    }
     const hand = get('hand')
     if (!hand.innerHTML)
-      hand.innerHTML = d.source === 'bib' ? icon(5) : icon(game.tool) + icon(14)
+      hand.innerHTML =
+        d.source === 'bib'
+          ? svg(cloth(game, 'hand'), '114 435 272 127')
+          : icon(game.tool) + icon(14)
     hand.dataset.tool = String(game.tool)
     hand.style.transform = `translate3d(${d.x}px,${d.y}px,0)`
     if (d.source.startsWith('tool') || !d.source) apply(d, now)
@@ -481,7 +502,8 @@ window.onpointerup = (e) => {
           directions[game.models[index]] + ' oder tippen'
       }
     } else if (d.source === 'bib') {
-      if (document.elementFromPoint(d.x, d.y)?.closest('#patient')) {
+      const [x, y] = anatomy(d.x, d.y)
+      if (nearNeck(x, y)) {
         game.dress()
         chair()
       }

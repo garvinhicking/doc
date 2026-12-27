@@ -180,13 +180,7 @@ export function face(p: Patient, g?: Game) {
       '<path',
       '<path opacity=".2"',
     ) +
-    (g?.bib
-      ? path(
-          'M164 471Q250 545 335 471L372 560H130Z',
-          ['#fff', '#ffde53', '#90e8ff'][p.bib],
-          5,
-        ) + pair(ellipse(176, 495, 8, 8, 'white', 3))
-      : '')
+    (g?.draped ? cloth(g) : '')
   return svg(
     body +
       `<g class="head">${ears + head + hair + pair(cheek) + expression + mouth(g, b)}
@@ -284,3 +278,52 @@ export const tooth =
 export const person =
   path('M11 88Q15 54 50 54Q85 54 89 88Z', '#fff', 7) +
   ellipse(50, 34, 25, 25, '#fff', 7)
+const claspArt = (type: number) => {
+  const button =
+    ellipse(50, 50, 37, 37, '#ffb12b', 6) +
+    ellipse(50, 50, 27, 27, '#ffe479', 3) +
+    path('M39 39L61 61M39 61L61 39', 'none', 7)
+  const clip =
+    path('M22 18L68 6L84 66L74 85L47 91L33 73Z', '#c5dcf8', 6) +
+    path('M20 17L70 6L73 33L27 45Z', '#ff6569', 5) +
+    path('M36 58L75 48M50 72L55 87M63 68L68 83')
+  const elastic =
+    path('M10 19 Q8 94 58 79 Q95 70 80 14', 'none', 12) +
+    ellipse(55, 57, 20, 20, '#a996ff', 5) +
+    path('M19 54Q40 108 80 64', 'none', 7).replace(
+      '<path',
+      '<path stroke="#ffd456"',
+    )
+  return [button, clip, elastic][type]
+}
+export const clasp = (type: number) => svg(claspArt(type))
+export function cloth(game: Game, suffix = '') {
+  const base = ['#fffefa', '#ffb038', '#fff5d5', '#98effd'][game.fabric]
+  const pattern = [
+    '',
+    Array.from({ length: 15 }, (_, i) =>
+      ellipse(
+        137 + (i % 5) * 55 + (i % 2) * 10,
+        482 + Math.floor(i / 5) * 32,
+        10,
+        10,
+        ['#fe5372', '#905cf4', '#fffcc9'][i % 3],
+      ),
+    ).join(''),
+    Array.from(
+      { length: 7 },
+      (_, i) =>
+        `<rect x="${130 + i * 38}" y="468" width="18" height="96" fill="#ec3667" opacity=".58" stroke="none"/><rect x="126" y="${462 + i * 38}" width="246" height="18" fill="#ec3667" opacity=".5" stroke="none"/>`,
+    ).join(''),
+    Array.from({ length: 9 }, (_, i) =>
+      path(`M${122 + i * 38} 453l-40 111h19l40 -111Z`, '#38a8dd', 0),
+    ).join(''),
+  ][game.fabric]
+  const shape = 'M161 466Q250 530 339 466L372 550Q252 570 128 550Z'
+  const id = 'cloth' + game.fabric + suffix
+  return `<defs><clipPath id="${id}">${path(shape, base, 0)}</clipPath></defs>${path(shape, base, 6)}<g clip-path="url(#${id})">${pattern}
+ <path d="M140 537Q250 561 360 537" stroke-dasharray="6 6" stroke-width="2.5"/>
+ ${path('M329 477Q316 533 257 559L367 548Z', ink, 0).replace('<path', '<path opacity=".2"')}</g>
+ ${path(shape, 'none', 5)}<g transform="translate(219 500) scale(.52)">${tooth}</g>
+ ${game.bib ? pair(`<g transform="translate(155 470) scale(.38)">${claspArt(game.fastening)}</g>`) : ''}`
+}

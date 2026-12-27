@@ -76,10 +76,7 @@ try {
         true,
       )
       // Project anatomical coordinates through the actual responsive SVG viewBox.
-      for (const [targetY, expected] of [
-        [100, 'state1'],
-        [357, 'state2'],
-      ]) {
+      const dragToPatient = async (control, targetY) => {
         const { x, y } = await p
           .locator('#patient > svg')
           .evaluate((svg, targetY) => {
@@ -88,10 +85,16 @@ try {
             )
             return { x: point.x, y: point.y }
           }, targetY)
-        await lamp.hover()
+        await control.hover()
         await p.mouse.down()
         await p.mouse.move(x, y, { steps: 10 })
         await p.mouse.up()
+      }
+      for (const [targetY, expected] of [
+        [100, 'state1'],
+        [357, 'state2'],
+      ]) {
+        await dragToPatient(lamp, targetY)
         assert.equal(
           await lamp.evaluate(
             (el, state) => el.classList.contains(state),
@@ -105,7 +108,18 @@ try {
         await tap('lamp' + n)
         await tap('lamp' + n)
       }
-      await tap('bib')
+      assert.equal(await p.locator('#bib.hint').count(), 1)
+      if (width === 1200) {
+        const bib = p.locator('#bib')
+        await dragToPatient(bib, 357)
+        assert.equal(await bib.count(), 1)
+        assert.equal(await p.locator('#fasten').count(), 0)
+        await dragToPatient(bib, 495)
+      } else await tap('bib')
+      assert.equal(await p.locator('#cmd0').count(), 0)
+      assert.equal(await p.locator('#fasten.hint').count(), 1)
+      await tap('fasten')
+      assert.equal(await p.locator('#cmd0.hint').count(), 1)
       await tap('cmd0')
       await p.waitForTimeout(500)
       const hint = async () => {

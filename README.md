@@ -1,6 +1,6 @@
 # Zahnzirkus
 
-Spielbarer Prototyp für ein oder zwei Kinder am selben Gerät. Im Wartezimmer eine Figur wählen, jede Lampe einmal zum Einschalten antippen. Zum Ausrichten die Lampe zum Mund ziehen oder erneut antippen. Das Lätzchen anlegen und „Aaah machen“ drücken. Das Fragezeichen zeigt das nächste Ziel und Werkzeug. Ein kurzes Tippen startet die Aktion automatisch. Beim Ziehen das Werkzeug auf dem Ziel halten. Die Praxiswand bleibt bis zum Ende der Runde im Speicher.
+Spielbarer Prototyp für ein oder zwei Kinder am selben Gerät. Im Wartezimmer eine Figur wählen, jede Lampe einmal zum Einschalten antippen. Zum Ausrichten die Lampe zum Mund ziehen oder erneut antippen. Das Lätzchen anlegen, den Verschluss am Hals antippen und „Aaah machen“ drücken. Das Fragezeichen zeigt das nächste Ziel und Werkzeug. Ein kurzes Tippen startet die Aktion automatisch. Beim Ziehen das Werkzeug auf dem Ziel halten. Die Praxiswand bleibt bis zum Ende der Runde im Speicher.
 
 ## Entwicklung
 

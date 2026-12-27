@@ -25,6 +25,7 @@ function prepared() {
     game.lamp(i, true)
   }
   game.dress()
+  game.fasten()
   game.command(0)
   return game
 }
@@ -36,6 +37,7 @@ function followHints(game: Game) {
     const { key, id } = game.hint()
     if (key.startsWith('lamp')) game.lamp(Number(key.slice(4)))
     else if (key === 'bib') game.dress()
+    else if (key === 'fasten') game.fasten()
     else if (key.startsWith('cmd')) game.command(Number(key.slice(3)))
     else if (key.startsWith('tool') && id !== undefined) {
       game.tool = Number(key.slice(4))
@@ -125,11 +127,17 @@ describe('chair', () => {
       game.lamp(i)
       game.dress()
       game.command(0)
-      expect(game.bib || game.open).toBe(false)
+      expect(game.draped || game.bib || game.open).toBe(false)
       game.lamp(i, true)
     }
+    game.fasten()
+    expect(game.bib).toBe(false)
     expect(game.hint().key).toBe('bib')
     game.dress()
+    game.command(0)
+    expect(game.open).toBe(false)
+    expect(game.hint().key).toBe('fasten')
+    game.fasten()
     expect(game.hint().key).toBe('cmd0')
     game.command(0)
     expect(game.ready).toBe(true)

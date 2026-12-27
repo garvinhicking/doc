@@ -1131,3 +1131,54 @@ aside:before {
     translate: 0 -4px;
   }
 }
+.fasten {
+  position: absolute;
+  left: calc(50% + 10 * var(--space));
+  bottom: calc(12% + 4 * var(--space));
+  width: clamp(48px, 10vmin, 92px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  rotate: 12deg;
+}
+.fasten svg {
+  width: 88%;
+}
+.tray:empty {
+  display: none;
+}
+.tool.bib svg {
+  width: 18vmin;
+}
+.chair:has(.fasten) #status {
+  bottom: 3%;
+}
+@media (max-aspect-ratio: 5/4) {
+  .fasten {
+    bottom: calc(26% + 5vw);
+    left: 62%;
+  }
+  .chair:has(.fasten) #status {
+    bottom: 17%;
+  }
+}
+.neck-target:after {
+  content: '';
+  position: absolute;
+  left: 19%;
+  width: 62%;
+  bottom: 0;
+  height: 18%;
+  background: #ffde513d;
+  border: 4px dashed #fff8ac;
+  border-radius: 48%;
+  pointer-events: none;
+}
+.neck-hit:after {
+  border-color: #9bff68;
+  background: #87ff774a;
+}
+@media (max-aspect-ratio: 4/5) {
+  .chair:has(aside) #patient:not(.zoom) ~ #status {
+    translate: 0 1.4vh;
+  }
+}

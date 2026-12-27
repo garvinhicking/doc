@@ -4,7 +4,6 @@ Dieses Verzeichnis ist der Einstieg für künftige OpenSpec-Changes. Die folgend
 
 ## Praxis
 
-- Lätzchen in Weiß, bunt, kariert und gestreift. Knöpfe, Klammer oder Gummi aktiv befestigen.
 - Vorbereitende Hindernisse umfassen bei Erwachsenen Zigarette und langen Bart, außerdem Kaugummiblase, Lutscher und Seifenblasenpfeife. Als weitere Ideen stehen Partytröte, Schnorchel und eine endlose Spaghettinudel zur Auswahl.
 
 ## Patienten
