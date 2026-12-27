@@ -20,7 +20,8 @@ export class XrayView {
   }
 
   update(state: ReadonlyGameState, time: number, dt: number): void {
-    const index = state.phase === 'treat' ? state.teeth.findIndex((t, i) => i < TOOTH_COUNT && t.problem === 'root' && !t.healed && t.step === 1) : -1;
+    // During a blackout the film would hang in front of a switch.
+    const index = state.phase === 'treat' && state.lamps.every((l) => l.on) ? state.teeth.findIndex((t, i) => i < TOOTH_COUNT && t.problem === 'root' && !t.healed && t.step === 1) : -1;
     if (index >= 0) this.tooth = index;
     this.shown += ((index >= 0 ? 1 : 0) - this.shown) * (1 - Math.exp(-dt * 9));
     this.view.visible = this.shown > 0.02;

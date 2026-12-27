@@ -272,6 +272,7 @@ async function boot(): Promise<void> {
     game,
     scale: () => viewport.scale,
     layout: () => scene.layout,
+    rail: scene.rail,
     onSwitch: (lamp, drag) => scene.pullSwitch(lamp, drag),
     onRest: (resting) => { scene.resting = resting; },
     onWallTurn: (direction) => {
@@ -393,7 +394,7 @@ async function boot(): Promise<void> {
       if (event.type === 'fineDone') book.rate(game.state.teeth[event.tooth]!.problem!, event.stars);
       if (event.type === 'photoTaken') {
         const fresh = book.add(game.state.patient.look.guise, event.photo.problems);
-        if (fresh.guise || fresh.problems.length) scene.discover(fresh.guise, fresh.problems, game.state);
+        if (fresh.guise || fresh.problems.length) scene.discover(fresh.guise, fresh.problems, event.photo.stars, game.state);
       }
       if (event.type === 'photoTaken' && scene.gallery.keeping === 'on') keepPhotos();
       playSound(sound, game, event);
@@ -405,6 +406,9 @@ async function boot(): Promise<void> {
       updateFullscreenButton();
     }
     if (placed !== scene.layout) placeButtons();
+    // Whoever scrolls the shelf turns the trays on the way.
+    const chosen = scene.chosenTray;
+    if (chosen !== null && state.phase === 'treat') for (let i = 0; i < 4 && state.tray !== chosen; i++) game.dispatch({ type: 'turnTray', direction: chosen > state.tray ? 1 : -1 });
     if (backdrop !== state.patient.look.background) {
       backdrop = state.patient.look.background;
       app.renderer.background.color = backdrop;

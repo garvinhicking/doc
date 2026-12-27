@@ -13,6 +13,10 @@ Wurde das Spiel einmal über HTTPS oder `localhost` geladen, MUST es danach ohne
 - **WHEN** das Gerät offline ist und das Spiel neu geladen wird
 - **THEN** startet es mit Schriften und Grafik
 
+#### Scenario: Schlechtes Netz
+- **WHEN** der Server nicht binnen drei Sekunden oder mit einem Fehler antwortet
+- **THEN** startet das gespeicherte Spiel
+
 #### Scenario: Unsichere Adresse
 - **WHEN** das Spiel über eine einfache HTTP-Adresse im Heimnetz läuft
 - **THEN** funktioniert es wie bisher, nur nicht offline

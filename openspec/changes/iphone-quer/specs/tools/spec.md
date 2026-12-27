@@ -9,10 +9,29 @@ Keimlupe, Sabbersauger, Spülbrause und Trockner MUST während der Behandlung ne
 - **WHEN** ein anderes Tablett erscheint
 - **THEN** bleiben die Dauerwerkzeuge an ihrem Platz und lassen sich nehmen, ohne dass das Tablett wechselt
 
+#### Scenario: Stromausfall
+- **WHEN** während der Behandlung eine Lampe ausgeht
+- **THEN** bleiben die Dauerwerkzeuge greifbar
+
+### Requirement: Werkzeugregal auf Handys
+Auf Handys im Querformat MUST statt des Tabletts am unteren Rand ein Regal am rechten Rand stehen, das alle vier Tabletts untereinander zeigt und senkrecht scrollt. Antippen oder seitliches Herausziehen SHALL ein Werkzeug nehmen, senkrechtes Wischen MUST NOT eines nehmen. Bei „Leicht“ fährt das Regal selbst zum passenden Abschnitt.
+
+#### Scenario: Scrollen
+- **WHEN** ein Finger auf einem Werkzeug senkrecht wischt
+- **THEN** bewegt sich das Regal und kein Werkzeug wird genommen
+
+#### Scenario: Herausziehen
+- **WHEN** ein Finger ein Werkzeug zur Seite aus dem Regal zieht
+- **THEN** liegt es in der Hand und kann in derselben Bewegung benutzt werden
+
+#### Scenario: Ablegen
+- **WHEN** der Platz des benutzten Werkzeugs aus dem Bild gescrollt ist
+- **THEN** erscheint unten im Regal ein Feld, das es zurücklegt
+
 ## MODIFIED Requirements
 
 ### Requirement: Werkzeugtablett
-Am unteren Rand MUST genau ein Tablett mit fünf bis sieben Werkzeugen liegen. Es gibt vier Tabletts nach Aufgabe: Bohren, Putzen, Ziehen und Schönmachen. Mehrfach gebrauchte Werkzeuge SHALL auf mehreren Tabletts liegen dürfen.
+Auf Tablets MUST am unteren Rand genau ein Tablett mit fünf bis sieben Werkzeugen liegen. Es gibt vier Tabletts nach Aufgabe: Bohren, Putzen, Ziehen und Schönmachen. Mehrfach gebrauchte Werkzeuge SHALL auf mehreren Tabletts liegen dürfen.
 
 #### Scenario: Anzahl
 - **WHEN** die Behandlung läuft

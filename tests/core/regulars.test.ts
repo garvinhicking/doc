@@ -27,10 +27,16 @@ describe('regulars and hard cases', () => {
       const last = round[before]!;
       expect([last.look, v.guise]).toEqual([v.look, null]);
       expect(i - before).toBeGreaterThan(3);
-      const soft = ['coatedTongue', 'dryLips', 'chappedLips'];
-      expect(v.problems.filter((p) => last.problems.includes(p) && !soft.includes(p))).toEqual([]);
+      expect(v.problems.filter((p) => last.problems.includes(p))).toEqual([]);
     });
     expect(seen).toBeGreaterThan(20);
+  });
+
+  it('never gives two people the same name', () => {
+    for (const round of rounds) {
+      const faces = new Map<string, string>();
+      for (const v of round) if (!v.guise) expect(faces.set(v.name, faces.get(v.name) ?? v.look).get(v.name)).toBe(v.look);
+    }
   });
 
   it('hard cases are rare, big and never close together', () => {

@@ -14,11 +14,15 @@ Ohne Werkzeug in der Hand MUST ein Tippen auf einen kranken Zahn, die Zunge oder
 - **THEN** heißt es, dass dieser Zahn gesund ist
 
 ### Requirement: Rätsel bei Knifflig
-Bei „Knifflig“ MUST die Anleitung Problem und Werkzeug verschweigen, bis das Kind Hilfe holt, das richtige Werkzeug nimmt oder am selben Schritt zweimal das falsche probiert hat. Stattdessen SHALL sie Beschwerde oder Spur nennen.
+Bei „Knifflig“ MUST die Anleitung Problem und Werkzeug verschweigen, bis das Kind Hilfe holt, das richtige Werkzeug am Zahn ansetzt oder am selben Schritt zweimal das falsche probiert hat. Stattdessen SHALL sie Beschwerde oder Spur nennen.
 
 #### Scenario: Nächster Schritt
 - **WHEN** bei „Knifflig“ ein Schritt an einem kranken Zahn ansteht
 - **THEN** nennt die Anleitung weder Problem noch Werkzeug
+
+#### Scenario: Durchprobieren
+- **WHEN** das richtige Werkzeug nur in der Hand liegt
+- **THEN** verrät die Anleitung das nicht
 
 #### Scenario: Zweimal falsch
 - **WHEN** am selben Schritt zum zweiten Mal ein falsches Werkzeug probiert wird

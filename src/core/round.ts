@@ -28,18 +28,24 @@ export function cleanNames(names: readonly string[]): string[] {
 }
 
 const NAMES = {
-  boy: ['Zottel-Zeno', 'Kalle Krümel', 'Matsch-Mats', 'Flitze-Fritz', 'Pudding-Paul', 'Ben Bonbon'],
-  girl: ['Wirbel-Wilma', 'Karla Keks', 'Lotte Lakritz', 'Mimi Mampf', 'Frieda Flausch', 'Ida Igitt'],
-  man: ['Herr Schnurz', 'Onkel Knirsch', 'Herr Pommes', 'Opa Klapper', 'Herr von Zahn', 'Bernd Beißer'],
-  woman: ['Frau Dutt', 'Tante Trulla', 'Frau Bissig', 'Oma Plombe', 'Frau Schmatz', 'Gerda Grins'],
+  boy: ['Zottel-Zeno', 'Kalle Krümel', 'Matsch-Mats', 'Flitze-Fritz', 'Pudding-Paul', 'Ben Bonbon', 'Toni Torte', 'Kleckser-Kai', 'Rudi Rülps', 'Momo Matsch'],
+  girl: ['Wirbel-Wilma', 'Karla Keks', 'Lotte Lakritz', 'Mimi Mampf', 'Frieda Flausch', 'Ida Igitt', 'Paula Popel', 'Trine Trubel', 'Nele Nudel', 'Zora Zucker'],
+  man: ['Herr Schnurz', 'Onkel Knirsch', 'Herr Pommes', 'Opa Klapper', 'Herr von Zahn', 'Bernd Beißer', 'Herr Knödel', 'Onkel Wackel', 'Kurt Kaugut', 'Herr Zisch'],
+  woman: ['Frau Dutt', 'Tante Trulla', 'Frau Bissig', 'Oma Plombe', 'Frau Schmatz', 'Gerda Grins', 'Tante Tüdel', 'Frau Knusper', 'Oma Rakete', 'Berta Brause'],
   hero: ['Captain Zahnseide', 'Superkau', 'Der Plombinator'], rabbit: ['Hoppel Möhrmann', 'Mümmel', 'Flocke'], lion: ['Leo Lautstark', 'König Karies', 'Brüllbert'],
   dog: ['Schlabber', 'Wuffgang', 'Bello Beiß'], cat: ['Miezi Muffin', 'Frau Schnurr', 'Kratzbert'], yeti: ['Zapfen-Zacharias', 'Herr Frost', 'Yannick Yeti'],
   dino: ['Rexi', 'Dino Saurbier', 'Knurpsi'], sloth: ['Sch…laf…fi', 'Gemach Gustav', 'Trödel-Trude'], meerkat: ['Wachtmeister Wusel', 'Zappel', 'Späher Schnüff'],
   pirate: ['Käpt’n Karies', 'Goldzahn-Gerd', 'Rumpel-Rolf'], vampire: ['Graf Zahnlos', 'Baronin Biss', 'Fledder-Fred'],
 } as const;
 
-/** The same patient always gets the same silly name. */
-export function patientName(look: Pick<Look, 'guise' | 'kind'>, patientNumber: number): string {
+/** The same patient always gets the same silly name. Names in `taken` belong to somebody else. */
+export function patientName(look: Pick<Look, 'guise' | 'kind'>, patientNumber: number, taken: readonly string[] = []): string {
   const names: readonly string[] = NAMES[look.guise ?? look.kind];
-  return names[(patientNumber * 5 + Math.floor(patientNumber / 6)) % names.length]!;
+  const first = (patientNumber * 5 + Math.floor(patientNumber / 6)) % names.length;
+  const order = names.map((_, i) => names[(first + i) % names.length]!);
+  for (const suffix of ['', ' II.', ' III.', ' IV.', ' V.']) {
+    const free = order.find((name) => !taken.includes(name + suffix));
+    if (free) return free + suffix;
+  }
+  return order[0]!;
 }

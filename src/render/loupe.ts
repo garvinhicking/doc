@@ -74,6 +74,11 @@ export class LoupeView {
     this.jolt = 1;
   }
 
+  /** Something more urgent happens. */
+  hush(): void {
+    this.praise = 0;
+  }
+
   praiseWith(stars: 1 | 2 | 3): void {
     this.praise = 1.5;
     for (const c of this.verdict.removeChildren()) c.destroy({ children: true });

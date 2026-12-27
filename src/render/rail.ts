@@ -1,0 +1,102 @@
+import { TRAYS, type ToolId } from '../core/content';
+import type { Rect } from './layout';
+
+/** On phones all trays hang below each other on a shelf at the right edge, which scrolls up and down. */
+export interface Rail {
+  /** Part of the screen that shows the shelf. */
+  view: Rect;
+  /** Places on the shelf; `y` counts from its top. */
+  items: { tool: ToolId; tray: number; rect: Rect }[];
+  heads: { tray: number; rect: Rect }[];
+  max: number;
+  scroll: number;
+}
+
+const HEAD = 62;
+const CELL = 188;
+/** Less of a tool than this cannot be hit. */
+const LEAST = 100;
+
+export function createRail(view: Rect): Rail {
+  const items: Rail['items'] = [];
+  const heads: Rail['heads'] = [];
+  let y = 8;
+  TRAYS.forEach((tools, tray) => {
+    heads.push({ tray, rect: { x: view.x + 10, y, w: view.w - 30, h: HEAD } });
+    y += HEAD;
+    tools.forEach((tool, i) => items.push({ tool, tray, rect: { x: view.x + 8, y: y + i * CELL, w: view.w - 26, h: CELL - 4 } }));
+    y += tools.length * CELL + 10;
+  });
+  return { view, items, heads, max: Math.max(0, y - view.h), scroll: 0 };
+}
+
+/** Tools that can be reached right now, cut off at the edges of the shelf. */
+export function visibleSlots(rail: Rail): { tool: ToolId; rect: Rect }[] {
+  const { view, scroll } = rail;
+  return rail.items.flatMap(({ tool, rect }) => {
+    const top = Math.max(view.y, view.y + rect.y - scroll);
+    const bottom = Math.min(view.y + view.h, view.y + rect.y - scroll + rect.h);
+    return bottom - top >= LEAST ? [{ tool, rect: { ...rect, y: top, h: bottom - top } }] : [];
+  });
+}
+
+/** The tray that fills most of the view. */
+export function trayAt(rail: Rail): number {
+  if (rail.scroll >= rail.max - 2) return rail.heads.length - 1;
+  return rail.heads.findLastIndex((head) => head.rect.y <= rail.scroll + rail.view.h * 0.35);
+}
+
+/** Position of the shelf: follows the finger, glides on, or drives to a tray. Survives new layouts. */
+export class RailScroll {
+  position = 0;
+  /** The child moved the shelf, so the game follows it and not the other way round. */
+  byHand = false;
+  private speed = 0;
+  private target: number | null = null;
+  private held = false;
+
+  /** Stops the shelf; returns whether it was moving. */
+  grab(): boolean {
+    const moving = Math.abs(this.speed) > 60 || this.target !== null;
+    Object.assign(this, { held: true, speed: 0, target: null });
+    return moving;
+  }
+
+  drag(distance: number, seconds: number): void {
+    this.byHand = true;
+    this.position += distance;
+    const now = distance / Math.max(0.004, seconds);
+    this.speed += (now - this.speed) * 0.5;
+  }
+
+  release(): void {
+    this.held = false;
+  }
+
+  /** For mouse wheels. */
+  push(distance: number): void {
+    this.byHand = true;
+    this.target = null;
+    this.position += distance;
+  }
+
+  follow(rail: Rail, tray: number): void {
+    this.byHand = false;
+    this.speed = 0;
+    this.target = Math.min(rail.max, rail.heads[tray]!.rect.y - 8);
+  }
+
+  update(rail: Rail, dt: number): void {
+    if (this.held) this.speed *= Math.exp(-dt * 18);
+    else if (this.target !== null) {
+      this.position += (this.target - this.position) * (1 - Math.exp(-dt * 10));
+      if (Math.abs(this.target - this.position) < 1) this.target = null;
+    } else {
+      this.position += this.speed * dt;
+      this.speed *= Math.exp(-dt * 3.2);
+    }
+    const inside = Math.min(rail.max, Math.max(0, this.position));
+    if (inside !== this.position) Object.assign(this, { position: inside, speed: 0 });
+    rail.scroll = inside;
+  }
+}

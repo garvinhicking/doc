@@ -359,7 +359,7 @@ export function nextStep(state: ReadonlyGameState): NextStep {
 /** On the tricky level the child finds out problem and tool alone, unless it asked for help or failed twice. */
 export function isSecret(state: ReadonlyGameState, index: number): boolean {
   const tooth = state.teeth[index]!;
-  return state.level === 'tricky' && state.time >= state.hint.until && tooth.misses < 2 && tooth.progress === 0 && state.tool.active !== neededTool(tooth);
+  return state.level === 'tricky' && state.time >= state.hint.until && tooth.misses < 2 && tooth.progress === 0;
 }
 
 /** The way to the tray that holds the tool, if it is not at hand. */
@@ -617,7 +617,7 @@ export class Game {
   private createPatient(now: number, patientNumber: number, previous?: Look, guise: GuiseId | null = null, regular?: Regular): Patient {
     const look = regular?.look ?? createLook(this.rng, previous, guise);
     return {
-      name: regular?.name ?? patientName(look, patientNumber),
+      name: regular?.name ?? patientName(look, patientNumber, look.guise ? [] : this.regulars.map((p) => p.name)),
       returning: regular !== undefined,
       hard: false,
       look,
@@ -661,8 +661,10 @@ export class Game {
       return [...own, ...rng.shuffle([...common]).slice(0, Math.max(2, 4 - own.length))];
     }
     const soft: ProblemId[] = [];
-    if (rng.chance(0.3)) soft.push(rng.pick(TONGUE_PROBLEMS));
-    if (rng.chance(0.35)) soft.push(rng.pick(LIP_PROBLEMS));
+    for (const [chance, all] of [[0.3, TONGUE_PROBLEMS], [0.35, LIP_PROBLEMS]] as const) {
+      const fresh = all.filter((p) => !avoid.includes(p));
+      if (rng.chance(chance) && fresh.length) soft.push(rng.pick(fresh));
+    }
     return [...rng.shuffle([...common]).slice(0, Math.max(2, rng.int(3, 5) - soft.length)), ...soft];
   }
 
@@ -712,8 +714,7 @@ export class Game {
     if (patient.look.guise) return;
     const problems = teeth.flatMap((t) => (t.problem ? [t.problem] : []));
     const known = this.regulars.find((p) => p.name === patient.name);
-    // Two strangers may share a name; the latest one keeps it.
-    if (known) Object.assign(known, { look: patient.look, problems, seen: patientNumber });
+    if (known) Object.assign(known, { problems, seen: patientNumber });
     else this.regulars.push({ look: patient.look, name: patient.name, problems, seen: patientNumber });
   }
 

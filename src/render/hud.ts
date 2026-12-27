@@ -8,6 +8,7 @@ import { button, centre, label } from './controls';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
 import { PLAYER_COLORS } from './gallery';
 import type { Layout, Rect } from './layout';
+import type { Rail } from './rail';
 import { TOOL_NAMES, TRAY_COLORS, TRAY_NAMES, ToolArt } from './tools';
 
 export const ORDER_LABELS: Record<Order, string> = {
@@ -72,11 +73,13 @@ export class Hud {
   readonly overlay = new Container();
   private readonly bubble = new Container();
   private readonly orders = new Map<Order, Container>();
-  private readonly slots = new Map<ToolId, { art: ToolArt; hole: Graphics }>();
+  private slots: { tool: ToolId; art: ToolArt; hole: Graphics }[] = [];
   private readonly pinned: { tool: ToolId; art: ToolArt; hole: Graphics }[] = [];
   private readonly side = new Container();
   private readonly tray = new Container();
   private readonly toolLayer = new Container();
+  /** Shows how far the shelf is scrolled. */
+  private readonly knob = new Graphics();
   private readonly traySign = new Container();
   private signKey = '';
   private signPop = 0;
@@ -107,9 +110,9 @@ export class Hud {
   constructor(private layout: Layout, tray: number) {
     this.buildBubble();
     this.buildSide();
-    this.buildTray();
     this.buildPins();
-    this.fillTray(tray);
+    this.buildTray();
+    if (!layout.rail) this.fillTray(tray);
     const next = button(layout.next, 0x19d3b0);
     next.addChild(Object.assign(label('Der Nächste, bitte!', 56, 'Bangers'), { y: -3 }));
     this.next.addChild(next);
@@ -158,7 +161,7 @@ export class Hud {
       const icon = new Graphics();
       const wide = order === 'aah';
       const grow = Math.min(rect.w / (wide ? 268 : 130), rect.h / 104);
-      const named = !this.layout.compact || rect.h > 150;
+      const named = !this.layout.compact || (rect.h > 150 && rect.w > 140);
       icon.position.set((wide ? -90 : 0) * grow, wide ? -4 : named ? -18 * grow : -4);
       icon.scale.set((wide ? 0.88 : 0.9) * grow * (named || wide ? 1 : 1.35));
       orderIcon(icon, order);
@@ -207,8 +210,37 @@ export class Hud {
     this.side.addChild(this.captionBox);
   }
 
+  /** Phones: a shelf with all trays below each other. */
+  private buildRail(rail: Rail): void {
+    const { view } = rail;
+    const g = new Graphics();
+    inkShape(g, wonkyBox(view.x - 6, view.y - 6, view.w + 12, view.h + 12, 26, 3), { fill: 0xe6ecff, line: 8, shade: 0xb9c5f5, lit: 0.96 });
+    const mask = new Graphics().rect(view.x, view.y, view.w, view.h).fill(0xffffff);
+    this.toolLayer.mask = mask;
+    this.tray.addChild(g, mask, this.toolLayer, this.knob, this.traySign);
+    for (const { tray, rect } of rail.heads) {
+      const head = new Graphics();
+      inkShape(head, wonkyBox(rect.x, rect.y + 4, rect.w, rect.h - 12, 14, 3), { fill: TRAY_COLORS[tray]!, line: 6 });
+      const text = label(TRAY_NAMES[tray]!, 42, 'Bangers');
+      text.scale.set(Math.min(1, (rect.w - 24) / text.width));
+      text.position.set(rect.x + rect.w / 2, rect.y + rect.h / 2 - 4);
+      this.toolLayer.addChild(head, text);
+    }
+    this.slots = [...this.pinned, ...rail.items.map(({ tool, rect }) => ({ tool, ...this.placeTool(this.toolLayer, tool, rect) }))];
+  }
+
+  /** Where the tool is on the shelf: -1 further down, 1 further up, 0 in view. */
+  wayTo(tool: ToolId): -1 | 0 | 1 {
+    const { rail, slots } = this.layout;
+    if (!rail || slots.some((s) => s.tool === tool)) return 0;
+    const middle = rail.scroll + rail.view.h / 2;
+    const away = rail.items.filter((i) => i.tool === tool).map((i) => i.rect.y + i.rect.h / 2 - middle).sort((a, b) => Math.abs(a) - Math.abs(b));
+    return (away[0] ?? 0) > 0 ? -1 : 1;
+  }
+
   private buildTray(): void {
-    const { tray, trayPrev, trayNext } = this.layout;
+    const { tray, trayPrev, trayNext, rail } = this.layout;
+    if (rail) return this.buildRail(rail);
     const g = new Graphics();
     inkShape(g, wonkyBox(tray.x, tray.y, tray.w, tray.h + 240, 34, 4), { fill: 0xb9c5f5, line: 9 });
     inkShape(g, wonkyBox(tray.x + 16, tray.y + 14, tray.w - 32, tray.h + 230, 24, 3), { fill: 0xe6ecff, line: 4 });
@@ -234,8 +266,10 @@ export class Hud {
 
   /** Shows the name of the tray, or a place to put a tool from another tray. */
   private updateSign(state: ReadonlyGameState): void {
-    const away = isAwayFromTray(state) ? state.tool.active : null;
-    const key = `${state.tray}|${away}`;
+    const { rail, slots, pins } = this.layout;
+    const { active } = state.tool;
+    const away = (rail ? active !== null && ![...slots, ...pins].some((s) => s.tool === active) : isAwayFromTray(state)) ? active : null;
+    const key = `${rail ? 0 : state.tray}|${away}`;
     if (key === this.signKey) return;
     this.signKey = key;
     this.signPop = 1;
@@ -250,8 +284,16 @@ export class Hud {
       const text = label(`${TOOL_NAMES[away]} ablegen`, 34, 'Bangers');
       text.scale.set(Math.min(1, 250 / text.width));
       this.traySign.addChild(g, Object.assign(text, { x: 22, y: -4 }));
+      if (rail) {
+        // Narrow and tall: the words need the whole width.
+        text.text = 'Ablegen';
+        text.scale.set(Math.min(1.5, (sign.w - 30) / text.width));
+        text.x = 0;
+        inkShape(g.clear(), wonkyBox(-sign.w / 2, -sign.h / 2, sign.w - 4, sign.h - 8, 20, 4), { fill: 0xff9ac4, line: 8 });
+      }
       return;
     }
+    if (rail) return;
     const { tray } = state;
     inkShape(g, wonkyBox(-146, -25, 292, 44, 14, 4), { fill: TRAY_COLORS[tray]!, line: 6 });
     TRAYS.forEach((_, i) => g.circle(58 + i * 20, -3, i === tray ? 8 : 6).fill(i === tray ? 0xffffff : 0x8a7fc0).stroke({ color: INK, width: 3 }));
@@ -261,9 +303,7 @@ export class Hud {
   private fillTray(tray: number): void {
     const { layout } = this;
     for (const c of this.toolLayer.removeChildren()) c.destroy({ children: true });
-    this.slots.clear();
-    for (const { tool, art, hole } of this.pinned) this.slots.set(tool, { art, hole });
-    for (const { tool, rect } of layout.slots) this.slots.set(tool, this.placeTool(this.toolLayer, tool, rect));
+    this.slots = [...this.pinned, ...layout.slots.map(({ tool, rect }) => ({ tool, ...this.placeTool(this.toolLayer, tool, rect) }))];
   }
 
   /** The rack beside the face with the tools that are always needed. */
@@ -297,7 +337,12 @@ export class Hud {
     const text = label(TOOL_NAMES[tool], 23);
     text.scale.set(Math.min(1, (rect.w / box.scale.x - 12) / text.width));
     text.position.set(0, 45);
-    if (onTray && compact) {
+    if (onTray && this.layout.rail) {
+      box.scale.set(Math.min(1.5, rect.w / 134));
+      box.position.y -= 20;
+      text.scale.set(Math.min(1.5, (rect.w - 10) / box.scale.x / text.width));
+      text.position.y = 56;
+    } else if (onTray && compact) {
       // Down where the home bar floats there is room for names, but not for fingers.
       text.scale.set(Math.min(1.25, (rect.w / box.scale.x - 12) / text.width));
       text.position.y = 82;
@@ -338,17 +383,24 @@ export class Hud {
       this.pressed.set(order, v);
       b.scale.set(1 - v * 0.13);
     }
-    for (const [tool, { art, hole }] of this.slots) {
+    for (const { tool, art, hole } of this.slots) {
       const taken = state.tool.active === tool;
       art.view.visible = !taken;
       hole.visible = taken;
     }
     this.traySlide *= Math.exp(-dt * 11);
-    this.toolLayer.position.x = this.traySlide * 260;
+    const { rail } = this.layout;
+    if (rail) {
+      const { view, scroll, max } = rail;
+      this.toolLayer.position.y = view.y - scroll;
+      const h = (view.h - 16) * (view.h / (view.h + max));
+      this.knob.clear().roundRect(view.x + view.w - 14, view.y + 8 + (view.h - 16 - h) * (scroll / Math.max(1, max)), 9, h, 4).fill({ color: INK, alpha: 0.55 });
+    } else this.toolLayer.position.x = this.traySlide * 260;
     this.entrance *= Math.exp(-dt * 7);
     this.side.position.x = this.pins.position.x = this.nameTag.pivot.x = -this.entrance * 260;
     this.nameTag.pivot.x *= -1;
     this.bubble.position.x = this.entrance * 260;
+    if (rail) this.tray.position.x = this.entrance * 260;
     this.pins.visible = treat;
     this.toolLayer.alpha = 1 - Math.abs(this.traySlide) * 0.8;
     this.updateSign(state);
@@ -428,7 +480,10 @@ export class Hud {
       if (slot && state.tool.active !== step.tool) spots.push([centre(slot.rect), 74]);
     } else if (step.type === 'tray') {
       if (this.hintTooth) spots.push([this.hintTooth, 50]);
-      spots.push([centre(step.direction > 0 ? this.layout.trayNext : this.layout.trayPrev), 62]);
+      const { rail, slots, trayNext, trayPrev } = this.layout;
+      const seen = rail && slots.find((s) => s.tool === step.tool);
+      const ahead = rail ? this.wayTo(step.tool) < 0 : step.direction > 0;
+      spots.push([centre(seen ? seen.rect : ahead ? trayNext : trayPrev), seen ? 74 : 62]);
     } else if (step.type === 'tooth') {
       if (this.hintTooth) spots.push([this.hintTooth, 50]);
       const slot = [...this.layout.slots, ...this.layout.pins].find((s) => s.tool === step.tool);

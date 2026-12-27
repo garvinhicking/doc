@@ -33,8 +33,11 @@ export function problemPicture(problem: ProblemId, snap: Snap): Picture {
   const tongue = TONGUE_PROBLEMS.includes(problem);
   Object.assign(state, { obstacle: null, greetings: [], phase: 'treat', time: 5 });
   Object.assign(state.patient, { mouthOpen: 1, mouthWanted: true, tongueOut: tongue ? 1 : 0, tongueWanted: tongue, saliva: 0, fear: 0 });
+  // Shows the crown broken off, before anything is done about it, and the loose tooth at its most crooked.
+  if (problem === 'broken' || problem === 'brokenFang') state.teeth[spot]!.step = 1;
+  if (problem === 'wobbly') state.time = 4.65;
+  const lips = LIP_PROBLEMS.includes(problem);
   const box = spotBox(spot, 1);
-  const wide = tongue || LIP_PROBLEMS.includes(problem);
-  const [w, h] = wide ? [580, 440] : [240, 182];
-  return portrait(state, new Rectangle(box.x - w / 2, (wide ? 640 : box.y) - h / 2, w, h), snap);
+  const [w, h] = tongue ? [580, 440] : lips ? [330, 250] : [240, 182];
+  return portrait(state, new Rectangle((lips ? 110 : box.x) - w / 2, (tongue ? 640 : lips ? 740 : box.y) - h / 2, w, h), snap);
 }

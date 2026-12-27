@@ -14,7 +14,7 @@ npm run preview
 
 Danach ist das Spiel unter `http://localhost:4173` erreichbar. Für ein Tablet im selben Netz gilt die Adresse des Rechners statt `localhost`. Vollbild und wacher Bildschirm hängen vom Browser ab, der wache Bildschirm braucht außerhalb von `localhost` eine HTTPS-Adresse.
 
-Über HTTPS oder `localhost` startet das Spiel nach dem ersten Besuch auch ohne Internet. Auf dem iPhone oder iPad: Teilen, dann „Zum Home-Bildschirm“, dann läuft es ohne Browserleiste.
+Über HTTPS oder `localhost` startet das Spiel nach dem ersten Besuch auch ohne Internet. Auf dem iPhone oder iPad: Teilen, dann „Zum Home-Bildschirm“, dann läuft es ohne Browserleiste. Am besten gleich am Anfang: Die App vom Home-Bildschirm hat meist einen eigenen Speicher, Sammelheft und Album fangen dort leer an.
 
 Der Ordner `dist/` lässt sich auf jeden Webserver kopieren.
 

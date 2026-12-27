@@ -11,6 +11,7 @@ Auf dem iPhone ist im Querformat nur die obere Hälfte des Kopfes zu sehen. Das 
 - Lampen fahren weg, sobald alles leuchtet
 - Keimlupe, Sabbersauger, Spülbrause und Trockner sind immer greifbar
 - Zähler, Hilfe und Ton klein in der Ecke
+- Auf Handys stehen alle Werkzeuge in einem Regal am rechten Rand, das senkrecht scrollt; unten liegt nichts mehr, was gezogen wird
 
 ## Capabilities
 
@@ -27,4 +28,4 @@ Keine.
 
 ## Impact
 
-Programmstart und Seitenlayout. Nicht enthalten: Hochformat, frei wählbare Dauerwerkzeuge.
+Programmstart und Seitenlayout. Nicht enthalten: Hochformat, frei wählbare Dauerwerkzeuge, Regal links für Linkshänder.

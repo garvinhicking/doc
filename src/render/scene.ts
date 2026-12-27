@@ -22,6 +22,7 @@ import type { ObstacleId } from '../core/obstacles';
 import type { Pt } from './ink';
 import { LampsView } from './lamps';
 import { type Layout, createLayout } from './layout';
+import { RailScroll, trayAt, visibleSlots } from './rail';
 import { PartyView } from './party';
 import { PatientView } from './patient';
 import { HandView, TOOL_NAMES } from './tools';
@@ -30,7 +31,7 @@ const NEEDED: Record<ToolId, string> = {
   drill: 'Erst das Faule wegbohren!', shower: 'Jetzt gründlich ausspülen!', dryer: 'Der Zahn muss erst trocken werden!',
   filling: 'Jetzt kommt die Füllung rein!', sealant: 'Mit Dichtung versiegeln!', suction: 'Erst den Sabber absaugen!',
   toothpaste: 'Erst schäumende Zahncreme drauf!', brush: 'Hier muss die Bürste ran!', floss: 'Hier hilft Zahnseide!',
-  pick: 'Den Rest mit dem Zieher rausholen!', scraper: 'Erst das Harte abkratzen!', tongueCleaner: 'Die Zunge braucht den Zungenreiniger!',
+  pick: 'Das muss mit dem Zieher raus!', scraper: 'Erst das Harte abkratzen!', tongueCleaner: 'Die Zunge braucht den Zungenreiniger!',
   xray: 'Erst mal röntgen, was da los ist!', syringe: 'Erst betäuben, dann tut nichts weh!', spreader: 'Erst mit der Weitungszange Platz machen!',
   pliers: 'Jetzt hilft nur die Zahnzange!', spareTooth: 'Hier fehlt ein Ersatzzahn!', mouthwash: 'Keime weg: antibakteriell spülen!',
   loupe: 'Da stimmt was nicht. Nimm die Keimlupe!', glue: 'Erst Kleber drauf!', crown: 'Jetzt krönen!', bridge: 'Da muss eine Brücke drüber!', braces: 'Die Zahnspange zieht ihn gerade!',
@@ -72,7 +73,7 @@ const CLUES: Record<ToolId, string> = {
   drill: 'Tief drin sitzt noch etwas Faules.', shower: 'Da liegen noch Krümel und Schaum.', dryer: 'Der Zahn ist noch pitschnass.', filling: 'Sauber! Aber da ist noch ein Loch.', sealant: 'Alles sauber, aber noch offen.',
   suction: 'Hier steht das Wasser.', toothpaste: 'Glatt, aber noch nicht blitzblank.', brush: 'Da klebt noch etwas dran.', floss: 'Im Zwischenraum hängt noch ein Rest.', pick: 'Da steckt noch etwas fest.', scraper: 'Da sitzt noch etwas Hartes.',
   tongueCleaner: 'Der Pelz ist noch da.', xray: 'Von außen sieht man nichts.', syringe: 'Gefunden! Aber ohne Vorbereitung tut das weh.', spreader: 'Hier ist es viel zu eng.', pliers: 'Jetzt spürt er nichts mehr. Der Zahn muss raus!',
-  spareTooth: 'Da fehlt jetzt ein Stück Zahn.', mouthwash: 'Hier schwimmen noch Keime herum.', loupe: 'Da ist etwas winzig Kleines.', glue: 'Hier würde noch nichts halten.', crown: 'Klebt! Jetzt fehlt der Hut.', bridge: 'Klebt! Aber die Lücke ist noch da.',
+  spareTooth: 'Hier ist jetzt eine Lücke.', mouthwash: 'Hier schwimmen noch Keime herum.', loupe: 'Da ist etwas winzig Kleines.', glue: 'Alles trocken! Aber wie soll das Neue halten?', crown: 'Klebt! Jetzt fehlt der Hut.', bridge: 'Klebt! Aber die Lücke ist noch da.',
   braces: 'Platz ist da. Aber schief ist er noch.', lipBalm: 'Glatt, aber noch trocken.', razor: 'Da sind Haare im Weg.',
 };
 
@@ -109,7 +110,7 @@ const QUIRK_TEXT: Partial<Record<GuiseId, string>> = {
 export const FACTS: Record<ProblemId, readonly [string, string]> = {
   carrot: ['Möhren sind ein super Snack für Zähne!', 'Hasenzähne wachsen ein Leben lang nach!'],
   fishbone: ['Katzen haben 30 Zähne!', 'Milch und Käse enthalten Kalzium. Das macht Zähne stark!'],
-  icicle: ['Auf Eis beißen macht Risse in den Zahnschmelz!', 'Tut Kaltes am Zahn weh? Sag es dem Zahnarzt!'],
+  icicle: ['Auf Eis beißen kann Risse in den Zahn machen!', 'Tut Kaltes am Zahn weh? Sag es dem Zahnarzt!'],
   goldTooth: ['Gold hält im Mund jahrzehntelang!', 'Früher gab es wirklich Zähne aus Holz und Knochen!'],
   brokenFang: ['Die spitzen Zähne heißen Eckzähne. Du hast vier!', 'Eckzähne haben die längsten Wurzeln!'],
   cavity: ['Karies-Keime machen aus Zucker Säure. Die frisst Löcher!', 'Zahnschmelz ist das Härteste im ganzen Körper!'],
@@ -158,6 +159,8 @@ export class Scene {
   private readonly turnCall = new TurnCall();
   /** A fact is on display; tool names must not wipe it away. */
   private factUntil = 0;
+  /** Praise for a diagnosis outlasts the opening of the loupe. */
+  private praisedUntil = 0;
   private leaving: PatientView | null = null;
   private leaveTime = 0;
   private fact = 0;
@@ -171,6 +174,8 @@ export class Scene {
   private confetti = 0;
   private spray = 0;
   private tray = 0;
+  /** Moves the shelf of tools on phones. */
+  readonly rail = new RailScroll();
 
   /** `snap` turns the patient into a texture for the photo wall. */
   private readonly assistant = new AssistantView();
@@ -203,6 +208,7 @@ export class Scene {
     const moved = lit !== this.layout.lit;
     const { hint } = this.hud;
     this.layout = createLayout(width, TRAYS[this.tray]!, compact, lit);
+    this.moveRail(0);
     this.hud.view.destroy({ children: true });
     this.hud.overlay.destroy({ children: true });
     this.hud = new Hud(this.layout, this.tray);
@@ -214,14 +220,29 @@ export class Scene {
 
   private showTray(tray: number, direction: 1 | -1): void {
     this.tray = tray;
+    const { rail } = this.layout;
+    if (rail) return trayAt(rail) === tray ? undefined : this.rail.follow(rail, tray);
     this.layout = createLayout(this.layout.width, TRAYS[tray]!, this.layout.compact, this.layout.lit);
     this.hud.showTray(this.layout, tray, direction);
   }
 
+  private moveRail(dt: number): void {
+    const { rail } = this.layout;
+    if (!rail) return;
+    const before = rail.scroll;
+    this.rail.update(rail, dt);
+    if (rail.scroll !== before) this.layout.slots = visibleSlots(rail);
+  }
+
+  /** The tray a child has scrolled to, or null if the shelf was not moved by hand. */
+  get chosenTray(): number | null {
+    return this.layout.rail && this.rail.byHand ? trayAt(this.layout.rail) : null;
+  }
+
   /** Tells what the collection has learned from this patient. */
-  discover(guise: GuiseId | null, problems: readonly ProblemId[], state: ReadonlyGameState): void {
+  discover(guise: GuiseId | null, problems: readonly ProblemId[], stars: number, state: ReadonlyGameState): void {
     const news = guise ? GUISE_NAMES[guise] : problems.length === 1 ? `„${PROBLEM_NAMES[problems[0]!]}“` : `${problems.length} Entdeckungen`;
-    this.say(`Neu im Sammelheft: ${news}!`, state, 3.5);
+    this.say(`${state.patient.hard ? 'Härtefall gemeistert! ' : stars === 3 ? 'Zauberhände! ' : ''}Neu im Sammelheft: ${news}!`, state, 4);
   }
 
   pullSwitch(lamp: number, drag: { dx: number; dy: number } | null): void {
@@ -316,7 +337,7 @@ export class Scene {
         this.fx.burst('star', 6, ...this.toothPoint(state, tooth), { speed: 300, gravity: 0, life: 0.5, tint: 0xffffff });
         break;
       }
-      case 'diagnosed': this.say(`Richtig erkannt! ${PROBLEM_NAMES[state.teeth[event.tooth]!.problem!]}.`, state, 2.4); break;
+      case 'diagnosed': this.praisedUntil = state.time + 2.2; this.say(`Richtig erkannt! ${PROBLEM_NAMES[state.teeth[event.tooth]!.problem!]}.`, state, 2.4); break;
       case 'wrongTool': this.say(state.level === 'tricky' && event.tries < 2 ? 'Hm, das hilft hier nicht. Schau genau hin!' : NEEDED_FOR[state.teeth[event.tooth]!.problem!]?.[event.needed] ?? NEEDED[event.needed], state, 3.5, 'urgent'); break;
       case 'reaction':
         this.shake = event.reaction === 'dodge' ? 1 : 0;
@@ -352,6 +373,7 @@ export class Scene {
       case 'washedOff': this.say('Die ganze Schminke ist futsch!', state); break;
       case 'helperTaken': case 'helperWanted': break;
       case 'surpriseStarted':
+        this.loupe.hush();
         this.shake = 0.8;
         this.say({ blackout: state.patient.look.guise === 'vampire' ? 'Stromausfall! Der Vampir jubelt. Alle Lampen wieder an!' : 'Rums! Stromausfall! Alle Lampen wieder an!', germs: `${this.catcher(state)}Keime entwischt! Tipp sie an!`, hiccups: 'Hicks! Schluckauf! Nach jedem Hicks schlucken!' }[event.surprise], state, 3, 'urgent');
         break;
@@ -377,7 +399,7 @@ export class Scene {
         this.say('Teamwork! Zusammen geht es schneller!', state, 2.4);
         for (const { id } of state.helpers) this.fx.burst('star', 8, HELPER_HOME[id].x, HELPER_HOME[id].y, { speed: 420, gravity: 300, life: 0.7 });
         break;
-      case 'fineOpened': this.captionUntil = 0; break;
+      case 'fineOpened': if (state.time >= this.praisedUntil) this.captionUntil = 0; break;
       case 'fineNote': {
         const { note, at } = event;
         if (note === 'ping') break;
@@ -452,7 +474,12 @@ export class Scene {
       }
     }
     if (!this.leaving || this.leaveTime > this.leaving.exit * 0.67) this.arrival *= Math.exp(-dt * 5);
-    if (state.tray !== this.tray) this.showTray(state.tray, 1);
+    // A tool taken from another part of the shelf does not move it.
+    if (state.tray !== this.tray) {
+      if (this.layout.rail && state.tool.active) this.tray = state.tray;
+      else this.showTray(state.tray, 1);
+    }
+    this.moveRail(dt);
     this.patient!.view.position.y = this.arrival * 900;
     this.patient!.update(state, time, dt);
     this.updateBib(state, dt);
@@ -487,12 +514,13 @@ export class Scene {
     this.hand.ghost = state.closeup !== null;
     this.rest += ((this.resting ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
     const tip = this.visibleTip(state);
-    const home: Pt = tool.tip.y > 780 ? [272, 690] : [tip[0] + 150, tip[1] + 70];
+    const parked = tool.tip.y > 780 || (this.layout.rail !== null && tool.tip.x > this.layout.tray.x);
+    const home: Pt = parked ? [272, 690] : [tip[0] + 150, tip[1] + 70];
     const at = (k: 0 | 1): number => tip[k] + (home[k] - tip[k]) * this.rest;
     this.hand.update(at(0), at(1), time, tool.down, progress ?? 0);
-    this.hand.view.alpha = tool.tip.y > 780 ? 1 : 1 - this.rest * 0.35;
+    this.hand.view.alpha = parked ? 1 : 1 - this.rest * 0.35;
     // The sleeve stays behind tray and buttons while treating, so everything remains visible.
-    this.hand.view.zIndex = at(1) < 800 ? 0.5 : 2;
+    this.hand.view.zIndex = at(1) < 800 && !(this.layout.rail && at(0) > this.layout.tray.x) ? 0.5 : 2;
     const inLoupe = state.closeup !== null;
     const aim = fineAim(state);
     const target: Pt | null = inLoupe ? [-172, 262] : tool.contact.kind === 'tooth' ? this.toothPoint(state, tool.contact.tooth) : null;
@@ -544,13 +572,18 @@ export class Scene {
     if (step.type === 'order' && state.surprise?.id === 'hiccups' && state.surprise.stage === 'running') return state.surprise.left > 1 ? 'Hicks! Sag: „Schlucken!“' : 'Hicks! Noch einmal schlucken!';
     if (step.type === 'greet') return step.greeting === 'hat' ? HAT_TEXT[state.greetings.find((g) => g.id === 'hat')!.style]! : GREETING_TEXT[step.greeting];
     if (step.type === 'bib') return 'Jetzt das Lätzchen um den Hals!';
-    if (step.type === 'order') return step.order === 'aah' ? 'Sag: „Aaah machen!“' : step.order === 'swallow' ? 'Der Zahn wird wieder nass! Schlucken oder absaugen.' : step.order === 'tongueOut' ? 'Pelzige Zunge! Sag: „Zunge raus!“' : 'Die Zunge muss wieder rein!';
+    if (step.type === 'order') return step.order === 'aah' ? 'Sag: „Aaah machen!“' : step.order === 'swallow' ? 'Der Zahn wird wieder nass! Schlucken oder absaugen.' : step.order === 'tongueOut' ? (state.level === 'tricky' && state.time >= state.hint.until ? '' : 'Pelzige Zunge! ') + 'Sag: „Zunge raus!“' : 'Die Zunge muss wieder rein!';
     if (step.type === 'obstacle') return state.obstacle!.burst ? 'Alles klebt! Zieh das Kaugummi ab!' : OBSTACLE_TEXT[state.obstacle!.id].hint;
     if ((step.type === 'tray' || step.type === 'tooth') && step.tooth !== null && state.closeup === null && isSecret(state, step.tooth)) {
       const tooth = state.teeth[step.tooth]!;
       if (tooth.step > 0) return CLUES[step.tool];
       if (state.examined === step.tooth) return COMPLAINTS[tooth.problem!];
-      return state.tool.active ? 'Wo passt das? Schau dir die Zähne genau an!' : 'Wo tut es weh? Tipp einen Zahn an!';
+      return state.tool.active ? 'Wo passt das? Schau dir die Zähne genau an!' : 'Wo tut es weh? Tipp auf Zähne, Zunge oder Lippen!';
+    }
+    if (step.type === 'tray' && this.layout.rail) {
+      const what = step.tooth === null ? 'Wo ist der Mund? Bart ab' : PROBLEM_NAMES[state.teeth[step.tooth]!.problem!];
+      const way = this.hud.wayTo(step.tool);
+      return `${what}! ${way ? `${TOOL_NAMES[step.tool]} suchen: Regal nach ${way < 0 ? 'unten' : 'oben'} schieben.` : `Nimm: ${TOOL_NAMES[step.tool]}.`}`;
     }
     if (step.type === 'tray') return `${step.tooth === null ? 'Wo ist der Mund? Bart ab' : PROBLEM_NAMES[state.teeth[step.tooth]!.problem!]}! ${TOOL_NAMES[step.tool]} suchen: ${step.direction > 0 ? 'weiterblättern' : 'zurückblättern'}.`;
     if (step.type === 'tooth') {

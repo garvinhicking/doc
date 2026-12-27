@@ -23,3 +23,7 @@ Geheilte Menschen SHALL später in derselben Runde wiederkommen können, frühes
 #### Scenario: Wiedersehen
 - **WHEN** ein Stammpatient eintritt
 - **THEN** begrüßt das Spiel ihn mit seinem Namen
+
+#### Scenario: Eigener Name
+- **WHEN** ein neuer Mensch kommt
+- **THEN** trägt er keinen Namen, den in dieser Runde schon jemand hat

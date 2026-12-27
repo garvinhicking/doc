@@ -29,7 +29,7 @@ Entdeckte Einträge MUST Namen, Bild und Anzahl zeigen, bei Feinarbeit auch die 
 
 #### Scenario: Antippen
 - **WHEN** ein entdecktes Problem angetippt wird
-- **THEN** erscheint ein kurzer, wahrer Fakt
+- **THEN** erscheint ein kurzer, wahrer Fakt, beim nächsten Antippen ein zweiter
 
 ### Requirement: Nur auf dem Gerät
 Das Heft MUST NOT Namen oder andere Angaben über Kinder speichern. Es MUST sich nach einer Nachfrage leeren lassen. Ohne Speicher MUST das Spiel normal laufen.

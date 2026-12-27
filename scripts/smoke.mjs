@@ -148,6 +148,45 @@ async function sign() {
   check((await active()) === null, 'tapping the sign does not put the tool away');
 }
 
+/** On a phone the tools are on a shelf at the right edge: swiping scrolls, a tap or pulling sideways takes. */
+async function shelf() {
+  const page = await open('shelf', () => { Element.prototype.requestFullscreen = undefined; }, '&problems=cavity,plaque&inset=59,59,21&angle=90');
+  await page.setViewportSize({ width: 852, height: 340 });
+  await page.waitForFunction(() => window.debug.layout().rail, null, { timeout: 5000 });
+  await page.evaluate(() => {
+    const { game } = window.debug;
+    game.state.greetings.length = 0;
+    game.dispatch({ type: 'wearBib' });
+    for (const lamp of [0, 1, 2]) { game.dispatch({ type: 'toggleLamp', lamp }); game.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
+  });
+  await page.waitForFunction(() => window.debug.layout().lit);
+  await page.waitForTimeout(500);
+  const cdp = await page.context().newCDPSession(page);
+  const active = () => page.evaluate(() => window.debug.game.state.tool.active);
+  const place = (tool) => page.evaluate((id) => { const r = window.debug.layout().slots.find((s) => s.tool === id)?.rect; return r && window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); }, tool);
+  const swipe = async (from, dx, dy) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+    for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (dx * i) / 8, y: from.y + (dy * i) / 8 }] }); await page.waitForTimeout(16); }
+    await page.waitForTimeout(200);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const drill = await place('drill');
+  await swipe({ x: drill.x, y: 290 }, 0, -270);
+  await page.waitForTimeout(500);
+  check((await active()) === null, 'scrolling takes a tool');
+  const tray = await page.evaluate(() => window.debug.game.state.tray);
+  check(tray > 0 && !(await place('drill')), `shelf did not scroll, tray ${tray}`);
+  const brush = await place('brush');
+  await page.touchscreen.tap(brush.x, brush.y);
+  check((await active()) === 'brush', 'tapping the shelf takes nothing');
+  await swipe({ x: drill.x, y: 60 }, 0, 260);
+  await page.waitForTimeout(300);
+  const sign = await page.evaluate(() => { const r = window.debug.layout().sign; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  if (!(await place('brush'))) { await page.touchscreen.tap(sign.x, sign.y); check((await active()) === null, 'the sign does not take the tool back'); }
+  await swipe(await place('drill'), -300, 10);
+  check((await active()) === 'drill', 'pulling a tool off the shelf fails');
+}
+
 /** Pulls off a hat, strokes the head and gives a high five with a finger. */
 async function greetings() {
   const page = await open('greetings');
@@ -492,7 +531,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), shelf(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

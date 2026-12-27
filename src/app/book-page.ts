@@ -69,10 +69,16 @@ export function setupBookPage(book: Book, art: BookArt): void {
     cases.replaceChildren(...PROBLEM_IDS.map((id) => {
       const n = book.problem(id);
       if (!n) return el('div', { className: 'photo unknown case' }, el('strong', { textContent: '?' }), el('span', { textContent: '???' }));
-      const card = el('button', { type: 'button', className: 'photo case' }, picture(() => art.problem(id)), el('ul', {}, el('li', { textContent: FACTS[id][n % 2]! })), el('span', { textContent: PROBLEM_NAMES[id] }), times(n));
+      const fact = el('li');
+      let side = 0;
+      const card = el('button', { type: 'button', className: 'photo case' }, picture(() => art.problem(id)), el('ul', {}, fact), el('span', { textContent: PROBLEM_NAMES[id] }), times(n));
       const best = book.best(id);
       if (best) card.append(el('em', { textContent: '★'.repeat(best) + '☆'.repeat(3 - best), ariaLabel: `${best} von 3 Sternen` }));
-      card.addEventListener('click', () => card.classList.toggle('turned'));
+      card.addEventListener('click', () => {
+        side = (side + 1) % (FACTS[id].length + 1);
+        card.classList.toggle('turned', side > 0);
+        if (side) fact.textContent = FACTS[id][side - 1]!;
+      });
       return card;
     }));
     guestCount.textContent = `${GUISE_IDS.filter((id) => book.guise(id)).length}/${GUISE_IDS.length}`;

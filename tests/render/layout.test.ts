@@ -9,14 +9,22 @@ const cases = [1334, 1440, 1600, 1778, 2222, 2500].flatMap((width) => [[false, f
 describe.each(cases)('layout at width $width, tray $tray, compact $compact, lit $lit', ({ width, tools, compact, lit }) => {
   const l = createLayout(width, tools, compact, lit);
   const small: Rect[] = [l.counter, l.help, l.fullscreen, l.mute];
-  // Lamps and switches leave once all is lit; orders and pinned tools come then.
-  const controls: Rect[] = [...(lit ? [...l.orders.map((o) => o.rect), ...l.pins.map((p) => p.rect)] : l.switches), l.trayPrev, l.trayNext, l.caption, ...l.slots.map((s) => s.rect)];
+  // Lamps and switches leave once all is lit; orders come then.
+  const controls: Rect[] = [...(l.rail ? [] : [l.trayPrev, l.trayNext]), ...l.pins.map((p) => p.rect), ...(lit ? l.orders.map((o) => o.rect) : l.switches), l.caption, ...l.slots.map((s) => s.rect)];
 
   it('keeps every control on screen and at finger size', () => {
     for (const r of [...controls, ...small]) {
       expect(r.x >= -width / 2 && r.x + r.w <= width / 2 && r.y >= 0 && r.y + r.h <= 1002).toBe(true);
       expect(Math.min(r.w, r.h)).toBeGreaterThanOrEqual(small.includes(r) ? 56 : 100);
     }
+  });
+
+  it('moves the tools of phones to the right edge, away from the system gestures', () => {
+    expect(l.rail !== null).toBe(compact && width >= 1676);
+    if (!l.rail) return;
+    for (const o of l.orders) expect(lit && overlap(o.rect, l.tray)).toBe(false);
+    expect(l.tray.x).toBeGreaterThan(380);
+    expect(l.tray.x + l.tray.w).toBeCloseTo(width / 2 - 18);
   });
 
   it('keeps switches clear of the lamp heads', () => {
