@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change diagnose. Update Purpose after archive.
+Lässt Kinder bei „Knifflig“ selbst herausfinden, was dem Patienten fehlt und welches Werkzeug hilft.
 
 ## Requirements
 
