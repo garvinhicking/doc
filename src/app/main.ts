@@ -268,7 +268,7 @@ async function boot(): Promise<void> {
     });
   };
 
-  attachInput(app.canvas, {
+  const input = attachInput(app.canvas, {
     game,
     scale: () => viewport.scale,
     layout: () => scene.layout,
@@ -380,6 +380,7 @@ async function boot(): Promise<void> {
   });
 
   let backdrop = -1;
+  let zoomed = 1;
   app.ticker.maxFPS = 0;
   app.ticker.add((t) => {
     if (quality.frame(t.elapsedMS)) app.renderer.resize(app.screen.width, app.screen.height, quality.resolution);
@@ -405,6 +406,10 @@ async function boot(): Promise<void> {
       covered = !covered;
       muteButton.hidden = covered;
       updateFullscreenButton();
+    }
+    if (scene.camera.zoom !== zoomed) {
+      zoomed = scene.camera.zoom;
+      input.follow();
     }
     if (placed !== scene.layout) placeButtons();
     // Whoever scrolls the shelf turns the trays on the way.

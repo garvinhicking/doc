@@ -33,7 +33,7 @@ type Gesture =
   | { kind: 'greeting'; id: GreetingId; startX: number; startY: number; lastX: number; lastY: number; distance: number }
   | { kind: 'obstacle'; startX: number; startY: number; distance: number }
   /** Finger on the shelf: up and down scrolls, sideways or a tap takes the tool. */
-  | { kind: 'rail'; tool: ToolId | null; sign: boolean; startX: number; startY: number; lastY: number; lastAt: number; scrolling: boolean; lift: number }
+  | { kind: 'rail'; tool: ToolId | null; sign: boolean; startX: number; startY: number; lastY: number; lastAt: number; scrolling: boolean; lift: number; from: number }
   /** `sign` is set when the finger landed on the sign that puts the tool away. */
   | { kind: 'tool'; lift: number; sign?: { x: number; y: number; at: number } };
 
@@ -64,7 +64,7 @@ export interface InputHost {
 }
 
 /** Translates pointer events into game commands. One finger is active at a time. */
-export function attachInput(target: HTMLElement, host: InputHost): void {
+export function attachInput(target: HTMLElement, host: InputHost): { follow(): void } {
   const { game } = host;
   let pointer: number | null = null;
   let gesture: Gesture | null = null;
@@ -81,11 +81,15 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     // A tap on the gliding shelf only stops it.
     const moving = host.rail.grab();
     const tool = moving || sign ? null : layout.slots.find((entry) => contains(entry.rect, x, y))?.tool ?? null;
-    return { kind: 'rail', tool, sign, startX: x, startY: y, lastY: y, lastAt: e.timeStamp, scrolling: false, lift: e.pointerType === 'touch' ? TOUCH_LIFT : 0 };
+    return { kind: 'rail', tool, sign, startX: x, startY: y, lastY: y, lastAt: e.timeStamp, scrolling: false, lift: e.pointerType === 'touch' ? TOUCH_LIFT : 0, from: host.rail.position };
   };
+
+  /** Where the finger with the tool was last, on the screen. */
+  let finger = { x: 0, y: 0 };
 
   /** Moves the tip, `lift` above the finger. */
   const point = (x: number, y: number, lift: number, pressed: boolean): void => {
+    finger = { x, y };
     game.dispatch({ type: 'pointer', ...host.camera.toWorld({ x, y: y - lift }), lift: lift / host.camera.zoom, down: pressed });
   };
 
@@ -223,13 +227,13 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     let pulled = g.scrolling && g !== second && x < host.layout().tray.x - LEAVE_PIXELS / pixels;
     if (!g.scrolling) {
       if (Math.hypot(dx, dy) < SCROLL_PIXELS / pixels) return;
-      if (g.tool && g !== second && -dx > Math.abs(dy) * 1.2) {
+      if (g.tool && g !== second && -dx > Math.abs(dy) * 0.9) {
         if (-dx < PULL_PIXELS / pixels) return;
         pulled = true;
       } else Object.assign(g, { scrolling: true, lastY: y, lastAt: e.timeStamp });
     }
     if (g.tool && pulled) {
-      host.rail.release();
+      host.rail.undo(g.from);
       if (game.state.tool.active !== g.tool) game.dispatch({ type: 'takeTool', tool: g.tool });
       gesture = game.state.tool.active === g.tool ? { kind: 'tool', lift: g.lift } : null;
       if (gesture) point(x, y, g.lift, false);
@@ -359,6 +363,8 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
   target.addEventListener('pointermove', move);
   target.addEventListener('pointerup', up);
   target.addEventListener('pointercancel', up);
+  // While the camera moves the tip stays under a resting finger.
+  return { follow: () => { if (gesture?.kind === 'tool') point(finger.x, finger.y, gesture.lift, game.state.tool.down); } };
 }
 
 const clamp = (v: number, limit: number): number => Math.min(limit, Math.max(-limit, v));

@@ -58,7 +58,7 @@ async function treatment() {
   await drag(mid(drill), [x, y]);
   // Under the loupe the finger goes from one brown spot to the next.
   for (let k = 0; k < 200; k++) {
-    const [p, next] = await page.evaluate((i) => { const a = window.debug.fineAim(); return [window.debug.game.state.teeth[i].progress, a && window.debug.toClient(a.x, a.y + 70)]; }, tooth);
+    const [p, next] = await page.evaluate((i) => { const a = window.debug.fineAim(); const p = a && window.debug.camera.toScreen(a); return [window.debug.game.state.teeth[i].progress, p && window.debug.toClient(p.x, p.y + 70)]; }, tooth);
     if (p > 0.2) break;
     if (next) await touch('touchMove', next);
     await page.waitForTimeout(16);
@@ -200,6 +200,22 @@ async function shelf() {
   for (let i = 1; i <= 40; i++) { const k = Math.min(1, i / 12); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (to.x - from.x) * k + (i % 2), y: from.y + (to.y - from.y) * k }] }); await page.waitForTimeout(16); }
   check((await active()) === 'drill', 'pulling a tool off the shelf fails');
   await page.waitForFunction(() => window.debug.game.state.closeup !== null, null, { timeout: 5000 }).catch(() => check(false, 'the tip misses the tooth under the finger'));
+  // Drills on under the glass; the finger keeps more distance on small screens.
+  const drilled = () => page.evaluate(() => window.debug.game.state.teeth.find((t) => t.problem === 'cavity').progress);
+  const before = await drilled();
+  for (let k = 0; k < 150 && (await drilled()) < before + 0.15; k++) {
+    const at = await page.evaluate(() => { const { fineAim, camera, toClient, layout, game } = window.debug; const a = fineAim(); if (!a) return null; const p = camera.toScreen(a); return toClient(p.x, p.y + game.state.tool.lift * camera.zoom); });
+    if (at) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at] });
+    await page.waitForTimeout(16);
+  }
+  check((await drilled()) >= before + 0.15, 'drilling under the glass gets nowhere on a phone');
+  // A resting finger keeps the tip while the camera moves back.
+  const off = async () => page.evaluate(() => { const { game, camera } = window.debug; const p = camera.toScreen(game.state.tool.tip); return [p.x, p.y + game.state.tool.lift * camera.zoom]; });
+  const rest = await off();
+  await page.evaluate(() => { const l = window.debug.game.state.lamps[0]; l.on = false; l.level = 0; });
+  await page.waitForFunction(() => window.debug.camera.zoom === 1, null, { timeout: 5000 });
+  const now = await off();
+  check(Math.hypot(now[0] - rest[0], now[1] - rest[1]) < 2, `tip slides ${rest} to ${now} while the camera moves`);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
@@ -245,7 +261,7 @@ async function techniques() {
   await touch('touchStart', plaque.x, plaque.y);
   for (let k = 0; k < 500 && await step(plaque.i) === 1; k++) {
     // Under the loupe the finger follows the rests; the tip is 70 units above it.
-    const rest = await page.evaluate(() => { const p = window.debug.fineAim(); return p && window.debug.toClient(p.x, p.y + 70); });
+    const rest = await page.evaluate(() => { const a = window.debug.fineAim(); const p = a && window.debug.camera.toScreen(a); return p && window.debug.toClient(p.x, p.y + 70); });
     if (rest) Object.assign(at, rest);
     await touch('touchMove', at.x + (k % 2 ? 12 : -12), at.y);
     await page.waitForTimeout(16);

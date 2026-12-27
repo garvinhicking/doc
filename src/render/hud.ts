@@ -338,7 +338,7 @@ export class Hud {
     art.view.rotation = -1.18;
     art.view.position.set(-58, -24);
     const text = label(TOOL_NAMES[tool], 23);
-    text.scale.set(Math.min(1, (rect.w / box.scale.x - 12) / text.width));
+    text.scale.set(Math.min(1, (rect.w / box.scale.x - (this.layout.rail ? 28 : 12)) / text.width));
     text.position.set(0, 45);
     if (onTray && this.layout.rail) {
       box.scale.set(Math.min(1.5, rect.w / 134));

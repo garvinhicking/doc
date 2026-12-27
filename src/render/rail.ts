@@ -73,6 +73,13 @@ export class RailScroll {
     this.held = false;
   }
 
+  /** The finger wanted a tool after all, so the shelf goes back to where it was. */
+  undo(position: number): void {
+    this.held = false;
+    this.speed = 0;
+    this.position = position;
+  }
+
   /** For mouse wheels. */
   push(distance: number): void {
     this.byHand = true;
@@ -92,6 +99,7 @@ export class RailScroll {
   update(rail: Rail, dt: number): void {
     if (this.held) this.speed *= Math.exp(-dt * 18);
     else if (this.target !== null) {
+      this.target = Math.min(rail.max, this.target);
       this.position += (this.target - this.position) * (1 - Math.exp(-dt * 10));
       if (Math.abs(this.target - this.position) < 1) this.target = null;
     } else {

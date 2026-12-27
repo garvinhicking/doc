@@ -500,8 +500,6 @@ export class Scene {
       if (this.layout.rail && state.tool.active) this.tray = state.tray;
       else this.showTray(state.tray, 1);
     }
-    this.bringTool(state);
-    this.moveRail(dt);
     this.patient!.view.position.y = this.arrival * 900;
     this.patient!.update(state, time, dt);
     this.updateBib(state, dt);
@@ -510,6 +508,8 @@ export class Scene {
     // Once everything is lit the lamps leave; they return when one goes out.
     const lit = (state.phase === 'treat' || state.phase === 'party') && state.lamps.every((l) => l.on);
     if (lit !== this.layout.lit) this.resize(this.layout.width, this.layout.compact, state, lit);
+    this.bringTool(state);
+    this.moveRail(dt);
     this.camera.approach(lit && state.phase === 'treat' ? this.layout.zoom : 1, dt);
     for (const c of [this.back, this.front]) {
       c.scale.set(this.camera.zoom);

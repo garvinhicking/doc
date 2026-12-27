@@ -75,6 +75,25 @@ describe('scrolling', () => {
     expect(rail.scroll).toBe(rail.max);
   });
 
+  it('goes back when the finger wanted a tool after all', () => {
+    const rail = shelf();
+    const scroll = new RailScroll();
+    scroll.push(300);
+    settle(scroll, rail);
+    scroll.grab();
+    scroll.drag(200, 0.02);
+    scroll.undo(300);
+    settle(scroll, rail);
+    expect(rail.scroll).toBeCloseTo(300, 3);
+  });
+
+  it('never waits for a place beyond the end', () => {
+    const scroll = new RailScroll();
+    scroll.follow(createLayout(2400, TRAYS[3]!, true, false).rail!, 3, 'razor');
+    settle(scroll, shelf());
+    expect(scroll.grab()).toBe(false);
+  });
+
   it('a finger that rests before letting go does not fling', () => {
     const rail = shelf();
     const scroll = new RailScroll();
