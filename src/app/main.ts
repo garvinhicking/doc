@@ -12,6 +12,7 @@ import { FixedStepper } from '../core/stepper';
 import { Scene } from '../render/scene';
 import { fitViewport, toScene } from '../render/viewport';
 import { attachInput } from './input';
+import { Quality } from './quality';
 
 const stage = document.getElementById('stage') as HTMLElement;
 const title = document.getElementById('title') as HTMLElement;
@@ -101,12 +102,18 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
   }
 }
 
+/** Keeps the screen on; not every device can or wants to. */
+function stayAwake(): void {
+  if (title.hidden && !document.hidden) navigator.wakeLock?.request('screen').catch(() => undefined);
+}
+
 async function boot(): Promise<void> {
   const app = new Application();
+  const quality = new Quality(window.devicePixelRatio);
   await Promise.all([
     app.init({
       background: '#7b3ff2', antialias: true, autoDensity: true,
-      resolution: Math.min(window.devicePixelRatio, 2), resizeTo: stage, preference: 'webgl',
+      resolution: quality.resolution, resizeTo: stage, preference: 'webgl',
     }),
     document.fonts.load('40px Bangers'),
     document.fonts.load('700 40px "Baloo 2"'),
@@ -153,6 +160,10 @@ async function boot(): Promise<void> {
       if (game.state.photos.length <= 10) return;
       scene.gallery.turn(direction, game.state, scene.layout);
       sound.swish();
+    },
+    onFinish: () => {
+      sound.nope();
+      if (scene.gallery.finish(game.state, scene.layout)) location.reload();
     },
     onWallTap: (x, y) => {
       const used = scene.gallery.tap(x, y, viewport.width);
@@ -204,14 +215,19 @@ async function boot(): Promise<void> {
     sound.setMode(name);
   });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
-  document.addEventListener('visibilitychange', () => sound.suspend(document.hidden));
+  document.addEventListener('visibilitychange', () => {
+    sound.suspend(document.hidden);
+    stayAwake();
+  });
 
   app.ticker.maxFPS = 0;
   app.ticker.add((t) => {
+    if (quality.frame(t.elapsedMS)) app.renderer.resize(app.screen.width, app.screen.height, quality.resolution);
     for (let i = stepper.advance(t.elapsedMS / 1000); i > 0; i--) game.tick();
     for (const event of game.drainEvents()) {
       if (event.type === 'gameStarted') {
         title.hidden = true;
+        stayAwake();
         muteButton.hidden = false;
         updateFullscreenButton();
       }

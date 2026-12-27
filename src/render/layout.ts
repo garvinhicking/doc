@@ -36,6 +36,8 @@ export interface Layout {
   /** Name of the current player. */
   name: Rect;
   wallClose: Rect;
+  /** Ends the round. */
+  finish: Rect;
   wallPrev: Rect;
   wallNext: Rect;
 }
@@ -86,6 +88,7 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     next: { x: -300, y: 868, w: 420, h: 112 },
     wall: { x: 140, y: 868, w: 270, h: 112 },
     name: { x: -edge, y: 278, w: 270, h: 62 },
+    finish: { x: -edge, y: 876, w: 250, h: 104 },
     wallClose: { x: -170, y: 876, w: 340, h: 104 },
     wallPrev: { x: -330, y: 876, w: 130, h: 104 },
     wallNext: { x: 200, y: 876, w: 130, h: 104 },

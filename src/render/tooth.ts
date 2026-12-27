@@ -1,4 +1,4 @@
-import { Graphics } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import type { ProblemId } from '../core/content';
 import type { ReadonlyGameState } from '../core/game';
 import { toothBox } from '../core/geometry';
@@ -48,7 +48,8 @@ function pose(problem: ProblemId | null, step: number, progress: number, healed:
 /** One tooth with everything that can be wrong with it. */
 export class ToothView {
   /** Gum pocket below the tooth; parent of all layers. */
-  readonly view = new Graphics();
+  readonly view = new Container();
+  private readonly under = new Graphics();
   private readonly body = new Graphics();
   private readonly over = new Graphics();
   private readonly critter = new Graphics();
@@ -57,7 +58,7 @@ export class ToothView {
 
   constructor(readonly index: number, private readonly shape: Look['teeth']) {
     this.tilt = shape === 'crooked' ? [0.3, -0.24, 0.2, -0.32, 0.26, -0.18, 0.34, -0.28][index % 8]! : 0;
-    this.view.addChild(this.body, this.over, this.critter);
+    this.view.addChild(this.under, this.body, this.over, this.critter);
   }
 
   update(state: ReadonlyGameState, open: number, time: number, party: boolean): void {
@@ -102,7 +103,7 @@ export class ToothView {
 
   private draw(w: number, h: number, upper: boolean, step: number, progress: number, problem: ProblemId | null, healed: boolean, shiny: boolean, kind: Body): void {
     const g = this.body.clear();
-    const under = this.view.clear();
+    const under = this.under.clear();
     const over = this.over.clear();
     this.critter.clear();
     const [x, y] = [w / 2 - 2, h / 2];

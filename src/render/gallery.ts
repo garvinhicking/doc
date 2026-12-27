@@ -50,6 +50,7 @@ export class GalleryView {
   private flashing = 0;
   private open = false;
   private two = false;
+  private asked = false;
   private page = 0;
   private slide = 0;
   private pinned: Container[] = [];
@@ -113,6 +114,13 @@ export class GalleryView {
     return true;
   }
 
+  /** Asks before the round ends. Returns true if it was already asked. */
+  finish(state: ReadonlyGameState, layout: Layout): boolean {
+    if (this.asked) return true;
+    this.build(state, layout, true);
+    return false;
+  }
+
   /** The fresh photo at the party leads to the wall. */
   isOnFresh(x: number, y: number): boolean {
     return this.fresh.visible && Math.abs(x - this.fresh.x) < (W / 2) * this.fresh.scale.x && Math.abs(y - this.fresh.y) < (H / 2) * this.fresh.scale.y;
@@ -127,8 +135,9 @@ export class GalleryView {
     return Math.max(0, this.photos.length - (this.pages() - this.page) * PER_PAGE);
   }
 
-  build(state: ReadonlyGameState, layout: Layout): void {
+  build(state: ReadonlyGameState, layout: Layout, ask = false): void {
     if (!this.open) return;
+    this.asked = ask;
     this.clear(this.wall);
     this.clear(this.file);
     const half = layout.width / 2;
@@ -182,7 +191,9 @@ export class GalleryView {
 
     const close = button(layout.wallClose, 0x19d3b0);
     close.addChild(Object.assign(label('Zurück zum Fest', 42, 'Bangers'), { y: -3 }));
-    this.wall.addChild(close);
+    const finish = button(layout.finish, ask ? 0xff5f7e : 0xcdb5ff);
+    finish.addChild(Object.assign(label(ask ? 'Echt? Fotos weg!' : 'Feierabend', ask ? 30 : 38, 'Bangers'), { y: -3 }));
+    this.wall.addChild(close, finish);
     if (this.pages() > 1) {
       const dots = new Graphics();
       for (let i = 0; i < this.pages(); i++) dots.circle((i - (this.pages() - 1) / 2) * 34, 816, i === this.page ? 12 : 8).fill(i === this.page ? 0xff3d8b : 0xffffff).stroke({ color: INK, width: 5 });

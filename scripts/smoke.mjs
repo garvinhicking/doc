@@ -12,6 +12,7 @@ async function open(name, init, query = '', begin = (page) => page.click('#start
   const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
   const page = await context.newPage();
   page.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`));
+  page.on('console', (m) => /deprecat/i.test(m.text()) && errors.push(`${name}: ${m.text()}`));
   page.on('pageerror', (e) => errors.push(`${name}: ${e}`));
   if (init) await page.addInitScript(init);
   await page.goto(url + query);
@@ -111,11 +112,25 @@ async function pair() {
   await state('(s) => s.canContinue && s.photos.length === 1');
   await tap('wall');
   await state('(s) => s.wallOpen');
+  await tap('finish');
   await tap('wallClose');
   await state('(s) => !s.wallOpen');
   await tap('next');
   await tap('next');
   await state('(s) => s.announcing && s.player === 1');
+}
+
+/** Ending the round needs a second tap and leads back to the title. */
+async function finish() {
+  const page = await open('finish');
+  await page.evaluate(() => { const g = window.debug.game; const s = g.state; s.obstacle = null; s.phase = 'party'; s.partyAt = s.time; for (let i = 0; i < 420; i++) g.tick(); g.dispatch({ type: 'openWall' }); });
+  await page.waitForFunction(() => window.debug.game.state.wallOpen);
+  await page.waitForTimeout(150);
+  const at = await page.evaluate(() => { const r = window.debug.layout().finish; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  await page.touchscreen.tap(at.x, at.y);
+  check(await page.evaluate(() => window.debug.game.state.wallOpen), 'one tap already ends the round');
+  await page.touchscreen.tap(at.x, at.y);
+  await page.waitForSelector('#title', { state: 'visible', timeout: 8000 });
 }
 
 /** Renders every sound without a loudspeaker: audible, not clipping, no two tools alike. */
@@ -208,7 +223,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

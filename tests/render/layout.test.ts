@@ -29,4 +29,11 @@ describe.each(cases)('layout at width $width, tray $tray', ({ width, tools }) =>
     const mouth: Rect = { x: -270, y: 490, w: 540, h: 300 };
     [...controls, mouth].forEach((a, i, all) => all.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)));
   });
+
+  it('keeps the buttons of party and photo wall apart and at finger size', () => {
+    for (const group of [[l.next, l.wall], [l.finish, l.wallPrev, l.wallClose, l.wallNext]]) group.forEach((a, i) => {
+      expect(a.x >= -width / 2 && a.x + a.w <= width / 2 && a.y + a.h <= 1000 && Math.min(a.w, a.h) >= 100).toBe(true);
+      for (const b of group.slice(i + 1)) expect(overlap(a, b)).toBe(false);
+    });
+  });
 });
