@@ -21,7 +21,8 @@ export const star = path(
   4,
 )
 export function eye() {
-  return `<g class="blink">${ellipse(187, 221, 56, 63, 'white', 6)}${path('M136 221 Q155 311 234 248 Q206 303 155 268 Q134 252 136 221', '#cedff9', 0)}
+  return `<g class="blink">${ellipse(187, 221, 56, 63, 'white', 6)}${path('M134 214 Q151 299 236 242 Q221 289 176 279 Q137 269 134 214', '#cedff9', 0)}
+ ${path('M146 186Q180 140 219 176Q179 161 146 205Z', '#e7efff', 0)}
  ${ellipse(201, 226, 29, 39, '#29cfe2', 5)}${ellipse(203, 222, 22, 32, ink)}${ellipse(193, 207, 10, 12, 'white')}${ellipse(215, 231, 5, 5, 'white')}</g>`
 }
 function teeth(g: Game, bunny: boolean) {
@@ -36,9 +37,11 @@ function teeth(g: Game, bunny: boolean) {
           const size = bunny && !row && (i === 2 || i === 3) ? 1.35 : 1
           const step = t?.steps[0]
           const colors = ['#ddc949', '#fffdf5', '#faf2b4', '#b9efff', '#fffce9']
-          return `<g transform="translate(${x} ${y}) scale(1 ${row ? -1 : size})" data-tooth="${id}">
+          return `<g transform="translate(${x} ${y}) scale(1 ${row ? -1 : size}) rotate(${(i - 2.5) * 1.25} 0 25)" data-tooth="${id}">
  ${path('M-28 1 Q0 -7 28 1 L26 40 Q25 55 0 54 Q-25 55 -26 40Z', colors[step ?? 4], 3)}
  ${path('M-23 5 Q0 0 23 5 L23 14 Q0 8 -23 14', '#99064a', 0).replace('<path', '<path opacity=".13"')}
+ <path d="M-23 39 Q9 59 19 24L24 9L24 40Q20 57 -13 51Z" fill="#594790" opacity=".2" stroke="none"/>
+ <path d="M-19 29L-19 16Q-15 11 1 14L-12 18Z" fill="white" opacity=".8" stroke="none"/>
  ${step === 0 ? ellipse(-5, 26, 13, 10, '#ad8b30') + ellipse(12, 39, 6, 6, '#ad8b30') : step === 1 ? path('M-22 35 Q-35 19 -13 21 Q-10 2 6 18 Q33 12 20 34Z', '#73eeee', 2) : step === 3 ? path('M0 6 Q-25 34 0 46 Q25 34 0 6', '#40c3ff', 2) + ellipse(-4, 30, 4, 5, 'white') : step === 2 ? ellipse(-8, 23, 11, 11, 'white', 2) + ellipse(10, 36, 9, 9, 'white', 2) : ''}
  ${step === 4 ? `<g transform="translate(20 23) rotate(-15)">${bunny ? path('M-13 0 Q0 -12 13 0 L2 31 Q0 38 -3 32Z', '#ff8027', 3) + path('M-3 -4 Q-23 -29 -4 -17 Q3 -39 7 -17 Q25 -24 4 -4', '#83db39', 3) + path('M-10 7h8 M6 16h-5', 'none', 2) : path('M0 26 Q-32 -2 -5 -20 Q25 -18 13 9Z', '#7adb3d', 3) + path('M0 23L2 -6M2 7L-5 0', 'none', 2)}</g>` : ''}
  <rect x="-28" width="56" height="62" fill="transparent" stroke="none"/></g>`
@@ -57,6 +60,11 @@ function mouth(g: Game | undefined, bunny: boolean) {
       ) +
       path('M81 299 Q250 279 419 299 L410 416 Q250 444 90 416Z', '#521738') +
       path('M115 409 Q250 310 385 409 Q250 450 115 409', '#f85b88', 4) +
+      path(
+        'M103 403 Q230 336 351 392 Q291 356 229 365 Q172 371 103 403',
+        '#ff9d9f',
+        0,
+      ) +
       teeth(g, bunny) +
       (g.tongue
         ? path(
@@ -79,7 +87,8 @@ function mouth(g: Game | undefined, bunny: boolean) {
       '#ff6281',
       4,
     ) +
-    path('M113 318 Q246 363 387 309 L365 350 Q246 400 138 356Z', '#fffef2', 5) +
+    path('M113 318 Q246 363 387 309 L365 350 Q251 404 138 356Z', '#fffef2', 5) +
+    path('M128 328Q248 361 378 318L366 338Q261 351 137 344Z', '#c7c7ed', 0) +
     (bunny
       ? path(
           'M203 338L207 397Q228 403 251 395L251 342L252 395Q276 401 298 393L300 335Q250 343 203 338Z',
@@ -123,6 +132,16 @@ export function face(p: Patient, g?: Game) {
         'none',
         5,
       )
+  const brow = path(
+    g?.upset ? 'M135 172Q172 169 213 143' : 'M132 174 Q159 129 205 156',
+    'none',
+    11,
+  )
+  const expression =
+    eye() +
+    brow +
+    `<g transform="translate(500 0) scale(-1 1)"><g transform="translate(187 221) rotate(-8) scale(.93 1.06) translate(-187 -221)">${eye()}</g>
+     ${g?.upset ? brow : path('M133 143Q177 121 219 161', 'none', 12)}</g>`
   const head =
     path(
       'M73 252 Q57 71 250 86 Q441 73 427 249 Q489 309 419 379 Q360 474 250 472 Q138 473 81 379 Q9 310 73 252Z',
@@ -130,10 +149,20 @@ export function face(p: Patient, g?: Game) {
       8,
     ) +
     path(
-      'M64 325 Q128 442 251 449 Q366 441 437 316 Q407 425 295 462 Q135 490 64 325',
+      'M68 336 Q148 444 254 435 Q400 423 408 236 L414 197 L424 251 Q489 318 397 395 Q315 495 197 462 Q108 438 68 336',
       shadow,
       0,
-    ).replace('<path', '<path opacity=".55"')
+    ).replace('<path', '<path opacity=".55"') +
+    `<g fill="#48204b" opacity=".23" stroke="none">
+      <path d="M127 220Q147 164 192 179Q256 161 251 243Q241 306 175 289Q126 279 127 220Z M264 216Q257 146 325 157Q396 175 371 252Q350 307 288 277Z"/>
+      <path d="M114 326 Q172 476 265 449 Q366 433 392 312 Q346 390 244 380Z"/>
+      ${b ? '' : '<path d="M91 166L98 209L122 170L177 157L161 178Q314 185 351 137L400 190L408 116L142 108Z"/>'}
+    </g>` +
+    path(
+      'M82 242 Q79 193 111 166L96 218Z M69 306 Q82 268 109 268 Q90 272 69 306',
+      '#ffefd2',
+      0,
+    )
   const cheek =
     ellipse(108, 292, 35, 22, b ? '#ffa1aa' : '#fa795f') +
     [0, 1, 2]
@@ -146,6 +175,11 @@ export function face(p: Patient, g?: Game) {
       8,
     ) +
     path('M196 423H304V481 Q251 535 196 481Z', s, 6) +
+    path('M199 451L301 442L301 476Q251 499 199 471Z', shadow, 0) +
+    path('M311 483Q382 484 412 540L352 536Z', ink, 0).replace(
+      '<path',
+      '<path opacity=".2"',
+    ) +
     (g?.bib
       ? path(
           'M164 471Q250 545 335 471L372 560H130Z',
@@ -155,7 +189,8 @@ export function face(p: Patient, g?: Game) {
       : '')
   return svg(
     body +
-      `<g class="head">${ears + head + hair + pair(cheek + eye() + path(g?.upset ? 'M135 172Q172 169 213 143' : 'M134 174 Q166 136 203 158', 'none', 12)) + mouth(g, b)}
+      `<g class="head">${ears + head + hair + pair(cheek) + expression + mouth(g, b)}
+ ${ellipse(258, 286, 30, 10, ink).replace('<ellipse', '<ellipse opacity=".25"')}
  ${b ? path('M220 261Q251 247 279 261Q281 278 250 287Q222 278 220 261', '#ff7996', 5) + pair(path('M70 300L13 286 M68 312L6 320', 'none', 4)) : path('M232 257Q210 287 245 290Q291 291 274 265', '#ff8962', 5)}
  ${ellipse(241, 266, 8, 4, '#ffe7ce')}
  ${g?.upset ? pair(path('M156 264 Q125 311 152 310 Q180 309 156 264', '#92f4ff', 3)) : ''}</g>`,

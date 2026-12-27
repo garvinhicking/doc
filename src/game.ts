@@ -41,7 +41,29 @@ export function candidates(seed: number) {
     }
   })
 }
+export function lampModels(seed: number, previous: number[] = []) {
+  const pool = [0, 1, 2, 3, 4, 5]
+  const rng = random(seed ^ 0x370bdc18)
+  return [0, 1, 2].map((position) => {
+    const choices = pool.filter((id) => id !== previous[position])
+    const selected = choices[Math.floor(rng() * choices.length)]
+    pool.splice(pool.indexOf(selected), 1)
+    return selected
+  })
+}
+
+// Coordinates use the same normalized anatomical frame for every patient.
+export function nearMouth(x: number, y: number) {
+  return ((x - 250) / 192) ** 2 + ((y - 357) / 105) ** 2 <= 1
+}
+
 export class Session {
+  private lastModels: number[] = []
+  admit(patient: Patient, seed: number) {
+    const game = new Game(patient, this.level, seed, this.lastModels)
+    this.lastModels = game.models
+    return game
+  }
   photos: { patient: Patient; owner: number }[] = []
   constructor(
     public names: string[],
@@ -58,6 +80,7 @@ export class Session {
 }
 export type Task = { id: number; steps: number[]; time: number }
 export class Game {
+  models: number[]
   lamps = [0, 0, 0]
   bib = false
   open = false
@@ -80,7 +103,9 @@ export class Game {
     public patient: Patient,
     level: number,
     seed: number,
+    previous: number[] = [],
   ) {
+    this.models = lampModels(seed, previous)
     const rng = random(seed),
       pool = [0, 1, 4, 5, 6, 7, 8, 9, 10, 11]
     const count = 1 + level + Math.floor(rng() * 2)
@@ -95,6 +120,11 @@ export class Game {
     }
     if (level < 2)
       this.tasks.push({ id: 3, steps: level ? [3] : [2, 3], time: 0 })
+  }
+  aimAt(i: number, x: number, y: number) {
+    if (this.won || !this.lamps[i] || !nearMouth(x, y)) return false
+    this.lamp(i, true)
+    return true
   }
   lamp(i: number, aim = false) {
     if (!this.won)
@@ -119,7 +149,9 @@ export class Game {
     if (lamp >= 0)
       return {
         key: 'lamp' + lamp,
-        text: this.lamps[lamp] ? 'Auf den Mund richten' : 'Licht an!',
+        text: this.lamps[lamp]
+          ? 'Zum Mund ziehen oder nochmal tippen'
+          : 'Licht an!',
       }
     if (!this.bib) return { key: 'bib', text: 'Lätzchen anlegen' }
     if (this.upset || !this.open || this.tongue) {

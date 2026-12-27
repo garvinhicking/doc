@@ -10,7 +10,8 @@ import {
   durations,
   type Patient,
 } from './game'
-import { path, svg, face, icon, star, tooth, person } from './art'
+import { fixture, lightsLayer, directLights, anatomy } from './lights'
+import { svg, face, icon, star, tooth, person } from './art'
 
 const app = document.querySelector('main')!
 const get = (id: string) => document.getElementById(id)!
@@ -131,16 +132,21 @@ function chair() {
     `
  <div id="count">${svg(tooth)} <strong>${g.tasks.length}</strong></div>
  <div id="patient" class="${g.open ? 'zoom' : ''}">${face(g.patient, g)}</div>
- ${g.lamps.map((v, i) => button('lamp' + i, 'Lampe ' + (i + 1) + [' einschalten', ' ausrichten', ' ausschalten'][v], icon(6) + `<em>${[svg(path('M50 10V47 M29 24 A35 35 0 1 0 71 24', 'none', 10)), svg(path('M15 15L81 81M81 35V81H35', 'none', 10)), icon(13)][v]}</em>`, 'lamp l' + i + ' state' + v)).join('')}
+ ${lightsLayer()}
+ ${g.lamps.map((v, i) => button('lamp' + i, 'Lampe ' + (i + 1) + [' einschalten', ' ausrichten', ' ausschalten'][v], fixture(g.models[i], i, v), 'lamp l' + i + ' state' + v)).join('')}
  ${g.bib ? `<aside>${commands.map((c, i) => button('cmd' + i, c, icon(15 + i) + `<span>${c}</span>`, 'cmd')).join('')}</aside>` : ''}
  <div id="status" aria-live="polite">${g.bib && g.ready ? 'Wähle ein Werkzeug' : g.hint().text}</div>
  <div class="tray">${g.bib ? tools.map((t, i) => button('tool' + i, t, icon(i) + `<span>${t}</span>`, g.tool === i ? 'tool active' : 'tool')).join('') : button('bib', 'Lätzchen anlegen', icon(5) + 'Lätzchen', 'tool bib')}</div>
  ${button('help', 'Hilfe', '?', 'round yellow')}
  <div id="hand"></div><div id="progress"></div>`,
   )
+  directLights(g)
   if (!g.ready && !g.won) showHint()
   if (g.won) celebrate()
 }
+new ResizeObserver(() => {
+  if (screen === 'chair') directLights(game)
+}).observe(app)
 function showHint() {
   const { key, text, id } = game.hint()
   app.querySelectorAll('.hint').forEach((e) => e.classList.remove('hint'))
@@ -165,6 +171,18 @@ function flash(cls: string, length = 600) {
   el?.classList.add(cls)
   setTimeout(() => el?.classList.remove(cls), length)
 }
+function lampFeedback(index: number) {
+  const state = game.lamps[index]
+  const lamp = get('lamp' + index)
+  lamp.classList.add('clicked')
+  if (state === 2) {
+    get('patient').insertAdjacentHTML(
+      'beforeend',
+      `<i class="glint" style="left:${[32, 48, 64][index]}%">${svg(star)}</i>`,
+    )
+  }
+  fx(130 + index * 50, state === 2 ? 990 : state ? 580 : 72, 0.22, 'triangle')
+}
 function act(id: string) {
   const n = Number(id.at(-1))
   if (id === 'sound') {
@@ -186,11 +204,12 @@ function act(id: string) {
   else if (id === 'two') names()
   else if (id === 'next') waiting()
   else if (id.startsWith('patient')) {
-    game = new Game(patients[n], level, seed())
+    game = session.admit(patients[n], seed())
     chair()
   } else if (id.startsWith('lamp')) {
     game.lamp(n)
     chair()
+    lampFeedback(n)
   } else if (id === 'bib') {
     game.dress()
     chair()
@@ -246,6 +265,7 @@ let drag: Drag | undefined
 function finish() {
   if (!drag) return
   cancelAnimationFrame(drag.frame)
+  if (drag.source.startsWith('lamp')) directLights(game)
   drag = undefined
   if (get('hand')) get('hand').innerHTML = get('progress').innerHTML = ''
 }
@@ -314,7 +334,10 @@ function tick(now: number) {
   const d = drag
   if (!d || d.used) return
   const moved = Math.hypot(d.x - d.startX, d.y - d.startY) > 6
-  if (moved || !d.source) {
+  if (moved && d.source.startsWith('lamp')) {
+    const index = Number(d.source.at(-1))
+    if (game.lamps[index]) directLights(game, { index, x: d.x, y: d.y })
+  } else if (moved || !d.source) {
     if (d.source.startsWith('tool')) {
       game.tool = Number(d.source.at(-1))
       app
@@ -323,12 +346,7 @@ function tick(now: number) {
     }
     const hand = get('hand')
     if (!hand.innerHTML)
-      hand.innerHTML =
-        d.source === 'bib'
-          ? icon(5)
-          : d.source.startsWith('lamp')
-            ? icon(6)
-            : icon(game.tool) + icon(14)
+      hand.innerHTML = d.source === 'bib' ? icon(5) : icon(game.tool) + icon(14)
     hand.dataset.tool = String(game.tool)
     hand.style.transform = `translate3d(${d.x}px,${d.y}px,0)`
     if (d.source.startsWith('tool') || !d.source) apply(d, now)
@@ -386,10 +404,14 @@ window.onpointerup = (e) => {
   d.x = e.clientX
   d.y = e.clientY
   if (!d.used && (!d.source || moved)) {
-    if (d.source.startsWith('lamp') || d.source === 'bib') {
+    if (d.source.startsWith('lamp')) {
+      const index = Number(d.source.at(-1))
+      const locked = game.aimAt(index, ...anatomy(d.x, d.y))
+      chair()
+      if (locked) lampFeedback(index)
+    } else if (d.source === 'bib') {
       if (document.elementFromPoint(d.x, d.y)?.closest('#patient')) {
-        if (d.source === 'bib') game.dress()
-        else game.lamp(Number(d.source.at(-1)), true)
+        game.dress()
         chair()
       }
     } else {

@@ -31,7 +31,39 @@ try {
       await p.locator('input').last().fill('Jona')
       await p.locator('form button').tap()
       await tap('patient1')
-      for (let n = 0; n < 3; n++) {
+      const lamp = p.locator('#lamp0')
+      await lamp.click()
+      assert.equal(
+        await lamp.evaluate((el) => el.classList.contains('state1')),
+        true,
+      )
+      // Project anatomical coordinates through the actual responsive SVG viewBox.
+      for (const [targetY, expected] of [
+        [100, 'state1'],
+        [357, 'state2'],
+      ]) {
+        const { x, y } = await p
+          .locator('#patient > svg')
+          .evaluate((svg, targetY) => {
+            const point = new DOMPoint(250, targetY).matrixTransform(
+              svg.getScreenCTM(),
+            )
+            return { x: point.x, y: point.y }
+          }, targetY)
+        await lamp.hover()
+        await p.mouse.down()
+        await p.mouse.move(x, y, { steps: 10 })
+        await p.mouse.up()
+        assert.equal(
+          await lamp.evaluate(
+            (el, state) => el.classList.contains(state),
+            expected,
+          ),
+          true,
+          `Lamp after drag to y=${targetY} at ${width}×${height}`,
+        )
+      }
+      for (let n = 1; n < 3; n++) {
         await tap('lamp' + n)
         await tap('lamp' + n)
       }
