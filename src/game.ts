@@ -27,11 +27,19 @@ export const tools = [
   'Zungenputzer',
   'Spülung',
   'Lippencreme',
+  'Röntgen',
+  'Spritze',
+  'Zange',
+  'Zahn',
+  'Weiten',
+  'Spange',
+  'Brücke',
 ]
 export const trays = [
   { name: 'Reinigung', ids: [0, 1, 11, 12, 13, 14] },
   { name: 'Pflege', ids: [2, 3, 4, 8, 15] },
-  { name: 'Reparatur', ids: [5, 6, 7, 9, 10] },
+  { name: 'Reparatur', ids: [5, 6, 7, 9, 10, 22] },
+  { name: 'Spezial', ids: [16, 17, 18, 19, 20, 21] },
 ]
 export const commands = [
   'Aaah machen',
@@ -44,7 +52,7 @@ export const commands = [
 ]
 export const durations = [
   400, 1100, 650, 650, 400, 940, 690, 540, 680, 610, 530, 660, 730, 920, 650,
-  510,
+  510, 750, 1050, 680, 550, 750, 660, 720,
 ]
 export function random(seed: number) {
   return () =>
@@ -132,7 +140,14 @@ export const care = {
   gum: [12, 14],
 }
 export type Care = keyof typeof care
+export const specials = {
+  loose: [17, 18, 19],
+  crooked: [20, 21],
+  root: [16, 17, 18, 22],
+}
+export type Special = keyof typeof specials
 export type Task = {
+  special?: Special
   care?: Care
   repair?: Repair
   id: number
@@ -163,6 +178,8 @@ export class Game {
   }
   recorded = false
   tasks: Task[] = []
+  restored: Record<number, number> = {}
+  focusTask?: number
   get lit() {
     return this.lamps.every((x) => x === 2)
   }
@@ -212,6 +229,16 @@ export class Game {
             ? 13
             : pool.pop()!
       this.tasks.push({ id, care: kind, steps: [...care[kind]], time: 0 })
+    }
+    if (level === 2) {
+      const types = Object.keys(specials) as Special[]
+      const special = types[Math.floor(rng() * types.length)]
+      this.tasks.push({
+        id: pool.pop()!,
+        special,
+        steps: [...specials[special]],
+        time: 0,
+      })
     }
     if (level < 2)
       this.tasks.push({ id: 3, steps: level ? [3] : [2, 3], time: 0 })
@@ -271,12 +298,17 @@ export class Game {
         key: 'fasten',
         text: ['Zuknöpfen', 'Festklipsen', 'Gummi einhaken'][this.fastening],
       }
-    const tongueTarget = this.tasks[0]?.id === 12
+    const activeTask =
+      (this.focusTask === undefined
+        ? undefined
+        : this.tasks.find((candidate) => candidate.id === this.focusTask)) ??
+      this.tasks[0]
+    const tongueTarget = activeTask?.id === 12
     if (this.upset || !this.open || this.tongue !== tongueTarget) {
       const i = this.upset ? 6 : !this.open ? 0 : tongueTarget ? 2 : 1
       return { key: 'cmd' + i, text: commands[i] }
     }
-    const task = this.tasks[0]
+    const task = activeTask
     return task
       ? { key: 'tool' + task.steps[0], text: tools[task.steps[0]], id: task.id }
       : { key: 'next', text: 'Geschafft!' }
@@ -286,6 +318,7 @@ export class Game {
       return 'paused'
     const task = this.tasks.find((t) => t.id === id)
     if (!task || task.steps[0] !== this.tool) {
+      if (task) this.focusTask = task.id
       if (++this.mistakes >= 2 || id < 0) {
         this.upset = true
         this.open = false
@@ -296,8 +329,10 @@ export class Game {
     if (task.time + 1e-6 < durations[this.tool]) return 'working'
     task.time = 0
     task.steps.shift()
+    this.focusTask = undefined
     this.mistakes = 0
     if (task.steps.length) return 'step'
+    if (task.special) this.restored[id] = this.tool
     this.tasks.splice(this.tasks.indexOf(task), 1)
     if (this.tasks.length === 1) this.open = false
     return this.won ? 'victory' : 'happy'
