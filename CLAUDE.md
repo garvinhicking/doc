@@ -22,3 +22,8 @@ Dieses Projekt wird **strikt Spec-Driven mit OpenSpec** entwickelt.
    - Nach jedem Feature-Change: **1 bis maximal 3 Review-Runden** durch **Sonnet** (bzw. Review-Subagent) mit Fokus auf *Bedienbarkeit, Spielspaß, Zahnarztrelevanz, Detailverliebtheit* sowie Architektur & Testabdeckung. Feedback wird durch **Opus** umgesetzt.
    - Testausführung: **Haiku** (bzw. schneller Test-Runner-Subagent); Testanalyse: **Sonnet**.
    - Komplexe Recherche / Detailaufgaben: **Fable** (bzw. Deep-Research-Subagent).
+
+5. **Build, Git-Commits & Host-Release (`daemon.sh`)**
+   - Jeder OpenSpec-Change wird nach Abschluss für sich mit einem eigenen `git commit` festgehalten (**ohne** `git push`).
+   - Assets und Links dürfen **nicht** absolut verlinkt sein (`base: './'` in `vite.config.ts`).
+   - Nach jedem erfolgreichen `npm run build` (`dist/` liegt sauber vor, ohne Symlinks oder `.git`): `touch .create-build` im Projekt-Root ausführen, warten bis `.create-build` vom Host-Daemon (`daemon.sh`) gelöscht wurde, und `.create-build.result` prüfen (`exit 0`).
