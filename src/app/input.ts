@@ -74,7 +74,7 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       target.setPointerCapture(e.pointerId);
       return game.dispatch({ type: 'moveHelper', helper, ...home });
     }
-    if (!s.announcing && s.phase !== 'party' && s.phase !== 'title' && contains(layout.caption, x, y) && host.onNote()) return;
+    if (!s.announcing && !s.wallOpen && s.phase !== 'title' && contains(layout.caption, x, y) && host.onNote()) return;
     if (busy) {
       const extra = s.phase === 'treat' ? layout.orders.find((entry) => contains(entry.rect, x, y)) : undefined;
       if (extra) game.dispatch({ type: 'order', order: extra.order });

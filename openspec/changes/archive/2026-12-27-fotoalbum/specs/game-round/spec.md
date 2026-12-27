@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Feierabend
-An der Praxis-Wand MUST sich die Runde beenden lassen. Das Spiel MUST vorher nachfragen und dabei warnen, wenn Fotos verschwinden.
+An der Praxis-Wand MUST sich die Runde beenden lassen. Das Spiel MUST vorher nachfragen und dabei warnen, wenn Fotos verschwinden. Laufendes Speichern MUST vorher fertig werden.
 
 #### Scenario: Aus Versehen
 - **WHEN** Feierabend einmal angetippt wird

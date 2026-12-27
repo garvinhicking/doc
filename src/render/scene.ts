@@ -72,7 +72,7 @@ const GUISE_INTRO: Record<GuiseId, string> = {
   pirate: 'Arrr! Ein Pirat mit Holzzahn!', vampire: 'Ein Vampir! Bloß kein Licht. Und kein Knoblauch!',
 };
 const QUIRK_TEXT: Partial<Record<GuiseId, string>> = {
-  lion: '„ROOOAAAAR!“', cat: '„Schnurrrrrrr …“', vampire: '„Aaah! Zu hell! Zu hell!“', pirate: '„Arrr! Ich will einen Goldzahn!“', meerkat: '„Schnüff, schnüff?“',
+  lion: '„ROOOAAAAR!“', cat: '„Schnurrrrrrr …“', vampire: '„Aaah! Zu hell! Zu hell!“', pirate: 'Arrr! „Ich will einen Goldzahn!“', meerkat: '„Schnüff, schnüff?“',
 };
 
 /** Short, true facts after each healed problem. */
@@ -97,6 +97,9 @@ const FACTS: Record<ProblemId, readonly [string, string]> = {
   dryLips: ['Ablecken macht Lippen noch trockener!', 'Wasser trinken hilft auch den Lippen!'],
   chappedLips: ['Kälte und Wind machen Lippen spröde!', 'Nicht an den Lippen knabbern, lieber eincremen!'],
 };
+
+/** Urgent hints interrupt the voice; silent ones are only shown. */
+export type Tone = 'normal' | 'urgent' | 'silent';
 
 /** Draws the read-only game state. Never changes the game. */
 export class Scene {
@@ -193,13 +196,22 @@ export class Scene {
     return this.hud.hint;
   }
 
+  /** How the note wants to be read. */
+  tone: Tone = 'normal';
+
+  /** A message from outside the game, such as the album. */
+  notice(text: string, state: ReadonlyGameState): void {
+    this.say(text, state, 4, 'urgent');
+  }
+
   private canRead = false;
   set readable(on: boolean) {
     this.canRead = on;
     this.hud.readable = on;
   }
 
-  private say(text: string, state: ReadonlyGameState, seconds = 2.6): void {
+  private say(text: string, state: ReadonlyGameState, seconds = 2.6, tone: Tone = 'normal'): void {
+    this.tone = tone;
     this.hud.caption(text);
     this.captionUntil = state.time + seconds;
   }
@@ -246,14 +258,14 @@ export class Scene {
       }
       case 'bibWorn': this.fx.burst('star', 7, 0, 810, { speed: 460, gravity: 300, life: 0.6 }); this.say('Sitzt, wackelt und hat Luft!', state, 1.8); break;
       case 'bibMissed': this.say('Das Lätzchen gehört um den Hals!', state); break;
-      case 'tooDark': this.say('Zu dunkel! Erst alle Lampen an.', state); break;
+      case 'tooDark': this.say('Zu dunkel! Erst alle Lampen an.', state, 2.6, 'urgent'); break;
       case 'orderGiven': this.hud.press(event.order); this.say(event.order === 'eyesClose' && !state.patient.eyesResting ? '„Darf ich gucken?“' : ORDER_CAPTIONS[event.order], state, 1.5); break;
-      case 'fidget': this.say(event.what === 'sleep' ? 'Zzzzz … Eingeschlafen! Weck es auf!' : event.what === 'mouth' ? 'Ups! Der Mund ist wieder zu.' : state.patient.look.guise === 'dog' ? 'Hechel, hechel! Zunge rein!' : 'He! Die Zunge ist im Weg.', state, 3.5); break;
-      case 'toolTaken': if (state.time > this.factUntil) this.say(`${TOOL_NAMES[event.tool]}: ${TECHNIQUE_TEXT[techniqueOf(event.tool)]}`, state, 1.8); break;
+      case 'fidget': this.say(event.what === 'sleep' ? 'Zzzzz … Eingeschlafen! Weck es auf!' : event.what === 'mouth' ? 'Ups! Der Mund ist wieder zu.' : state.patient.look.guise === 'dog' ? 'Hechel, hechel! Zunge rein!' : 'He! Die Zunge ist im Weg.', state, 3.5, 'urgent'); break;
+      case 'toolTaken': if (state.time > this.factUntil) this.say(`${TOOL_NAMES[event.tool]}: ${TECHNIQUE_TEXT[techniqueOf(event.tool)]}`, state, 1.8, 'silent'); break;
       // Help wins over whatever is written there.
       case 'helpShown': this.captionUntil = this.factUntil = 0; break;
       case 'trayTurned': this.showTray(event.tray, event.direction); break;
-      case 'wrongTool': this.say(NEEDED_FOR[state.teeth[event.tooth]!.problem!]?.[event.needed] ?? NEEDED[event.needed], state, 3.5); break;
+      case 'wrongTool': this.say(NEEDED_FOR[state.teeth[event.tooth]!.problem!]?.[event.needed] ?? NEEDED[event.needed], state, 3.5, 'urgent'); break;
       case 'reaction':
         this.shake = event.reaction === 'dodge' ? 1 : 0;
         this.say({ dodge: 'Autsch! Doch nicht da!', wet: 'Iiiih, nass!', tickle: 'Hihihi, das kitzelt!' }[event.reaction], state);
@@ -289,7 +301,7 @@ export class Scene {
       case 'helperTaken': case 'helperWanted': break;
       case 'surpriseStarted':
         this.shake = 0.8;
-        this.say({ blackout: state.patient.look.guise === 'vampire' ? 'Stromausfall! Der Vampir jubelt. Alle Lampen wieder an!' : 'Rums! Stromausfall! Alle Lampen wieder an!', germs: `${this.catcher(state)}Keime entwischt! Tipp sie an!`, hiccups: 'Hicks! Schluckauf! Nach jedem Hicks schlucken!' }[event.surprise], state, 3);
+        this.say({ blackout: state.patient.look.guise === 'vampire' ? 'Stromausfall! Der Vampir jubelt. Alle Lampen wieder an!' : 'Rums! Stromausfall! Alle Lampen wieder an!', germs: `${this.catcher(state)}Keime entwischt! Tipp sie an!`, hiccups: 'Hicks! Schluckauf! Nach jedem Hicks schlucken!' }[event.surprise], state, 3, 'urgent');
         break;
       case 'surpriseOver':
         this.say(event.solved ? { blackout: 'Es werde Licht! Puh.', germs: 'Alle gefangen! Ab ins Zahnputzglas!', hiccups: 'Weg ist er! … Hoffentlich.' }[event.surprise] : event.surprise === 'germs' ? 'Weg sind sie! Beim nächsten Putzen kriegen wir sie.' : 'Der Schluckauf hat sich gelangweilt.', state, 2.6);
@@ -307,13 +319,13 @@ export class Scene {
         this.surprise.hic(p.x, p.y, state.patient.look.guise);
         break;
       }
-      case 'swallowedEarly': this.say('Verschluckt! Hihi. Warte auf den nächsten Hicks!', state, 1.8); break;
-      case 'blind': this.say('Hihi, das war die Nase! Ich seh nix. Licht an!', state, 2.2); break;
+      case 'swallowedEarly': this.say('Verschluckt! Hihi. Warte auf den nächsten Hicks!', state, 1.8, 'urgent'); break;
+      case 'blind': this.say('Hihi, das war die Nase! Ich seh nix. Licht an!', state, 2.2, 'urgent'); break;
       case 'teamwork':
         this.say('Teamwork! Zusammen geht es schneller!', state, 2.4);
         for (const { id } of state.helpers) this.fx.burst('star', 8, HELPER_HOME[id].x, HELPER_HOME[id].y, { speed: 420, gravity: 300, life: 0.7 });
         break;
-      case 'shaky': this.say('Pssst! Ganz still halten!', state, 1.6); break;
+      case 'shaky': this.say('Pssst! Ganz still halten!', state, 1.6, 'urgent'); break;
       case 'toolKnocked': {
         const [x, y] = this.visibleTip(state);
         this.fx.burst('star', 3, x, y, { speed: 300, gravity: 500, life: 0.4, scale: 0.8 });
@@ -409,7 +421,10 @@ export class Scene {
     const mouth = toScenePoint({ x: 0, y: 590 }, state.patient.head);
     this.hud.hintTooth = step.type === 'obstacle' || (step.type === 'tray' && step.tooth === null) ? [mouth.x, mouth.y]
       : (step.type === 'tooth' || step.type === 'tray') && step.tooth !== null ? this.toothPoint(state, step.tooth) : null;
-    if (time > this.captionUntil) this.hud.caption(this.instruction(state));
+    if (time > this.captionUntil) {
+      this.tone = 'normal';
+      this.hud.caption(this.instruction(state));
+    }
     this.hud.update(state, time, dt, target, progress);
   }
 

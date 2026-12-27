@@ -53,12 +53,12 @@ export class Album {
   }
 
   /** Same id, same photo: adding twice is harmless. The oldest ones make room. */
-  async add(entries: readonly AlbumEntry[]): Promise<void> {
+  async add(entry: AlbumEntry): Promise<void> {
     const tx = (await this.open()).transaction(STORE, 'readwrite');
     const end = finished(tx);
     const store = tx.objectStore(STORE);
-    for (const entry of entries) store.put(entry);
-    const all = await done(store.getAll() as IDBRequest<AlbumEntry[]>);
+    store.put(entry);
+    const all = (await done(store.count())) > ALBUM_LIMIT ? await done(store.getAll() as IDBRequest<AlbumEntry[]>) : [];
     for (const old of all.sort((a, b) => b.time - a.time).slice(ALBUM_LIMIT)) store.delete(old.id);
     await end;
   }

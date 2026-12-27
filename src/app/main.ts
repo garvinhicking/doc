@@ -177,28 +177,36 @@ async function boot(): Promise<void> {
 
   const speaker = new Speaker();
   speaker.onVoice = () => {
-    scene.readable = speaker.available;
+    scene.readable = speaker.available && !speaker.silent;
     muteButton.dataset.voice = String(speaker.available);
   };
   speaker.onVoice();
   const album = new Album();
   const round = `${Date.now()}-${seed}`;
   scene.gallery.keeping = album.keeping ? 'on' : 'off';
-  void setupAlbumPage(album);
-  /** Copies pictures of this round into the album; one that fails switches the button to "broken". */
-  const keepPhotos = async (shots: typeof scene.gallery.shots): Promise<void> => {
-    try {
-      const entries = await Promise.all(shots.map(async ({ photo, texture, background }) => {
+  void setupAlbumPage(album, () => { scene.gallery.keeping = 'off'; });
+  let saving: Promise<void> = Promise.resolve();
+  /** Copies pictures of this round into the album, one after the other; one that fails switches the button to "broken". */
+  const keepPhotos = (): void => {
+    const { gallery } = scene;
+    saving = saving.then(async () => {
+      for (const { photo, texture, background } of [...gallery.shots]) {
+        if (!album.keeping) return;
+        if (gallery.saved.has(photo) || texture.destroyed) continue;
         const canvas = app.renderer.extract.canvas(texture) as HTMLCanvasElement;
         const image = await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('no image'))), 'image/png'));
-        return { id: `${round}-${photo.patientNumber}`, time: Date.now() + photo.patientNumber, name: photo.name, problems: photo.problems, background, image };
-      }));
-      await album.add(entries);
-    } catch (error) {
+        await album.add({ id: `${round}-${photo.patientNumber}`, time: Date.now(), name: photo.name, problems: photo.problems, background, image });
+        gallery.saved.add(photo);
+      }
+      if (gallery.keeping !== 'saving') return;
+      gallery.keeping = 'on';
+      gallery.build(game.state, scene.layout);
+    }).catch((error: unknown) => {
       console.warn('Album:', error);
-      scene.gallery.keeping = 'broken';
-      scene.gallery.build(game.state, scene.layout);
-    }
+      gallery.keeping = 'broken';
+      gallery.build(game.state, scene.layout);
+      scene.notice('Das Foto passt nicht ins Album.', game.state);
+    });
   };
 
   attachInput(app.canvas, {
@@ -218,13 +226,13 @@ async function boot(): Promise<void> {
     },
     onKeep: () => {
       const { gallery } = scene;
-      const on = gallery.keeping !== 'on';
+      const on = gallery.keeping === 'off' || gallery.keeping === 'broken';
       try {
         album.keeping = on;
-        gallery.keeping = on ? 'on' : 'off';
+        gallery.keeping = on ? 'saving' : 'off';
         if (on) {
           void navigator.storage?.persist?.().catch(() => false);
-          void keepPhotos(gallery.shots);
+          keepPhotos();
         }
       } catch {
         gallery.keeping = 'broken';
@@ -234,7 +242,10 @@ async function boot(): Promise<void> {
     },
     onFinish: () => {
       sound.nope();
-      if (scene.gallery.finish(game.state, scene.layout)) location.reload();
+      if (!scene.gallery.finish(game.state, scene.layout)) return;
+      const lossAccepted = scene.gallery.keeping === 'broken';
+      // Photos on their way into the album arrive first; if one fails, the wall warns again.
+      void saving.then(() => { if (lossAccepted || scene.gallery.keeping !== 'broken') location.reload(); });
     },
     onWallTap: (x, y) => {
       const used = scene.gallery.tap(x, y, viewport.width);
@@ -296,7 +307,9 @@ async function boot(): Promise<void> {
     speaker.auto = mode === 'all';
     speaker.silent = mode === 'off';
     if (mode !== 'all') speaker.stop();
+    speaker.onVoice();
   });
+  document.addEventListener('pointerup', () => { if (game.state.phase !== 'title') speaker.touched(); });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('visibilitychange', () => {
     sound.suspend(document.hidden);
@@ -316,7 +329,7 @@ async function boot(): Promise<void> {
         updateFullscreenButton();
       }
       scene.handle(event, game.state);
-      if (event.type === 'photoTaken' && scene.gallery.keeping === 'on') void keepPhotos(scene.gallery.shots.slice(-1));
+      if (event.type === 'photoTaken' && scene.gallery.keeping === 'on') keepPhotos();
       playSound(sound, game, event);
     }
     const { state } = game;
@@ -333,7 +346,7 @@ async function boot(): Promise<void> {
     sound.play(state.phase === 'title' || state.announcing ? null : state.phase !== 'party' ? 'sneak' : state.time > state.partyAt + 2.4 ? 'dance' : null);
     scene.update(state, Math.min(t.elapsedMS / 1000, 0.1));
     const now = performance.now() / 1000;
-    speaker.update(state.phase === 'title' || state.wallOpen || document.hidden ? '' : state.announcing ? callText(state) : scene.hint, now);
+    speaker.update(state.phase === 'title' || state.wallOpen || document.hidden || (scene.tone === 'silent' && !state.announcing) ? '' : state.announcing ? callText(state) : scene.hint, now, state.announcing || scene.tone === 'urgent');
     sound.duckForVoice(speaker.speaking);
   });
   // Read-only access for the browser smoke test.

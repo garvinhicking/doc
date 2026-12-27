@@ -1,13 +1,13 @@
-# Spec Delta
+# photo-album Specification
 
 ## Purpose
 
 Kinder können ihre geheilten Patienten auf dem eigenen Gerät behalten und später wieder ansehen.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Freiwillig behalten
-Fotos MUST NOT ohne ausdrückliche Wahl gespeichert werden. An der Praxis-Wand MUST ein Knopf das Behalten ein- und ausschalten. Eingeschaltet SHALL er die Fotos der laufenden Runde und alle weiteren behalten, auch in späteren Runden.
+Fotos MUST NOT ohne ausdrückliche Wahl gespeichert werden. An der Praxis-Wand MUST ein Knopf das Behalten ein- und ausschalten. Eingeschaltet SHALL er die Fotos der laufenden Runde und alle weiteren behalten, auch in späteren Runden. Er MUST das Behalten erst als eingeschaltet zeigen, wenn die Fotos gespeichert sind.
 
 #### Scenario: Voreinstellung
 - **WHEN** niemand den Knopf angetippt hat
@@ -29,7 +29,7 @@ Das Album MUST auf dem Gerät bleiben und MUST NOT die Namen der Kinder enthalte
 - **THEN** werden nur Bild, Hintergrund, Name des Patienten, Behandlungen und Zeitpunkt gespeichert
 
 ### Requirement: Album ansehen
-Gibt es behaltene Fotos, MUST das Startbild ein Album anbieten, die neuesten zuerst. Antippen eines Fotos SHALL zeigen, was geheilt wurde. Das Album fasst 100 Fotos, danach fallen die ältesten weg.
+Gibt es behaltene Fotos, MUST das Startbild ein Album anbieten, die neuesten zuerst. Antippen eines Fotos SHALL zeigen, was geheilt wurde. Das Album fasst 100 Fotos, danach fallen die ältesten weg, und das Album sagt das.
 
 #### Scenario: Nach dem Neuladen
 - **WHEN** das Spiel neu geladen wird
@@ -40,11 +40,15 @@ Gibt es behaltene Fotos, MUST das Startbild ein Album anbieten, die neuesten zue
 - **THEN** fehlt der Album-Knopf
 
 ### Requirement: Album leeren
-Das Album MUST sich nach einer Nachfrage vollständig leeren lassen.
+Das Album MUST sich nach einer Nachfrage vollständig leeren lassen. Die Nachfrage MUST nach kurzer Zeit und bei jedem anderen Antippen verfallen. Leeren MUST auch das Behalten ausschalten.
 
 #### Scenario: Aus Versehen
 - **WHEN** „Album leeren“ einmal angetippt wird
 - **THEN** fragt der Knopf nach und nichts ist gelöscht
+
+#### Scenario: Nachfrage verfällt
+- **WHEN** nach der Nachfrage ein Foto angetippt wird
+- **THEN** fragt der Knopf beim nächsten Antippen erneut
 
 ### Requirement: Ohne Speicher spielbar
 Ist auf dem Gerät kein Speicher verfügbar, MUST das Spiel normal laufen und der Knopf sagen, dass es hier nicht geht.

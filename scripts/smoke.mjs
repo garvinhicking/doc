@@ -282,18 +282,23 @@ async function album() {
   await page.click('.photo');
   check(await page.isVisible('.photo li'), 'photo does not show what was healed');
   await page.click('.wipe');
+  await page.waitForTimeout(1100);
+  await page.click('.photo');
+  await page.click('.wipe');
   await page.click('.wipe');
   check(await page.isVisible('#album'), 'a double tap wipes the album');
   await page.waitForTimeout(1100);
   await page.click('.wipe');
   await page.waitForSelector('#album', { state: 'hidden' });
   check(!(await page.isVisible('#open-album')) && (await count()).length === 0, 'album not empty after wiping');
+  check(await page.evaluate(() => localStorage.getItem('wackelzahn.keep') === null), 'still keeping after wiping');
 }
 
 /** Hints are read by a voice on the device, never by an online one. */
-const fakeVoice = (local) => `(() => {
+const fakeVoice = (local, late = false) => `(() => {
   const spoken = (window.spoken = []);
-  const synth = Object.assign(new EventTarget(), { getVoices: () => [{ lang: 'de-DE', localService: ${local}, voiceURI: 'x', name: 'x' }], speak(u) { if (u.volume > 0) spoken.push(u.text); setTimeout(() => u.onend?.(), 300); }, cancel() {} });
+  window.lateUntil = Infinity;
+  const synth = Object.assign(new EventTarget(), { getVoices: () => ${late} && performance.now() < window.lateUntil ? [] : [{ lang: 'de-DE', localService: ${local}, voiceURI: 'x', name: 'x' }], speak(u) { if (u.volume > 0) spoken.push(u.text); setTimeout(() => u.onend?.(), 300); }, cancel() {} });
   Object.defineProperty(window, 'speechSynthesis', { value: synth });
   window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; this.volume = 1; } };
 })()`;
@@ -308,6 +313,14 @@ async function voice() {
   const modes = [];
   for (let i = 0; i < 4; i++) { await page.click('#mute'); modes.push(await page.getAttribute('#mute', 'data-mode')); }
   check(modes.join() === 'quiet,effects,off,all', `modes with a voice: ${modes}`);
+}
+/** Some tablets deliver their voices late and do not tell. */
+async function lateVoice() {
+  const page = await open('lateVoice', fakeVoice(true, true));
+  check(await page.evaluate(() => window.spoken.length === 0), 'spoke without a voice');
+  await page.evaluate(() => { window.lateUntil = 0; });
+  await page.touchscreen.tap(5, 400);
+  await page.waitForFunction(() => window.spoken.length > 0, null, { timeout: 5000 });
 }
 async function onlineVoice() {
   const page = await open('onlineVoice', fakeVoice(false));
@@ -416,7 +429,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), sign(), greetings(), techniques(), assistant(), germs(), album(), noStorage(), voice(), onlineVoice(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), sign(), greetings(), techniques(), assistant(), germs(), album(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

@@ -62,7 +62,7 @@ Beim Fest MUST sich die Praxis-Wand mit den Polaroids der laufenden Runde öffne
 - **THEN** läuft das Fest weiter und der nächste Patient kann kommen
 
 ### Requirement: Feierabend
-An der Praxis-Wand MUST sich die Runde beenden lassen. Weil dabei alle Fotos verschwinden, MUST das Spiel vorher nachfragen.
+An der Praxis-Wand MUST sich die Runde beenden lassen. Das Spiel MUST vorher nachfragen und dabei warnen, wenn Fotos verschwinden. Laufendes Speichern MUST vorher fertig werden.
 
 #### Scenario: Aus Versehen
 - **WHEN** Feierabend einmal angetippt wird
@@ -75,3 +75,7 @@ An der Praxis-Wand MUST sich die Runde beenden lassen. Weil dabei alle Fotos ver
 #### Scenario: Beenden
 - **WHEN** die Nachfrage angetippt wird
 - **THEN** erscheint das Startbild für eine neue Runde
+
+#### Scenario: Fotos behalten
+- **WHEN** „Fotos behalten“ eingeschaltet ist und Feierabend angetippt wird
+- **THEN** fragt der Knopf nach, ohne vor Fotoverlust zu warnen
