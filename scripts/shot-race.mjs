@@ -18,6 +18,9 @@ async function shoot(arg) {
   await snap('0-start');
   await page.click('#start');
   await page.waitForTimeout(500);
+  await page.evaluate(() => { const { belly } = window.debug; Object.assign(belly.state, { phase: 'prep', prep: { step: 2, progress: 0 } }); belly.dispatch({ type: 'pointer', x: 0, y: 760, down: true }); });
+  await page.waitForFunction(() => window.debug.racing());
+  await page.waitForTimeout(300);
   await snap('1-tor');
   // The test driver keeps to the free line until just before a place, then the picture is taken.
   const upTo = (z) => page.evaluate((goal) => {

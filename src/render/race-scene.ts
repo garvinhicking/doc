@@ -114,8 +114,7 @@ export class RaceScene {
   private note: { text: string; until: number } = { text: '', until: 0 };
   private patient!: SalonHeadView;
   private patientHead!: Head;
-  private model: Salon;
-  private round = 1;
+  private readonly model = new Salon(1).state;
   private mood: { is: SalonMood; until: number } = { is: 'calm', until: 0 };
   private flying: { art: ObstacleArt; from: Pt; size: number; age: number }[] = [];
   private lines = 0;
@@ -136,10 +135,9 @@ export class RaceScene {
   private quitting = false;
   private readableNote = false;
 
-  constructor(width: number, compact: boolean, private readonly seed: number) {
+  constructor(width: number, compact: boolean) {
     this.layout = createRaceLayout(width, compact);
     this.tunnel = new Tunnel(this.world);
-    this.model = new Salon(seed);
     this.drawGate();
     this.drawTeeth();
     this.drawBall(this.ballArt, 0x5fd0ff);
@@ -150,7 +148,8 @@ export class RaceScene {
     this.shout.style.stroke = { color: INK, width: 30, join: 'round' };
     this.shout.position.set(0, MIDDLE - 40);
     this.view.addChild(this.world, this.lens, this.partyView.back, this.partyView.front, this.hud, this.overlay, this.shout, this.call.view);
-    this.newPatient();
+    this.patientHead = this.model.head as Head;
+    this.patient = new SalonHeadView(this.patientHead, true);
     this.buildHud();
   }
 
@@ -159,7 +158,7 @@ export class RaceScene {
   }
 
   get background(): number {
-    return this.model.state.head.look.skin;
+    return this.patientHead.look.skin;
   }
 
   set readable(on: boolean) {
@@ -190,10 +189,12 @@ export class RaceScene {
     this.note = { text, until: this.time + seconds };
   }
 
-  private newPatient(): void {
-    this.patient?.view.destroy({ children: true });
-    this.patientHead = this.model.state.head as Head;
-    this.patient = new SalonHeadView(this.patientHead);
+  /** The patient whose bowels are driven through. */
+  seat(head: Head): void {
+    this.patient.view.destroy({ children: true });
+    this.patientHead = head;
+    this.patient = new SalonHeadView(head, true);
+    this.mood = { is: 'calm', until: 0 };
   }
 
   handle(event: RaceEvent, state: ReadonlyRaceState): void {
@@ -202,14 +203,7 @@ export class RaceScene {
       case 'turnAnnounced': this.call.announce(state.players[state.player]!, state.player, state.player ? 'Fahr gegen den Geist!' : `${state.players[1]!} feuert an`, 'Jetzt fährt'); break;
       case 'count':
         this.cry(String(event.left));
-        if (event.left === 3) {
-          this.say(HELP_TEXT, 5);
-          if (this.round !== state.round) {
-            this.round = state.round;
-            this.model = new Salon(this.seed + state.round * 977);
-            this.newPatient();
-          }
-        }
+        if (event.left === 3) this.say(HELP_TEXT, 5);
         break;
       case 'go': this.cry('Los!'); break;
       case 'crashed':
@@ -394,7 +388,7 @@ export class RaceScene {
     big('brake', layout.brake, 0xff9ac4, 'Bremse', (g) => { inkShape(g, wonkyBox(-26, -26, 52, 52, 9, 2), { fill: 0xffffff, line: 6 }); });
     big('gas', layout.gas, 0x19d3b0, 'Gas', (g) => { inkShape(g, [[-24, -32], [34, 0], [-24, 32]], { fill: 0xffffff, line: 6 }); });
     this.buttons.next = button(layout.next, 0x19d3b0);
-    this.buttons.next.addChild(Object.assign(label('Neue Strecke!', 56, 'Bangers'), { y: -3 }));
+    this.buttons.next.addChild(Object.assign(label('Der Nächste, bitte!', 56, 'Bangers'), { y: -3 }));
     this.buttons.quit = button(layout.quit, 0xffd21f);
     this.quitText = label(this.quitting ? 'Wirklich?' : 'Feierabend', 40, 'Bangers');
     this.buttons.quit.addChild(Object.assign(this.quitText, { y: -3 }));
@@ -471,7 +465,7 @@ export class RaceScene {
 
     if (time > this.mood.until) this.mood = { is: party ? 'happy' : 'calm', until: Infinity };
     // Big and dancing at the party, small in the porthole before.
-    const { state: calm } = this.model;
+    const { model: calm } = this;
     const slot = party ? this.partyBox : this.faceSlot;
     if (this.patient.view.parent !== slot) {
       slot.addChildAt(this.patient.view, 0);

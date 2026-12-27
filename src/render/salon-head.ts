@@ -174,7 +174,8 @@ export class SalonHeadView {
   private squash = 1;
   private gaze: Pt = [0, 420];
 
-  constructor(private readonly model: Head) {
+  /** `gown` dresses for the doctor instead of the barber. */
+  constructor(private readonly model: Head, private readonly gown = false) {
     this.locks = model.locks.map(() => new Graphics());
     this.head.addChild(this.behind, this.body, this.skull, this.cap, this.stencil, this.face, this.beard, this.hair, this.ears, this.brows, this.jewels);
     this.head.pivot.set(0, 760);
@@ -246,12 +247,16 @@ export class SalonHeadView {
     const g = this.body.clear();
     const { look } = this.model;
     const wide = (isChild(look.kind) ? 0.8 : 1) * (view === 'left' || view === 'right' ? 0.82 : 1);
-    const cape = CAPES.find((c, i) => i >= look.variant && Math.abs(c - look.background) > 0x20000) ?? CAPES[1];
+    const cape = this.gown ? 0x9fe0ff : CAPES.find((c, i) => i >= look.variant && Math.abs(c - look.background) > 0x20000) ?? CAPES[1];
     const back = view === 'left' ? -44 : view === 'right' ? 44 : 0;
     inkShape(g, [[back - 92, 640], [back + 92, 640], [104, 830], [-104, 830]], { fill: shadeOf(look.skin, 0.26), line: 7 });
     const bell = smooth([[-104, 800], [0, 822], [104, 800], [330 * wide, 850], [470 * wide, 940], [560 * wide, 1160], [-560 * wide, 1160], [-470 * wide, 940], [-330 * wide, 850]], true, 6);
     inkShape(g, bell, { fill: cape, line: 9, shade: true, lit: 0.95 });
     for (const [x, y] of [[-330, 930], [-190, 890], [-60, 930], [80, 890], [210, 940], [340, 910]] as const) {
+      if (this.gown) {
+        g.poly(flat(starPoly(x * wide, y, 5, 18, 8, x))).fill(0xffffff);
+        continue;
+      }
       // Tiny scissors as a pattern.
       for (const s of [-1, 1]) {
         inkStroke(g, [[x * wide - s * 9, y + 15], [x * wide, y], [x * wide + s * 15, y - 25]], 8, 0xffffff, 0.4);

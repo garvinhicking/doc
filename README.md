@@ -1,6 +1,6 @@
 # Dr. Wackelzahn
 
-Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt oder Frisör seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
+Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt, Frisör oder Gastroenterologe seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
 
 ## Starten
 
@@ -34,6 +34,18 @@ Der Ordner `dist/` lässt sich auf jeden Webserver kopieren.
 3. Mit „Vorne“, „Hinten“, „Links“ und „Rechts“ dreht sich der Kopf. Das Fragezeichen zeigt den nächsten Schritt.
 4. Verschnitten? Das Haarwuchsmittel lässt alles nachwachsen, der Kamm löst jede Frisur, das Wattepad wischt Schminke ab.
 5. „Fertig!“ geht jederzeit. Beim Fest hängen Vorher- und Nachher-Bild nebeneinander.
+
+## So wird gespielt: Gastroenterologe mit „Ass Zero“
+
+1. Rechts steht, was dem Patienten wehtut. Abhorchen oder röntgen zeigt, was dahintersteckt, dann hilft das passende Werkzeug.
+2. Ist der Bauch wieder froh, wird die Kamera vorbereitet: Backen auseinander, Gleitgel, Licht an.
+3. Im Rennen folgt die Kamera dem ziehenden Finger. Gas, Bremse und die Schlinge „Schnipp!“ liegen rechts. Polypen lassen sich kurz vorher abknipsen oder umfahren. Rote Bete ist rutschig, Klümpchen kleben auf der Linse, Pupswolken geben Schub.
+4. Mit Tastatur: Pfeile lenken, Leertaste schnippt, G gibt Gas, B bremst.
+5. Zu zweit fahrt ihr nacheinander dieselbe Strecke, die erste Fahrt ist als Geist zu sehen.
+
+Wem beim Rennen schwindelig wird, der schaltet in den Optionen „Weniger wackeln“ ein.
+
+## Noch nicht überall
 
 Sammelheft, Album und Praxis-Wand gehören bisher nur zur Zahnarztpraxis, ebenso die verschiebbaren Bedienfelder.
 

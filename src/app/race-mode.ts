@@ -1,5 +1,6 @@
 import type { Container } from 'pixi.js';
 import { Race, type RaceEvent } from '../core/race';
+import type { Head } from '../core/salon-head';
 import type { RaceLayout } from '../render/race-layout';
 import { RaceScene } from '../render/race-scene';
 import type { Mode, ModeHost } from './mode';
@@ -10,11 +11,12 @@ export class RaceMode implements Mode {
   private readonly race: Race;
   private readonly scene: RaceScene;
 
-  constructor(private readonly host: ModeHost) {
+  constructor(private readonly host: ModeHost, visit: { active(): boolean; onAgain(): void }) {
     this.race = new Race(host.seed);
-    this.scene = new RaceScene(host.width, host.compact, host.seed);
+    this.scene = new RaceScene(host.width, host.compact);
     attachRaceInput(host.canvas, {
       race: this.race,
+      ...visit,
       layout: () => this.scene.layout,
       onHelp: () => { host.sound.pop(); this.scene.help(); },
       onNote: host.onNote,
@@ -42,6 +44,15 @@ export class RaceMode implements Mode {
 
   start(level: 'easy' | 'tricky', players?: readonly string[]): void {
     this.race.dispatch({ type: 'start', level, ...(players && { players }) });
+  }
+
+  /** Another track with another patient. */
+  again(): void {
+    this.race.dispatch({ type: 'again' });
+  }
+
+  seat(head: Head): void {
+    this.scene.seat(head);
   }
 
   resize(width: number, compact: boolean): void {

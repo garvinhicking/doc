@@ -26,7 +26,7 @@ import { SURPRISE_IDS, type SurpriseId, germAt } from '../core/surprises';
 import { Quality } from './quality';
 import { type Profession, setupProfessions } from './professions';
 import type { Mode } from './mode';
-import { RaceMode } from './race-mode';
+import { GastroMode } from './gastro-mode';
 import { SalonMode } from './salon-mode';
 
 const stage = document.getElementById('stage') as HTMLElement;
@@ -371,7 +371,7 @@ async function boot(): Promise<void> {
     for (const other of levels) other.setAttribute('aria-checked', String(other === button));
   });
   /** The practice closes, its place on the screen belongs to the other profession. */
-  const open = (Kind: typeof SalonMode | typeof RaceMode, players?: string[]): void => {
+  const open = (Kind: typeof SalonMode | typeof GastroMode, players?: string[]): void => {
     if (mode) return;
     dentist.abort();
     root.removeChild(scene.view);
@@ -389,7 +389,7 @@ async function boot(): Promise<void> {
     if (options.fullscreen) requestFullscreen();
     sound.unlock();
     speaker.unlock();
-    if (profession !== 'dentist') return open(profession === 'salon' ? SalonMode : RaceMode, players);
+    if (profession !== 'dentist') return open(profession === 'salon' ? SalonMode : GastroMode, players);
     game.dispatch({ type: 'start', level, ...(players && { players }) });
   };
   startButton.addEventListener('click', () => start());

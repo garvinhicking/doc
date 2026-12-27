@@ -14,15 +14,15 @@
 
 ## 3. Bauchpraxis
 
-- [ ] 3.1 Spielkern mit fünf Bauchproblemen, Untersuchung, Hilfe und Übergang ins Rennen; Test: Der Testspieler folgt der Hilfe und löst bei vielen Seeds alle Probleme
-- [ ] 3.2 Darstellung von Bauch, Röntgenbild, Werkzeugen und Vorbereitung; Prüfung mit Bildschirmfotos und Anordnungstest
-- [ ] 3.3 Klänge für Stethoskop, Pupse und Werkzeuge; der Klangtest im Browser schließt sie ein
+- [x] 3.1 Spielkern mit fünf Bauchproblemen, Untersuchung, Hilfe und Übergang ins Rennen; Test: Der Testspieler folgt der Hilfe und löst bei vielen Seeds alle Probleme
+- [x] 3.2 Darstellung von Bauch, Röntgenbild, Werkzeugen und Vorbereitung; Prüfung mit Bildschirmfotos und Anordnungstest
+- [x] 3.3 Klänge für Stethoskop, Pupse und Werkzeuge; der Klangtest im Browser schließt sie ein
 
 ## 4. Startbild und Optionen
 
 - [x] 4.1 Dritter Beruf mit eigenem Maskottchen; Browsertest mit echten Berührungen
 - [x] 4.2 „Weniger wackeln“ in den Optionen, Speichern und Vorgabe des Geräts; Test
-- [ ] 4.3 README und TODO ergänzen; `npm run check` ist grün
+- [x] 4.3 README und TODO ergänzen; `npm run check` ist grün
 
 ## 5. Review
 

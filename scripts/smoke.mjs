@@ -680,7 +680,7 @@ async function sounds() {
     return { tools: tools.map(({ id, rms, peak }) => ({ id, rms, peak })), pairs: pairs.slice(0, 8), effects, music, mute, ducked, rest, loops };
   });
   const { tools, pairs, effects, music, mute, ducked, rest, loops } = result;
-  check(tools.length === 46, 'a tool has no sound');
+  check(tools.length === 52, 'a tool has no sound');
   for (const { id, rms, peak } of [...tools, ...music]) check(rms > 0.004 && peak < 1, `sound ${id}: level ${rms.toFixed(4)}, peak ${peak.toFixed(2)}`);
   // Short sounds are judged by their peak, the mean over a second says nothing about them.
   for (const { id, peak } of effects) check(peak > 0.08 && peak < 1, `sound ${id}: peak ${peak.toFixed(2)}`);
@@ -774,6 +774,44 @@ async function salonPair() {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
+/** Jumps over the tummy practice right into the race. */
+const toRace = (page) => page.evaluate(() => { const { belly } = window.debug; Object.assign(belly.state, { phase: 'prep', prep: { step: 2, progress: 0 } }); belly.dispatch({ type: 'pointer', x: 0, y: 760, down: true }); });
+
+/** The tummy practice with real touches: follows the help from the first complaint to the start of the race. */
+async function belly(name, width, height, seed) {
+  const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, `&seed=${seed}`, async (p) => { await p.setViewportSize({ width, height }); await p.click('[data-profession=race]'); await p.click('[data-level=tricky]'); await p.click('#start'); });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+  const client = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
+  /** Where the finger has to be so that the tip is here. */
+  const under = (x, y) => page.evaluate(([a, b]) => { const o = window.debug.aim(b + 70); return window.debug.toClient(a - o.x, b - o.y); }, [x, y]);
+  const wait = (ms) => page.waitForTimeout(ms);
+  await wait(800);
+  for (let n = 0; n < 24; n++) {
+    const next = await page.evaluate(() => { const { belly: b, nextCure, bellyLayout } = window.debug; const c = nextCure(b.state); return c && { ...c, slot: bellyLayout().slots.find((s) => s.tool === c.step.tool).rect, active: b.state.tool.active }; });
+    if (!next) break;
+    if (next.active !== next.step.tool) { await touch('touchStart', await client(next.slot.x + next.slot.w / 2, next.slot.y + next.slot.h / 2)); await touch('touchEnd'); }
+    const { at, step } = next;
+    await touch('touchStart', await under(at.x, at.y));
+    if (step.way === 'circle') for (let i = 1; i <= 66; i++) { const a = -Math.PI / 2 + (i / 24) * Math.PI * 2; await touch('touchMove', await under(Math.cos(a) * 200, 560 + Math.sin(a) * 155)); await wait(9); }
+    else if (step.way === 'lift') for (let i = 1; i <= 12; i++) { await touch('touchMove', await under(at.x, at.y + (236 - at.y) * (i / 12))); await wait(20); }
+    else await wait(step.way === 'feed' ? 60 : step.way === 'spots' ? 620 : step.amount * 1000 + 250);
+    await touch('touchEnd');
+  }
+  const until = (test) => page.waitForFunction(`(${test})(window.debug.belly.state)`, null, { timeout: 9000 }).catch(() => { throw new Error(`${name}: never ${test}`); });
+  await until('(s) => s.phase === "prep" && s.time > s.since + 0.5');
+  await touch('touchStart', await client(20, 470));
+  for (let i = 1; i <= 6; i++) await touch('touchMove', await client(20 + i * 35, 470));
+  await touch('touchEnd');
+  await until('(s) => s.prep.step === 1');
+  await touch('touchStart', await client(0, 470));
+  await until('(s) => s.prep.step === 2');
+  await touch('touchEnd');
+  await touch('touchStart', await client(0, 760));
+  await touch('touchEnd');
+  await page.waitForFunction(() => window.debug.racing() && window.debug.race.state.phase === 'ready', null, { timeout: 5000 });
+}
+
 /** "Ass Zero" with real touches: steer, gas with a second finger, snare, options with less shaking, finish, new track. */
 async function race(name, width, height) {
   const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, '', async (p) => {
@@ -796,6 +834,7 @@ async function race(name, width, height) {
   const client = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
   const mid = async (key) => { const r = (await page.evaluate(() => window.debug.raceLayout()))[key]; return client(r.x + r.w / 2, r.y + r.h / 2); };
   const until = (test) => page.waitForFunction(`(${test})(window.debug.race.state)`, null, { timeout: 9000 }).catch(() => { throw new Error(`${name}: never ${test}`); });
+  await toRace(page);
   await until('(s) => s.phase === "drive"');
   // Nothing in the way, so only the fingers count.
   await page.evaluate(() => { const { track } = window.debug.race.state; track.obstacles.length = 0; track.pieces.forEach((p) => { p.bendX = p.bendY = 0; }); });
@@ -823,6 +862,8 @@ async function race(name, width, height) {
   const next = await mid('next');
   await touch('touchStart', next);
   await touch('touchEnd');
+  await page.waitForFunction(() => !window.debug.racing() && window.debug.belly.state.patient === 2, null, { timeout: 5000 });
+  await toRace(page);
   await until('(s) => s.phase === "ready" && s.round === 2');
 }
 
@@ -830,6 +871,7 @@ async function race(name, width, height) {
 async function racePair() {
   const page = await open('racePair', undefined, '', async (p) => { await p.click('[data-profession=race]'); await p.click('#pair'); await p.fill('.one input', 'Mia'); await p.click('#go'); });
   const until = (test) => page.waitForFunction(`(${test})(window.debug.race.state)`, null, { timeout: 9000 });
+  await toRace(page);
   for (const player of [0, 1]) {
     await until(`(s) => s.phase === "call" && s.player === ${player} && s.time > s.since + 0.9`);
     check(!(await page.isVisible('#gear')), 'racePair: gear in front of the call');
@@ -868,7 +910,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), salon('salon', 1180, 820), salon('salonPhone', 844, 390), salonPair(), race('race', 1180, 820), race('racePhone', 844, 390), racePair(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), shelf(), panels(), handOffset(), reach(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
+const results = await Promise.allSettled([main(), salon('salon', 1180, 820), salon('salonPhone', 844, 390), salonPair(), race('race', 1180, 820), race('racePhone', 844, 390), racePair(), belly('belly', 1180, 820, 3), belly('bellyPhone', 844, 390, 4), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), shelf(), panels(), handOffset(), reach(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

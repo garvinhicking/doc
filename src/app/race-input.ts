@@ -4,10 +4,13 @@ import type { RaceLayout } from '../render/race-layout';
 
 export interface RaceInputHost {
   race: Race;
+  /** Something else may have the screen. */
+  active(): boolean;
   layout(): RaceLayout;
   onHelp(): void;
   onNote(): boolean;
   onQuit(): void;
+  onAgain(): void;
   toScene(x: number, y: number): { x: number; y: number };
 }
 
@@ -36,6 +39,7 @@ export function attachRaceInput(target: HTMLElement, host: RaceInputHost): void 
     }
   };
   target.addEventListener('pointerdown', (e) => {
+    if (!host.active()) return;
     const { x, y } = host.toScene(e.clientX, e.clientY);
     const l = host.layout();
     const { phase, since, time } = race.state;
@@ -43,7 +47,7 @@ export function attachRaceInput(target: HTMLElement, host: RaceInputHost): void 
     if (contains(l.caption, x, y) && host.onNote()) return;
     if (phase === 'party') {
       if (time < since + 1.2) return;
-      if (contains(l.next, x, y)) race.dispatch({ type: 'again' });
+      if (contains(l.next, x, y)) host.onAgain();
       else if (contains(l.quit, x, y)) host.onQuit();
       return;
     }
@@ -71,6 +75,7 @@ export function attachRaceInput(target: HTMLElement, host: RaceInputHost): void 
   });
   for (const type of ['pointerup', 'pointercancel'] as const) target.addEventListener(type, (e) => letGo(e.pointerId));
   window.addEventListener('keydown', (e) => {
+    if (!host.active()) return;
     if (e.key in KEYS) {
       held.add(e.key);
       steerByKeys();
