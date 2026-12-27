@@ -33,3 +33,7 @@ Ein Patient wurde vollständig per Touch durchgespielt. Die großen Befunde aus 
 | Zweiter Finger wechselt kein Werkzeug | Werkzeugwechsel mit zweitem Finger möglich |
 | Sabber nach Schlucken sofort zurück | Schlucken leert fast vollständig |
 | Abschied im Dunkeln | Licht bleibt an, bis der alte Patient draußen ist |
+
+## Freigabe
+
+Grafikstil und Spielgefühl vom Nutzer freigegeben. Wunsch: Der Stil darf noch etwas schräger werden (umgesetzt im Change `figuren`).

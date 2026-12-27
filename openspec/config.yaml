@@ -9,6 +9,7 @@ context: |
   Hauptgerät: Tablet im Querformat mit Touch, andere Geräte bleiben nutzbar.
   Lizenz: nicht-kommerzielles Open Source. Nur Komponenten mit freier Lizenz.
   Stil: 2D-Comic mit Cel-Shading, knallbunt und schräg (90er-Point-and-Click-Adventure).
+  Leitlinie des Nutzers: lieber noch schräger. Schiefe Köpfe, ungleiche Augen, übertriebene Proportionen, nichts symmetrisch.
   Technik: TypeScript (strict), PixiJS 8, Vite, Vitest. Klänge entstehen per WebAudio im Code.
   Architektur-Grundregel: headless Spiellogik in src/core, strikt getrennt vom Renderer.
   Grundsatz: Man kann nicht verlieren. Fehler lösen witzige Reaktionen aus.
