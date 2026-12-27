@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { type HandOffset, OFFSETS, TONES, aimFor, loadOptions, saveOptions } from '../../src/app/options';
 
-const USUAL = { handOffset: 'auto', tone: 'all', fullscreen: true } as const;
+const USUAL = { handOffset: 'auto', tone: 'all', fullscreen: true, calm: false } as const;
 
 describe('options', () => {
-  it.each(OFFSETS.flatMap((handOffset) => TONES.map((tone) => ({ handOffset, tone, fullscreen: tone === 'off' }))))('remembers %j', (options) => {
+  it.each(OFFSETS.flatMap((handOffset) => TONES.map((tone) => ({ handOffset, tone, fullscreen: tone === 'off', calm: tone === 'quiet' }))))('remembers %j', (options) => {
     let text: string | null = null;
     const store = () => ({ getItem: () => text, setItem: (_: string, v: string) => { text = v; } });
     saveOptions(store, options);
@@ -13,6 +13,12 @@ describe('options', () => {
 
   it.each([null, '', 'null', '[]', '{"handOffset":"sideways","tone":3,"fullscreen":"no"}'])('falls back to the usual for %s', (text) => {
     expect(loadOptions(() => ({ getItem: () => text, setItem: () => undefined }))).toEqual(USUAL);
+  });
+
+  it('starts calmer where the device asks for less movement, until somebody chooses', () => {
+    const store = (text: string | null) => () => ({ getItem: () => text, setItem: () => undefined });
+    expect(loadOptions(store(null), true).calm).toBe(true);
+    expect(loadOptions(store('{"calm":false}'), true).calm).toBe(false);
   });
 
   it('works without storage', () => {

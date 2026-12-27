@@ -52,7 +52,7 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 #menu { display: flex; flex-wrap: wrap; justify-content: center; gap: 1vh 3vw; }
 #question { flex-basis: 100%; text-align: center; font: 400 min(5.4vh, 4vw)/1.1 'Bangers', cursive; letter-spacing: 0.04em; color: #fff; }
 #level { flex-basis: 100%; display: flex; justify-content: center; align-items: center; gap: 2vw; margin-bottom: 1.6vh; }
-#level span { font: 400 min(5.4vh, 4vw)/1.1 'Bangers', cursive; letter-spacing: 0.04em; color: #fff; }
+#level > span { font: 400 min(5.4vh, 4vw)/1.1 'Bangers', cursive; letter-spacing: 0.04em; color: #fff; }
 #level[hidden] { display: none; }
 #level button {
   min-width: 13em; padding: 0.35em 1em; font: 700 max(14px, min(3vh, 2.2vw))/1.2 'Baloo 2', sans-serif; color: #fff; cursor: pointer;
@@ -62,10 +62,10 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 #level button[aria-checked=true] { color: var(--ink); background: var(--sun); box-shadow: 0.12em 0.16em 0 var(--ink); transform: rotate(-1deg); }
 #level button[aria-checked=true] b::before { content: '✓ '; }
 #level button:focus-visible { outline: 0.14em solid #fff; outline-offset: 0.1em; }
-#profession { flex-basis: 100%; display: flex; justify-content: center; align-items: center; gap: 2vw; margin-bottom: 0.6vh; }
-#profession span { font: 400 min(5.4vh, 4vw)/1.1 'Bangers', cursive; letter-spacing: 0.04em; color: #fff; }
+#profession { flex-basis: 100%; display: flex; justify-content: center; align-items: center; gap: 1.4vw; margin-bottom: 0.6vh; }
+#profession span { font: 400 min(4.8vh, 3vw)/1.1 'Bangers', cursive; letter-spacing: 0.04em; color: #fff; }
 #profession button {
-  display: flex; align-items: center; gap: 0.4em; min-height: 44px; padding: 0.15em 0.8em 0.15em 0.5em; font: 400 min(5.4vh, 4vw)/1.1 'Bangers', cursive; letter-spacing: 0.04em; color: #fff; cursor: pointer;
+  display: flex; align-items: center; gap: 0.4em; min-height: 44px; padding: 0.15em 0.8em 0.15em 0.5em; font: 400 min(4.8vh, 3vw)/1.1 'Bangers', cursive; letter-spacing: 0.04em; color: #fff; cursor: pointer;
   background: #5a26c4; border: 0.1em solid var(--ink); border-radius: 0.5em 0.4em 0.6em 0.36em;
 }
 #profession b { font-weight: 400; }
@@ -73,8 +73,8 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 #profession button[aria-checked=true] { color: var(--ink); background: var(--sun); box-shadow: 0.08em 0.1em 0 var(--ink); transform: rotate(-1.5deg); }
 #profession button:focus-visible { outline: 0.1em solid #fff; outline-offset: 0.08em; }
 #open-album { position: absolute; right: max(2vw, env(safe-area-inset-right, 0px)); top: 2vh; margin: 0; font-size: min(5vh, 3.6vw); background: #fff; }
-#title[data-profession=salon] :is(#open-album, #open-book) { display: none; }
-#title[data-profession=salon] #open-options { top: 2vh; }
+#title:is([data-profession=salon], [data-profession=race]) :is(#open-album, #open-book) { display: none; }
+#title:is([data-profession=salon], [data-profession=race]) #open-options { top: 2vh; }
 #open-album[hidden], #title.naming :is(#open-album, #open-book, #open-options) { display: none; }
 #open-book { position: absolute; left: max(2vw, env(safe-area-inset-left, 0px)); top: 2vh; margin: 0; font-size: min(5vh, 3.6vw); background: var(--sun); }
 :is(#album, #book) {
@@ -156,7 +156,7 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 @media (max-height: 345px) { #build { font-size: 9px; bottom: 1px; } }
 #open-options { position: absolute; left: max(2vw, env(safe-area-inset-left, 0px)); top: calc(4vh + max(44px, 2.1 * min(5vh, 3.6vw))); margin: 0; font-size: min(5vh, 3.6vw); background: #cdb5ff; }
 #options {
-  position: fixed; inset: 0; z-index: 6; display: grid; grid-template-columns: auto auto; align-content: safe center; justify-content: safe center; align-items: center; gap: 1.6vh 4vw; overflow-y: auto; touch-action: pan-y; text-align: center;
+  position: fixed; inset: 0; z-index: 6; display: grid; grid-template-columns: auto auto auto; align-content: safe center; justify-content: safe center; align-items: center; gap: 1.6vh 4vw; overflow-y: auto; touch-action: pan-y; text-align: center;
   padding: 1vh max(2vw, env(safe-area-inset-right, 0px)) max(1vh, env(safe-area-inset-bottom, 0px)) max(2vw, env(safe-area-inset-left, 0px)); background: repeating-linear-gradient(90deg, #ffd9a0 0 5vw, #ffc98a 5vw 10vw);
 }
 #options[hidden] { display: none; }
@@ -181,6 +181,7 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 #options .hand [aria-checked=true] b::before { content: '✓ '; }
 #options :is([role=radio], [role=switch]):focus-visible { outline: 4px solid var(--hot); }
 #options [role=switch] { min-width: 6em; min-height: 44px; margin: 0.6vh auto; }
+#options .calm p { max-width: 14em; margin: 0 auto; font-size: max(11px, 1.9vh); line-height: 1.2; }
 #options .close { grid-column: 1 / -1; justify-self: center; margin: 0; font-size: min(6.4vh, 5vw); min-height: 44px; }
 @media (max-height: 500px) {
   #options { gap: 5px 4vw; }

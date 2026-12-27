@@ -1,15 +1,20 @@
-export type Profession = 'dentist' | 'salon';
+export type Profession = 'dentist' | 'salon' | 'race';
 
-const FACES: Record<Profession, { title: [string, string]; slogan: string; mascot: string; gags: readonly string[]; names: [string, string] }> = {
+const FACES: Record<Profession, { title: [string, string]; slogan: string; mascot: string; gags: readonly string[]; names: [string, string]; levels: [string, string] }> = {
   dentist: {
     title: ['Dr.', 'Wackelzahn'], slogan: 'Die verrückteste Praxis der Stadt', mascot: 'Wackelzahn antippen',
     gags: ['Hatschi!', 'Das kitzelt!', 'Ich wackle nur ein bisschen!', 'Hast du heute schon geputzt?', 'Aaaaah!'],
-    names: ['Dr. Bohrwurm', 'Dr. Zahnfee'],
+    names: ['Dr. Bohrwurm', 'Dr. Zahnfee'], levels: ['Das richtige Tablett kommt', 'Finde selbst heraus, was hilft'],
   },
   salon: {
     title: ['Salon', 'Wackelschopf'], slogan: 'Der haarsträubendste Salon der Stadt', mascot: 'Schere antippen',
     gags: ['Schnipp!', 'Schnapp!', 'Wer hat an der Locke gedreht?', 'Heute schon gekämmt?', 'Locker bleiben!'],
-    names: ['Schnippel', 'Lockenkopf'],
+    names: ['Schnippel', 'Lockenkopf'], levels: ['Das richtige Tablett kommt', 'Mehr Wünsche, weniger Tipps'],
+  },
+  race: {
+    title: ['Ass', 'Zero'], slogan: 'Das Rennen von hinten nach vorn', mascot: 'Kamera antippen',
+    gags: ['Licht an!', 'Bitte lächeln!', 'Riecht ihr das auch?', 'Immer dem Darm nach!', 'Pups-Turbo!'],
+    names: ['Turbo-Po', 'Flitzedarm'], levels: ['Gemütlich mit viel Platz', 'Schneller, enger, mehr Polypen'],
   },
 };
 
@@ -35,6 +40,7 @@ export function setupProfessions(changed: (chosen: Profession) => void): void {
     // Book and album belong to the dentist.
     document.getElementById('title')!.dataset.profession = current;
     document.querySelectorAll<HTMLInputElement>('#names input').forEach((input, i) => { input.placeholder = face.names[i]!; });
+    document.querySelectorAll('#level button span').forEach((text, i) => { text.textContent = face.levels[i]!; });
     changed(current);
   });
   mascot.addEventListener('click', () => {

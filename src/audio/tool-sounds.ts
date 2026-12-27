@@ -21,8 +21,9 @@ export const isNoise = (wave: Layer['wave']): wave is 'lowpass' | 'bandpass' | '
 
 /** These do their work with one touch and need no running sound. */
 type Silent = 'pin' | 'stencil' | 'ring' | 'stud';
-export type LoopTool = ToolId | Exclude<SalonTool, Silent>;
-export const isLoopTool = (tool: ToolId | SalonTool): tool is LoopTool => tool in TOOL_SOUNDS;
+/** The camera in the race under full steam. */
+export type LoopTool = 'motor' | ToolId | Exclude<SalonTool, Silent>;
+export const isLoopTool = (tool: ToolId | SalonTool): tool is Exclude<LoopTool, 'motor'> => tool in TOOL_SOUNDS;
 
 export const TOOL_SOUNDS: Record<LoopTool, readonly Layer[]> = {
   // Whistling turbine that groans when it bites.
@@ -58,6 +59,7 @@ export const TOOL_SOUNDS: Record<LoopTool, readonly Layer[]> = {
   braces: [{ wave: 'square', hz: 2100, level: 0.07, beat: 13 }, { wave: 'triangle', hz: 700, level: 0.2, wobble: [260, 1.6], beat: 13 }],
   lipBalm: [{ wave: 'sine', hz: 330, level: 0.26, wobble: [80, 1.2] }, { wave: 'lowpass', hz: 700, level: 0.35, wobble: [350, 1.2] }],
   razor: [{ wave: 'sawtooth', hz: 118, level: 0.17, wobble: [5, 31], bite: 0.8 }, { wave: 'bandpass', hz: 4200, q: 2, level: 0.4, beat: 24 }],
+  motor: [{ wave: 'sawtooth', hz: 92, level: 0.17, wobble: [6, 17], bite: 1.7 }, { wave: 'triangle', hz: 277, level: 0.14, wobble: [12, 23], bite: 1.7 }],
   // From here on: the hair salon.
   // Warm water gurgling over the basin.
   spray: [{ wave: 'bandpass', hz: 1900, q: 1.2, level: 0.7, wobble: [400, 3] }, { wave: 'sine', hz: 340, level: 0.16, wobble: [170, 9], beat: 6 }],

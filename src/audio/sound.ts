@@ -340,6 +340,8 @@ export class Sound {
   snap(): void { this.note(660, 660, 0.12, 'triangle', 0.35); this.note(990, 990, 0.22, 'triangle', 0.35, 0.08); }
   swish(): void { this.rumble(1700, 0.16, 0.8, 0); this.note(300, 900, 0.12, 'triangle', 0.5); this.note(1500, 1300, 0.12, 'sine', 0.12, 0.08); }
   pop(): void { this.note(260, 780, 0.1, 'sine', 0.75); }
+  /** What drives the turbo. */
+  fart(): void { [0, 0.09, 0.17, 0.27, 0.4].forEach((t, i) => this.note(150 - i * 14, 78 - i * 5, 0.13 + i * 0.02, 'sawtooth', 0.34, t)); this.rumble(300, 0.5, 0.6, 0); }
   snip(): void { this.rumble(5200, 0.05, 0.6, 0); this.note(2600, 1500, 0.05, 'triangle', 0.3); this.rumble(6400, 0.05, 0.5, 0.07); this.note(1900, 2900, 0.04, 'triangle', 0.2, 0.07); }
   put(): void { this.note(520, 180, 0.11, 'triangle', 0.75); this.note(2100, 1900, 0.18, 'sine', 0.16, 0.02); }
   /** Closer is higher. */

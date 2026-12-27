@@ -661,9 +661,9 @@ async function sounds() {
     const distance = (a, b) => a.colour.reduce((s, v, i) => s + Math.abs(v - b.colour[i]), 0) + 2 * a.rhythm.reduce((s, v, i) => s + Math.abs(v - b.rhythm[i]), 0);
     const tools = await Promise.all(Object.keys(TOOL_SOUNDS).map(async (id) => { const data = await render(1.6, (s) => s.tool(id, 1)); return { id, ...level(data), print: print(data) }; }));
     const pairs = tools.flatMap((a, i) => tools.slice(i + 1).map((b) => ({ pair: `${a.id}/${b.id}`, d: distance(a.print, b.print) }))).sort((a, b) => a.d - b.d);
-    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], clap: [], powerCut: [], hic: [], tweet: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], snip: [], nope: [], step: [], healed: [], party: [] };
+    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], clap: [], powerCut: [], hic: [], tweet: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], snip: [], fart: [], nope: [], step: [], healed: [], party: [] };
     const effects = await Promise.all(Object.entries(once).map(async ([id, args]) => ({ id, ...level(await render(1, (s) => s[id](...args))) })));
-    const music = await Promise.all(['sneak', 'dance'].map(async (id) => ({ id, ...level(await render(6, (s) => s.play(id, 6))) })));
+    const music = await Promise.all(['sneak', 'dance', 'race'].map(async (id) => ({ id, ...level(await render(6, (s) => s.play(id, 6))) })));
     const mute = level(await render(6, (s) => { s.play('sneak', 6); s.setMode('effects'); s.tool(null, 0); })).rms;
     // A steady tone cancels out, what remains is the music behind the tool.
     const [alone, both] = await Promise.all([false, true].map((music) => render(6, (s) => { if (music) s.play('sneak', 6); s.tool('spareTooth', 1); })));
@@ -680,7 +680,7 @@ async function sounds() {
     return { tools: tools.map(({ id, rms, peak }) => ({ id, rms, peak })), pairs: pairs.slice(0, 8), effects, music, mute, ducked, rest, loops };
   });
   const { tools, pairs, effects, music, mute, ducked, rest, loops } = result;
-  check(tools.length === 45, 'a tool has no sound');
+  check(tools.length === 46, 'a tool has no sound');
   for (const { id, rms, peak } of [...tools, ...music]) check(rms > 0.004 && peak < 1, `sound ${id}: level ${rms.toFixed(4)}, peak ${peak.toFixed(2)}`);
   // Short sounds are judged by their peak, the mean over a second says nothing about them.
   for (const { id, peak } of effects) check(peak > 0.08 && peak < 1, `sound ${id}: peak ${peak.toFixed(2)}`);
@@ -774,6 +774,72 @@ async function salonPair() {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
+/** "Ass Zero" with real touches: steer, gas with a second finger, snare, options with less shaking, finish, new track. */
+async function race(name, width, height) {
+  const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, '', async (p) => {
+    await p.setViewportSize({ width, height });
+    await p.click('#open-options');
+    await p.click('.calm [role=switch]');
+    check((await p.getAttribute('.calm [role=switch]', 'aria-checked')) === 'true', `${name}: calm switch does not react`);
+    const close = await p.locator('#options .close').boundingBox();
+    check(close.y >= 0 && close.y + close.height <= height, `${name}: options do not fit`);
+    await p.click('#options .close');
+    await p.click('[data-profession=race]');
+    for (const id of ['#mascot', '#start', '#pair', '#profession']) {
+      const box = await p.locator(id).boundingBox();
+      check(box.y >= -4 && box.y + box.height <= height + 4 && box.x >= -4 && box.x + box.width <= width + 4, `${name}: ${id} is cut off`);
+    }
+    await p.click('#start');
+  });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const client = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
+  const mid = async (key) => { const r = (await page.evaluate(() => window.debug.raceLayout()))[key]; return client(r.x + r.w / 2, r.y + r.h / 2); };
+  const until = (test) => page.waitForFunction(`(${test})(window.debug.race.state)`, null, { timeout: 9000 }).catch(() => { throw new Error(`${name}: never ${test}`); });
+  await until('(s) => s.phase === "drive"');
+  // Nothing in the way, so only the fingers count.
+  await page.evaluate(() => { const { track } = window.debug.race.state; track.obstacles.length = 0; track.pieces.forEach((p) => { p.bendX = p.bendY = 0; }); });
+  const [a, b, gas] = [{ ...(await client(-40, 420)), id: 1 }, { ...(await client(120, 420)), id: 1 }, { ...(await mid('gas')), id: 2 }];
+  await touch('touchStart', a);
+  await touch('touchMove', b);
+  await until('(s) => s.steer.x > 0.8 && s.run.x > 0.4');
+  await touch('touchStart', b, gas);
+  await until('(s) => s.gas && s.steer.x > 0.8');
+  await touch('touchEnd');
+  await until('(s) => !s.gas && s.steer.x === 0');
+  await touch('touchStart', { ...(await mid('snare')), id: 1 });
+  await touch('touchEnd');
+  await until('(s) => s.run.snareAt > 0');
+  await page.keyboard.down('ArrowUp');
+  await until('(s) => s.steer.y === -1');
+  await page.keyboard.up('ArrowUp');
+  await page.click('#gear');
+  const z = await page.evaluate(() => window.debug.race.state.run.z);
+  await page.waitForTimeout(250);
+  check((await page.evaluate(() => window.debug.race.state.run.z)) - z < 1.5, `${name}: race runs on behind the options`);
+  await page.click('#options .close');
+  await page.evaluate(() => { const s = window.debug.race.state; s.run.z = s.track.length - 5; });
+  await until('(s) => s.phase === "party" && s.time > s.since + 1.4');
+  const next = await mid('next');
+  await touch('touchStart', next);
+  await touch('touchEnd');
+  await until('(s) => s.phase === "ready" && s.round === 2');
+}
+
+/** Two players on the same track, the second one with the ghost of the first. */
+async function racePair() {
+  const page = await open('racePair', undefined, '', async (p) => { await p.click('[data-profession=race]'); await p.click('#pair'); await p.fill('.one input', 'Mia'); await p.click('#go'); });
+  const until = (test) => page.waitForFunction(`(${test})(window.debug.race.state)`, null, { timeout: 9000 });
+  for (const player of [0, 1]) {
+    await until(`(s) => s.phase === "call" && s.player === ${player} && s.time > s.since + 0.9`);
+    check(!(await page.isVisible('#gear')), 'racePair: gear in front of the call');
+    await page.touchscreen.tap(590, 400);
+    await until('(s) => s.phase === "drive" && s.run.time > 0.4');
+    if (player === 0) await page.evaluate(() => { const s = window.debug.race.state; s.run.z = s.track.length - 5; });
+  }
+  await until('(s) => s.ghost.length > 3 && s.results.length === 1');
+}
+
 async function main() {
   const page = await open('main');
   await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 5000 });
@@ -802,7 +868,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), salon('salon', 1180, 820), salon('salonPhone', 844, 390), salonPair(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), shelf(), panels(), handOffset(), reach(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
+const results = await Promise.allSettled([main(), salon('salon', 1180, 820), salon('salonPhone', 844, 390), salonPair(), race('race', 1180, 820), race('racePhone', 844, 390), racePair(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), shelf(), panels(), handOffset(), reach(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

@@ -1,0 +1,40 @@
+import type { Container } from 'pixi.js';
+import type { Sound } from '../audio/sound';
+import type { Rect } from '../render/layout';
+import type { Snap } from '../render/gallery';
+import type { Aim } from './options';
+
+/** What a profession gets from the application around it. */
+export interface ModeHost {
+  canvas: HTMLElement;
+  width: number;
+  compact: boolean;
+  seed: number;
+  sound: Sound;
+  snap: Snap;
+  aim(fingerY: number): Aim;
+  /** The note was tapped; returns whether it can be read aloud. */
+  onNote(): boolean;
+  /** Client pixels to scene coordinates with the origin at the top centre. */
+  toScene(x: number, y: number): { x: number; y: number };
+}
+
+/** A profession that takes over the screen from the dentist. */
+export interface Mode {
+  readonly view: Container;
+  readonly layout: { options: Rect };
+  /** What the note says, and what is read aloud. */
+  readonly hint: string;
+  readonly spoken: string;
+  readonly background: number;
+  /** Somebody is being called, so nothing else may be in front. */
+  readonly calling: boolean;
+  start(level: 'easy' | 'tricky', players?: readonly string[]): void;
+  resize(width: number, compact: boolean): void;
+  /** Called whenever options change. */
+  apply(settings: { readable: boolean; handSide: 1 | -1; calm: boolean }): void;
+  /** One frame; `paused` while the options are open. */
+  frame(steps: number, dt: number, paused: boolean): void;
+  /** For the browser test. */
+  readonly debug: object;
+}

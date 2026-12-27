@@ -11,12 +11,15 @@ export interface Options {
   tone: Tone;
   /** Whether the game asks for the whole screen when it starts. */
   fullscreen: boolean;
+  /** Less shaking and turning in the race. */
+  calm: boolean;
 }
 
 const KEY = 'wackelzahn.options';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
-export function loadOptions(store: () => Store): Options {
+/** `gentle` tells that the device asks for less movement; it counts until somebody chooses. */
+export function loadOptions(store: () => Store, gentle = false): Options {
   let raw: Partial<Record<keyof Options, unknown>> = {};
   try {
     raw = (JSON.parse(store().getItem(KEY) ?? '{}') as typeof raw | null) ?? {};
@@ -27,6 +30,7 @@ export function loadOptions(store: () => Store): Options {
     handOffset: OFFSETS.find((o) => o === raw.handOffset) ?? 'auto',
     tone: TONES.find((t) => t === raw.tone) ?? 'all',
     fullscreen: raw.fullscreen !== false,
+    calm: typeof raw.calm === 'boolean' ? raw.calm : gentle,
   };
 }
 

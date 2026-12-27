@@ -1,34 +1,20 @@
 import type { Container } from 'pixi.js';
-import type { Sound } from '../audio/sound';
 import { isLoopTool } from '../audio/tool-sounds';
-import { Salon, type SalonEvent, type SalonLevel } from '../core/salon';
-import type { Snap } from '../render/gallery';
-import type { SalonLayout } from '../render/salon-layout';
+import { Salon, type SalonEvent, type SalonLevel, nextTask } from '../core/salon';
+import { type SalonLayout, choiceCells } from '../render/salon-layout';
 import { SalonScene } from '../render/salon-scene';
-import type { Aim } from './options';
+import type { Mode, ModeHost } from './mode';
 import { attachSalonInput } from './salon-input';
-
-export interface SalonHost {
-  canvas: HTMLElement;
-  width: number;
-  compact: boolean;
-  seed: number;
-  sound: Sound;
-  snap: Snap;
-  aim(fingerY: number): Aim;
-  onNote(): boolean;
-  toScene(x: number, y: number): { x: number; y: number };
-}
 
 const VOICES = { boy: 290, girl: 330, man: 125, woman: 215 };
 
 /** Everything that runs while the hair salon is open: rules, picture, fingers and sounds. */
-export class SalonMode {
-  readonly salon: Salon;
-  readonly scene: SalonScene;
+export class SalonMode implements Mode {
+  private readonly salon: Salon;
+  private readonly scene: SalonScene;
   private readonly input: { tick(now: number): void };
 
-  constructor(private readonly host: SalonHost) {
+  constructor(private readonly host: ModeHost) {
     this.salon = new Salon(host.seed);
     this.scene = new SalonScene(host.width, host.compact, this.salon.state, host.snap);
     this.input = attachSalonInput(host.canvas, {
@@ -53,6 +39,16 @@ export class SalonMode {
     return this.scene.layout;
   }
 
+  get hint(): string { return this.scene.hint; }
+  get background(): number { return this.salon.state.head.look.background; }
+  get calling(): boolean { return this.salon.state.announcing; }
+  get debug(): object { return { salon: this.salon, salonLayout: () => this.scene.layout, nextTask, choiceCells }; }
+
+  apply({ readable, handSide }: { readable: boolean; handSide: 1 | -1 }): void {
+    this.scene.readable = readable;
+    this.scene.handSide = handSide;
+  }
+
   /** The call for the next player, as it is spoken. */
   get spoken(): string {
     const { announcing, players, player } = this.salon.state;
@@ -67,7 +63,6 @@ export class SalonMode {
     this.scene.resize(width, compact, this.salon.state);
   }
 
-  /** One frame; `steps` is 0 while the options are open. */
   frame(steps: number, dt: number, paused: boolean): void {
     const { salon, scene } = this;
     const { sound } = this.host;
