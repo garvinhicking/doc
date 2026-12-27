@@ -2,6 +2,7 @@ import { Container } from 'pixi.js';
 import { type Order, TRAYS, type ToolId } from '../core/content';
 import { type GameEvent, type ReadonlyGameState, nextStep } from '../core/game';
 import { mouthShape, toFace, toScenePoint, toothBox } from '../core/geometry';
+import { BibView } from './bib';
 import { Fx } from './fx';
 import { Germs } from './germs';
 import { Hud } from './hud';
@@ -42,6 +43,9 @@ export class Scene {
   private readonly hudSlot = new Container();
   private readonly overlaySlot = new Container();
   private readonly shaker = new Container();
+  private bib: BibView | null = null;
+  private bibAt = { x: 0, y: 1100 };
+  private readonly bibSlot = new Container();
   private readonly germs = new Germs();
   private leaving: PatientView | null = null;
   private leaveTime = 0;
@@ -60,12 +64,13 @@ export class Scene {
     this.hud = new Hud(this.layout);
     this.shaker.addChild(this.party.back, this.patientSlot, this.lamps.light, this.lamps.view, this.party.front);
     this.hudSlot.zIndex = 1;
+    this.bibSlot.zIndex = 1.5;
     this.hand.view.zIndex = 2;
     this.germs.view.zIndex = 3;
     this.fx.view.zIndex = 4;
     this.overlaySlot.zIndex = 5;
     this.view.sortableChildren = true;
-    this.view.addChild(this.shaker, this.hudSlot, this.hand.view, this.germs.view, this.fx.view, this.overlaySlot);
+    this.view.addChild(this.shaker, this.hudSlot, this.bibSlot, this.hand.view, this.germs.view, this.fx.view, this.overlaySlot);
     this.attachHud();
   }
 
@@ -76,6 +81,10 @@ export class Scene {
     this.hud.overlay.destroy({ children: true });
     this.hud = new Hud(this.layout);
     this.attachHud();
+  }
+
+  pullSwitch(lamp: number, drag: { dx: number; dy: number } | null): void {
+    this.lamps.pulls[lamp] = drag;
   }
 
   private attachHud(): void {
@@ -99,6 +108,8 @@ export class Scene {
       case 'lampSwitched': this.lamps.bump(event.lamp); break;
       case 'lampAligned': this.lamps.bump(event.lamp); this.fx.burst('star', 5, 0, 625, { speed: 420, gravity: 0, life: 0.5 }); break;
       case 'lightsReady': this.say('Volle Beleuchtung!', state, 1.6); break;
+      case 'bibWorn': this.fx.burst('star', 7, 0, 810, { speed: 460, gravity: 300, life: 0.6 }); this.say('Sitzt, wackelt und hat Luft!', state, 1.8); break;
+      case 'bibMissed': this.say('Das Lätzchen gehört um den Hals!', state); break;
       case 'tooDark': this.say('Zu dunkel! Erst alle Lampen an.', state); break;
       case 'orderGiven': this.hud.press(event.order); this.say(event.order === 'eyesClose' && !state.patient.eyesResting ? '„Darf ich gucken?“' : ORDER_CAPTIONS[event.order], state, 1.5); break;
       case 'fidget': this.say(event.what === 'mouth' ? 'Ups! Der Mund ist wieder zu.' : 'He! Die Zunge ist im Weg.', state, 3.5); break;
@@ -133,6 +144,10 @@ export class Scene {
       this.leaveTime = 0;
       this.patient = new PatientView(state.patient.look);
       this.patientSlot.addChild(this.patient.view);
+      this.bibSlot.removeChildren().forEach((c) => c.destroy({ children: true }));
+      this.bib = new BibView(state.bib.style);
+      this.bibSlot.addChild(this.bib.view);
+      this.bibAt = { x: 0, y: 1200 };
       this.arrival = 1;
     }
     if (this.leaving) {
@@ -146,6 +161,7 @@ export class Scene {
     if (!this.leaving || this.leaveTime > 0.6) this.arrival *= Math.exp(-dt * 5);
     this.patient!.view.position.y = this.arrival * 900;
     this.patient!.update(state, time);
+    this.updateBib(state, dt);
     this.lamps.update(state, this.layout, time, this.leaving !== null);
 
     this.shake *= Math.exp(-dt * 5);
@@ -186,11 +202,24 @@ export class Scene {
     return [q.x, q.y];
   }
 
+  private updateBib(state: ReadonlyGameState, dt: number): void {
+    const { bib } = state;
+    const view = this.bib!.view;
+    if (bib.worn && view.parent === this.bibSlot) this.patient!.bibSlot.addChild(view);
+    const ease = 1 - Math.exp(-dt * (bib.worn ? 16 : 22));
+    this.bibAt.x += (bib.pos.x - this.bibAt.x) * ease;
+    this.bibAt.y += (bib.pos.y - this.bibAt.y) * ease;
+    // On the tray the folded cloth is centred on the finger, worn it hangs from the neckline.
+    view.position.set(this.bibAt.x, this.bibAt.y - (bib.worn ? 0 : 50));
+    this.bib!.update(bib, state.time);
+  }
+
   private instruction(state: ReadonlyGameState): string {
     if (state.phase === 'party') return 'Geschafft! Was für ein Lächeln!';
     const step = nextStep(state);
     if (step.type === 'lamp' && state.phase === 'treat') return 'Huch, dunkel! Lampe wieder an.';
     if (step.type === 'lamp') return step.action === 'switch' ? 'Licht an! Tipp auf die Lampen.' : 'Zieh das Licht auf den Mund!';
+    if (step.type === 'bib') return 'Jetzt das Lätzchen um den Hals!';
     if (step.type === 'order') return step.order === 'aah' ? 'Sag: „Aaah machen!“' : step.order === 'swallow' ? 'Der Zahn wird wieder nass! Schlucken oder absaugen.' : 'Die Zunge muss wieder rein!';
     if (state.patient.drooling) return 'Igitt, Sabber! Absaugen oder schlucken lassen.';
     if (step.type === 'tooth') return state.tool.active === step.tool ? `${TOOL_NAMES[step.tool]} an den kranken Zahn halten!` : `Da ist noch ein kranker Zahn! Nimm: ${TOOL_NAMES[step.tool]}.`;

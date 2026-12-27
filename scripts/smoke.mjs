@@ -38,10 +38,12 @@ async function treatment() {
   const mid = (r) => [r.x + r.w / 2, r.y + r.h / 2];
 
   for (const lamp of layout.lamps) {
-    await tap(lamp.x, lamp.y);
+    await tap(...mid(layout.switches[layout.lamps.indexOf(lamp)]));
     await drag([lamp.x, lamp.y], [0, 625]);
     await touch('touchEnd');
   }
+  await drag(mid(layout.bib), [0, 760]);
+  await touch('touchEnd');
   await until(`(s) => s.phase === 'treat'`);
   await tap(...mid(layout.orders.find((o) => o.order === 'aah').rect));
   await until('(s) => s.patient.mouthOpen === 1');

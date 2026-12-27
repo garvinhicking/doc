@@ -1,5 +1,8 @@
 import type { Game } from '../core/game';
+import { BIB_HOME } from '../core/practice';
 import { LAMP_RADIUS, type Layout, contains } from '../render/layout';
+
+import { type SwitchDrag, dimLevel, togglesOnRelease } from './switches';
 
 /** Moves the tool tip above the finger so the tooth stays visible. */
 const TOUCH_LIFT = 70;
@@ -7,6 +10,8 @@ const TAP_DISTANCE = 14;
 
 type Gesture =
   | { kind: 'lamp'; lamp: number; startX: number; startY: number; offsetX: number; offsetY: number; moved: boolean; byBeam: boolean }
+  | { kind: 'switch'; lamp: number; startX: number; startY: number; level: number; drag: SwitchDrag }
+  | { kind: 'bib'; startX: number; startY: number; moved: boolean }
   | { kind: 'tool'; lift: number };
 
 export interface InputHost {
@@ -14,6 +19,8 @@ export interface InputHost {
   layout(): Layout;
   /** The hand moves aside once a finger lets go. */
   onRest(resting: boolean): void;
+  /** Shows a switch being pulled or turned; null when released. */
+  onSwitch(lamp: number, drag: SwitchDrag | null): void;
   /** Client pixels to scene coordinates with the origin at the top centre. */
   toScene(x: number, y: number): { x: number; y: number };
 }
@@ -51,6 +58,15 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       return;
     }
     if (contains(layout.help, x, y)) return game.dispatch({ type: 'help' });
+    const knob = layout.switches.findIndex((r) => contains(r, x, y));
+    if (knob >= 0) {
+      gesture = { kind: 'switch', lamp: knob, startX: x, startY: y, level: s.lamps[knob]!.level, drag: { dx: 0, dy: 0 } };
+      return;
+    }
+    if (s.phase === 'lights' && !s.bib.worn && contains(layout.bib, x, y)) {
+      gesture = { kind: 'bib', startX: x, startY: y, moved: false };
+      return;
+    }
     const lift = e.pointerType === 'touch' ? TOUCH_LIFT : 0;
     const slot = layout.slots.find((entry) => contains(entry.rect, x, y));
     if (slot) {
@@ -93,6 +109,16 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       if (gesture.kind === 'tool') {
         const overTray = y > host.layout().tray.y;
         game.dispatch({ type: 'pointer', x, y: y - gesture.lift, lift: gesture.lift, down: !overTray });
+      } else if (gesture.kind === 'switch') {
+        gesture.drag = { dx: x - gesture.startX, dy: y - gesture.startY };
+        host.onSwitch(gesture.lamp, gesture.drag);
+        if (game.state.lampModel === 'dimmer' && Math.abs(gesture.drag.dx) > TAP_DISTANCE) {
+          game.dispatch({ type: 'dimLamp', lamp: gesture.lamp, level: dimLevel(gesture.level, gesture.drag) });
+        }
+      } else if (gesture.kind === 'bib') {
+        const [dx, dy] = [x - gesture.startX, y - gesture.startY];
+        gesture.moved ||= Math.hypot(dx, dy) > TAP_DISTANCE;
+        if (gesture.moved) game.dispatch({ type: 'moveBib', x: BIB_HOME.x + dx, y: BIB_HOME.y + dy });
       } else {
         const [dx, dy] = [x - gesture.startX, y - gesture.startY];
         gesture.moved ||= Math.hypot(dx, dy) > TAP_DISTANCE;
@@ -111,6 +137,11 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     if (gesture?.kind === 'lamp') {
       if (gesture.moved) game.dispatch({ type: 'releaseLamp', lamp: gesture.lamp });
       else if (!gesture.byBeam && e.type === 'pointerup') game.dispatch({ type: 'toggleLamp', lamp: gesture.lamp });
+    } else if (gesture?.kind === 'switch') {
+      host.onSwitch(gesture.lamp, null);
+      if (e.type === 'pointerup' && togglesOnRelease(game.state.lampModel, gesture.drag)) game.dispatch({ type: 'toggleLamp', lamp: gesture.lamp });
+    } else if (gesture?.kind === 'bib') {
+      game.dispatch(gesture.moved || e.type !== 'pointerup' ? { type: 'dropBib' } : { type: 'wearBib' });
     } else if (gesture?.kind === 'tool') {
       game.dispatch({ type: 'pointer', ...game.state.tool.tip, down: false });
     }

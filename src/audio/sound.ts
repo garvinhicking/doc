@@ -166,6 +166,7 @@ export class Sound {
   ouch(pitch: number): void { this.voice([pitch * 1.7, pitch * 1.9, pitch * 1.1], [Sound.A, Sound.O, Sound.O], 0.13, 0.7); }
   giggle(pitch: number): void { this.voice([1.5, 1.75, 1.5, 1.8, 1.55, 1.9].map((f) => pitch * f), [Sound.I, Sound.E], 0.09); }
   relief(pitch: number): void { this.voice([pitch * 1.5, pitch * 1.2, pitch * 0.85], [Sound.A, Sound.O], 0.17, 0.45); }
+  boing(): void { [180, 420, 240, 360, 280].forEach((f, i, a) => this.note(f, a[i + 1] ?? 300, 0.09, 'triangle', 0.4 - i * 0.06, i * 0.08)); }
   germ(): void { this.note(900, 2600, 0.22, 'sawtooth', 0.08); this.note(2600, 700, 0.5, 'sawtooth', 0.08, 0.22); }
   gulp(): void { this.note(320, 90, 0.16, 'sine', 0.6); this.note(130, 420, 0.12, 'sine', 0.45, 0.17); }
   click(on: boolean): void { this.note(on ? 900 : 600, on ? 1500 : 300, 0.05, 'square', 0.14); }

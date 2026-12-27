@@ -51,9 +51,10 @@ describe('replay', () => {
       { step: 60 + lamp, command: { type: 'aimLamp', lamp, x: 10, y: 620 } },
       { step: 70 + lamp, command: { type: 'releaseLamp', lamp } },
     ]),
+    { step: 80, command: { type: 'wearBib' } },
     { step: 90, command: { type: 'order', order: 'aah' } },
     { step: 200, command: { type: 'takeTool', tool: 'drill' } },
-    { step: 210, command: { type: 'pointer', x: 118, y: 318, down: true } },
+    { step: 210, command: { type: 'pointer', x: 94, y: 322, down: true } },
   ];
 
   it('gives identical state and events for the same seed and inputs', () => {

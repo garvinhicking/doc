@@ -19,3 +19,7 @@ Trefferbereiche für Augen, Nase und Zähne liegen im Kern und sind für alle K�
 ## Risks / Trade-offs
 
 - [Haare passen nicht zur Kopfform] → Haare und Oberkopf nutzen dieselbe Scherung und Skalierung.
+
+## Nachtrag aus dem Review
+
+Die Augen haben keinen festen Trefferbereich mehr. Der Kern berechnet Lage und Größe je Figur, Zeichnung und Treffererkennung nutzen dieselben Werte.

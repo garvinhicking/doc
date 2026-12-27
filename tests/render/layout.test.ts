@@ -6,7 +6,7 @@ const overlap = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.
 
 describe.each([1334, 1440, 1600, 1778, 2222])('layout at width %i', (width) => {
   const l = createLayout(width, TRAYS[0]!);
-  const controls: Rect[] = [l.counter, l.help, l.fullscreen, l.mute, l.caption, ...l.orders.map((o) => o.rect), ...l.slots.map((s) => s.rect)];
+  const controls: Rect[] = [l.counter, l.help, l.fullscreen, l.mute, ...l.switches, l.caption, ...l.orders.map((o) => o.rect), ...l.slots.map((s) => s.rect)];
 
   it('keeps every control on screen and at finger size', () => {
     for (const r of controls) {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ORDERS } from '../../src/core/content';
-import { Game } from '../../src/core/game';
-import { type Point, EYES, EYE_RADIUS, NOSE, TOOTH_COUNT, contactAt, isUpper, toFace, toScenePoint, toothBox } from '../../src/core/geometry';
+import { Game, eyeAreas } from '../../src/core/game';
+import { type Point, NOSE, TOOTH_COUNT, contactAt, isUpper, toFace, toScenePoint, toothBox } from '../../src/core/geometry';
 import {
-  BACKGROUNDS, BEARDS, BROW_SHAPES, EARRINGS, EYE_COLORS, EYE_SHAPES, HAIR_COLORS, HAIR_STYLES, KINDS, LEAN_LINE, MAX_LEAN, MIN_CONTRAST, NECKLACES, PIERCINGS, SKINS,
+  BACKGROUNDS, BEARDS, BROW_SHAPES, EARRINGS, EYE_COLORS, EYE_SHAPES, HAIR_COLORS, HAIR_STYLES, KID_DETAILS, KINDS, MIN_CONTRAST, NECKLACES, PIERCINGS, SILHOUETTES, SKINS,
   TOOTH_SHAPES, colorDistance, createLook, isChild,
 } from '../../src/core/look';
 import { Rng } from '../../src/core/rng';
@@ -16,17 +16,20 @@ describe('look', () => {
   it.each([
     ['kind', KINDS], ['skin', SKINS], ['hairColor', HAIR_COLORS], ['eyeColor', EYE_COLORS], ['background', BACKGROUNDS],
     ['eyeShape', EYE_SHAPES], ['brows', BROW_SHAPES], ['browColor', HAIR_COLORS], ['teeth', TOOTH_SHAPES], ['earrings', EARRINGS], ['beard', BEARDS],
-    ['necklace', NECKLACES], ['piercing', PIERCINGS],
+    ['necklace', NECKLACES], ['piercing', PIERCINGS], ['kidDetail', KID_DETAILS],
     ['hair', [...new Set(Object.values(HAIR_STYLES).flat())]],
   ] as const)('uses every %s', (key, values) => {
     expect(new Set<unknown>(looks.map((l) => l[key]))).toEqual(new Set<unknown>(values));
   });
 
+  it('uses every silhouette', () => expect(new Set(looks.map((l) => l.shape.silhouette))).toEqual(new Set(SILHOUETTES)));
+
   it('fits the kind', () => {
     for (const l of looks) {
       if (l.kind !== 'man') expect(l.beard).toBe('none');
       if (isChild(l.kind)) expect(l.piercing).toBe('none');
-      if (l.kind === 'boy' || l.kind === 'man') expect(l.makeup).toBe(null);
+      if (!isChild(l.kind)) expect(l.kidDetail).toBe('none');
+      if (l.kind !== 'woman') expect(l.makeup).toBe(null);
     }
   });
 
@@ -36,10 +39,17 @@ describe('look', () => {
 
   it('is always crooked, but keeps the eyes where they can be hit', () => {
     for (const { shape } of looks) {
-      expect(Math.abs(shape.lean)).toBeGreaterThanOrEqual(0.05);
+      expect(Math.abs(shape.lean)).toBeGreaterThanOrEqual(0.09);
       expect(Math.max(...shape.eyes) / Math.min(...shape.eyes)).toBeGreaterThan(1.1);
     }
-    expect(MAX_LEAN * (LEAN_LINE - EYES[0]!.y)).toBeLessThan(EYE_RADIUS / 2);
+    for (const look of looks) {
+      eyeAreas(look).forEach((e, eye) => {
+        const outer = { x: e.x + (eye ? 0.8 : -0.8) * e.rx, y: e.y };
+        for (const tip of [e, outer]) {
+          expect(contactAt({ eyes: eyeAreas(look), tip, finger: tip, open: 1, tongueOut: 0, sick: [], waiting: [] })).toEqual({ kind: 'eye', eye });
+        }
+      });
+    }
   });
 
   it('gives children bigger eyes and shorter skulls', () => {
@@ -71,12 +81,11 @@ describe('problems', () => {
   });
 });
 
-const at = (p: Point, open: number, tongueOut: number) => contactAt({ tip: p, finger: p, open, tongueOut, sick: [], waiting: [] });
+const at = (p: Point, open: number, tongueOut: number) => contactAt({ eyes: [], tip: p, finger: p, open, tongueOut, sick: [], waiting: [] });
 
 describe('geometry', () => {
   it('hits every tooth, eyes, nose and skin', () => {
     for (let i = 0; i < TOOTH_COUNT; i++) expect(at(toothBox(i, 1), 1, 0)).toEqual({ kind: 'tooth', tooth: i });
-    EYES.forEach((p, eye) => expect(at(p, 1, 0)).toEqual({ kind: 'eye', eye }));
     expect(at(NOSE, 0, 0).kind).toBe('nose');
     expect(at({ x: 0, y: 200 }, 0, 0).kind).toBe('skin');
     expect(at({ x: 600, y: 200 }, 1, 0).kind).toBe('none');
@@ -168,7 +177,7 @@ describe('restlessness', () => {
   const firstFidget = (seed: number, scared: boolean): number => {
     const d = new Driver(seed).ready();
     for (let i = 0; i < 5; i++) {
-      if (scared) d.hold('drill', EYES[0]!, 0.4).wait(2.6);
+      if (scared) d.hold('drill', d.eye(0), 0.4).wait(2.6);
       else d.do({ type: 'order', order: 'calm' });
     }
     d.do({ type: 'order', order: 'aah' });

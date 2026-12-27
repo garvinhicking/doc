@@ -30,7 +30,7 @@ async function shoot(seed) {
   await page.waitForTimeout(900);
   await send({ type: 'toggleLamp', lamp: 0 });
   await snap('1-lampen');
-  await send(...[0, 1, 2].flatMap((lamp) => [...(lamp ? [{ type: 'toggleLamp', lamp }] : []), { type: 'aimLamp', lamp, x: 0, y: 625 }, { type: 'releaseLamp', lamp }]));
+  await send(...[0, 1, 2].flatMap((lamp) => [...(lamp ? [{ type: 'toggleLamp', lamp }] : []), { type: 'aimLamp', lamp, x: 0, y: 625 }, { type: 'releaseLamp', lamp }]), { type: 'wearBib' });
   await page.waitForTimeout(500);
   await snap('2-mund-zu');
   await send({ type: 'order', order: 'aah' });
@@ -40,7 +40,7 @@ async function shoot(seed) {
   const sick = await page.evaluate(() => window.debug.game.state.teeth.flatMap((t, i) => (t.problem ? [[i, t.problem]] : [])).sort((a, b) => a[1].localeCompare(b[1])));
   await work(sick[0][0], 'drill', 1);
   await snap('4-bohren');
-  await send({ type: 'pointer', x: -118, y: 318, down: true });
+  await page.evaluate(() => { const g = window.debug.game; const e = window.debug.eyeAreas(g.state.patient.look)[0]; g.dispatch({ type: 'pointer', x: e.x, y: e.y, down: true }); });
   await skip(0.4);
   await snap('5-autsch');
   await page.waitForTimeout(400);

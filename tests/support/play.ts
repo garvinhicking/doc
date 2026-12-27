@@ -1,6 +1,7 @@
 import type { ProblemId, ToolId } from '../../src/core/content';
-import { Game, type Command, type GameEvent, nextStep } from '../../src/core/game';
+import { Game, type Command, type GameEvent, eyeAreas, nextStep } from '../../src/core/game';
 import { MOUTH_TARGET, type Point, toScenePoint, toothBox } from '../../src/core/geometry';
+import type { Look } from '../../src/core/look';
 import { FixedStepper, STEP } from '../../src/core/stepper';
 
 export interface ScriptEntry {
@@ -61,7 +62,7 @@ export class Driver {
     for (const lamp of [0, 1, 2]) {
       this.do({ type: 'toggleLamp', lamp }, { type: 'aimLamp', lamp, ...MOUTH_TARGET }, { type: 'releaseLamp', lamp });
     }
-    return this;
+    return this.do({ type: 'wearBib' });
   }
 
   /** Lights on, mouth open. */
@@ -77,6 +78,10 @@ export class Driver {
       this.game.dispatch({ type: 'pointer', x: p.x, y: p.y, down: true });
     });
     return this.do({ type: 'pointer', ...this.s.tool.tip, down: false });
+  }
+
+  eye(index: number): Point {
+    return eyeAreas(this.s.patient.look as Look)[index]!;
   }
 
   tooth(index: number): Point {
@@ -97,7 +102,8 @@ export class Driver {
         if (step.action === 'switch') this.do({ type: 'toggleLamp', lamp: step.lamp });
         else this.do({ type: 'aimLamp', lamp: step.lamp, x: 30, y: 600 }, { type: 'releaseLamp', lamp: step.lamp });
         this.wait(0.8);
-      } else if (step.type === 'order') this.do({ type: 'order', order: step.order }).wait(0.9);
+      } else if (step.type === 'bib') this.do({ type: 'moveBib', x: 40, y: 760 }, { type: 'dropBib' }).wait(0.8);
+      else if (step.type === 'order') this.do({ type: 'order', order: step.order }).wait(0.9);
       else if (step.type === 'tooth') this.hold(step.tool, () => this.tooth(step.tooth), 0.5);
       else this.wait(0.2);
     }

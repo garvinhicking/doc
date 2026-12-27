@@ -14,7 +14,12 @@ export const BACKGROUNDS = [0x19d3b0, 0xffc21a, 0xff6fae, 0x57b8ff, 0xa5e52d, 0x
 
 export const EYE_SHAPES = ['round', 'tall', 'flat', 'droopy'] as const;
 export const BROW_SHAPES = ['arch', 'bushy', 'zigzag', 'thin', 'mono'] as const;
-export const TOOTH_SHAPES = ['normal', 'square', 'pointy', 'crooked', 'gappy'] as const;
+export const TOOTH_SHAPES = ['normal', 'square', 'pointy', 'crooked', 'gappy', 'bunny'] as const;
+export const SILHOUETTES = ['egg', 'block', 'bean', 'pear', 'cone'] as const;
+/** Only children get these. */
+export const KID_DETAILS = ['none', 'plaster', 'clip', 'butterfly', 'star'] as const;
+const WHITE_HAIR = 0xe9e4f5;
+const BEARD_COLORS = [0x2b1a3d, 0x7a3b1d, 0xffc21a, 0xff6a1f, WHITE_HAIR] as const;
 export const EARRINGS = ['none', 'hoop', 'star', 'tooth'] as const;
 export const BEARDS = ['none', 'mustache', 'goatee', 'handlebar', 'sideburns'] as const;
 export const NECKLACES = ['none', 'pearls', 'gold', 'candy'] as const;
@@ -31,16 +36,25 @@ export interface Makeup {
 export interface Shape {
   /** Sideways shift per unit above LEAN_LINE. */
   lean: number;
+  silhouette: (typeof SILHOUETTES)[number];
   topWidth: number;
   topHeight: number;
   jaw: number;
+  /** Extra chin length and sideways offset. */
+  chin: number;
+  chinShift: number;
+  cheeks: readonly [number, number];
+  /** Vertical offsets of left and right eye. */
+  eyeDrop: readonly [number, number];
+  noseTilt: number;
+  mouthTilt: number;
   /** Sizes of left and right eye. */
   eyes: readonly [number, number];
   ears: readonly [number, number];
   nose: number;
 }
 export const LEAN_LINE = 500;
-export const MAX_LEAN = 0.13;
+export const MAX_LEAN = 0.2;
 
 export type Kind = (typeof KINDS)[number];
 export type HairStyle = (typeof HAIR_STYLES)[Kind][number];
@@ -57,12 +71,31 @@ export interface Look {
   teeth: (typeof TOOTH_SHAPES)[number];
   earrings: (typeof EARRINGS)[number];
   beard: (typeof BEARDS)[number];
+  beardColor: number;
+  kidDetail: (typeof KID_DETAILS)[number];
   necklace: (typeof NECKLACES)[number];
   piercing: (typeof PIERCINGS)[number];
   makeup: Makeup | null;
   shape: Shape;
   background: number;
 }
+
+export interface EyeBox {
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+}
+
+/** Eyes before the head leans. Drawing and hit test share these numbers. */
+export function eyeBoxes(look: Pick<Look, 'shape' | 'eyeShape'>): readonly [EyeBox, EyeBox] {
+  const { shape, eyeShape } = look;
+  const [fx, fy] = { round: [1, 0.96], tall: [0.86, 1.18], flat: [1.08, 0.8], droopy: [1, 1] }[eyeShape] as [number, number];
+  const eye = (i: 0 | 1): EyeBox => ({ x: i ? 94 : -94, y: 322 + shape.eyeDrop[i], rx: 65 * shape.eyes[i] * fx, ry: 75 * shape.eyes[i] * fy });
+  return [eye(0), eye(1)];
+}
+
+export const leanX = (shape: Shape, y: number): number => Math.max(0, LEAN_LINE - y) * shape.lean;
 
 function pickOther<T>(rng: Rng, items: readonly T[], previous: T | undefined): T {
   return rng.pick(items.filter((i) => i !== previous));
@@ -80,24 +113,32 @@ function createShape(rng: Rng, kind: Kind): Shape {
   const side = rng.chance(0.5) ? 1 : -1;
   const big = child ? rng.range(1.16, 1.28) : rng.range(0.98, 1.1);
   const small = big * rng.range(0.7, 0.86);
+  const drop = rng.range(14, 34);
   return {
-    lean: side * rng.range(0.05, MAX_LEAN),
+    silhouette: rng.pick(child ? SILHOUETTES.slice(0, 3) : SILHOUETTES),
+    chin: child ? 0 : rng.range(0, 46),
+    chinShift: rng.range(-1, 1) * (child ? 14 : 40),
+    cheeks: [rng.range(1, 1.13), rng.range(1, 1.13)],
+    eyeDrop: rng.chance(0.5) ? [drop, -drop * 0.6] : [-drop * 0.6, drop],
+    noseTilt: rng.range(-0.22, 0.22),
+    mouthTilt: rng.range(-0.09, 0.09),
+    lean: side * rng.range(0.09, MAX_LEAN),
     topWidth: child ? rng.range(1.02, 1.14) : rng.range(0.78, 1.1),
     topHeight: child ? rng.range(0.78, 0.88) : rng.range(0.98, 1.16),
     jaw: child ? rng.range(0.9, 0.98) : kind === 'man' ? rng.range(1.04, 1.2) : rng.range(0.94, 1.06),
     eyes: rng.chance(0.5) ? [big, small] : [small, big],
-    ears: [rng.range(0.8, 1.35), rng.range(0.8, 1.35)],
-    nose: child ? rng.range(0.7, 0.9) : rng.range(0.9, 1.45),
+    ears: child ? [rng.range(1.05, 1.6), rng.range(1.05, 1.6)] : [rng.range(0.75, 1.45), rng.range(0.75, 1.45)],
+    nose: child ? rng.range(0.6, 0.78) : rng.range(0.9, 1.6),
   };
 }
 
 /** Kind and background always differ from the previous patient. */
 export function createLook(rng: Rng, previous?: Look): Look {
   const kind = pickOther(rng, KINDS, previous?.kind);
-  const hairColor = rng.pick(HAIR_COLORS);
+  const adult = !isChild(kind);
+  const hairColor = rng.pick(adult ? HAIR_COLORS : HAIR_COLORS.filter((c) => c !== WHITE_HAIR));
   const backgrounds = BACKGROUNDS.filter((c) => colorDistance(c, hairColor) >= MIN_CONTRAST);
   const rarely = <T>(items: readonly T[], chance: number): T => (rng.chance(chance) ? rng.pick(items.slice(1)) : items[0]!);
-  const adult = !isChild(kind);
   return {
     kind,
     hair: rng.pick<HairStyle>(HAIR_STYLES[kind]),
@@ -110,9 +151,11 @@ export function createLook(rng: Rng, previous?: Look): Look {
     teeth: rng.pick(TOOTH_SHAPES),
     earrings: rarely(EARRINGS, kind === 'woman' || kind === 'girl' ? 0.75 : 0.25),
     beard: kind === 'man' ? rarely(BEARDS, 0.7) : 'none',
+    beardColor: (BEARD_COLORS as readonly number[]).includes(hairColor) ? hairColor : rng.pick(BEARD_COLORS),
+    kidDetail: adult ? 'none' : rarely(KID_DETAILS, 0.8),
     necklace: rarely(NECKLACES, 0.5),
     piercing: adult ? rarely(PIERCINGS, 0.35) : 'none',
-    makeup: kind === 'woman' || (kind === 'girl' && rng.chance(0.25)) ? { eyeShadow: rng.pick(EYE_SHADOWS), lipstick: rng.pick(LIPSTICKS) } : null,
+    makeup: kind === 'woman' ? { eyeShadow: rng.pick(EYE_SHADOWS), lipstick: rng.pick(LIPSTICKS) } : null,
     shape: createShape(rng, kind),
     background: pickOther(rng, backgrounds, previous?.background),
   };

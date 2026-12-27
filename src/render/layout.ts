@@ -11,6 +11,9 @@ export interface Rect {
 export interface Layout {
   width: number;
   lamps: { x: number; y: number }[];
+  /** Lamp switches hang beside the lamps, apart from the head that is dragged. */
+  switches: Rect[];
+  bib: Rect;
   bubble: Rect;
   orders: { order: Order; rect: Rect }[];
   counter: Rect;
@@ -48,6 +51,12 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     width,
     compact,
     lamps: [{ x: -(edge - 130), y: 176 }, { x: 0, y: 52 }, { x: edge - 130, y: 176 }],
+    switches: [
+      { x: -(edge - 72), y: 262, w: 104, h: 104 },
+      { x: 108, y: 10, w: 104, h: 104 },
+      { x: edge - 176, y: 256, w: 104, h: 104 },
+    ],
+    bib: { x: -170, y: 866, w: 340, h: 134 },
     bubble,
     orders,
     counter: { x: -edge, y: 372, w: 180, h: 128 },

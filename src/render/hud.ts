@@ -256,8 +256,10 @@ export class Hud {
     const spots: [Pt, number][] = [];
     if (step.type === 'lamp') {
       const at = this.layout.lamps[step.lamp]!;
-      spots.push([[at.x, at.y], 112]);
-      if (step.action === 'aim') spots.push([[0, 625], 90]);
+      if (step.action === 'switch') spots.push([centre(this.layout.switches[step.lamp]!), 62]);
+      else spots.push([[at.x, at.y], 112], [[0, 625], 90]);
+    } else if (step.type === 'bib') {
+      spots.push([centre(this.layout.bib), 84]);
     } else if (step.type === 'order') {
       const o = this.layout.orders.find((entry) => entry.order === step.order)!;
       spots.push([centre(o.rect), 74]);

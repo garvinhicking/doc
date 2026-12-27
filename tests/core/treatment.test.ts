@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PROBLEMS, TOOLS, TRAYS, type ProblemId, type ToolId } from '../../src/core/content';
 import { isSoaked, neededTool, nextStep, remainingTeeth } from '../../src/core/game';
-import { EYES, NOSE, contactAt, isUpper, toothBox } from '../../src/core/geometry';
+import { NOSE, contactAt, isUpper, toothBox } from '../../src/core/geometry';
 import { Driver } from '../support/play';
 
 const CHEEK = { x: -230, y: 450 };
@@ -92,7 +92,7 @@ describe('wrong use', () => {
   it('drill at the eye: eyes shut, head turned, more fear', () => {
     const d = new Driver().ready();
     const fear = d.s.patient.fear;
-    d.hold('drill', EYES[0]!, 0.6);
+    d.hold('drill', d.eye(0), 0.6);
     const p = d.s.patient;
     expect(p.fear).toBeGreaterThan(fear);
     expect(p.eyelids).toBe(1);
@@ -122,7 +122,8 @@ describe('wrong use', () => {
   });
 
   it('has a grace period', () => {
-    const d = new Driver().ready().hold('drill', EYES[0]!, 2.4);
+    const d = new Driver().ready();
+    d.hold('drill', d.eye(0), 2.4);
     expect(d.log.filter((e) => e.type === 'reaction')).toHaveLength(1);
   });
 });
@@ -136,7 +137,7 @@ describe('forgiving touch', () => {
         const box = toothBox(tooth, 1);
         const finger = { x: box.x, y: box.y + part * box.height };
         // Even a neighbour that waits for this tool must not steal it.
-        const contact = contactAt({ tip: { x: finger.x, y: finger.y - 70 }, finger, open: 1, tongueOut: 0, sick, waiting: sick.filter((i) => i !== tooth) });
+        const contact = contactAt({ eyes: [], tip: { x: finger.x, y: finger.y - 70 }, finger, open: 1, tongueOut: 0, sick, waiting: sick.filter((i) => i !== tooth) });
         expect(contact, `seed ${seed}`).toEqual({ kind: 'tooth', tooth });
       }
     }
@@ -145,7 +146,7 @@ describe('forgiving touch', () => {
   it('still hits the tooth at the tip when the finger is in the gap', () => {
     for (let tooth = 0; tooth < 16; tooth++) {
       const tip = toothBox(tooth, 1);
-      expect(contactAt({ tip, finger: { x: tip.x, y: tip.y + 70 }, open: 1, tongueOut: 0, sick: [tooth], waiting: [] })).toEqual({ kind: 'tooth', tooth });
+      expect(contactAt({ eyes: [], tip, finger: { x: tip.x, y: tip.y + 70 }, open: 1, tongueOut: 0, sick: [tooth], waiting: [] })).toEqual({ kind: 'tooth', tooth });
     }
   });
 

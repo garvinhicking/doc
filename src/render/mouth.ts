@@ -27,7 +27,7 @@ class ToothView {
   private key = '';
 
   constructor(readonly index: number, private readonly shape: Look['teeth']) {
-    if (shape === 'crooked') this.view.rotation = (((index * 53) % 9) - 4) * 0.045;
+    if (shape === 'crooked') this.view.rotation = [0.3, -0.24, 0.2, -0.32, 0.26, -0.18, 0.34, -0.28][index % 8]!;
     this.view.addChild(this.germ);
   }
 
@@ -55,13 +55,19 @@ class ToothView {
     const [x, y] = [w / 2 - 2, h / 2];
     const f = upper ? 1 : -1; // gum side points up for upper teeth
     const lean = ((this.index * 37) % 7) - 3;
-    const slim = this.shape === 'gappy' ? 0.84 : 1;
-    const outer = this.shape === 'pointy' ? 0.62 : this.shape === 'square' ? 1 : 0.93;
-    const tip = this.shape === 'pointy' ? 0.16 : this.shape === 'square' ? 0.72 : 0.4;
+    const column = this.index % 8;
+    const front = column === 3 || column === 4;
+    const { shape } = this;
+    const slim = shape === 'gappy' ? (front ? 0.64 : 0.82) : shape === 'crooked' ? 0.86 : 1;
+    // Gap teeth move away from the centre, always inside their own box.
+    const shift = shape === 'gappy' && front ? (column === 3 ? -1 : 1) * x * 0.34 : 0;
+    const outer = shape === 'pointy' ? 0.5 : shape === 'square' ? 1 : 0.93;
+    const tip = shape === 'pointy' ? 0.04 : shape === 'square' ? 0.8 : 0.4;
+    const long = shape === 'bunny' ? (front && upper ? 1.3 : 0.74) : shape === 'crooked' ? 0.82 + ((this.index * 31) % 5) * 0.07 : 1;
     const body = smooth([
       [-x * 0.8, -y * f], [0, -y * 1.04 * f], [x * 0.8, -y * f], [x, -y * 0.2 * f], [x * outer, y * 0.78 * f],
       [x * tip, (y + lean * 0.5) * f], [-x * tip, (y - lean * 0.5) * f], [-x * outer, y * 0.8 * f], [-x, -y * 0.2 * f],
-    ].map(([a, b]): Pt => [a! * slim, b!]), true, 5);
+    ].map(([a, b]): Pt => [a! * slim + shift, b! * f > 0 ? b! * long : b!]), true, shape === 'square' ? 3 : 5);
     const sick = problem === 'cavity';
     const base = sick ? mix(0xffe58a, ENAMEL, step / 4) : ENAMEL;
     inkShape(g, body, { fill: base, shade: sick ? mix(0xd9a441, ENAMEL_SHADE, step / 4) : ENAMEL_SHADE, line: 4, lit: 0.8, anchor: [0.2, upper ? 0.35 : 0.3] });
@@ -135,6 +141,13 @@ class ToothView {
   }
 }
 
+/** Opening as it is drawn; the party grin chews although the mouth counts as closed. */
+export function visibleOpen(state: ReadonlyGameState, time: number): number {
+  if (state.phase !== 'party') return state.patient.mouthOpen;
+  const partyIn = Math.min(1, Math.max(0, (state.time - state.partyAt) * 3));
+  return Math.max(state.patient.mouthOpen, (0.3 + Math.abs(Math.sin(time * 6)) * 0.22) * partyIn);
+}
+
 export class MouthView {
   readonly view = new Container();
   private readonly lips = new Graphics();
@@ -148,10 +161,14 @@ export class MouthView {
   private readonly line = new Graphics();
   private readonly mask = new Graphics();
   private readonly inside = new Container();
-  private readonly teeth = Array.from({ length: TOOTH_COUNT }, (_, i) => new ToothView(i, this.toothShape));
+  private readonly teeth: ToothView[];
   private shapeKey = '';
 
-  constructor(private readonly lipColor: number, private readonly toothShape: Look['teeth']) {
+  constructor(private readonly lipColor: number, toothShape: Look['teeth'], tilt: number) {
+    this.teeth = Array.from({ length: TOOTH_COUNT }, (_, i) => new ToothView(i, toothShape));
+    this.line.pivot.set(0, 556);
+    this.line.position.set(0, 556);
+    this.line.rotation = tilt;
     const lower = this.teeth.slice(8).map((t) => t.view);
     const upper = this.teeth.slice(0, 8).map((t) => t.view);
     this.inside.addChild(this.cavity, this.tongue, this.gumsLower, ...lower, this.pool, this.gumsUpper, ...upper);
@@ -163,8 +180,7 @@ export class MouthView {
     const p = state.patient;
     const party = state.phase === 'party';
     const partyIn = party ? Math.min(1, Math.max(0, (state.time - state.partyAt) * 3)) : 0;
-    const chew = party ? 0.3 + Math.abs(Math.sin(time * 6)) * 0.22 : 0;
-    const open = Math.max(p.mouthOpen, chew * partyIn);
+    const open = visibleOpen(state, time);
     const smile = party ? partyIn : p.mood === 'tickled' && open > 0.3 ? 0.4 : 0;
     const visible = open > 0.05;
     this.lips.visible = this.inside.visible = visible;

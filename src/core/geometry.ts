@@ -15,8 +15,6 @@ export interface HeadPose {
 }
 
 export const NECK: Point = { x: 0, y: 800 };
-export const EYES: readonly Point[] = [{ x: -118, y: 318 }, { x: 118, y: 318 }];
-export const EYE_RADIUS = 72;
 export const NOSE: Point = { x: 0, y: 428 };
 export const NOSE_RADIUS = 52;
 export const MOUTH_TARGET: Point = { x: 0, y: 625 };
@@ -95,7 +93,14 @@ const TOOTH_REACH = 20;
 /** Sick teeth attract a finger from further away than a mouse. */
 const SICK_REACH = 55;
 
+export interface EyeArea extends Point {
+  rx: number;
+  ry: number;
+}
+
 export interface Aim {
+  /** Eyes in face coordinates. */
+  eyes: readonly EyeArea[];
   /** Tool tip in face coordinates. */
   tip: Point;
   /** The finger below the tip; equals the tip for a mouse. */
@@ -115,7 +120,7 @@ function outside(p: Point, box: ToothBox): number {
  * What the player means to touch: a tooth under tip or finger, else a sick tooth close to the line between both,
  * else whatever lies under the tip.
  */
-export function contactAt({ tip, finger, open, tongueOut, sick, waiting }: Aim): Contact {
+export function contactAt({ eyes, tip, finger, open, tongueOut, sick, waiting }: Aim): Contact {
   if (open >= OPEN_ENOUGH) {
     const visible = Array.from({ length: TOOTH_COUNT }, (_, tooth) => ({ tooth, box: toothBox(tooth, open) }))
       .filter(({ box }) => box.upper || tongueOut <= 0.4);
@@ -137,9 +142,8 @@ export function contactAt({ tip, finger, open, tongueOut, sick, waiting }: Aim):
       ?? closest(visible.filter(({ box }) => outside(tip, box) <= TOOTH_REACH), ({ box }) => outside(tip, box));
     if (near) return near;
   }
-  for (let eye = 0; eye < EYES.length; eye++) {
-    if (Math.hypot(tip.x - EYES[eye]!.x, tip.y - EYES[eye]!.y) < EYE_RADIUS) return { kind: 'eye', eye };
-  }
+  const eye = eyes.findIndex((e) => ((tip.x - e.x) / e.rx) ** 2 + ((tip.y - e.y) / e.ry) ** 2 < 1);
+  if (eye >= 0) return { kind: 'eye', eye };
   if (Math.hypot(tip.x - NOSE.x, tip.y - NOSE.y) < NOSE_RADIUS) return { kind: 'nose' };
   if (open >= OPEN_ENOUGH) {
     const mouth = mouthShape(open);

@@ -1,8 +1,9 @@
 import { type Order, PROBLEMS, type ProblemId, TOOLS, TRAYS, type ToolId } from './content';
 import {
-  type Contact, type HeadPose, MOUTH_TARGET, OPEN_ENOUGH, type Point, TOOTH_COUNT, contactAt, isUpper, toFace,
+  type Contact, type EyeArea, type HeadPose, MOUTH_TARGET, OPEN_ENOUGH, type Point, TOOTH_COUNT, contactAt, isUpper, toFace,
 } from './geometry';
-import { type Look, createLook } from './look';
+import { type Look, createLook, eyeBoxes, leanX } from './look';
+import { BIB_HOME, BIB_STYLES, BIB_WORN, type Bib, type BibStyle, LAMP_MODELS, type LampModel, isAtNeck } from './practice';
 import { Rng } from './rng';
 import { STEP } from './stepper';
 
@@ -13,6 +14,11 @@ export type Reaction = 'dodge' | 'wet' | 'tickle';
 export type Command =
   | { type: 'start' }
   | { type: 'toggleLamp'; lamp: number }
+  | { type: 'dimLamp'; lamp: number; level: number }
+  | { type: 'moveBib'; x: number; y: number }
+  | { type: 'dropBib' }
+  /** Shortcut: puts the bib on directly. */
+  | { type: 'wearBib' }
   | { type: 'aimLamp'; lamp: number; x: number; y: number }
   | { type: 'releaseLamp'; lamp: number }
   | { type: 'order'; order: Order }
@@ -26,6 +32,7 @@ export type Command =
 /** The next sensible action. Used by the help button and by the automatic test player. */
 export type NextStep =
   | { type: 'lamp'; lamp: number; action: 'switch' | 'aim' }
+  | { type: 'bib' }
   | { type: 'order'; order: Order }
   | { type: 'tooth'; tooth: number; tool: ToolId }
   | { type: 'none' };
@@ -35,6 +42,8 @@ export type GameEvent =
   | { type: 'patientArrived' }
   | { type: 'lampSwitched'; lamp: number; on: boolean }
   | { type: 'lampAligned'; lamp: number }
+  | { type: 'bibWorn' }
+  | { type: 'bibMissed' }
   | { type: 'lightsReady' }
   | { type: 'tooDark' }
   | { type: 'orderGiven'; order: Order }
@@ -50,6 +59,8 @@ export type GameEvent =
   | { type: 'canContinue' };
 
 export interface Lamp {
+  /** Brightness 0..1, counts as on from one half. */
+  level: number;
   on: boolean;
   aim: Point;
   aligned: boolean;
@@ -112,7 +123,9 @@ export interface GameState {
   rngState: number;
   patientNumber: number;
   patient: Patient;
+  lampModel: LampModel;
   lamps: Lamp[];
+  bib: Bib;
   teeth: Tooth[];
   tool: ToolState;
   hint: { step: NextStep; until: number };
@@ -155,7 +168,8 @@ export function nextStep(state: ReadonlyGameState): NextStep {
     const off = state.lamps.findIndex((l) => !l.on);
     if (off >= 0) return { type: 'lamp', lamp: off, action: 'switch' };
     const lamp = state.lamps.findIndex((l) => !l.aligned);
-    return lamp >= 0 ? { type: 'lamp', lamp, action: 'aim' } : { type: 'none' };
+    if (lamp >= 0) return { type: 'lamp', lamp, action: 'aim' };
+    return state.bib.worn ? { type: 'none' } : { type: 'bib' };
   }
   if (state.phase !== 'treat' || remainingTeeth(state) === 0) return { type: 'none' };
   const dark = state.lamps.findIndex((l) => !l.on);
@@ -167,6 +181,11 @@ export function nextStep(state: ReadonlyGameState): NextStep {
   if (state.patient.tongueWanted && !isUpper(i)) return { type: 'order', order: 'tongueIn' };
   if (isSoaked(state, i)) return { type: 'order', order: 'swallow' };
   return { type: 'tooth', tooth: i, tool: neededTool(t)! };
+}
+
+/** Eyes where they are drawn, in face coordinates. */
+export function eyeAreas(look: Look): EyeArea[] {
+  return eyeBoxes(look).map((e) => ({ ...e, x: e.x + leanX(look.shape, e.y) }));
 }
 
 export class Game {
@@ -188,7 +207,9 @@ export class Game {
       patientNumber: 1,
       patient,
       teeth,
+      lampModel: this.rng.pick(LAMP_MODELS),
       lamps: this.createLamps(),
+      bib: this.createBib(),
       tool: this.createTool(),
       hint: { step: { type: 'none' } as NextStep, until: 0 },
       partyAt: Infinity,
@@ -216,6 +237,19 @@ export class Game {
         return;
       case 'toggleLamp':
         return this.toggleLamp(command.lamp);
+      case 'dimLamp':
+        return this.setLamp(command.lamp, clamp01(command.level));
+      case 'moveBib':
+        if (s.phase === 'lights' && !s.bib.worn) s.bib.pos = { x: command.x, y: command.y };
+        return;
+      case 'dropBib':
+        if (s.phase !== 'lights' || s.bib.worn) return;
+        if (isAtNeck(s.bib.pos)) return this.wearBib();
+        s.bib.pos = { ...BIB_HOME };
+        return this.emit({ type: 'bibMissed' });
+      case 'wearBib':
+        if (s.phase === 'lights' && !s.bib.worn) this.wearBib();
+        return;
       case 'aimLamp': {
         const lamp = s.lamps[command.lamp];
         if (s.phase !== 'lights' || !lamp) return;
@@ -314,10 +348,15 @@ export class Game {
 
   private createLamps(): Lamp[] {
     return LAMP_START.map((p) => ({
+      level: 0,
       on: false,
       aligned: false,
       aim: { x: p.x + this.rng.range(-50, 50), y: p.y + this.rng.range(-50, 50) },
     }));
+  }
+
+  private createBib(previous?: BibStyle): Bib {
+    return { style: this.rng.pick(BIB_STYLES.filter((b) => b !== previous)), worn: false, wornAt: 0, pos: { ...BIB_HOME } };
   }
 
   private createTool(): ToolState {
@@ -328,7 +367,9 @@ export class Game {
     const s = this.s;
     s.patient = this.createPatient(s.time, s.patient.look);
     s.teeth = this.createTeeth();
+    s.lampModel = this.rng.pick(LAMP_MODELS.filter((m) => m !== s.lampModel));
     s.lamps = this.createLamps();
+    s.bib = this.createBib(s.bib.style);
     s.tool = this.createTool();
     s.hint = { step: { type: 'none' }, until: 0 };
     s.patientNumber++;
@@ -349,10 +390,18 @@ export class Game {
   // --- lamps -------------------------------------------------------------------------------------------------------
 
   private toggleLamp(index: number): void {
+    const lamp = this.s.lamps[index];
+    if (lamp) this.setLamp(index, lamp.on ? 0 : 1);
+  }
+
+  private setLamp(index: number, level: number): void {
     const s = this.s;
     const lamp = s.lamps[index];
-    if (!lamp || (s.phase !== 'lights' && s.phase !== 'treat')) return;
-    lamp.on = !lamp.on;
+    if (!lamp || !Number.isFinite(level) || (s.phase !== 'lights' && s.phase !== 'treat')) return;
+    lamp.level = level;
+    const on = level >= 0.5;
+    if (on === lamp.on) return;
+    lamp.on = on;
     this.clearHint();
     this.emit({ type: 'lampSwitched', lamp: index, on: lamp.on });
     if (s.phase === 'lights') this.alignLamp(index);
@@ -368,10 +417,22 @@ export class Game {
     lamp.aim = { ...MOUTH_TARGET };
     this.clearHint();
     this.emit({ type: 'lampAligned', lamp: index });
-    if (s.lamps.every((l) => l.on && l.aligned)) {
-      s.phase = 'treat';
-      this.emit({ type: 'lightsReady' });
-    }
+    this.checkReady();
+  }
+
+  private wearBib(): void {
+    const { bib, time } = this.s;
+    Object.assign(bib, { worn: true, wornAt: time, pos: { ...BIB_WORN } });
+    this.clearHint();
+    this.emit({ type: 'bibWorn' });
+    this.checkReady();
+  }
+
+  private checkReady(): void {
+    const s = this.s;
+    if (s.phase !== 'lights' || !s.bib.worn || !s.lamps.every((l) => l.on && l.aligned)) return;
+    s.phase = 'treat';
+    this.emit({ type: 'lightsReady' });
   }
 
   // --- patient -----------------------------------------------------------------------------------------------------
@@ -506,6 +567,7 @@ export class Game {
     }
     const sick = s.teeth.flatMap((tooth, i) => (tooth.problem && !tooth.healed ? [i] : []));
     const contact = contactAt({
+      eyes: eyeAreas(p.look),
       tip: toFace(t.tip, p.head),
       finger: toFace({ x: t.tip.x, y: t.tip.y + t.lift }, p.head),
       open: p.mouthOpen,

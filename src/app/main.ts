@@ -2,7 +2,7 @@ import '@fontsource/bangers';
 import '@fontsource/baloo-2/700.css';
 import { Application, Container } from 'pixi.js';
 import { Sound } from '../audio/sound';
-import { Game, type GameEvent } from '../core/game';
+import { Game, type GameEvent, eyeAreas } from '../core/game';
 import { toothBox } from '../core/geometry';
 import { FixedStepper } from '../core/stepper';
 import { Scene } from '../render/scene';
@@ -47,6 +47,8 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'lampSwitched': return sound.click(event.on);
     case 'lampAligned': return sound.snap();
     case 'lightsReady': return sound.step();
+    case 'bibWorn': return sound.boing();
+    case 'bibMissed': return sound.put();
     case 'tooDark': case 'wrongTool': return sound.nope();
     case 'orderGiven':
       if (event.order === 'aah') return sound.aah(pitch);
@@ -106,6 +108,7 @@ async function boot(): Promise<void> {
   attachInput(app.canvas, {
     game,
     layout: () => scene.layout,
+    onSwitch: (lamp, drag) => scene.pullSwitch(lamp, drag),
     onRest: (resting) => { scene.resting = resting; },
     toScene: (x, y) => {
       const p = toScene(viewport, x, y);
@@ -145,7 +148,7 @@ async function boot(): Promise<void> {
     scene.update(state, Math.min(t.elapsedMS / 1000, 0.1));
   });
   // Read-only access for the browser smoke test.
-  if (params.has('debug')) Object.assign(window, { debug: { game, toothBox, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
+  if (params.has('debug')) Object.assign(window, { debug: { game, toothBox, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
   startButton.textContent = 'Praxis öffnen';
   startButton.disabled = false;
   document.documentElement.dataset.ready = 'true';
