@@ -22,4 +22,4 @@ OpenSpec-Change `portable-release` umgesetzt: Vite nutzt `base: './'`, der
 Standalone-Exporter löst CSS, JavaScript und WOFF2-Schriften relativ zum
 Indexdokument auf. Abnahme: 73 Tests, Build, Smoke-Test und OpenSpec erfolgreich.
 Der Daemon wird nach dem Commit dieser Runde genau einmal über `.create-build`
-getriggert; das Ergebnis wird darunter protokolliert.
+getriggert. Ergebnis des Triggers nach Commit `c1bbe71`: `exit 0`.
