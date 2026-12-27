@@ -2,3 +2,5 @@ node_modules/
 dist/
 test-results/
 policy.txt
+.create-build
+.create-build.result

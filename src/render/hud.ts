@@ -9,6 +9,7 @@ import type { Camera } from './camera';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
 import { PLAYER_COLORS } from './gallery';
 import type { Layout, Rect } from './layout';
+import { type Offset, type Panel, movable } from './panels';
 import type { Rail } from './rail';
 import { TOOL_NAMES, TRAY_COLORS, TRAY_NAMES, ToolArt } from './tools';
 
@@ -77,6 +78,8 @@ export class Hud {
   private slots: { tool: ToolId; art: ToolArt; hole: Graphics }[] = [];
   private readonly pinned: { tool: ToolId; art: ToolArt; hole: Graphics }[] = [];
   private readonly side = new Container();
+  /** Counter and help stay on top of all panels, like the buttons beside them. */
+  private readonly corner = new Container();
   private readonly tray = new Container();
   private readonly toolLayer = new Container();
   /** Shows how far the shelf is scrolled. */
@@ -91,6 +94,9 @@ export class Hud {
   private readonly captionText = label('', 27);
   private readonly count = label('', 50, 'Bangers');
   private readonly pins = new Container();
+  private readonly grips = new Map<Panel, Graphics>();
+  /** Above all panels, so one that lies under another can still be pulled out. */
+  private readonly gripLayer = new Container();
   /** 1 right after the lamps have moved: the columns slide in. */
   entrance = 0;
   private readonly next = new Container();
@@ -123,8 +129,25 @@ export class Hud {
     picture.rect(-100, -28, 42, 36).fill(0x57b8ff).circle(-79, -10, 13).fill(0xffc08a).circle(-84, -13, 2.5).circle(-74, -13, 2.5).fill(INK);
     wall.addChild(picture, Object.assign(label('Praxis-\nWand', 36, 'Bangers'), { x: 40, y: -3 }));
     this.wall.addChild(wall);
-    this.view.addChild(this.nameTag, this.side, this.pins, this.bubble, this.tray, this.next, this.wall);
+    // What lies on top is also hit first.
+    this.view.addChild(this.nameTag, this.side, this.bubble, this.pins, this.tray, this.corner, this.gripLayer, this.next, this.wall);
+    this.buildGrips();
     this.overlay.addChild(this.gauge, this.percent, this.pointer);
+  }
+
+  /** Small grips at the upper left corner of every panel. */
+  private buildGrips(): void {
+    for (const { panel, r } of this.layout.handles) {
+      const g = new Graphics();
+      inkShape(g, wonkyBox(-r, -r * 0.8, r * 2, r * 1.6, r * 0.45, 2), { fill: 0xffffff, line: Math.max(5, r * 0.14) });
+      for (const row of [-1, 1]) for (const col of [-1, 0, 1]) g.circle(col * r * 0.5, row * r * 0.3, r * 0.13).fill(INK);
+      this.gripLayer.addChild(g);
+      this.grips.set(panel, g);
+    }
+  }
+
+  private panel(panel: Panel): Container {
+    return { tools: this.tray, orders: this.bubble, note: this.captionBox, pins: this.pins }[panel];
   }
 
   /** What the note says right now. */
@@ -154,10 +177,10 @@ export class Hud {
     const g = new Graphics();
     const y = bubble.y + 250;
     // Beside the shelf there is no room for the tip of the bubble.
-    const { rail } = this.layout;
-    if (!rail) inkShape(g, [[bubble.x + 8, y - 30], [bubble.x - 58, y + 8], [bubble.x + 8, y + 34]], { fill: 0xffffff, line: 8 });
+    const tip = !this.layout.rail && bubble.x > 250;
+    if (tip) inkShape(g, [[bubble.x + 8, y - 30], [bubble.x - 58, y + 8], [bubble.x + 8, y + 34]], { fill: 0xffffff, line: 8 });
     inkShape(g, wonkyBox(bubble.x, bubble.y, bubble.w, bubble.h, 38, 4), { fill: 0xffffff, line: 8 });
-    if (!rail) g.poly([bubble.x + 14, y - 26, bubble.x - 48, y + 7, bubble.x + 14, y + 30]).fill(0xffffff);
+    if (tip) g.poly([bubble.x + 14, y - 26, bubble.x - 48, y + 7, bubble.x + 14, y + 30]).fill(0xffffff);
     this.bubble.addChild(g);
     for (const { order, rect } of orders) {
       const b = button(rect, ORDER_COLORS[order]);
@@ -193,7 +216,7 @@ export class Hud {
     this.count.position.set(kx, ky - 6 * size);
     const q = button(help, 0xffd21f);
     q.addChild(Object.assign(label('?', help.w * 0.78, 'Bangers'), { y: -3 }));
-    this.side.addChild(g, this.count, q);
+    this.corner.addChild(g, this.count, q);
 
     const box = new Graphics();
     const [cx, cy] = centre(caption);
@@ -244,9 +267,11 @@ export class Hud {
   private buildTray(): void {
     const { tray, trayPrev, trayNext, rail } = this.layout;
     if (rail) return this.buildRail(rail);
+    // At its usual place it runs on below the edge of the screen.
+    const deep = this.layout.loose ? 0 : 240;
     const g = new Graphics();
-    inkShape(g, wonkyBox(tray.x, tray.y, tray.w, tray.h + 240, 34, 4), { fill: 0xb9c5f5, line: 9 });
-    inkShape(g, wonkyBox(tray.x + 16, tray.y + 14, tray.w - 32, tray.h + 230, 24, 3), { fill: 0xe6ecff, line: 4 });
+    inkShape(g, wonkyBox(tray.x, tray.y, tray.w, tray.h + deep, 34, 4), { fill: 0xb9c5f5, line: 9 });
+    inkShape(g, wonkyBox(tray.x + 16, tray.y + 14, tray.w - 32, tray.h + deep - (deep ? 10 : 28), 24, 3), { fill: 0xe6ecff, line: 4 });
     inkStroke(g, [[tray.x + 40, tray.y + 22], [0, tray.y + 18], [tray.x + tray.w - 60, tray.y + 23]], 7, 0xffffff, 0.2);
     this.tray.addChild(g, this.toolLayer, this.traySign);
     for (const [direction, rect] of [[-1, trayPrev], [1, trayNext]] as const) {
@@ -355,13 +380,13 @@ export class Hud {
     return { art, hole };
   }
 
-  update(state: ReadonlyGameState, time: number, dt: number, target: Pt | null, progress: number | null, camera: Camera): void {
+  update(state: ReadonlyGameState, time: number, dt: number, target: Pt | null, progress: number | null, camera: Camera, carried: { panel: Panel; by: Offset } | null = null): void {
     const treat = state.phase === 'treat';
     const party = state.phase === 'party';
     const left = remainingTeeth(state);
     // While a lamp is out, light comes first.
     this.bubble.visible = treat && this.layout.lit;
-    this.side.visible = state.phase !== 'title';
+    this.side.visible = this.corner.visible = state.phase !== 'title';
     this.tray.visible = !party;
     this.next.visible = party && state.canContinue;
     this.wall.visible = this.next.visible;
@@ -400,10 +425,24 @@ export class Hud {
       this.knob.clear().roundRect(view.x + view.w - 14, view.y + 8 + (view.h - 16 - h) * (scroll / Math.max(1, max)), 9, h, 4).fill({ color: INK, alpha: 0.55 });
     } else this.toolLayer.position.x = this.traySlide * 260;
     this.entrance *= Math.exp(-dt * 7);
-    this.side.position.x = this.pins.position.x = this.nameTag.pivot.x = -this.entrance * 260;
+    this.corner.position.x = this.side.position.x = this.pins.position.x = this.nameTag.pivot.x = -this.entrance * 260;
     this.nameTag.pivot.x *= -1;
     this.bubble.position.x = this.entrance * 260;
-    if (rail) this.tray.position.x = this.entrance * 260;
+    this.tray.position.x = rail ? this.entrance * 260 : 0;
+    this.captionBox.position.set(...centre(this.layout.caption));
+    for (const panel of ['orders', 'pins', 'tools'] as const) this.panel(panel).position.y = 0;
+    const loose = movable(state.phase, this.layout.lit);
+    for (const { panel, x, y } of this.layout.handles) {
+      const grip = this.grips.get(panel)!;
+      const by = carried?.panel === panel ? carried.by : { x: 0, y: 0 };
+      grip.position.set(x + by.x + (panel === 'note' ? this.side : this.panel(panel)).position.x, y + by.y);
+      grip.visible = loose.includes(panel) && !state.announcing;
+      grip.tint = carried?.panel === panel ? 0xffd21f : 0xffffff;
+    }
+    if (carried) {
+      const { position } = this.panel(carried.panel);
+      position.set(position.x + carried.by.x, position.y + carried.by.y);
+    }
     this.pins.visible = treat;
     this.toolLayer.alpha = 1 - Math.abs(this.traySlide) * 0.8;
     this.updateSign(state);

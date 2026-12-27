@@ -1,5 +1,6 @@
 import { ORDERS, type Order, PINNED, type ToolId } from '../core/content';
 
+import { type Handle, type Panel, findHandles, panelRects } from './panels';
 import { type Rail, createRail, visibleSlots } from './rail';
 
 /** Screen layout in scene coordinates (origin top centre, height 1000). Pure maths, shared by drawing and input. */
@@ -12,6 +13,11 @@ export interface Rect {
 
 export interface Layout {
   width: number;
+  /** Places of the panels before anybody moved them. */
+  base: Record<Panel, Rect>;
+  handles: Handle[];
+  /** The tools were moved, so there may be patient around them on all sides. */
+  loose: boolean;
   lamps: { x: number; y: number }[];
   /** Lamp switches hang beside the lamps, apart from the head that is dragged. */
   switches: Rect[];
@@ -59,7 +65,7 @@ export const LAMP_RADIUS = 105;
 export const contains = (r: Rect, x: number, y: number): boolean => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 
 /** Finger on the tray or the shelf. */
-export const onTray = (layout: Layout, x: number, y: number): boolean => (layout.rail ? contains(layout.tray, x, y) : y > layout.tray.y);
+export const onTray = (layout: Layout, x: number, y: number): boolean => (layout.rail || layout.loose ? contains(layout.tray, x, y) : y > layout.tray.y);
 
 /** Narrower screens have no room for a shelf beside the orders. */
 const RAIL_FROM = 1760;
@@ -102,7 +108,7 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
   const arrowW = compact ? 128 : 104;
   const first = tray.x + arrowW + 16;
   const slotW = (tray.w - 2 * (arrowW + 16)) / tools.length;
-  return {
+  const layout = {
     width,
     compact,
     zoom: shelf ? Math.min(ZOOM, (inner + 5) / LOUPE_REACH) : 1,
@@ -139,4 +145,5 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     wallPrev: { x: -330, y: 876, w: 130, h: 104 },
     wallNext: { x: 200, y: 876, w: 130, h: 104 },
   };
+  return { ...layout, loose: false, base: panelRects(layout), handles: findHandles({ ...layout, loose: false, base: panelRects(layout) }) };
 }

@@ -16,6 +16,7 @@ import { attachInput } from './input';
 import { Album } from './album';
 import type { Snap } from '../render/gallery';
 import { setupAlbumPage } from './album-page';
+import { loadArrangement, saveArrangement } from './arrangement';
 import { Book } from './book';
 import { setupBookPage } from './book-page';
 import { guisePicture, problemPicture } from '../render/book-art';
@@ -186,6 +187,7 @@ async function boot(): Promise<void> {
   let insets = measure();
   let viewport = fitViewport(app.screen.width, app.screen.height, insets);
   const scene = new Scene(viewport.width, (target, frame) => app.renderer.generateTexture({ target, frame, resolution: 0.45, antialias: true }));
+  scene.arrangement = loadArrangement(() => localStorage);
   const root = new Container();
   root.addChild(scene.view);
   app.stage.addChild(root);
@@ -274,6 +276,17 @@ async function boot(): Promise<void> {
     layout: () => scene.layout,
     rail: scene.rail,
     camera: scene.camera,
+    carryPanel: (panel, dx, dy) => scene.carryPanel(panel, dx, dy),
+    dropPanel: () => {
+      scene.dropPanel();
+      sound.pop();
+      saveArrangement(() => localStorage, scene.arrangement);
+    },
+    resetPanel: (panel) => {
+      scene.resetPanel(panel);
+      sound.swish();
+      saveArrangement(() => localStorage, scene.arrangement);
+    },
     onSwitch: (lamp, drag) => scene.pullSwitch(lamp, drag),
     onRest: (resting) => { scene.resting = resting; },
     onWallTurn: (direction) => {
@@ -431,6 +444,7 @@ async function boot(): Promise<void> {
   });
   // Read-only access for the browser smoke test.
   if (params.has('debug')) Object.assign(window, { debug: { game, germAt, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
+  document.getElementById('build')!.textContent = __BUILD__;
   startButton.textContent = '1 Spieler';
   startButton.disabled = false;
   pairButton.hidden = false;

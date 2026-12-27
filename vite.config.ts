@@ -1,7 +1,9 @@
 import { defineConfig } from 'vitest/config';
+import { buildInfo } from './scripts/build-info.ts';
 import { offline } from './scripts/offline.ts';
 
 export default defineConfig({
+  define: { __BUILD__: JSON.stringify(buildInfo()) },
   base: './',
   plugins: [offline()],
   build: { target: 'es2023', chunkSizeWarningLimit: 900 },

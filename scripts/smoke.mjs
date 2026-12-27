@@ -219,6 +219,51 @@ async function shelf() {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
+/** Every panel can be put elsewhere by its grip, works there, is remembered and goes back on a double tap. */
+async function panels() {
+  const page = await open('panels', undefined, '&problems=cavity');
+  const ready = () => page.evaluate(() => {
+    const { game } = window.debug;
+    game.state.greetings.length = 0;
+    game.dispatch({ type: 'wearBib' });
+    for (const lamp of [0, 1, 2]) { game.dispatch({ type: 'toggleLamp', lamp }); game.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
+  }).then(() => page.waitForFunction(() => window.debug.layout().lit)).then(() => page.waitForTimeout(700));
+  await ready();
+  const cdp = await page.context().newCDPSession(page);
+  const grip = (panel) => page.evaluate((p) => { const h = window.debug.layout().handles.find((e) => e.panel === p); return window.debug.toClient(h.x, h.y); }, panel);
+  const drag = async (from, dx, dy) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+    for (let i = 1; i <= 6; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (dx * i) / 6, y: from.y + (dy * i) / 6 }] }); await page.waitForTimeout(16); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const places = () => page.evaluate(() => { const l = window.debug.layout(); return { tools: l.tray.y, orders: l.bubble.y, note: l.caption.y, pins: l.pins[0].rect.y }; });
+  const active = () => page.evaluate(() => window.debug.game.state.tool.active);
+  const start = await places();
+  for (const panel of ['pins', 'note', 'orders', 'tools']) await drag(await grip(panel), 0, -60);
+  const moved = await places();
+  for (const panel of ['pins', 'note', 'orders', 'tools']) check(start[panel] - moved[panel] > 40, `${panel} did not move: ${start[panel]} to ${moved[panel]}`);
+  check((await active()) === null, 'moving a panel takes a tool');
+  const middle = (find) => page.evaluate((f) => { const r = new Function('l', `return ${f}`)(window.debug.layout()).rect; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); }, find);
+  for (const [find, tool] of [["l.pins.find((p) => p.tool === 'suction')", 'suction'], ["l.slots.find((p) => p.tool === 'drill')", 'drill']]) {
+    const at = await middle(find);
+    await page.touchscreen.tap(at.x, at.y);
+    check((await active()) === tool, `${tool} cannot be taken from a moved panel`);
+  }
+  const aah = await middle("l.orders.find((o) => o.order === 'aah')");
+  await page.touchscreen.tap(aah.x, aah.y);
+  check(await page.evaluate(() => window.debug.game.state.patient.mouthWanted), 'moved orders do nothing');
+  await page.reload();
+  await page.waitForSelector('html[data-ready=true]');
+  check(/^Build \S+ (· )?\d\d\.\d\d\.\d{4}, \d\d:\d\d$/.test(await page.textContent('#build')) && await page.isVisible('#build'), `build info says ${await page.textContent('#build')}`);
+  await page.click('#start');
+  await ready();
+  check(JSON.stringify(await places()) === JSON.stringify(moved), 'panels are not remembered');
+  const at = await grip('pins');
+  await page.touchscreen.tap(at.x, at.y);
+  await page.touchscreen.tap(at.x, at.y);
+  check((await places()).pins === start.pins, 'double tap does not put the panel back');
+}
+
 /** Pulls off a hat, strokes the head and gives a high five with a finger. */
 async function greetings() {
   const page = await open('greetings');
@@ -563,7 +608,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), shelf(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), shelf(), panels(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

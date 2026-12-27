@@ -22,7 +22,8 @@ import type { GuiseId } from '../core/guises';
 import type { ObstacleId } from '../core/obstacles';
 import type { Pt } from './ink';
 import { LampsView } from './lamps';
-import { type Layout, createLayout } from './layout';
+import { type Layout, contains, createLayout } from './layout';
+import { type Offset, type Offsets, type Panel, clampOffset, movePanels } from './panels';
 import { Camera } from './camera';
 import { RailScroll, trayAt, visibleSlots } from './rail';
 import { PartyView } from './party';
@@ -181,6 +182,9 @@ export class Scene {
   /** Moves the shelf of tools on phones. */
   readonly rail = new RailScroll();
   readonly camera = new Camera();
+  /** Where the child has put the panels, apart for phones and tablets. */
+  arrangement: Record<'phone' | 'tablet', Offsets> = { phone: {}, tablet: {} };
+  private carried: { panel: Panel; by: Offset } | null = null;
   /** Everything the camera shows, behind and in front of the controls. */
   private readonly back = new Container();
   private readonly front = new Container();
@@ -217,23 +221,65 @@ export class Scene {
   resize(width: number, compact: boolean, state?: ReadonlyGameState, lit = this.layout.lit): void {
     if (Math.abs(width - this.layout.width) < 1 && compact === this.layout.compact && lit === this.layout.lit) return;
     const moved = lit !== this.layout.lit;
+    this.rebuild(this.plan(width, compact, lit), state);
+    if (moved) this.hud.entrance = 1;
+  }
+
+  private plan(width: number, compact: boolean, lit: boolean): Layout {
+    const layout = createLayout(width, TRAYS[this.tray]!, compact, lit);
+    return movePanels(layout, this.arrangement[layout.rail ? 'phone' : 'tablet']);
+  }
+
+  private rebuild(layout: Layout, state?: ReadonlyGameState): void {
     const { hint } = this.hud;
-    this.layout = createLayout(width, TRAYS[this.tray]!, compact, lit);
+    this.layout = layout;
     this.moveRail(0);
     this.hud.view.destroy({ children: true });
     this.hud.overlay.destroy({ children: true });
     this.hud = new Hud(this.layout, this.tray);
     this.hud.caption(hint);
-    if (moved) this.hud.entrance = 1;
     this.attachHud();
     if (state) this.gallery.build(state, this.layout);
+  }
+
+  private get offsets(): Offsets {
+    return this.arrangement[this.layout.rail ? 'phone' : 'tablet'];
+  }
+
+  /** Shows a panel on its way with the finger. */
+  carryPanel(panel: Panel, dx: number, dy: number): void {
+    const { base, width } = this.layout;
+    const from = clampOffset(base[panel], width, this.offsets[panel] ?? { x: 0, y: 0 });
+    const to = clampOffset(base[panel], width, { x: from.x + dx, y: from.y + dy });
+    this.carried = { panel, by: { x: to.x - from.x, y: to.y - from.y } };
+  }
+
+  /** Leaves the carried panel where it is. */
+  dropPanel(): void {
+    if (!this.carried) return;
+    const { panel, by } = this.carried;
+    const { base, width } = this.layout;
+    const from = clampOffset(base[panel], width, this.offsets[panel] ?? { x: 0, y: 0 });
+    this.offsets[panel] = { x: Math.round(from.x + by.x), y: Math.round(from.y + by.y) };
+    this.replan();
+  }
+
+  resetPanel(panel: Panel): void {
+    delete this.offsets[panel];
+    this.replan();
+  }
+
+  private replan(): void {
+    this.carried = null;
+    const { width, compact, lit } = this.layout;
+    this.rebuild(this.plan(width, compact, lit));
   }
 
   private showTray(tray: number, direction: 1 | -1): void {
     this.tray = tray;
     const { rail } = this.layout;
     if (rail) return trayAt(rail) === tray ? undefined : this.rail.follow(rail, tray);
-    this.layout = createLayout(this.layout.width, TRAYS[tray]!, this.layout.compact, this.layout.lit);
+    this.layout = this.plan(this.layout.width, this.layout.compact, this.layout.lit);
     this.hud.showTray(this.layout, tray, direction);
   }
 
@@ -530,7 +576,7 @@ export class Scene {
     this.germs.update(dt);
     this.trinkets.update(dt);
     this.surprise.update(state, time, dt);
-    this.assistant.update(state, time, dt, (this.layout.caption.x + this.layout.caption.w) / this.camera.zoom, (Math.min(this.layout.rail ? this.layout.tray.x : Infinity, ...this.layout.orders.map((o) => o.rect.x)) - 24) / this.camera.zoom);
+    this.assistant.update(state, time, dt, (this.layout.base.note.x + this.layout.base.note.w) / this.camera.zoom, ((this.layout.rail ? this.layout.base.tools : this.layout.base.orders).x - 14) / this.camera.zoom);
     this.gallery.update(state, dt, this.layout.width);
     this.turnCall.update(state.announcing, dt, this.layout.width);
 
@@ -541,14 +587,18 @@ export class Scene {
     this.hand.ghost = state.closeup !== null;
     this.rest += ((this.resting ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
     const tip = this.visibleTip(state);
-    const { rail, tray } = this.layout;
-    const parked = rail ? this.camera.toScreen(tool.tip).x > tray.x : tool.tip.y > 780;
+    const { rail, tray, loose } = this.layout;
+    const overTools = (x: number, y: number, from: number): boolean => {
+      const p = this.camera.toScreen({ x, y });
+      return rail || loose ? contains(tray, p.x, p.y) : y > from;
+    };
+    const parked = overTools(tool.tip.x, tool.tip.y, 780);
     const home: Pt = parked ? [272, 690] : [tip[0] + 150, tip[1] + 70];
     const at = (k: 0 | 1): number => tip[k] + (home[k] - tip[k]) * this.rest;
     this.hand.update(at(0), at(1), time, tool.down, progress ?? 0);
     this.hand.view.alpha = parked ? 1 : 1 - this.rest * 0.35;
     // The sleeve stays behind tray and buttons while treating, so everything remains visible.
-    const behind = rail ? at(0) * this.camera.zoom <= tray.x : at(1) < 800;
+    const behind = !overTools(at(0), at(1), 800);
     this.hand.view.zIndex = behind ? 0.5 : 2;
     const layer = behind ? this.back : this.front;
     if (this.hand.view.parent !== layer) layer.addChild(this.hand.view);
@@ -569,7 +619,7 @@ export class Scene {
       this.tone = 'normal';
       this.hud.caption(this.instruction(state));
     }
-    this.hud.update(state, time, dt, onScreen(target), progress, this.camera);
+    this.hud.update(state, time, dt, onScreen(target), progress, this.camera, this.carried);
   }
 
   /** The hand visibly snaps to the sick tooth it is helping with. */
