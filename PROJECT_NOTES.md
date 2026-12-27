@@ -23,3 +23,12 @@ Standalone-Exporter löst CSS, JavaScript und WOFF2-Schriften relativ zum
 Indexdokument auf. Abnahme: 73 Tests, Build, Smoke-Test und OpenSpec erfolgreich.
 Der Daemon wird nach dem Commit dieser Runde genau einmal über `.create-build`
 getriggert. Ergebnis des Triggers nach Commit `c1bbe71`: `exit 0`.
+
+## Runde 2026-12-27: Buildinfo und Panel-Handles
+
+OpenSpec-Change `build-info-panel-drag` umgesetzt. Der Startscreen zeigt
+Buildnummer und UTC-Builddatum; Zahnzähler, Hinweis, Tablett und die linke
+Aktionsgruppe lassen sich über kontrastreiche Handles per Pointer/Touch bewegen.
+Der Status-Handle bleibt bei Hilfetexten erhalten. 75 Tests, Build,
+Standalone-Export, Smoke-Test und OpenSpec bestanden. Der Release-Trigger folgt
+nach dem Commit und wird mit seinem Ergebnis ergänzt.
