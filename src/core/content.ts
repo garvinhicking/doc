@@ -5,7 +5,7 @@ export type ToolId =
   | 'glue' | 'crown' | 'bridge' | 'braces' | 'lipBalm' | 'razor';
 export type ProblemId =
   | 'cavity' | 'plaque' | 'rotten' | 'broken' | 'missing' | 'stuck' | 'wobbly' | 'gums' | 'tartar' | 'root' | 'crooked'
-  | 'coatedTongue' | 'dryLips' | 'chappedLips';
+  | 'coatedTongue' | 'dryLips' | 'chappedLips' | 'carrot' | 'fishbone' | 'icicle' | 'goldTooth' | 'brokenFang';
 export type Order = 'aah' | 'tongueIn' | 'tongueOut' | 'swallow' | 'mouthClose' | 'eyesClose' | 'calm';
 
 export interface ToolSpec {
@@ -86,12 +86,21 @@ export const PROBLEMS: Record<ProblemId, readonly TreatmentStep[]> = {
   crooked: [{ tool: 'spreader', seconds: 1.8 }, { tool: 'braces', seconds: 1.8 }],
   coatedTongue: [{ tool: 'tongueCleaner', seconds: 2.2 }, { tool: 'shower', seconds: 1.2 }],
   dryLips: [{ tool: 'lipBalm', seconds: 2 }],
+  carrot: [{ tool: 'pick', seconds: 2 }, { tool: 'brush', seconds: 1.4 }],
+  fishbone: [{ tool: 'pick', seconds: 1.8 }, { tool: 'mouthwash', seconds: 1.3 }],
+  icicle: [{ tool: 'dryer', seconds: 2.4 }],
+  goldTooth: [{ tool: 'pliers', seconds: 2 }, { tool: 'glue', seconds: 1.3 }, { tool: 'crown', seconds: 1.5 }],
+  brokenFang: [{ tool: 'shower', seconds: 1.2 }, { tool: 'glue', seconds: 1.3 }, { tool: 'spareTooth', seconds: 1.5 }],
   chappedLips: [{ tool: 'brush', seconds: 1.4 }, { tool: 'lipBalm', seconds: 1.8 }],
 };
 
+/** Only fun characters bring these, always on these upper teeth. */
+export const SPECIAL_SPOTS: Partial<Record<ProblemId, readonly number[]>> = {
+  carrot: [2, 5], fishbone: [2, 5], icicle: [1, 2, 5, 6], goldTooth: [3, 4], brokenFang: [1, 6],
+};
 export const TONGUE_PROBLEMS: readonly ProblemId[] = ['coatedTongue'];
 export const LIP_PROBLEMS: readonly ProblemId[] = ['dryLips', 'chappedLips'];
-export const TOOTH_PROBLEMS = (Object.keys(PROBLEMS) as ProblemId[]).filter((p) => !TONGUE_PROBLEMS.includes(p) && !LIP_PROBLEMS.includes(p));
+export const TOOTH_PROBLEMS = (Object.keys(PROBLEMS) as ProblemId[]).filter((p) => !(p in SPECIAL_SPOTS) && !TONGUE_PROBLEMS.includes(p) && !LIP_PROBLEMS.includes(p));
 /** Third problem of the very first patient. */
 export const EASY_PROBLEMS: readonly ProblemId[] = ['stuck', 'wobbly', 'gums', 'coatedTongue', 'dryLips'];
 

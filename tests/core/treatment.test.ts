@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIP_PROBLEMS, PROBLEMS, TONGUE_PROBLEMS, TOOLS, TRAYS, type ProblemId, type ToolId } from '../../src/core/content';
+import { LIP_PROBLEMS, PROBLEMS, SPECIAL_SPOTS, TONGUE_PROBLEMS, TOOLS, TRAYS, type ProblemId, type ToolId } from '../../src/core/content';
 import { isSoaked, neededTool, nextStep, remainingTeeth } from '../../src/core/game';
 import { LIPS, NOSE, TONGUE, TOOTH_COUNT, contactAt, isUpper, toothBox } from '../../src/core/geometry';
 import { Driver } from '../support/play';
@@ -96,7 +96,7 @@ describe('diagnosis', () => {
       for (let patient = 0; patient < 4; patient++) {
         const sick = d.s.teeth.flatMap((t, spot) => (t.problem ? [{ spot, problem: t.problem }] : []));
         expect(sick.length >= 3 && sick.length <= 5).toBe(true);
-        expect(new Set(sick.map((x) => x.problem)).size).toBe(sick.length);
+        if (!d.s.patient.look.guise) expect(new Set(sick.map((x) => x.problem)).size).toBe(sick.length);
         expect(sick.some((x) => isUpper(x.spot)) && sick.some((x) => !isUpper(x.spot) && x.spot < TOOTH_COUNT)).toBe(true);
         for (const { spot, problem } of sick) {
           expect(spot === TONGUE).toBe(TONGUE_PROBLEMS.includes(problem));
@@ -107,7 +107,7 @@ describe('diagnosis', () => {
         d.wait(3.1).do({ type: 'nextPatient' });
       }
     }
-    expect(seen).toEqual(new Set(Object.keys(PROBLEMS)));
+    for (const problem of Object.keys(PROBLEMS)) if (!(problem in SPECIAL_SPOTS)) expect(seen).toContain(problem);
   });
 
   it('gives every tool but the razor a job', () => {
@@ -276,7 +276,7 @@ describe('whole treatment', () => {
       expect([d.s.tool.active, d.s.patientNumber]).toEqual([null, 1]);
       d.wait(3.1).do({ type: 'nextPatient' });
       expect([d.s.phase, d.s.patientNumber, d.s.lamps.some((l) => l.on)]).toEqual(['lights', 2, false]);
-      expect(d.s.patient.look.kind).not.toBe(look.kind);
+      expect([d.s.patient.look.guise, d.s.patient.look.kind]).not.toEqual([look.guise, look.kind]);
     }
   });
 });

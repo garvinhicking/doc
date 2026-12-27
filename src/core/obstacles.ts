@@ -2,7 +2,7 @@ import type { Point } from './geometry';
 import { type Kind, isChild } from './look';
 import type { Rng } from './rng';
 
-export type ObstacleId = 'cigarette' | 'pipe' | 'longBeard' | 'bubblegum' | 'lollipop' | 'duck' | 'spaghetti';
+export type ObstacleId = 'cigarette' | 'pipe' | 'longBeard' | 'bubblegum' | 'lollipop' | 'duck' | 'spaghetti' | 'bone';
 
 export interface ObstacleSpec {
   /** Circles where a finger can grab it, in face coordinates. */
@@ -23,6 +23,8 @@ export const OBSTACLES: Record<ObstacleId, ObstacleSpec> = {
   lollipop: { grab: [[0, 565, 165], [35, 720, 70], [48, 830, 70]], distance: 160, fits: anyone },
   duck: { grab: [[-20, 580, 170], [80, 490, 95], [190, 495, 60]], distance: 190, fits: anyone },
   spaghetti: { grab: [[0, 620, 130], [40, 735, 90]], distance: 220, fits: anyone },
+  /** Only the dinosaur brings its own bone. */
+  bone: { grab: [[0, 556, 110], [-185, 556, 95], [185, 556, 95]], distance: 190, fits: () => false },
 };
 
 export interface Obstacle {

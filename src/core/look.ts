@@ -1,3 +1,4 @@
+import { GUISES, type GuiseId } from './guises';
 import type { Rng } from './rng';
 
 export const KINDS = ['boy', 'girl', 'man', 'woman'] as const;
@@ -61,6 +62,10 @@ export type HairStyle = (typeof HAIR_STYLES)[Kind][number];
 
 export interface Look {
   kind: Kind;
+  /** Fun character, or `null` for an ordinary human. */
+  guise: GuiseId | null;
+  /** Picks one of three costumes. */
+  variant: number;
   hair: HairStyle;
   skin: number;
   hairColor: number;
@@ -68,7 +73,7 @@ export interface Look {
   eyeShape: (typeof EYE_SHAPES)[number];
   brows: (typeof BROW_SHAPES)[number];
   browColor: number;
-  teeth: (typeof TOOTH_SHAPES)[number];
+  teeth: (typeof TOOTH_SHAPES)[number] | 'hare' | 'fangs' | 'dino';
   earrings: (typeof EARRINGS)[number];
   beard: (typeof BEARDS)[number];
   beardColor: number;
@@ -132,15 +137,43 @@ function createShape(rng: Rng, kind: Kind): Shape {
   };
 }
 
+export const isAnimal = (look: Pick<Look, 'guise'>): boolean => look.guise !== null && GUISES[look.guise].animal;
+
+/** Dresses up a human. Animals wear no jewellery, make-up or beard. */
+function disguise(rng: Rng, human: Look, guise: GuiseId, previous?: Look): Look {
+  const spec = GUISES[guise];
+  const skin = spec.skins.length ? rng.pick(spec.skins) : human.skin;
+  const hairColor = spec.hairs.length ? rng.pick(spec.hairs) : human.hairColor;
+  const clear = BACKGROUNDS.filter((c) => c !== previous?.background && [skin, hairColor].every((other) => colorDistance(c, other) >= MIN_CONTRAST));
+  const look: Look = {
+    ...human, guise, variant: rng.int(0, 2), skin, hairColor, teeth: spec.teeth,
+    background: clear.length ? rng.pick(clear) : human.background,
+    beard: guise === 'pirate' ? rng.pick(['goatee', 'handlebar'] as const) : 'none',
+    beardColor: hairColor, browColor: hairColor, kidDetail: 'none', makeup: null, piercing: 'none', necklace: 'none',
+    earrings: guise === 'pirate' ? 'hoop' : 'none',
+    eyeShape: guise === 'sloth' ? 'droopy' : human.eyeShape,
+    hair: human.hair === 'bald' ? 'spikes' : human.hair,
+    shape: { ...human.shape, silhouette: spec.silhouette, chin: Math.min(20, human.shape.chin), topWidth: 1, topHeight: spec.animal ? 0.8 : 0.95 },
+  };
+  return spec.animal ? { ...look, shape: { ...look.shape, lean: look.shape.lean * 0.6, nose: 1, ears: [1, 1] } } : look;
+}
+
 /** Kind and background always differ from the previous patient. */
-export function createLook(rng: Rng, previous?: Look): Look {
-  const kind = pickOther(rng, KINDS, previous?.kind);
+export function createLook(rng: Rng, previous?: Look, guise: GuiseId | null = null): Look {
+  const human = createHuman(rng, previous, guise ? rng.pick(GUISES[guise].kinds) : undefined);
+  return guise ? disguise(rng, human, guise, previous) : human;
+}
+
+function createHuman(rng: Rng, previous?: Look, fixed?: Kind): Look {
+  const kind = fixed ?? pickOther(rng, KINDS, previous?.kind);
   const adult = !isChild(kind);
   const hairColor = rng.pick(adult ? HAIR_COLORS : HAIR_COLORS.filter((c) => c !== WHITE_HAIR));
   const backgrounds = BACKGROUNDS.filter((c) => colorDistance(c, hairColor) >= MIN_CONTRAST);
   const rarely = <T>(items: readonly T[], chance: number): T => (rng.chance(chance) ? rng.pick(items.slice(1)) : items[0]!);
   return {
     kind,
+    guise: null,
+    variant: 0,
     hair: rng.pick<HairStyle>(HAIR_STYLES[kind]),
     skin: rng.pick(SKINS),
     hairColor,

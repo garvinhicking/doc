@@ -214,6 +214,31 @@ export class Sound {
     this.note(1100, 700, 0.12, 'triangle', 0.25, 0.16);
   }
   clink(): void { this.note(180, 120, 0.06, 'square', 0.2); [2400, 2100, 2700].forEach((f, i) => this.note(f, f * 0.98, 0.2, 'sine', 0.16, 0.08 + i * 0.11)); }
+  roar(): void {
+    this.voice([95, 150, 135, 120, 70], [Sound.O, Sound.A, Sound.A, Sound.A, Sound.O], 0.26, 1);
+    this.rumble(420, 1.3, 0.8, 0);
+  }
+  purr(): void { for (let i = 0; i < 26; i++) this.note(52, 44, 0.07, 'sawtooth', 0.16 + Math.sin((i / 26) * Math.PI) * 0.14, i * 0.095); }
+  sniff(): void { for (const t of [0, 0.17, 0.42, 0.58]) this.rumble(2600, 0.1, 0.35, t); }
+  /** Short filtered noise. */
+  private rumble(frequency: number, seconds: number, level: number, delay: number): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    src.buffer = this.noise;
+    src.loop = true;
+    filter.type = 'bandpass';
+    filter.frequency.value = frequency;
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.exponentialRampToValueAtTime(level, t + seconds * 0.3);
+    g.gain.exponentialRampToValueAtTime(0.001, t + seconds);
+    src.connect(filter).connect(g).connect(this.out);
+    src.start(t);
+    src.stop(t + seconds + 0.02);
+  }
   plop(): void { this.note(140, 620, 0.09, 'sine', 0.6); this.note(900, 300, 0.12, 'triangle', 0.25, 0.09); }
   slurp(): void { this.note(240, 1500, 0.55, 'sawtooth', 0.09); this.note(1500, 700, 0.1, 'sine', 0.35, 0.56); }
   bang(): void {

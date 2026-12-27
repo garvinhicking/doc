@@ -1,8 +1,9 @@
-import { EASY_PROBLEMS, LIP_PROBLEMS, type Order, PROBLEMS, TONGUE_PROBLEMS, TOOTH_PROBLEMS, type ProblemId, TOOLS, TRAYS, type ToolId, trayDirection } from './content';
+import { EASY_PROBLEMS, LIP_PROBLEMS, type Order, PROBLEMS, TONGUE_PROBLEMS, SPECIAL_SPOTS, TOOTH_PROBLEMS, type ProblemId, TOOLS, TRAYS, type ToolId, trayDirection } from './content';
 import {
   type Contact, type EyeArea, type HeadPose, LIPS, MOUTH_TARGET, OPEN_ENOUGH, type Point, SPOT_COUNT, TONGUE, TOOTH_COUNT, contactAt, isUpper, toFace,
 } from './geometry';
 import { type Look, createLook, eyeBoxes, leanX } from './look';
+import { GUISE_IDS, GUISES, type GuiseId } from './guises';
 import { type Mess, type Target, type Trinket, createMess, findTarget, isHair } from './mess';
 import { BURST_PULL, OBSTACLES, type Obstacle, type ObstacleId, createObstacle, pickObstacle } from './obstacles';
 import { BIB_HOME, BIB_STYLES, BIB_WORN, type Bib, type BibStyle, LAMP_MODELS, type LampModel, isAtNeck } from './practice';
@@ -63,7 +64,9 @@ export type GameEvent =
   | { type: 'bubbleBurst' }
   | { type: 'obstacleTugged'; obstacle: ObstacleId }
   | { type: 'obstacleGone'; obstacle: ObstacleId; pull: Point }
-  | { type: 'fidget'; what: 'mouth' | 'tongue' }
+  | { type: 'fidget'; what: 'mouth' | 'tongue' | 'sleep' }
+  /** A fun character does what it is known for. */
+  | { type: 'quirk'; guise: GuiseId }
   | { type: 'toolTaken'; tool: ToolId }
   | { type: 'toolReturned'; tool: ToolId }
   | { type: 'trayTurned'; tray: number; direction: 1 | -1 }
@@ -126,6 +129,9 @@ export interface Patient {
   head: HeadPose;
   fidgetAt: number;
   calmUntil: number;
+  /** Roaring, purring or sniffing right now. */
+  quirkUntil: number;
+  asleep: boolean;
 }
 
 export interface ToolState {
@@ -171,6 +177,7 @@ const ORDER_GRACE = 4;
 const REACTION_GRACE = 2.5;
 const SALIVA_SECONDS = 28;
 const NUMB_SECONDS = 25;
+const GUISE_CHANCE = 0.4;
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 const approach = (value: number, target: number, step: number): number =>
@@ -253,19 +260,20 @@ export class Game {
   /** Something was just taken off; the spot is not touchy until the tool is lifted. */
   private justRemoved = false;
   private lastObstacle: ObstacleId | null = null;
+  private guises: GuiseId[] = [];
 
   /** `problems` fixes the diagnosis of the first patient. */
-  constructor(seed: number, options: { problems?: readonly ProblemId[]; obstacle?: ObstacleId } = {}) {
+  constructor(seed: number, options: { problems?: readonly ProblemId[]; obstacle?: ObstacleId; guise?: GuiseId } = {}) {
     const holder = { rngState: seed >>> 0 };
     this.rng = new Rng(holder);
-    const patient = this.createPatient(0);
-    const teeth = this.createTeeth(options.problems ?? this.rng.shuffle<ProblemId>(['cavity', 'plaque', this.rng.pick(EASY_PROBLEMS)]));
+    const patient = this.createPatient(0, undefined, options.guise);
+    const teeth = this.createTeeth(options.problems ?? (options.guise ? this.diagnose(options.guise) : undefined) ?? this.rng.shuffle<ProblemId>(['cavity', 'plaque', this.rng.pick(EASY_PROBLEMS)]));
     this.s = Object.assign(holder, {
       phase: 'title' as Phase,
       time: 0,
       patientNumber: 1,
       patient,
-      obstacle: options.obstacle ? createObstacle(options.obstacle) : null,
+      obstacle: options.obstacle ? createObstacle(options.obstacle) : options.guise === 'dino' ? createObstacle('bone') : null,
       teeth,
       lampModel: this.rng.pick(LAMP_MODELS),
       lamps: this.createLamps(),
@@ -376,8 +384,8 @@ export class Game {
 
   // --- setup -------------------------------------------------------------------------------------------------------
 
-  private createPatient(now: number, previous?: Look): Patient {
-    const look = createLook(this.rng, previous);
+  private createPatient(now: number, previous?: Look, guise: GuiseId | null = null): Patient {
+    const look = createLook(this.rng, previous, guise);
     return {
       look,
       mess: createMess(look),
@@ -405,12 +413,18 @@ export class Game {
       head: { x: 0, y: 0, angle: 0 },
       fidgetAt: Infinity,
       calmUntil: now,
+      quirkUntil: now,
+      asleep: false,
     };
   }
 
   /** Three to five different problems, at least two of them on teeth. */
-  private diagnose(): ProblemId[] {
+  private diagnose(guise: GuiseId | null = null): ProblemId[] {
     const { rng } = this;
+    if (guise) {
+      const own = GUISES[guise].problems;
+      return [...own, ...rng.shuffle([...TOOTH_PROBLEMS]).slice(0, Math.max(2, 4 - own.length))];
+    }
     const soft: ProblemId[] = [];
     if (rng.chance(0.3)) soft.push(rng.pick(TONGUE_PROBLEMS));
     if (rng.chance(0.35)) soft.push(rng.pick(LIP_PROBLEMS));
@@ -425,6 +439,14 @@ export class Game {
     const lower = this.rng.shuffle(Array.from({ length: half }, (_, i) => i + half));
     let next = this.rng.int(0, 1);
     for (const problem of problems) {
+      const special = SPECIAL_SPOTS[problem];
+      if (special) {
+        const free = upper.filter((i) => special.includes(i));
+        const own = free[free.length - 1]!;
+        upper.splice(upper.indexOf(own), 1);
+        teeth[own]!.problem = problem;
+        continue;
+      }
       const spot = TONGUE_PROBLEMS.includes(problem) ? TONGUE : LIP_PROBLEMS.includes(problem) ? LIPS : (next++ % 2 ? upper : lower).pop()!;
       teeth[spot]!.problem = problem;
     }
@@ -450,9 +472,10 @@ export class Game {
 
   private nextPatient(): void {
     const s = this.s;
-    s.patient = this.createPatient(s.time, s.patient.look);
-    s.teeth = this.createTeeth(this.diagnose());
-    s.obstacle = pickObstacle(this.rng, s.patient.look.kind, this.lastObstacle);
+    const guise = this.rng.chance(GUISE_CHANCE) ? this.drawGuise() : null;
+    s.patient = this.createPatient(s.time, s.patient.look, guise);
+    s.teeth = this.createTeeth(this.diagnose(guise));
+    s.obstacle = guise === null ? pickObstacle(this.rng, s.patient.look.kind, this.lastObstacle) : guise === 'dino' ? createObstacle('bone') : null;
     this.lastObstacle = s.obstacle?.id ?? null;
     s.lampModel = this.rng.pick(LAMP_MODELS.filter((m) => m !== s.lampModel));
     s.lamps = this.createLamps();
@@ -465,6 +488,18 @@ export class Game {
     s.canContinue = false;
     s.phase = 'lights';
     this.emit({ type: 'patientArrived' });
+  }
+
+  /** Nobody returns before all characters have been here. */
+  private drawGuise(): GuiseId {
+    if (this.guises.length === 0) this.guises = this.rng.shuffle([...GUISE_IDS]);
+    return this.guises.pop()!;
+  }
+
+  private quirk(seconds: number): void {
+    const { s } = this;
+    s.patient.quirkUntil = s.time + seconds;
+    this.emit({ type: 'quirk', guise: s.patient.look.guise! });
   }
 
   private emit(...events: GameEvent[]): void {
@@ -492,6 +527,11 @@ export class Game {
     lamp.on = on;
     this.clearHint();
     this.emit({ type: 'lampSwitched', lamp: index, on: lamp.on });
+    if (on && s.patient.look.guise === 'vampire') {
+      this.setMood('scared', 0.9);
+      s.patient.eyesShutUntil = s.time + 0.8;
+      this.quirk(0.8);
+    }
     if (s.phase === 'lights') this.alignLamp(index);
   }
 
@@ -521,6 +561,7 @@ export class Game {
     if (s.phase !== 'lights' || !s.bib.worn || !s.lamps.every((l) => l.on && l.aligned)) return;
     s.phase = 'treat';
     this.emit({ type: 'lightsReady' });
+    if (s.patient.look.guise === 'pirate') this.quirk(1);
   }
 
   // --- patient -----------------------------------------------------------------------------------------------------
@@ -530,6 +571,9 @@ export class Game {
     const p = s.patient;
     if (s.obstacle && order !== 'calm' && order !== 'eyesClose') return this.emit({ type: 'mumbled', obstacle: s.obstacle.id, order });
     this.clearHint();
+    const { guise } = p.look;
+    p.asleep = false;
+    const roar = guise === 'lion' && order === 'aah' && !p.mouthWanted;
     switch (order) {
       case 'aah':
         p.mouthWanted = true;
@@ -556,13 +600,15 @@ export class Game {
         p.restUntil = s.time + 15;
         break;
       case 'calm':
-        p.fear = clamp01(p.fear - 0.25);
+        p.fear = clamp01(p.fear - (guise === 'cat' ? 0.5 : 0.25));
         this.setMood('relieved', 1.4);
         break;
     }
     if (order === 'aah') this.scheduleFidget();
     else p.fidgetAt = Math.max(p.fidgetAt, s.time + ORDER_GRACE);
     this.emit({ type: 'orderGiven', order });
+    if (roar) this.quirk(1.3);
+    if (guise === 'cat' && order === 'calm') this.quirk(2.6);
   }
 
   private pullObstacle(dx: number, dy: number): void {
@@ -609,7 +655,9 @@ export class Game {
 
   private scheduleFidget(): void {
     const p = this.s.patient;
-    const pause = 3 + (1 - p.fear) * 12 + this.rng.range(0, 6);
+    const { guise } = p.look;
+    // The dog cannot keep its tongue in, the sloth not its eyes open.
+    const pause = guise === 'dog' ? this.rng.range(5, 9) : guise === 'sloth' ? this.rng.range(13, 19) : 3 + (1 - p.fear) * 12 + this.rng.range(0, 6);
     p.fidgetAt = this.s.time + Math.max(ORDER_GRACE, pause);
   }
 
@@ -617,7 +665,14 @@ export class Game {
     const { s } = this;
     const p = s.patient;
     if (s.time < p.fidgetAt || !p.mouthWanted || p.tongueWanted || remainingTeeth(s) === 0) return;
-    const mouth = this.rng.chance(0.55);
+    const { guise } = p.look;
+    if (guise === 'sloth') {
+      p.asleep = true;
+      p.mouthWanted = false;
+      p.fidgetAt = Infinity;
+      return this.emit({ type: 'fidget', what: 'sleep' });
+    }
+    const mouth = guise !== 'dog' && this.rng.chance(0.55);
     if (mouth) p.mouthWanted = false;
     else p.tongueWanted = true;
     this.scheduleFidget();
@@ -635,18 +690,22 @@ export class Game {
     const swallowing = s.time < p.swallowUntil;
     const tongueFree = p.tongueOut < 0.3 || p.tongueWanted;
     const mouthTarget = swallowing ? 0 : p.mouthWanted || !tongueFree ? 1 : 0;
-    p.mouthOpen = approach(p.mouthOpen, mouthTarget, STEP * 3.2);
-    p.tongueOut = approach(p.tongueOut, p.tongueWanted && p.mouthOpen > 0.6 ? 1 : 0, STEP * 3.5);
+    const { guise } = p.look;
+    const pace = STEP * (guise ? GUISES[guise].tempo : 1);
+    p.mouthOpen = approach(p.mouthOpen, mouthTarget, pace * 3.2);
+    p.tongueOut = approach(p.tongueOut, p.tongueWanted && p.mouthOpen > 0.6 ? 1 : 0, pace * 3.5);
 
     if (s.time > p.blinkAt + 0.16) p.blinkAt = s.time + this.rng.range(1.5, 5);
     if (s.time >= p.restUntil) p.eyesResting = false;
     const shocked = s.time < p.shockUntil;
-    const shut = !shocked && (p.eyesResting || s.time < p.eyesShutUntil || s.time >= p.blinkAt);
-    p.eyelids = approach(p.eyelids, shut ? 1 : 0, STEP * 14);
+    const shut = !shocked && (p.eyesResting || p.asleep || s.time < p.eyesShutUntil || s.time >= p.blinkAt);
+    p.eyelids = approach(p.eyelids, shut ? 1 : 0, pace * 14);
 
     if (s.time >= p.moodUntil) p.mood = s.phase === 'party' ? 'jubilant' : p.fear > 0.55 ? 'scared' : 'calm';
     if (s.time >= p.turnUntil) p.turnTarget = 0;
-    p.turn = approach(p.turn, p.turnTarget, STEP * 5);
+    // The meerkat looks out for eagles, but holds still while it is being treated.
+    const lookout = guise === 'meerkat' && !s.tool.down && s.phase !== 'title' ? Math.round(Math.sin(s.time * 1.7) * 1.4) * 0.32 : 0;
+    p.turn = approach(p.turn, p.turnTarget + lookout, pace * 5);
 
     // Slow idle sway; the head shakes while the patient is upset.
     const upset = p.mood === 'angry' || p.mood === 'sad' ? Math.sin(s.time * 17) * 9 : 0;
@@ -677,6 +736,7 @@ export class Game {
     s.tool.active = tool;
     this.clearHint();
     this.emit({ type: 'toolTaken', tool });
+    if (s.patient.look.guise === 'meerkat') this.quirk(1.1);
   }
 
   private turnTray(direction: 1 | -1): void {

@@ -5,6 +5,7 @@ import { Sound } from '../audio/sound';
 import { Game, type GameEvent, eyeAreas } from '../core/game';
 import { PROBLEMS, type ProblemId } from '../core/content';
 import { spotBox, toothBox } from '../core/geometry';
+import { GUISES, type GuiseId } from '../core/guises';
 import { OBSTACLES, type ObstacleId } from '../core/obstacles';
 import { FixedStepper } from '../core/stepper';
 import { Scene } from '../render/scene';
@@ -41,10 +42,12 @@ function updateFullscreenButton(): void {
 fullscreenButton.addEventListener('click', requestFullscreen);
 document.addEventListener('fullscreenchange', updateFullscreenButton);
 
+const GUISE_VOICES: Partial<Record<GuiseId, number>> = { hero: 150, rabbit: 420, lion: 92, dog: 260, cat: 400, yeti: 80, dino: 100, sloth: 105, meerkat: 450, pirate: 110, vampire: 190 };
 const VOICES = { boy: 290, girl: 330, man: 125, woman: 215 };
 
 function playSound(sound: Sound, game: Game, event: GameEvent): void {
-  const pitch = VOICES[game.state.patient.look.kind];
+  const { guise, kind } = game.state.patient.look;
+  const pitch = (guise && GUISE_VOICES[guise]) || VOICES[kind];
   switch (event.type) {
     case 'lampSwitched': return game.state.lampModel === 'push' ? sound.squeak() : sound.click(event.on);
     case 'lampAligned': return sound.snap();
@@ -56,6 +59,7 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
       if (event.order === 'aah') return sound.aah(pitch);
       if (event.order === 'swallow') return sound.gulp();
       return event.order === 'calm' ? sound.relief(pitch) : sound.mumble(pitch);
+    case 'quirk': return event.guise === 'lion' ? sound.roar() : event.guise === 'cat' ? sound.purr() : event.guise === 'meerkat' ? sound.sniff() : sound.ouch(pitch);
     case 'mumbled': return event.obstacle === 'duck' ? sound.squeak() : sound.mumble(pitch);
     case 'bubbleBurst': return sound.bang();
     case 'obstacleTugged': return event.obstacle === 'duck' ? sound.squeak() : sound.pop();
@@ -93,7 +97,8 @@ async function boot(): Promise<void> {
   const wish = params.has('debug') ? params : new URLSearchParams();
   const problems = wish.get('problems')?.split(',').filter((p): p is ProblemId => p in PROBLEMS);
   const obstacle = wish.get('obstacle');
-  const game = new Game(seed, { ...(problems && { problems }), ...(obstacle && obstacle in OBSTACLES && { obstacle: obstacle as ObstacleId }) });
+  const guise = wish.get('guise');
+  const game = new Game(seed, { ...(guise && guise in GUISES && { guise: guise as GuiseId }), ...(problems && { problems }), ...(obstacle && obstacle in OBSTACLES && { obstacle: obstacle as ObstacleId }) });
   const stepper = new FixedStepper();
   const sound = new Sound();
 

@@ -8,6 +8,7 @@ import { Germs } from './germs';
 import { Hud } from './hud';
 import { FallingTrinkets } from './trinkets';
 import { XrayView } from './xray';
+import type { GuiseId } from '../core/guises';
 import type { ObstacleId } from '../core/obstacles';
 import type { Pt } from './ink';
 import { LampsView } from './lamps';
@@ -34,7 +35,8 @@ const ORDER_CAPTIONS: Record<Order, string> = {
 const PROBLEM_NAMES: Record<ProblemId, string> = {
   cavity: 'Ein Loch mit Untermieter', plaque: 'Klebriger Belag', rotten: 'Der Zahn ist faul', broken: 'Zahn abgebrochen', missing: 'Hier fehlt ein Zahn',
   stuck: 'Da klemmt Essen', wobbly: 'Ein Wackelzahn', gums: 'Entzündetes Zahnfleisch', tartar: 'Steinharter Zahnstein', root: 'Aua, die Wurzel',
-  crooked: 'Ein schräger Zahn', coatedTongue: 'Pelzige Zunge', dryLips: 'Staubtrockene Lippen', chappedLips: 'Spröde Lippen',
+  crooked: 'Ein schräger Zahn', coatedTongue: 'Pelzige Zunge', dryLips: 'Staubtrockene Lippen', carrot: 'Eine ganze Möhre klemmt fest', fishbone: 'Da steckt eine Fischgräte', icicle: 'Eiszapfen am Zahn',
+  goldTooth: 'Weg mit dem Holzzahn', brokenFang: 'Der Eckzahn ist abgebrochen', chappedLips: 'Spröde Lippen',
 };
 
 const OBSTACLE_TEXT: Record<ObstacleId, { hint: string; mumble: string; gone: string }> = {
@@ -44,11 +46,27 @@ const OBSTACLE_TEXT: Record<ObstacleId, { hint: string; mumble: string; gone: st
   bubblegum: { hint: 'Riesenblase! Tipp drauf!', mumble: '„Pffffff …“', gone: 'Nach dem Essen lieber zuckerfrei kauen!' },
   lollipop: { hint: 'So ein Riesenlutscher! Zieh ihn raus!', mumble: '„Mh-mh, meinf!“', gone: 'Lange lutschen heißt lange Zucker am Zahn!' },
   duck: { hint: 'Eine Ente im Mund? Zieh sie raus!', mumble: '„Quiiietsch!“', gone: 'Quietsch! Die gehört in die Badewanne.' },
+  bone: { hint: 'Ein Knochen, quer im Maul! Zieh ihn raus!', mumble: '„Grmpf knurps!“', gone: 'Hoffentlich war das kein Verwandter …' },
   spaghetti: { hint: 'Da hängt noch das Mittagessen. Zieh dran!', mumble: '„Schlüüürf!“', gone: 'Puh, die war aber lang!' },
+};
+
+const GUISE_INTRO: Record<GuiseId, string> = {
+  hero: 'Ein Superheld! Hoffentlich hat er keine Superangst.', rabbit: 'Hoppla, ein Hase! Der hat noch Möhre im Mund.', lion: 'Ein Löwe! Halt die Lampen fest!',
+  dog: 'Wuff! Der Hund hat seine Zunge nicht im Griff.', cat: 'Miau! Sag ihr, dass alles gut ist.', yeti: 'Brrr, ein Yeti! Wer hat den Trockner?',
+  dino: 'Ein Dinosaurier! Der hat seit 66 Millionen Jahren nicht geputzt.', sloth: 'Das … Faultier … kommt … gleich …', meerkat: 'Ein Erdmännchen! Ganz ruhig, kein Adler da.',
+  pirate: 'Arrr! Ein Pirat mit Holzzahn!', vampire: 'Ein Vampir! Er mag kein Licht. Und keinen Knoblauch.',
+};
+const QUIRK_TEXT: Partial<Record<GuiseId, string>> = {
+  lion: '„ROOOAAAAR!“', cat: '„Schnurrrrrrr …“', vampire: '„Aaah! Zu hell! Zu hell!“', pirate: '„Arrr! Ich will einen Goldzahn!“', meerkat: '„Schnüff, schnüff?“',
 };
 
 /** Short, true facts after each healed problem. */
 const FACTS: Record<ProblemId, readonly [string, string]> = {
+  carrot: ['Möhren sind ein super Snack für Zähne!', 'Hasenzähne wachsen ein Leben lang nach!'],
+  fishbone: ['Katzen haben 30 Zähne!', 'Fisch und Milch enthalten Kalzium. Das mögen Zähne!'],
+  icicle: ['Auf Eis beißen macht Risse in den Zahnschmelz!', 'Tut Kaltes am Zahn weh? Sag es dem Zahnarzt!'],
+  goldTooth: ['Gold hält im Mund jahrzehntelang!', 'Früher gab es wirklich Zähne aus Holz und Knochen!'],
+  brokenFang: ['Die spitzen Zähne heißen Eckzähne. Du hast vier!', 'Eckzähne haben die längsten Wurzeln!'],
   cavity: ['Karies-Keime machen aus Zucker Säure. Die frisst Löcher!', 'Zahnschmelz ist das Härteste im ganzen Körper!'],
   plaque: ['Zweimal täglich putzen, je zwei Minuten!', 'Abends nach dem Putzen: nichts Süßes mehr!'],
   rotten: ['Kleine Löcher früh füllen, dann muss kein Zahn raus!', 'Zweimal im Jahr zur Kontrolle, dann findet man Löcher früh!'],
@@ -95,6 +113,7 @@ export class Scene {
   resting = false;
   private rest = 0;
   private shake = 0;
+  private roar = 0;
   private arrival = 0;
   private captionUntil = 0;
   private confetti = 0;
@@ -153,7 +172,13 @@ export class Scene {
 
   handle(event: GameEvent, state: ReadonlyGameState): void {
     switch (event.type) {
-      case 'patientArrived': this.arrival = 1; this.captionUntil = 0; break;
+      case 'patientArrived': {
+        this.arrival = 1;
+        this.captionUntil = 0;
+        const { guise } = state.patient.look;
+        if (guise) this.say(GUISE_INTRO[guise], state, 4);
+        break;
+      }
       case 'lampSwitched': this.lamps.bump(event.lamp); break;
       case 'lampAligned': this.lamps.bump(event.lamp); this.fx.burst('star', 5, 0, 625, { speed: 420, gravity: 0, life: 0.5 }); break;
       case 'lightsReady': this.say('Volle Beleuchtung!', state, 1.6); break;
@@ -161,13 +186,22 @@ export class Scene {
       case 'bibMissed': this.say('Das Lätzchen gehört um den Hals!', state); break;
       case 'tooDark': this.say('Zu dunkel! Erst alle Lampen an.', state); break;
       case 'orderGiven': this.hud.press(event.order); this.say(event.order === 'eyesClose' && !state.patient.eyesResting ? '„Darf ich gucken?“' : ORDER_CAPTIONS[event.order], state, 1.5); break;
-      case 'fidget': this.say(event.what === 'mouth' ? 'Ups! Der Mund ist wieder zu.' : 'He! Die Zunge ist im Weg.', state, 3.5); break;
+      case 'fidget': this.say(event.what === 'sleep' ? 'Zzzzz … Eingeschlafen! Weck es auf!' : event.what === 'mouth' ? 'Ups! Der Mund ist wieder zu.' : 'He! Die Zunge ist im Weg.', state, 3.5); break;
       case 'toolTaken': if (state.time > this.factUntil) this.say(`${TOOL_NAMES[event.tool]}!`, state, 1); break;
       case 'trayTurned': this.showTray(event.tray, event.direction); break;
       case 'wrongTool': this.say(NEEDED[event.needed], state, 3.5); break;
       case 'reaction':
         this.shake = event.reaction === 'dodge' ? 1 : 0;
         this.say({ dodge: 'Autsch! Doch nicht da!', wet: 'Iiiih, nass!', tickle: 'Hihihi, das kitzelt!' }[event.reaction], state);
+        break;
+      case 'quirk':
+        if (event.guise === 'lion') {
+          this.roar = 1;
+          this.shake = 1;
+          const m = toScenePoint({ x: 0, y: 620 }, state.patient.head);
+          for (let i = 0; i < 16; i++) this.fx.spawn('puff', m.x, m.y, { speed: 900, life: 0.7, gravity: 0, scale: 1.6 });
+        }
+        if (QUIRK_TEXT[event.guise]) this.say(QUIRK_TEXT[event.guise]!, state, event.guise === 'meerkat' ? 1.2 : 2.4);
         break;
       case 'mumbled': this.hud.press(event.order); this.patient?.obstacle.bump(); this.say(OBSTACLE_TEXT[event.obstacle].mumble, state, 1.6); break;
       case 'bubbleBurst': this.fx.burst('star', 12, 0, 580, { speed: 700, gravity: 300, life: 0.6, tint: 0xff9ad2 }); this.shake = 1; this.say('PENG! Jetzt zieh das Kaugummi ab!', state); break;
@@ -237,6 +271,8 @@ export class Scene {
     this.xray.update(state, time, dt);
     this.lamps.update(state, this.layout, time, this.leaving !== null);
 
+    this.roar *= Math.exp(-dt * 1.6);
+    this.lamps.view.position.set(Math.sin(time * 34) * this.roar * 26, Math.cos(time * 41) * this.roar * 12);
     this.shake *= Math.exp(-dt * 5);
     this.shaker.position.set(Math.sin(time * 71) * this.shake * 14, Math.cos(time * 63) * this.shake * 10);
 

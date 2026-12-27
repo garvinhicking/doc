@@ -41,6 +41,8 @@ export class MouthView {
   private readonly inside = new Container();
   private readonly teeth: ToothView[];
   private readonly sore = new Graphics();
+  /** The dog's tongue never rests. */
+  panting = false;
   private shapeKey = '';
   private soreKey = '';
 
@@ -217,7 +219,7 @@ export class MouthView {
     const f = this.tongueFront.clear();
     if (out <= 0.05) return;
     const top = m.bottomY - 95;
-    const end = m.bottomY - 30 + out * 92;
+    const end = m.bottomY - 30 + out * (92 + (this.panting ? 18 + Math.sin(time * 17) * 20 : 0));
     const sway = Math.sin(time * 3) * 7 * out;
     const tongue = smooth([[-104, top], [0, top - 26], [104, top], [112 + sway * 0.4, (top + end) / 2], [72 + sway, end - 12], [sway, end + 6], [-72 + sway, end - 12], [-112 + sway * 0.4, (top + end) / 2]], true, 7);
     inkShape(f, tongue, { fill: 0xff5f8a, line: 6, shade: 0xd42a63, lit: 0.87, anchor: [0.35, 0.2] });

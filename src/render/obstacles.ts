@@ -219,6 +219,13 @@ export class ObstacleView {
         inkStroke(g, [[-104, -28], [-80, -78], [-34, -104]], 17, 0xffffff, 0.2);
         break;
       }
+      case 'bone': {
+        const half: Pt[] = [[0, -30], [130, -34], [168, -84], [226, -78], [240, -26], [218, 0], [244, 30], [222, 80], [166, 82], [130, 36], [0, 32]];
+        inkShape(g, smooth([...half, ...half.slice(1, -1).map(([a, b]): Pt => [-a, b]).reverse()], true, 6), { fill: 0xfff6df, line: 9, shade: true, lit: 0.88 });
+        inkStroke(g, [[-120, -12], [-30, -15], [60, -12]], 10, 0xffffff, 0.1);
+        for (const [a, b] of [[30, 12], [64, 6], [96, 14]] as const) inkStroke(g, [[a, b], [a + 8, b + 12]], 6, 0xb99a6a, 0.3);
+        break;
+      }
       case 'duck':
         inkShape(g, smooth([[-160, 20], [-190, -34], [-120, -22], [-30, -10], [70, -20], [138, 20], [128, 92], [40, 126], [-80, 120], [-146, 82]], true, 7), { fill: 0xffd21f, line: 9, shade: true, lit: 0.88 });
         inkShape(g, ellipse(74, -64, 74, 70), { fill: 0xffd21f, line: 9, shade: true, lit: 0.85 });

@@ -2,6 +2,7 @@ import type { ProblemId, ToolId } from '../../src/core/content';
 import { Game, type Command, type GameEvent, eyeAreas, nextStep } from '../../src/core/game';
 import { MOUTH_TARGET, type Point, spotBox, toScenePoint } from '../../src/core/geometry';
 import type { Look } from '../../src/core/look';
+import type { GuiseId } from '../../src/core/guises';
 import type { ObstacleId } from '../../src/core/obstacles';
 import { FixedStepper, STEP } from '../../src/core/stepper';
 
@@ -31,8 +32,8 @@ export class Driver {
   readonly game: Game;
   readonly log: GameEvent[] = [];
 
-  constructor(seed = 1, problems?: readonly ProblemId[], obstacle?: ObstacleId) {
-    this.game = new Game(seed, { ...(problems && { problems }), ...(obstacle && { obstacle }) });
+  constructor(seed = 1, problems?: readonly ProblemId[], obstacle?: ObstacleId, guise?: GuiseId) {
+    this.game = new Game(seed, { ...(problems && { problems }), ...(obstacle && { obstacle }), ...(guise && { guise }) });
   }
 
   get s() {

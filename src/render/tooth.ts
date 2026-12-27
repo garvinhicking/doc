@@ -34,6 +34,10 @@ function pose(problem: ProblemId | null, step: number, progress: number, healed:
       return { ...REST, body: 'stump' };
     case 'wobbly':
       return step === 0 ? { ...REST, out: 0.08 + progress * 0.6 } : { ...REST, scale: 0.12 + progress * 0.68 };
+    case 'goldTooth':
+      return step === 0 ? { ...REST, out: progress * 0.6 } : step === 1 || progress === 0 ? { ...REST, body: 'none' } : { ...REST, out: (1 - progress) * 0.7 };
+    case 'brokenFang':
+      return step < 2 || progress === 0 ? { ...REST, body: 'stump' } : { ...REST, out: (1 - progress) * 0.6 };
     case 'crooked':
       return { ...REST, out: step === 0 ? 0.12 : 0.06 * (1 - progress), turn: step === 0 ? 0.72 - progress * 0.32 : 0.4 * (1 - progress) };
     default:
@@ -105,11 +109,20 @@ export class ToothView {
     const f = upper ? 1 : -1; // gum side points up for upper teeth
     const sick = healed ? null : problem;
 
-    if ((sick === 'rotten' && step > 0) || sick === 'missing' || sick === 'wobbly') this.drawSocket(under, x, y, f, sick, step, progress);
+    if ((sick === 'rotten' && step > 0) || sick === 'missing' || sick === 'wobbly' || (sick === 'goldTooth' && (step > 0 || progress > 0.1))) this.drawSocket(under, x, y, f, sick, step, progress);
     if (kind === 'stump') this.drawStump(g, x, y, f);
-    else if (kind === 'whole') this.drawBody(g, x, y, f, upper, step, sick, shiny);
+    else if (kind === 'whole') this.drawBody(g, x, y, f, upper, step, problem === 'goldTooth' && (healed || step === 2) ? 'gold' : sick, shiny);
     if (healed) return this.drawRepair(g, over, x, y, f, problem);
     switch (sick) {
+      case 'carrot': return this.drawCarrot(over, x, y, f, step, progress);
+      case 'fishbone': return this.drawFishbone(over, x, y, f, step, progress);
+      case 'icicle': return this.drawIcicle(over, x, y, f, progress);
+      case 'goldTooth': {
+        if (step === 0) for (const a of [-0.45, 0.05, 0.5]) inkStroke(g, [[a * x, -y * 0.6 * f], [a * x + 4, 0], [a * x - 2, y * 0.6 * f]], 4, 0x6b3d1a, 0.3);
+        else this.drawGlue(under, x, -y * 0.6 * f, f, step === 1 ? progress : 1);
+        return;
+      }
+      case 'brokenFang': return step < 2 ? this.drawCrowning(over, x, y, f, step, progress) : undefined;
       case 'cavity': return this.drawHole(g, w, step, progress);
       case 'plaque': return this.drawPlaque(over, x, y, f, step, progress);
       case 'rotten': return step < 2 ? this.drawRot(g, x, y, f) : undefined;
@@ -124,17 +137,18 @@ export class ToothView {
     }
   }
 
-  private drawBody(g: Graphics, x: number, y: number, f: number, upper: boolean, step: number, sick: ProblemId | null, shiny: boolean): void {
+  private drawBody(g: Graphics, x: number, y: number, f: number, upper: boolean, step: number, sick: ProblemId | 'gold' | null, shiny: boolean): void {
     const lean = ((this.index * 37) % 7) - 3;
     const column = this.index % 8;
     const front = column === 3 || column === 4;
     const { shape } = this;
-    const slim = shape === 'gappy' ? (front ? 0.64 : 0.82) : shape === 'crooked' ? 0.86 : 1;
+    const slim = shape === 'gappy' ? (front ? 0.64 : 0.82) : shape === 'crooked' ? 0.86 : shape === 'hare' ? (front && upper ? 1.08 : 0.8) : 1;
     // Gap teeth move away from the centre, always inside their own box.
     const shift = shape === 'gappy' && front ? (column === 3 ? -1 : 1) * x * 0.34 : 0;
-    const outer = shape === 'pointy' ? 0.5 : shape === 'square' ? 1 : 0.93;
-    const tip = shape === 'pointy' ? 0.04 : shape === 'square' ? 0.8 : 0.4;
-    const long = shape === 'bunny' ? (front && upper ? 1.3 : 0.74) : shape === 'crooked' ? 0.82 + ((this.index * 31) % 5) * 0.07 : 1;
+    const fang = shape === 'fangs' && (column === 1 || column === 6);
+    const outer = fang || shape === 'dino' ? 0.36 : shape === 'pointy' ? 0.5 : shape === 'square' ? 1 : 0.93;
+    const tip = fang || shape === 'dino' ? 0.05 : shape === 'pointy' ? 0.04 : shape === 'square' ? 0.8 : 0.4;
+    const long = shape === 'hare' ? (front && upper ? 2.3 : 0.62) : fang ? (upper ? 1.75 : 1.25) : shape === 'dino' ? 1.2 + ((this.index * 31) % 4) * 0.12 : shape === 'bunny' ? (front && upper ? 1.3 : 0.74) : shape === 'crooked' ? 0.82 + ((this.index * 31) % 5) * 0.07 : 1;
     const body = smooth([
       [-x * 0.8, -y * f], [0, -y * 1.04 * f], [x * 0.8, -y * f], [x, -y * 0.2 * f], [x * outer, y * 0.78 * f],
       [x * tip, (y + lean * 0.5) * f], [-x * tip, (y - lean * 0.5) * f], [-x * outer, y * 0.8 * f], [-x, -y * 0.2 * f],
@@ -143,6 +157,9 @@ export class ToothView {
     if (sick === 'cavity') [fill, shade] = [mix(0xffe58a, ENAMEL, step / 4), mix(0xd9a441, ENAMEL_SHADE, step / 4)];
     else if (sick === 'rotten' && step < 2) [fill, shade] = [0x9a7b3f, 0x5f4524];
     else if (sick === 'tartar') [fill, shade] = [0xf3ecc4, 0xc9b98a];
+    else if (sick === 'goldTooth') [fill, shade] = [0xb9793f, 0x7a4520];
+    else if (sick === 'gold') [fill, shade] = [GOLD, 0xd9861a];
+    else if (sick === 'icicle') [fill, shade] = [0xcdeeff, 0x8fc6f2];
     else if (sick === 'root') [fill, shade] = [0xffe9e0, 0xf0a9a9];
     inkShape(g, body, { fill, shade, line: 4, lit: 0.8, anchor: [0.2, upper ? 0.35 : 0.3] });
     if (sick !== 'rotten' || step > 1) inkStroke(g, [[-x * 0.55, -y * 0.45], [-x * 0.6, 0], [-x * 0.5, y * 0.4]], 6, 0xffffff);
@@ -243,6 +260,46 @@ export class ToothView {
       c.ellipse(a * x - 4, b * y * f - 5, 5, 3).ellipse(a * x + 4, b * y * f - 5, 5, 3).fill(0xffffff).stroke({ color: INK, width: 1.5 });
       c.circle(a * x, b * y * f, 4).fill(INK);
     }
+  }
+
+  /** A whole carrot, wedged in, with its greens still on. */
+  private drawCarrot(g: Graphics, x: number, y: number, f: number, step: number, progress: number): void {
+    const cx = (this.index % 8 < 4 ? -1 : 1) * x * 0.9;
+    if (step === 1) {
+      for (let i = 0; i < 8; i++) if (i / 8 >= progress) inkShape(g, ellipse(cx * 0.4 + Math.cos(i * 2.3) * x * 0.7, Math.sin(i * 1.7) * y * 0.7, 5 + (i % 3) * 2, 5), { fill: 0xff8a1f, line: 2.5 });
+      return;
+    }
+    const cy = (y * 0.5 + progress * y * 0.8) * f;
+    const at = (pts: readonly Pt[]): Pt[] => pts.map(([a, b]): Pt => [cx + a + b * 0.25, cy + b * f]);
+    for (const a of [-14, 0, 14]) inkStroke(g, at([[0, 28], [a, 48], [a * 1.7, 66]]), 9, 0x3da32a, 0.4);
+    inkShape(g, smooth(at([[0, -62], [15, -20], [21, 18], [12, 32], [-12, 32], [-21, 18], [-15, -20]]), true, 5), { fill: 0xff8a1f, line: 4, shade: true, lit: 0.8 });
+    for (const [a, b] of [[-14, 14], [4, 0], [-10, -14]] as const) inkStroke(g, at([[a, b], [a + 11, b + 2]]), 4, 0xb84f0c, 0.4);
+  }
+
+  private drawFishbone(g: Graphics, x: number, y: number, f: number, step: number, progress: number): void {
+    const cx = (this.index % 8 < 4 ? -1 : 1) * x * 0.9;
+    if (step === 1) {
+      for (let i = 0; i < 6; i++) if (i / 6 >= progress) inkShape(g, starPoly(cx * 0.5 + Math.cos(i * 2.2) * x * 0.7, Math.sin(i * 1.9) * y * 0.7, 6, 8, 4, i), { fill: 0x9be02b, line: 2 });
+      return;
+    }
+    const cy = (y * 0.45 + progress * y * 0.8) * f;
+    const at = (pts: readonly Pt[]): Pt[] => pts.map(([a, b]): Pt => [cx + a - b * 0.2, cy + b * f]);
+    const ribs: Pt[][] = [[[0, -50], [0, 0], [0, 34]], [[-15, -26], [0, -20], [15, -26]], [[-19, -8], [0, -2], [19, -8]], [[-16, 10], [0, 15], [16, 10]], [[-15, -62], [0, -48], [15, -62]]];
+    for (const [width, color] of [[12, INK], [5.5, 0xffffff]] as const) for (const rib of ribs) inkStroke(g, at(rib), width, color, 1);
+    inkShape(g, smooth(at([[-15, 32], [15, 32], [19, 46], [0, 62], [-19, 46]]), true, 5), { fill: 0xffffff, line: 4 });
+    for (const a of [-7, 7]) inkStroke(g, at([[a - 4, 41], [a + 4, 49]]), 3.5, INK, 1);
+  }
+
+  private drawIcicle(g: Graphics, x: number, y: number, f: number, progress: number): void {
+    const left = 1 - progress;
+    for (const [a, len, width] of [[-0.55, 0.9, 13], [0.1, 1.5, 18], [0.68, 0.7, 11]] as const) {
+      const top = y * 0.35 * f;
+      const end = top + (y * len * left + 8) * f;
+      inkShape(g, [[a * x - width, top], [a * x + width, top], [a * x + width * 0.4, (top + end) / 2], [a * x, end], [a * x - width * 0.5, (top + end) / 2]], { fill: 0xa9e6ff, line: 4, shade: 0x5fb4ee, lit: 0.75 });
+      inkStroke(g, [[a * x - width * 0.35, top + 6 * f], [a * x - width * 0.2, (top + end) / 2]], 4, 0xffffff, 0.2);
+      if (progress > 0) g.circle(a * x, end + (6 + ((progress * 5 + a) % 1) * 26) * f, 5).fill(0x7fdcff).stroke({ color: INK, width: 2.5 });
+    }
+    inkShape(g, smooth([[-x, y * 0.2 * f], [-x * 0.9, y * 0.5 * f], [0, y * 0.42 * f], [x * 0.9, y * 0.52 * f], [x, y * 0.2 * f], [0, y * 0.1 * f]], true, 4), { fill: 0xffffff, line: 3.5 });
   }
 
   /** Something from lunch, a different dish for every gap. */

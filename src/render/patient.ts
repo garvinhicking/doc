@@ -2,9 +2,10 @@ import { Container, Graphics } from 'pixi.js';
 import type { ReadonlyGameState } from '../core/game';
 import { earringPoint } from '../core/mess';
 import { NECK, toFace } from '../core/geometry';
-import { LEAN_LINE, type Look, colorDistance, eyeBoxes, isChild, leanX } from '../core/look';
+import { LEAN_LINE, type Look, colorDistance, eyeBoxes, isAnimal, isChild, leanX } from '../core/look';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, shadeOf, smooth, starPoly, wonkyBox } from './ink';
 import { MouthView, visibleOpen } from './mouth';
+import { drawAnimalNose, drawCostume, drawMuzzle, keepsHair } from './guises';
 import { ObstacleView } from './obstacles';
 import { drawEarring, drawNecklace } from './trinkets';
 
@@ -60,19 +61,22 @@ export class PatientView {
   private gaze = { x: 0, y: 0 };
 
   constructor(private readonly look: Look) {
-    this.mouth = new MouthView(look.makeup?.lipstick ?? mix(look.skin, 0xe0455f, 0.5), look.teeth, look.shape.mouthTilt);
+    this.mouth = new MouthView(look.makeup?.lipstick ?? (isAnimal(look) ? mix(look.skin, 0x4a1838, 0.55) : mix(look.skin, 0xe0455f, 0.5)), look.teeth, look.shape.mouthTilt);
+    this.mouth.panting = look.guise === 'dog';
     this.obstacle = new ObstacleView(look.beardColor, look.skin);
     // Brows do the acting, so they must never drown in the hair.
     const brow = shadeOf(look.browColor, 0.4);
     this.browInk = colorDistance(brow, look.hairColor) > 110 ? brow : colorDistance(look.hairColor, INK) < 110 ? mix(look.hairColor, 0xffffff, 0.6) : mix(look.hairColor, INK, 0.75);
-    const shirt = SHIRTS[(look.eyeColor + look.hairColor) % SHIRTS.length]!;
+    const shirt = isAnimal(look) ? shadeOf(look.skin, 0.12) : SHIRTS[(look.eyeColor + look.hairColor) % SHIRTS.length]!;
     const body = new Graphics();
     this.drawBody(body, shirt);
     this.arms.forEach((arm, i) => this.buildArm(arm, i ? 1 : -1, shirt));
     const hairBack = new Graphics();
     const hairFront = new Graphics();
     this.hair = [hairBack, hairFront];
-    this.drawHair(hairBack, hairFront);
+    if (keepsHair(look)) this.drawHair(hairBack, hairFront);
+    const under = new Graphics();
+    drawCostume({ back: hairBack, under, front: hairFront }, look);
     this.drawNose(this.nose, look.piercing === 'nose');
     // Hair, eyes and nose lean together with the skull; mouth and teeth stay put.
     const lean = (c: Container): void => {
@@ -83,7 +87,7 @@ export class PatientView {
     const behind = new Container();
     behind.addChild(this.fuzz, hairBack);
     this.drawKidDetail(this.detail);
-    this.upper.addChild(this.nose, this.eyes, hairFront, this.strands, this.detail, this.brows);
+    this.upper.addChild(under, this.nose, this.eyes, hairFront, this.strands, this.detail, this.brows);
     lean(behind);
     lean(this.upper);
     this.hairWidth = look.shape.topWidth * SKULLS[look.shape.silhouette].hair;
@@ -99,15 +103,26 @@ export class PatientView {
   leave(t: number, width: number): void {
     this.view.position.set(-t * t * (width / 2 + 700), -Math.abs(Math.sin(t * 14)) * 50);
     this.view.rotation = -t * 0.12;
+    if (this.look.guise === 'hero') {
+      // Up, up and away.
+      this.view.position.set(-t * t * width * 0.4, -t * t * 1500);
+      this.view.rotation = -t * 0.5;
+    } else if (this.look.guise === 'rabbit') this.view.position.y = -Math.abs(Math.sin(t * 11)) * 190;
     this.arms.forEach((arm, i) => { arm.rotation = (i ? 1 : -1) * 0.1 + Math.sin(t * 30) * 0.2; });
   }
 
   update(state: ReadonlyGameState, time: number, dt: number): void {
     const p = state.patient;
+    const { look } = this;
     const party = state.phase === 'party';
     const partyTime = party ? state.time - state.partyAt : 0;
     const hop = party ? -Math.abs(Math.sin(time * 6)) * 26 : 0;
     this.head.position.set(NECK.x + p.head.x, NECK.y + p.head.y + hop);
+    const quirk = state.time < p.quirkUntil;
+    if (quirk && look.guise === 'cat') this.head.x += Math.sin(time * 95) * 3;
+    if (quirk && look.guise === 'lion') this.head.y += Math.sin(time * 60) * 5;
+    const sniff = look.guise === 'rabbit' ? 0.5 + 0.5 * Math.sin(time * 1.3) : quirk && look.guise === 'meerkat' ? 1 : 0;
+    this.nose.y = 380 + Math.sin(time * 28) * 6 * sniff;
     this.head.rotation = p.head.angle + (party ? Math.sin(time * 6) * 0.07 : 0);
 
     const open = visibleOpen(state, time);
@@ -117,7 +132,7 @@ export class PatientView {
     const { mess } = p;
     this.updateMess(mess, time);
     for (const h of this.hair) {
-      const tall = this.look.hair === 'beehive' || this.look.hair === 'quiff' ? 0.78 : Math.min(1, this.look.shape.topHeight);
+      const tall = !keepsHair(look) ? 1 : this.look.hair === 'beehive' || this.look.hair === 'quiff' ? 0.78 : Math.min(1, this.look.shape.topHeight);
       // Wet hair hangs flat, blow-dried hair explodes.
       h.scale.x = this.hairWidth * (1 - mess.wet * 0.07 + mess.fluff * 0.08);
       h.tint = mix(0xffffff, 0x8f97cf, mess.wet);
@@ -212,7 +227,8 @@ export class PatientView {
   }
 
   private drawBody(g: Graphics, shirt: number): void {
-    const { skin } = this.look;
+    const { skin, guise } = this.look;
+    if (guise === 'hero' || guise === 'vampire') inkShape(g, symmetric([[90, 780], [330, 812], [520, 900], [590, 1060]]), { fill: guise === 'hero' ? 0xe0243c : 0x2a1c44, line: 9, shade: true, lit: 0.9 });
     inkShape(g, symmetric([[60, 830], [250, 842], [400, 900], [440, 1040]]), { fill: shirt, line: 8, shade: true, lit: 0.95 });
     inkShape(g, symmetric([[88, 700], [92, 820], [120, 890]]), { fill: shadeOf(skin, 0.28), line: 7 });
   }
@@ -241,7 +257,7 @@ export class PatientView {
     const young = isChild(kind) ? 1 : 0;
     const { shape } = this.look;
     const warp = (pts: readonly Pt[]): Pt[] => pts.map((p) => this.warp(p));
-    for (const s of [-1, 1]) {
+    for (const s of isAnimal(this.look) || (this.look.guise === 'hero' && this.look.variant === 0) ? [] : [-1, 1]) {
       const size = shape.ears[s < 0 ? 0 : 1];
       const grow = ([x, y]: Pt): Pt => [(238 + (x - 238) * size) * s, 415 + (y - 415) * size];
       const ear = warp(smooth(([[238, 385], [292, 338], [338, 372], [326, 446], [272, 482]] as Pt[]).map(grow), true, 7));
@@ -267,7 +283,8 @@ export class PatientView {
     };
     const face = smooth([...half(1), ...half(-1).reverse()], true, 7);
     inkShape(g, face, { fill: skin, line: 9, shade: true, lit: 0.93, anchor: [0.28, 0.35] });
-    if (man) for (let i = 0; i < 22; i++) {
+    drawMuzzle(g, this.look, open);
+    if (man && !isAnimal(this.look)) for (let i = 0; i < 22; i++) {
       const a = 0.35 + (i / 21) * 2.44;
       g.circle(Math.cos(a) * (228 - (i % 3) * 14), 600 + open * 55 + Math.sin(a) * (118 + open * 22 - (i % 3) * 12), 2.6).fill({ color: INK, alpha: 0.45 });
     }
@@ -351,6 +368,10 @@ export class PatientView {
 
   private drawNose(g: Graphics, ringed: boolean): void {
     const { skin, kind } = this.look;
+    g.pivot.set(0, 380);
+    g.position.set(0, 380);
+    g.rotation = this.look.shape.noseTilt * (isAnimal(this.look) ? 0.3 : 1);
+    if (drawAnimalNose(g, this.look)) return;
     const fill = mix(skin, 0xff4a55, 0.24);
     const big = this.look.shape.nose * (kind === 'woman' ? 0.88 : 1);
     const pts: Pt[] = [[-6, 352], [18, 376], [30, 412], [52, 440], [38, 466], [4, 460], [-34, 468], [-50, 442], [-26, 414], [-20, 380]];
@@ -362,9 +383,6 @@ export class PatientView {
       const [x, y] = [33 * big, 415 + 46 * big];
       for (const [color, width] of [[INK, 14], [0xffd21f, 6]] as const) g.moveTo(x + Math.cos(-0.7) * 16, y + Math.sin(-0.7) * 16).arc(x, y, 16, -0.7, Math.PI + 0.7).stroke({ color, width, cap: 'round' });
     }
-    g.pivot.set(0, 380);
-    g.position.set(0, 380);
-    g.rotation = this.look.shape.noseTilt;
   }
 
   private drawEyes(state: ReadonlyGameState, time: number): void {
@@ -475,6 +493,14 @@ export class PatientView {
       inkShape(g, smooth([[x, y - r * 1.7], [x + r, y + r * 0.2], [x, y + r], [x - r, y + r * 0.2]], true, 5), { fill: color, line: 4 });
       g.ellipse(x - r * 0.35, y, r * 0.2, r * 0.38).fill(0xffffff);
     };
+    if (p.asleep) for (let i = 0; i < 3; i++) {
+      const t = (time * 0.35 + i / 3) % 1;
+      const size = 20 + t * 38;
+      const [x, y] = [250 + t * 120 + Math.sin(time * 2 + i) * 10, 250 - t * 210];
+      const z: Pt[] = [[x, y], [x + size, y], [x, y + size], [x + size, y + size]];
+      inkStroke(g, z, 17, INK, 1);
+      inkStroke(g, z, 8, 0xffffff, 1);
+    }
     if (p.fear > 0.55 && state.phase !== 'party') for (let i = 0; i < 4; i++) {
       const phase = (time * 0.45 + i * 0.29) % 1;
       const s = i % 2 ? 1 : -1;
