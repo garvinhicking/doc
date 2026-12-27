@@ -6,10 +6,16 @@ import { RaceScene } from '../render/race-scene';
 import type { Mode, ModeHost } from './mode';
 import { attachRaceInput } from './race-input';
 
+const COUNT_IN = 1.8;
+
 /** Everything that runs during "Ass Zero". */
 export class RaceMode implements Mode {
   private readonly race: Race;
   private readonly scene: RaceScene;
+
+  /** Seconds until it goes on after the options were open. */
+  private rest = 0;
+  private paused = false;
 
   constructor(private readonly host: ModeHost, visit: { active(): boolean; onAgain(): void }) {
     this.race = new Race(host.seed);
@@ -67,7 +73,17 @@ export class RaceMode implements Mode {
   frame(steps: number, dt: number, paused: boolean): void {
     const { race, scene } = this;
     const { sound } = this.host;
-    if (!paused) for (let i = 0; i < steps; i++) race.tick();
+    if (this.paused && !paused && race.state.phase === 'drive') this.rest = COUNT_IN;
+    this.paused = paused;
+    // Fingers need a moment to get back on the glass.
+    if (this.rest > 0 && !paused) {
+      const before = Math.ceil((this.rest / COUNT_IN) * 3);
+      const first = this.rest === COUNT_IN;
+      this.rest -= dt;
+      const left = Math.ceil((this.rest / COUNT_IN) * 3);
+      if (first) scene.recount(3);
+      else if (left < before && left > 0) scene.recount(left);
+    } else if (!paused) for (let i = 0; i < steps; i++) race.tick();
     for (const event of race.drainEvents()) {
       scene.handle(event, race.state);
       this.play(event);

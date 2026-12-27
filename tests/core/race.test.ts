@@ -73,6 +73,28 @@ describe.each(LEVELS)('track (%s)', (level) => {
   });
 });
 
+describe('stars', () => {
+  it.each(LEVELS)('hammering the snare without steering is not worth it (%s)', (level) => {
+    let [three, caught, all] = [0, 0, 0];
+    for (const seed of seeds.slice(0, 40)) {
+      const race = begin(seed, level);
+      drive(race, (r) => r.dispatch({ type: 'snare' }));
+      const [result] = race.state.results;
+      three += result!.stars === 3 ? 1 : 0;
+      caught += result!.caught;
+      all += race.state.track.obstacles.filter((o) => o.kind === 'polyp').length;
+    }
+    expect(three).toBeLessThanOrEqual(6);
+    expect(caught / all).toBeLessThan(0.45);
+  });
+  it('says why nothing was caught', () => {
+    const miss = (x: number, z: number): RaceEvent[] => { const race = lab({ kind: 'polyp', z, x, y: 0, size: 0.2 }); while (race.state.run.z < 50) race.tick(); race.dispatch({ type: 'snare' }); return race.drainEvents(); };
+    expect(miss(0, 75)).toEqual([{ type: 'snapped', miss: 'far' }]);
+    expect(miss(0.8, 58)).toEqual([{ type: 'snapped', miss: 'side' }]);
+    expect(miss(0, 20 * 10)).toEqual([{ type: 'snapped', miss: 'none' }]);
+  });
+});
+
 describe('driving', () => {
   it('reaches every side and drifts back to the middle', () => {
     for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
@@ -146,7 +168,7 @@ describe('driving', () => {
     const race = lab({ kind: 'polyp', z: 60, x: 0.1, y: 0, size: 0.3 });
     race.dispatch({ type: 'snare' });
     expect(types(race.drainEvents())).toEqual(['snapped']);
-    while (race.state.run.z < 48) race.tick();
+    while (race.state.run.z < 50) race.tick();
     race.dispatch({ type: 'snare' });
     expect(types(race.drainEvents())).toEqual(['snared']);
     const { speed } = race.state.run;
@@ -159,7 +181,7 @@ describe('driving', () => {
     const race = lab();
     for (let i = 0; i < 5; i++) race.dispatch({ type: 'snare' });
     expect(types(race.drainEvents())).toEqual(['snapped']);
-    wait(race, 1.2);
+    wait(race, 2);
     race.dispatch({ type: 'snare' });
     expect(types(race.drainEvents())).toEqual(['snapped']);
   });

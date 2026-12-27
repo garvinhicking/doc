@@ -20,7 +20,8 @@ export type RaceEvent =
   | { type: 'go' }
   | { type: 'crashed'; into: 'polyp' | 'wall' }
   | { type: 'snared'; obstacle: number }
-  | { type: 'snapped' }
+  /** Nothing caught: too early, beside the ball, or no polyp around. */
+  | { type: 'snapped'; miss: 'far' | 'side' | 'none' }
   | { type: 'slipped' | 'smeared' | 'boosted' }
   | { type: 'section'; piece: number }
   | { type: 'finished'; seconds: number; stars: number };
@@ -40,6 +41,8 @@ export interface Run {
   smearUntil: number;
   boostUntil: number;
   snareAt: number;
+  /** Until when the snare is wound up again. */
+  snareReadyAt: number;
   crashes: number;
   /** Numbers of the polyps that were caught. */
   caught: number[];
@@ -95,14 +98,16 @@ export const BLINK_SECONDS = 1.6;
 const SLIP_SECONDS = 1.4;
 const SMEAR_SECONDS = 2.6;
 const BOOST_SECONDS = 1.7;
-export const SNARE_COOLDOWN = 1.1;
+const SNARE_COOLDOWN = 1.1;
+/** Whoever only hammers the button catches little. */
+const MISS_COOLDOWN = 1.9;
 /** The snare reaches as far as one drives in this time. */
-const SNARE_REACH = 1.15;
-const SNARE_WIDE = 0.8;
+const SNARE_REACH = 0.62;
+const SNARE_WIDE = 0.26;
 const GHOST_STEP = 0.1;
 const GHOST_MAX = 6000;
 
-const newRun = (): Run => ({ time: 0, z: 0, x: 0, y: 0, vx: 0, vy: 0, speed: 0, blinkUntil: -1, slipUntil: -1, smearUntil: -1, boostUntil: -1, snareAt: -9, crashes: 0, caught: [], passed: 0 });
+const newRun = (): Run => ({ time: 0, z: 0, x: 0, y: 0, vx: 0, vy: 0, speed: 0, blinkUntil: -1, slipUntil: -1, smearUntil: -1, boostUntil: -1, snareAt: -9, snareReadyAt: -1, crashes: 0, caught: [], passed: 0 });
 
 /** "Ass Zero", the race through the bowels, without browser or graphics. */
 export class Race {
@@ -197,11 +202,14 @@ export class Race {
 
   private snare(): void {
     const { phase, run, track } = this.data;
-    if (phase !== 'drive' || run.time - run.snareAt < SNARE_COOLDOWN) return;
+    if (phase !== 'drive' || run.time < run.snareReadyAt) return;
     run.snareAt = run.time;
-    const reach = Math.max(14, run.speed * SNARE_REACH);
-    const hit = track.obstacles.findIndex((o, i) => i >= run.passed && o.kind === 'polyp' && !run.caught.includes(i) && o.z > run.z && o.z - run.z <= reach && Math.hypot(o.x - run.x, o.y - run.y) < SNARE_WIDE + o.size);
-    if (hit < 0) return this.emit({ type: 'snapped' });
+    const reach = Math.max(9, run.speed * SNARE_REACH);
+    const ahead = track.obstacles.map((o, i) => ({ o, i })).filter(({ o, i }) => i >= run.passed && o.kind === 'polyp' && !run.caught.includes(i) && o.z > run.z && o.z - run.z <= reach * 3);
+    const near = ahead.filter(({ o }) => o.z - run.z <= reach);
+    const hit = near.find(({ o }) => Math.hypot(o.x - run.x, o.y - run.y) < SNARE_WIDE + o.size)?.i ?? -1;
+    run.snareReadyAt = run.time + (hit < 0 ? MISS_COOLDOWN : SNARE_COOLDOWN);
+    if (hit < 0) return this.emit({ type: 'snapped', miss: near.length ? 'side' : ahead.length ? 'far' : 'none' });
     run.caught.push(hit);
     this.emit({ type: 'snared', obstacle: hit });
   }
@@ -293,8 +301,8 @@ export class Race {
 
   private arrive(): void {
     const s = this.data;
-    const { run } = s;
-    const stars = starsFor(run);
+    const { run, track } = s;
+    const stars = starsFor(run, track.length / CRUISE[s.level]);
     s.results.push({ seconds: run.time, crashes: run.crashes, caught: run.caught.length, stars });
     this.emit({ type: 'finished', seconds: run.time, stars });
     if (s.players.length === 2 && s.player === 0) {
@@ -304,9 +312,9 @@ export class Race {
   }
 }
 
-/** Everybody gets one; the others are for driving clean or catching a lot. */
-export const starsFor = (run: Pick<Run, 'crashes' | 'caught'>): number => {
-  const points = 6 - run.crashes + run.caught.length * 0.5;
+/** Everybody gets one; the others are for driving clean, catching a lot and being quick. `par` is the time at an even pace. */
+export const starsFor = (run: Pick<Run, 'crashes' | 'caught' | 'time'>, par: number): number => {
+  const points = 6 - run.crashes + run.caught.length * 0.4 + (run.time < par ? 1 : 0);
   return points >= 6 ? 3 : points >= 1 ? 2 : 1;
 };
 

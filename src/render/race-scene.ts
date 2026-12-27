@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
-import { type RaceEvent, type ReadonlyRaceState, SNARE_COOLDOWN, ghostAt, pieceAt, progress } from '../core/race';
+import { type RaceEvent, type ReadonlyRaceState, ghostAt, pieceAt, progress } from '../core/race';
 import type { Section } from '../core/race-track';
 import { Salon } from '../core/salon';
 import type { SalonMood } from '../core/salon';
@@ -18,7 +18,7 @@ export const SECTION_NAMES: Record<Section, string> = { colon: 'Dickdarm', gut: 
 const SECTION_TEXT: Record<Section, string> = {
   colon: 'Dickdarm! Er ist etwa anderthalb Meter lang.', gut: 'Dünndarm! Viele Meter lang und voller Kurven.', stomach: 'Magen! Seine Säure ist fast so scharf wie Batteriesäure.', gullet: 'Speiseröhre! Gleich kommen die Zähne.',
 };
-const CRASH_TEXT = ['„Autsch!“ Der Patient guckt gequält.', '„Uff, das hab ich gespürt!“', '„He, da wohne ich!“', '„Au! Links ist da, wo es drückt!“'] as const;
+const CRASH_TEXT = ['„Autsch!“ Der Patient guckt gequält.', '„Uff, das hab ich gespürt!“', '„He, da wohne ich!“', '„Aua! Das war die Kurve!“'] as const;
 const HELP_TEXT = 'Zieh mit dem Finger, dann folgt die Kamera. Polyp voraus? Ausweichen oder „Schnipp“!';
 const CHEERS = ['Darmhaft gut!', 'Durch dick und dünn!', 'Ass Zero Weltmeister!', 'Freie Fahrt im Darm!'] as const;
 export const VERDICTS: Record<number, string> = { 3: '„Ich hab fast nichts gemerkt!“', 2: '„Das kitzelt noch beim Lachen.“', 1: '„Holprig, aber lustig! Nochmal?“' };
@@ -173,6 +173,11 @@ export class RaceScene {
     return sure;
   }
 
+  /** Counts in again after a pause. */
+  recount(left: number): void {
+    this.cry(String(left));
+  }
+
   help(): void {
     this.say(HELP_TEXT, 6);
   }
@@ -208,7 +213,7 @@ export class RaceScene {
       case 'go': this.cry('Los!'); break;
       case 'crashed':
         this.shake = 1;
-        this.feel('wet', 1.3);
+        this.feel('pain', 1.5);
         this.say(CRASH_TEXT[this.lines++ % CRASH_TEXT.length]!, 2.4);
         this.fx.burst('star', 12, ...at, { speed: 520, gravity: 300, life: 0.8 });
         break;
@@ -225,7 +230,7 @@ export class RaceScene {
         this.say('Schnipp! Polyp eingesammelt.', 1.8);
         break;
       }
-      case 'snapped': this.say('Daneben! Warte, bis der Polyp näher ist.', 1.6); break;
+      case 'snapped': this.say({ far: 'Zu früh! Warte, bis der Polyp ganz nah ist.', side: 'Vorbei! Ziel mit der Kamera auf den Polypen.', none: 'Schnapp! Da war kein Polyp.' }[event.miss], 1.8); break;
       case 'slipped': this.say('Rote Bete! Das ist rutschig.', 2); this.feel('shocked', 0.8); break;
       case 'smeared': this.say('Igitt! Das klebt auf der Linse.', 2.2); break;
       case 'boosted': this.say('Pups-Turbo!', 1.8); this.feel('giggle', 1.4); this.fx.burst('puff', 16, ...at, { speed: 460, gravity: 0, life: 0.7, tint: 0xb8f06a }); break;
@@ -303,8 +308,11 @@ export class RaceScene {
   }
 
   private buildHud(): void {
-    for (const c of this.hud.removeChildren()) if (c !== this.faceSlot) c.destroy({ children: true });
-    this.faceSlot.removeChildren();
+    // The patient survives every new layout, wherever they are just now.
+    this.patient.view.removeFromParent();
+    this.faceSlot.mask = null;
+    this.faceSlot.removeFromParent();
+    for (const c of this.hud.removeChildren()) c.destroy({ children: true });
     const { layout } = this;
     this.driving = new Container();
     this.partyBox = new Container();
@@ -315,9 +323,12 @@ export class RaceScene {
     const size = counter.h / 88;
     const [kx, ky] = centre(counter);
     inkShape(corner, wonkyBox(counter.x, counter.y, counter.w, counter.h, 20 * size, 3), { fill: 0x3a7bff, line: 6, shade: true, lit: 0.95 });
-    inkShape(corner, ellipse(kx, ky, 34 * size, 33 * size, 24), { fill: 0xff8ab0, line: 6, shade: true, lit: 0.84 });
+    // A caught polyp with the number on its belly
+    inkShape(corner, ellipse(kx, ky + 3 * size, 37 * size, 34 * size, 24), { fill: 0xff5f8a, line: 6, shade: true, lit: 0.84 });
+    for (const s of [-1, 1]) corner.circle(kx + s * 15 * size, ky - 24 * size, 12 * size).fill(0xffffff).stroke({ color: INK, width: 5 }).circle(kx + s * 14 * size, ky - 22 * size, 5 * size).fill(INK);
     this.count = label('0', 50 * size, 'Bangers');
-    this.count.position.set(kx, ky - 2);
+    this.count.scale.set(0.84);
+    this.count.position.set(kx, ky + 12 * size);
     const q = button(help, 0xffd21f);
     q.addChild(Object.assign(label('?', help.w * 0.78, 'Bangers'), { y: -3 }));
 
@@ -396,7 +407,7 @@ export class RaceScene {
   }
 
   private showResults(state: ReadonlyRaceState): void {
-    for (const c of this.partyBox.removeChildren()) c.destroy({ children: true });
+    for (const c of this.partyBox.removeChildren()) if (c !== this.patient.view) c.destroy({ children: true });
     state.results.forEach((result, i) => {
       const rect = this.layout.results[i]!;
       const card = new Container();
@@ -474,6 +485,7 @@ export class RaceScene {
     }
     this.patient.update({ ...calm, phase: party ? 'party' : 'style', mood: this.mood.is }, time, dt, party ? PARADE[Math.floor((state.time - state.since) / 1.6) % 4]! : 'front');
 
+    this.faceSlot.pivot.x = this.mood.is === 'pain' && !this.calm ? Math.sin(time * 40) * 14 : 0;
     this.driving.visible = !party;
     this.partyBox.visible = party;
     const ready = party && state.time > state.since + 1.2;
@@ -482,7 +494,7 @@ export class RaceScene {
     this.buttons.next!.scale.set(1 + Math.sin(time * 5) * 0.035);
     this.buttons.gas!.scale.set(state.gas ? 0.92 : 1);
     this.buttons.brake!.scale.set(state.brake ? 0.92 : 1);
-    const loaded = Math.min(1, (run.time - run.snareAt) / SNARE_COOLDOWN);
+    const loaded = Math.min(1, (run.time - run.snareAt) / Math.max(0.1, run.snareReadyAt - run.snareAt));
     this.buttons.snare!.alpha = 0.55 + 0.45 * loaded;
     this.buttons.snare!.scale.set(loaded < 1 ? 0.92 + loaded * 0.08 : 1);
     this.count.text = String(run.caught.length);

@@ -8,7 +8,7 @@ import {
 import { type Task, type Wish, createWishes, fulfilled, guardLength, taskFor } from './salon-wishes';
 
 export type SalonLevel = 'easy' | 'tricky';
-export type SalonMood = 'calm' | 'happy' | 'shocked' | 'giggle' | 'wet';
+export type SalonMood = 'pain' | 'calm' | 'happy' | 'shocked' | 'giggle' | 'wet';
 /** Why a tool did nothing. */
 export type Refusal = 'tooShort' | 'tooWet' | 'tooDry' | 'notHere' | 'taken' | 'shielded' | 'noBeard';
 

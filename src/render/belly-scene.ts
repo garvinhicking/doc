@@ -103,7 +103,14 @@ export class BellyScene {
     switch (event.type) {
       case 'patientArrived': this.say(COMPLAINTS[state.troubles[0]!.id], 3.4); break;
       case 'toolTaken': this.say(`${BELLY_TOOL_NAMES[event.tool]}!`, 1.2); break;
-      case 'heard': if (event.near > 0.3) this.say(event.near > 0.72 ? 'Hier ist es ganz laut! Dranbleiben …' : 'Da war was! Such weiter.', 1.2); break;
+      case 'heard': {
+        const t = state.troubles.find((entry) => entry.id === event.trouble);
+        if (!t || event.near <= 0.3) break;
+        if (event.near <= 0.72) this.say('Da war was! Such weiter.', 1.2);
+        else if (stepOf(t)?.tool === 'stethoscope') this.say('Hier ist es ganz laut! Dranbleiben …', 1.2);
+        else this.say(t.step === 0 ? 'Da klappert etwas! Das muss man sehen, nicht hören.' : `${TROUBLE_NAMES[t.id]}, das wissen wir schon. Was hilft?`, 2.4);
+        break;
+      }
       case 'found': this.say(FOUND[event.trouble], 3); this.fx.burst('star', 8, x, y, { speed: 300, gravity: 150, life: 0.7 }); this.jelly = 1; break;
       case 'stepDone': this.fx.burst('star', 6, x, y, { speed: 260, gravity: 150, life: 0.6 }); break;
       case 'solved':
@@ -366,8 +373,10 @@ export class BellyScene {
       g.ellipse(x + s * 20, RIM.y + 90 + top, 52, 34).fill({ color: 0xff5f7a, alpha: 0.3 });
     }
     if (step === 0) for (const s of [-1, 1]) { const d = 40 + Math.abs(Math.sin(time * 4)) * 36; inkShape(g, ([[0, -16], [46, -16], [46, -40], [92, 0], [46, 40], [46, 16], [0, 16]] as Pt[]).map(([a, b]): Pt => [s * (a + d), RIM.y + b + top]), { fill: 0xffd21f, line: 7 }); }
-    if (step === 1 && state.tool.down) {
-      const { x, y } = state.tool;
+    if (step === 1) {
+      // The tube shows where it belongs until a finger takes it.
+      if (!state.tool.down) g.circle(0, RIM.y + top, 96 + Math.sin(time * 6) * 10).stroke({ color: 0xffd21f, width: 12 });
+      const { x, y } = state.tool.down ? state.tool : { x: 0, y: RIM.y + 60 + Math.abs(Math.sin(time * 3)) * 34 };
       inkShape(g, smooth([[x - 16, y + 10], [x + 16, y + 10], [x + 60, y + 90], [x + 66, y + 240], [x - 66, y + 240], [x - 60, y + 90]], true, 5), { fill: 0x19d3b0, line: 8, shade: true, lit: 0.88 });
     }
     if (step >= 2 || state.phase === 'done') {
@@ -380,6 +389,7 @@ export class BellyScene {
     }
   }
 
+  private phase = '';
   private words(state: ReadonlyBellyState): string {
     if (state.phase === 'relief') return 'Der Bauch ist wieder froh. Jetzt fahren wir mit der Kamera hinein!';
     if (state.phase === 'prep') return PREP_TEXT[PREP[state.prep.step] ?? 'light'];
@@ -434,6 +444,11 @@ export class BellyScene {
     this.hand.view.alpha = 1 - this.rest * 0.6;
     if (tool.active === 'foam' && tool.down && Math.random() < dt * 40) this.fx.spawn('foam', tool.x, tool.y - 10, { angle: -Math.PI / 2, spread: 1.4, speed: 260, life: 0.6 });
     if (tool.active === 'bottle' && tool.working && Math.random() < dt * 12) this.fx.spawn('puff', tool.x + (Math.random() - 0.5) * 100, tool.y - 40, { angle: -Math.PI / 2, spread: 0.4, speed: 120, gravity: -60, life: 0.8 });
+    // A new part of the visit has something new to say.
+    if (this.phase !== state.phase) {
+      if (state.phase === 'prep') this.note.text = '';
+      this.phase = state.phase;
+    }
     if (time > this.note.until) this.note.text = '';
     this.caption(this.note.text || this.words(state));
     this.fx.update(dt);

@@ -774,6 +774,39 @@ async function salonPair() {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
+/** Every profession on a sharp screen that changes its size again and again, in every part of a visit. */
+async function sizes(profession) {
+  const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  page.on('console', (m) => m.type() === 'error' && errors.push(`sizes ${profession}: ${m.text()}`));
+  page.on('pageerror', (e) => errors.push(`sizes ${profession}: ${e}`));
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = undefined; });
+  await page.goto(url);
+  await page.waitForSelector('html[data-ready=true]', { timeout: 20000 });
+  await page.click(`[data-profession=${profession}]`);
+  await page.click('#start');
+  const shake = async (part) => {
+    for (const [width, height] of [[844, 390], [1024, 768], [1180, 820]]) { await page.setViewportSize({ width, height }); await page.waitForTimeout(120); }
+    // A picture that stands still has died.
+    const alive = await page.evaluate(() => new Promise((resolve) => { const { salon, race, belly, racing } = window.debug; const s = (salon ?? (racing() ? race : belly)).state; const at = s.time; setTimeout(() => resolve(s.time > at), 200); }));
+    check(alive, `sizes ${profession}: stands still after ${part}`);
+  };
+  await page.waitForTimeout(1800);
+  await shake('arrival');
+  if (profession === 'salon') {
+    await page.evaluate(() => { const { salon } = window.debug; salon.dispatch({ type: 'finish' }); salon.dispatch({ type: 'finish' }); });
+    await shake('party');
+    return;
+  }
+  await toRace(page);
+  await page.waitForFunction(() => window.debug.race.state.phase === 'drive', null, { timeout: 9000 });
+  await shake('race');
+  await page.evaluate(() => { const s = window.debug.race.state; s.run.z = s.track.length - 5; });
+  await page.waitForFunction(() => window.debug.race.state.phase === 'party', null, { timeout: 5000 });
+  await page.waitForTimeout(300);
+  await shake('party');
+}
+
 /** Jumps over the tummy practice right into the race. */
 const toRace = (page) => page.evaluate(() => { const { belly } = window.debug; Object.assign(belly.state, { phase: 'prep', prep: { step: 2, progress: 0 } }); belly.dispatch({ type: 'pointer', x: 0, y: 760, down: true }); });
 
@@ -910,7 +943,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), salon('salon', 1180, 820), salon('salonPhone', 844, 390), salonPair(), race('race', 1180, 820), race('racePhone', 844, 390), racePair(), belly('belly', 1180, 820, 3), belly('bellyPhone', 844, 390, 4), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), shelf(), panels(), handOffset(), reach(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
+const results = await Promise.allSettled([main(), salon('salon', 1180, 820), salon('salonPhone', 844, 390), salonPair(), race('race', 1180, 820), race('racePhone', 844, 390), racePair(), sizes('salon'), sizes('race'), belly('belly', 1180, 820, 3), belly('bellyPhone', 844, 390, 4), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), shelf(), panels(), handOffset(), reach(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

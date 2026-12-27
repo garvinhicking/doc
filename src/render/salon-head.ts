@@ -378,9 +378,17 @@ export class SalonHeadView {
       if (paint.shadow.amount > 0.02) g.poly(flat(ellipse(cx, cy - 11, rx + 14, ry + 10))).fill({ color: paint.shadow.color, alpha: paint.shadow.amount });
       const lash = look.kind === 'girl' || look.kind === 'woman' ? 0.25 : 0;
       const closed = mood === 'wet';
+      const hurt = mood === 'pain';
       const laughing = mood === 'happy' || mood === 'giggle';
       if (laughing) {
         inkStroke(g, [[cx - rx * 0.95, cy + 24], [cx - rx * 0.5, cy + 24 - ry * 0.8], [cx + rx * 0.5, cy + 24 - ry * 0.8], [cx + rx * 0.95, cy + 24]], 22 + paint.liner * 8, INK, 0.4);
+      } else if (hurt) {
+        // Squeezed shut, with a tear
+        const inner = front ? -s : f;
+        for (const d of [-1, 1]) inkStroke(g, [[cx - inner * rx * 0.85, cy + d * ry * 0.52], [cx, cy + d * ry * 0.2], [cx + inner * rx * 0.75, cy]], 20, INK, 0.45);
+        const run = (time * 1.4 + i * 0.4) % 1;
+        const [tx, ty] = [cx - inner * rx * 0.7, cy + ry * 0.55 + run * 90];
+        inkShape(g, smooth([[tx, ty - 24], [tx + 14, ty + 3], [tx, ty + 15], [tx - 14, ty + 3]], true, 5), { fill: 0x7fdcff, line: 4 });
       } else if (closed) {
         inkShape(g, ellipse(cx, cy, rx * 0.95, ry * 0.86), { fill: lid, line: 5 });
         inkStroke(g, [[cx - rx * 0.8, cy - 12], [cx, cy + 14], [cx + rx * 0.8, cy - 8]], 16, INK, 0.4);
@@ -411,7 +419,7 @@ export class SalonHeadView {
         const l = len * lashes * 1.25;
         inkStroke(g, [[bx, by], [bx + s * l * 0.6, by - l * 0.5], [bx + s * l * 0.85, by - l]], 8 + lashes * 5, INK, 0.2);
       }
-      const lift = mood === 'shocked' ? -30 : laughing ? -18 : 0;
+      const lift = hurt ? 26 : mood === 'shocked' ? -30 : laughing ? -18 : 0;
       const by = cy - ry - 22 + lift;
       const k = front ? 1 : 0.7;
       const thick = { arch: 26, bushy: 42, thin: 13, mono: 30, zigzag: 24 }[look.brows];
@@ -451,7 +459,13 @@ export class SalonHeadView {
     const tilt = look.shape.mouthTilt;
     const [x0, k] = front ? [0, 1] : [f * 214, 0.5];
     const at = (pts: readonly Pt[]): Pt[] => pts.map(([x, y]): Pt => [x0 + x * k, 566 + y + x * tilt * (front ? 1 : 0)]);
-    if (mood === 'shocked' || mood === 'wet') {
+    if (mood === 'pain') {
+      // Clenched teeth
+      inkShape(g, at(smooth([[-104, -30], [0, -20], [104, -34], [112, 8], [96, 40], [0, 32], [-98, 42], [-112, 6]], true, 6)), { fill: color, line: 7 });
+      inkShape(g, at([[-88, -16], [0, -8], [88, -19], [92, 24], [0, 18], [-86, 27]]), { fill: 0xffffff, line: 4 });
+      inkStroke(g, at([[-88, 5], [0, 5], [90, 3]]), 6, INK, 0.7);
+      for (const x of [-58, -29, 0, 29, 58]) inkStroke(g, at([[x, -11], [x, 6], [x, 20]]), 5, INK, 0.7);
+    } else if (mood === 'shocked' || mood === 'wet') {
       inkShape(g, at(ellipse(0, 4, 40, 34)), { fill: color, line: 7 });
       g.poly(flat(at(ellipse(0, 6, 25, 20)))).fill(0x3a0626);
     } else if (mood === 'happy' || mood === 'giggle') {
