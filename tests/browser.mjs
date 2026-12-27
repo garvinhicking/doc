@@ -25,9 +25,10 @@ try {
       const errors = []
       p.on('pageerror', (e) => errors.push(e.message))
       const tap = (id) => p.locator('#' + id).tap()
-      // Stable seeds for a desktop dimmer and a tablet with decay and a fracture.
+      // Stable seeds for the desktop dimmer, tablet repairs and phone tongue cleaning.
       const hard = width === 768
-      if (width === 1200 || hard)
+      const medium = width === 390
+      if (width === 1200 || hard || medium)
         await p.addInitScript(
           (seed) => {
             const original = crypto.getRandomValues.bind(crypto)
@@ -36,10 +37,11 @@ try {
                 ? values.fill(seed)
                 : original(values)
           },
-          hard ? 1 : 5,
+          hard ? 1 : medium ? 12 : 5,
         )
       await p.goto('http://127.0.0.1:5190')
       if (hard) await tap('level2')
+      if (medium) await tap('level1')
       await tap('two')
       await p.locator('input').first().fill('Kim')
       await p.locator('input').last().fill('Jona')
@@ -179,6 +181,7 @@ try {
         firstTool = false
         await p.waitForFunction(() => !document.querySelector('#hand svg'))
       }
+      if (medium) assert.ok(toolsUsed.has('tool13'), 'Missing tongue cleaner')
       if (hard) {
         for (const id of [5, 6, 7, 8, 9, 10])
           assert.ok(toolsUsed.has('tool' + id), 'Missing repair tool ' + id)

@@ -22,10 +22,15 @@ export const tools = [
   'Trockner',
   'Kleber',
   'Krone',
+  'Zahnseide',
+  'Kratzer',
+  'Zungenputzer',
+  'Spülung',
+  'Lippencreme',
 ]
 export const trays = [
-  { name: 'Reinigung', ids: [0, 1] },
-  { name: 'Pflege', ids: [2, 3, 4, 8] },
+  { name: 'Reinigung', ids: [0, 1, 11, 12, 13, 14] },
+  { name: 'Pflege', ids: [2, 3, 4, 8, 15] },
   { name: 'Reparatur', ids: [5, 6, 7, 9, 10] },
 ]
 export const commands = [
@@ -38,7 +43,8 @@ export const commands = [
   'Alles gut',
 ]
 export const durations = [
-  400, 1100, 650, 650, 400, 940, 690, 540, 680, 610, 530,
+  400, 1100, 650, 650, 400, 940, 690, 540, 680, 610, 530, 660, 730, 920, 650,
+  510,
 ]
 export function random(seed: number) {
   return () =>
@@ -118,7 +124,16 @@ export const repairs = {
   fracture: [8, 9, 10],
 }
 export type Repair = keyof typeof repairs
+export const care = {
+  dry: [15],
+  chapped: [15, 15],
+  coated: [13],
+  floss: [11],
+  gum: [12, 14],
+}
+export type Care = keyof typeof care
 export type Task = {
+  care?: Care
   repair?: Repair
   id: number
   steps: number[]
@@ -150,6 +165,9 @@ export class Game {
   tasks: Task[] = []
   get lit() {
     return this.lamps.every((x) => x === 2)
+  }
+  get teethLeft() {
+    return this.tasks.filter((t) => t.id < 12).length
   }
   get won() {
     return !this.tasks.length
@@ -183,6 +201,17 @@ export class Game {
       const id = pool.splice(Math.floor(rng() * pool.length), 1)[0]
       const repair = types.splice(Math.floor(rng() * types.length), 1)[0]
       this.tasks.push({ id, repair, steps: [...repairs[repair]], time: 0 })
+    }
+    if (level > 0) {
+      const options = Object.keys(care) as Care[]
+      const kind = options[Math.floor(rng() * options.length)]
+      const id =
+        kind === 'coated'
+          ? 12
+          : kind === 'dry' || kind === 'chapped'
+            ? 13
+            : pool.pop()!
+      this.tasks.push({ id, care: kind, steps: [...care[kind]], time: 0 })
     }
     if (level < 2)
       this.tasks.push({ id: 3, steps: level ? [3] : [2, 3], time: 0 })
@@ -242,8 +271,9 @@ export class Game {
         key: 'fasten',
         text: ['Zuknöpfen', 'Festklipsen', 'Gummi einhaken'][this.fastening],
       }
-    if (this.upset || !this.open || this.tongue) {
-      const i = this.upset ? 6 : !this.open ? 0 : 1
+    const tongueTarget = this.tasks[0]?.id === 12
+    if (this.upset || !this.open || this.tongue !== tongueTarget) {
+      const i = this.upset ? 6 : !this.open ? 0 : tongueTarget ? 2 : 1
       return { key: 'cmd' + i, text: commands[i] }
     }
     const task = this.tasks[0]
@@ -252,7 +282,8 @@ export class Game {
       : { key: 'next', text: 'Geschafft!' }
   }
   use(id: number, ms: number) {
-    if (!this.ready || this.tool < 0 || this.tongue) return 'paused'
+    if (!this.ready || this.tool < 0 || this.tongue !== (id === 12))
+      return 'paused'
     const task = this.tasks.find((t) => t.id === id)
     if (!task || task.steps[0] !== this.tool) {
       if (++this.mistakes >= 2 || id < 0) {

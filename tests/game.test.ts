@@ -174,7 +174,7 @@ describe('treatment', () => {
             const ids = new Set(game.tasks.map((t) => t.id))
             if (
               ids.size !== game.tasks.length ||
-              [...ids].some((id) => id < 0 || id >= 12)
+              [...ids].some((id) => id < 0 || id >= 14)
             )
               return false
             if (

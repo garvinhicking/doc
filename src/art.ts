@@ -45,6 +45,7 @@ function teeth(g: Game, bunny: boolean) {
  <path d="M-19 29L-19 16Q-15 11 1 14L-12 18Z" fill="white" opacity=".8" stroke="none"/>
  ${step === 0 ? ellipse(-5, 26, 13, 10, '#ad8b30') + ellipse(12, 39, 6, 6, '#ad8b30') : step === 1 ? path('M-22 35 Q-35 19 -13 21 Q-10 2 6 18 Q33 12 20 34Z', '#73eeee', 2) : step === 3 ? path('M0 6 Q-25 34 0 46 Q25 34 0 6', '#40c3ff', 2) + ellipse(-4, 30, 4, 5, 'white') : step === 2 ? ellipse(-8, 23, 11, 11, 'white', 2) + ellipse(10, 36, 9, 9, 'white', 2) : ''}
  ${t?.repair ? damage(t.repair, step!) : ''}
+ ${step === 11 ? `<g transform="scale(${i === 5 ? -1 : 1} 1)">${path('M18 5 Q36 13 22 36 L11 29Z', '#72bc3f', 3) + path('M25 14L18 28', 'none', 2)}</g>` : step === 12 ? path('M-25 4Q0 21 24 4V17Q-5 40 -25 17Z', '#cb933a', 3) : step === 14 ? path('M-24 4Q0 18 24 4L24 17Q0 28 -24 17Z', '#ff6673', 2) + ellipse(0, 14, 5, 5, '#fff') : ''}
  ${step === 4 ? `<g transform="translate(20 23) rotate(-15)">${g.patient.animal === 'cat' ? path('M0 -12V21M-8 -7L0 0L8 -7M-9 4L0 10L9 4', 'none', 4) + ellipse(0, -17, 9, 7, 'white', 3) + ellipse(2, -18, 2, 2, ink) + path('M0 17L-8 26H8Z', 'white', 3) : bunny ? path('M-13 0 Q0 -12 13 0 L2 31 Q0 38 -3 32Z', '#ff8027', 3) + path('M-3 -4 Q-23 -29 -4 -17 Q3 -39 7 -17 Q25 -24 4 -4', '#83db39', 3) + path('M-10 7h8 M6 16h-5', 'none', 2) : path('M0 26 Q-32 -2 -5 -20 Q25 -18 13 9Z', '#7adb3d', 3) + path('M0 23L2 -6M2 7L-5 0', 'none', 2)}</g>` : ''}
  <rect x="-28" width="56" height="62" fill="transparent" stroke="none"/></g>`
         })
@@ -68,6 +69,7 @@ function mouth(g: Game | undefined, bunny: boolean) {
         0,
       ) +
       teeth(g, bunny) +
+      lips(g) +
       (g.tongue
         ? '<g class="pant">' +
           path(
@@ -76,6 +78,13 @@ function mouth(g: Game | undefined, bunny: boolean) {
             6,
           ) +
           path('M250 383v35') +
+          (g.tasks.some((t) => t.id === 12)
+            ? '<g data-tooth="12">' +
+              ellipse(248, 433, 59, 32, '#fff1c1', 2) +
+              ellipse(219, 425, 8, 4, '#c9a767') +
+              ellipse(275, 443, 11, 5, '#c9a767') +
+              '<rect x="181" y="391" width="138" height="90" fill="transparent" stroke="none"/></g>'
+            : '') +
           '</g>'
         : '')
     )
@@ -486,6 +495,7 @@ function damage(repair: Repair, step: number) {
 
 export function instrument(i: number) {
   if (i < 5) return icon(i)
+  if (i >= 11) return hygiene(i)
   const drawings = [
     path('M43 58L39 26L56 11L69 25L57 34L57 58Z', metal, 4) +
       path('M62 15L82 4M70 6L77 13', 'none', 5) +
@@ -518,4 +528,31 @@ export function instrument(i: number) {
       ellipse(50, 50, 8, 10, pink, 3),
   ]
   return svg(drawings[i - 5])
+}
+function lips(g: Game) {
+  const task = g.tasks.find((t) => t.id === 13)
+  if (!task) return ''
+  const splits =
+    task.steps.length > 1
+      ? path('M208 428l3 9 -5 5M264 429l4 4 -4 9M303 431l-6 10', 'none', 4)
+      : ''
+  return `<g data-tooth="13">${path('M168 425 Q242 431 332 425 Q316 463 237 458 Q182 456 168 425', '#f87277', 4) + splits + path('M184 436L197 442M225 440L244 443M309 441L318 434', '#fff', 3).replace('<path', '<path stroke="#ffdfae"')}<rect x="157" y="424" width="180" height="41" fill="transparent" stroke="none"/></g>`
+}
+function hygiene(i: number) {
+  const art = [
+    path('M20 8H30V32L57 43V91H43V51L20 39Z', mint, 4) +
+      path('M80 8H70V32L50 40L55 52L80 39Z', mint, 4) +
+      path('M30 14Q50 20 70 14', 'none', 3),
+    path('M43 57L39 26Q33 12 55 10L78 15L56 19Q49 21 57 34L56 57Z', metal, 4) +
+      handle('#fea52e'),
+    path('M46 59C-6 -5 107 -5 55 59L51 48C82 5 18 5 50 48Z', mint, 4) +
+      handle(pink),
+    path('M34 16H66V30L79 42V87H21V42L34 30Z', '#60d8ed', 4) +
+      path('M29 9H71V24H29Z M22 48H78V74H22Z', 'white', 4) +
+      path('M50 51V71M40 61H60', 'none', 5),
+    path('M37 52V19Q49 4 63 13V52Z', pink, 4) +
+      path('M31 40H69V89H31Z', '#ffdd67', 4) +
+      path('M31 48H69M31 79H69', 'none', 4),
+  ]
+  return svg(art[i - 11])
 }

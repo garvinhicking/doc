@@ -1436,3 +1436,69 @@ aside:before {
     translate: 0 -4vmin;
   }
 }
+#count small {
+  font-size: 0.55em;
+}
+#hand[data-tool='11'] svg:first-child {
+  animation: floss 0.23s infinite alternate;
+}
+@keyframes floss {
+  to {
+    translate: 0 2vmin;
+    rotate: -20deg;
+  }
+}
+#hand[data-tool='12'] svg:first-child {
+  animation: scrape 0.33s infinite;
+}
+@keyframes scrape {
+  60% {
+    translate: -1vmin 2vmin;
+    rotate: -50deg;
+  }
+}
+#hand[data-tool='13'] svg:first-child {
+  animation: lick 0.44s infinite;
+}
+@keyframes lick {
+  to {
+    translate: 0 4vmin;
+    rotate: 4deg;
+  }
+}
+#hand[data-tool='14'] svg:first-child {
+  animation: pour 0.48s infinite alternate;
+}
+@keyframes pour {
+  to {
+    rotate: -105deg;
+  }
+}
+#hand[data-tool='15'] svg:first-child {
+  animation: balm 0.35s infinite alternate;
+}
+@keyframes balm {
+  to {
+    translate: 4vmin;
+    rotate: -5deg;
+  }
+}
+[data-tooth='13'].hint path:first-child,
+[data-tooth='12'].hint ellipse:first-child {
+  stroke: #ffe344;
+  stroke-width: 6px;
+}
+.tray:has(.tray-nav) .tool span {
+  font-size: min(1.95vmin, 2.4vw);
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .tray:has(.tray-nav) {
+    width: min(105vmin, 76vw);
+  }
+  .tray:has(.tray-nav) .tool {
+    width: 13vmin;
+  }
+  .tray:has(.tray-nav) .tool span {
+    font-size: clamp(9px, 2.3vh, 12px);
+  }
+}

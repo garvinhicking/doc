@@ -151,7 +151,24 @@ function trayContents() {
           tools[i],
           instrument(i) +
             '<svg class="return" viewBox="0 0 64 64" aria-hidden="true"><path d="M22 9L7 24L22 39M9 24H40C62 24 61 53 40 53H31" stroke="#241c40" stroke-linecap="round" stroke-linejoin="round" stroke-width="7" fill="none"/></svg><span>' +
-            tools[i] +
+            ([
+              'Paste',
+              'Bürste',
+              'Brause',
+              'Sauger',
+              'Pinzette',
+              'Bohrer',
+              'Füllung',
+              'Siegel',
+              'Föhn',
+              'Kleber',
+              'Krone',
+              'Seide',
+              'Kratzer',
+              'Zunge',
+              'Spülen',
+              'Creme',
+            ][i] ?? tools[i]) +
             '</span>',
           game.tool === i ? 'tool active' : 'tool',
         ),
@@ -165,7 +182,7 @@ function chair() {
   page(
     'chair',
     `
- <div id="count">${svg(tooth)} <strong>${g.tasks.length}</strong></div>
+ <div id="count">${svg(tooth)} <strong>${g.teethLeft}</strong>${g.tasks.length > g.teethLeft ? '<small>+ Mund</small>' : ''}</div>
  <div id="patient" class="${g.open ? 'zoom' : ''}">${face(g.patient, g)}</div>
  ${lightsLayer()}
  ${g.lamps.map((v, i) => button('lamp' + i, 'Lampe ' + (i + 1) + [' einschalten', ' ausrichten', ' ausschalten'][v], fixture(g.models[i], i, v, g.brightness[i]), 'lamp l' + i + ' state' + v)).join('')}
@@ -315,7 +332,7 @@ function act(id: string) {
         el.classList.toggle('active', el.id === 'tool' + game.tool),
       )
     get('status').textContent =
-      game.ready && !game.tongue
+      game.ready && game.tongue === (game.tool === 13)
         ? game.tool < 0
           ? 'Wähle ein Werkzeug'
           : tools[n] + ' · Tippen oder ziehen'
@@ -363,7 +380,7 @@ function finish() {
 function apply(d: Drag, now: number, release = false) {
   const target = document.elementFromPoint(d.x, d.y)
   if (!target?.closest('#patient') || d.used || game.tool < 0) return
-  if (!game.ready || game.tongue) {
+  if (!game.ready || game.tongue !== (game.tool === 13)) {
     showHint()
     return
   }
@@ -379,10 +396,20 @@ function apply(d: Drag, now: number, release = false) {
   )
     return
   const result = game.use(id, Math.max(0, Math.min(50, now - d.last)))
+  if (result === 'paused') {
+    showHint()
+    return
+  }
   if (now > d.soundAt) {
     fx(
-      [320, 145, 820, 245, 960, 620, 170, 1280, 330, 214, 1050][t],
-      [730, 195, 350, 95, 450, 890, 440, 990, 210, 535, 1520][t],
+      [
+        320, 145, 820, 245, 960, 620, 170, 1280, 330, 214, 1050, 445, 720, 330,
+        640, 420,
+      ][t],
+      [
+        730, 195, 350, 95, 450, 890, 440, 990, 210, 535, 1520, 810, 255, 140,
+        1020, 560,
+      ][t],
       0.22,
       t === 5 ? 'sine' : t === 1 ? 'sawtooth' : t === 3 ? 'square' : 'triangle',
     )
@@ -423,9 +450,16 @@ function apply(d: Drag, now: number, release = false) {
   } else if (!game.won) {
     flash('happy')
     fx(570, 1050)
-    if (game.ready)
+    if (game.tongue) showHint()
+    else if (game.ready)
       get('status').textContent =
-        result === 'step' ? 'Prima! Weiter geht’s.' : 'Ein Zahn ist fertig!'
+        id === 13
+          ? result === 'step'
+            ? 'Noch einmal eincremen!'
+            : 'Lippen gepflegt!'
+          : result === 'step'
+            ? 'Prima! Weiter geht’s.'
+            : 'Ein Zahn ist fertig!'
   }
 }
 function tick(now: number) {
@@ -597,7 +631,7 @@ window.onpointerup = (e) => {
         now - d.start < 180 &&
         target?.closest('[data-tooth]') &&
         game.ready &&
-        !game.tongue
+        game.tongue === (game.tool === 13)
       ) {
         d.auto = true
         d.pointer = -1
