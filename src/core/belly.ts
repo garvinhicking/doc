@@ -1,0 +1,400 @@
+import type { Look } from './look';
+import { Rng } from './rng';
+import { type Head, createHead } from './salon-head';
+import { STEP } from './stepper';
+
+/** The practice for tummy troubles. Coordinates are those of the scene, the belly is round `BELLY`. */
+export const BELLY = { x: 0, y: 560, rx: 330, ry: 262 } as const;
+/** Where food goes in. */
+export const MOUTH = { x: 0, y: 236 } as const;
+export const BELLY_TOOLS = ['stethoscope', 'xray', 'massage', 'meter', 'rod', 'foam', 'plum', 'tea', 'bottle'] as const;
+export type BellyTool = (typeof BELLY_TOOLS)[number];
+export const TROUBLES = ['bloat', 'swallowed', 'heartburn', 'blocked', 'rumble'] as const;
+export type TroubleId = (typeof TROUBLES)[number];
+export const ITEMS = ['duck', 'key', 'spoon', 'marble', 'robot'] as const;
+
+export interface Point {
+  x: number;
+  y: number;
+}
+export interface TroubleStep {
+  tool: BellyTool;
+  /** Hold still, rub in circles, lift to the mouth, wipe out several spots, or feed. */
+  way: 'hold' | 'circle' | 'lift' | 'spots' | 'feed';
+  /** Seconds, turns or helpings. */
+  amount: number;
+}
+const STOMACH = { x: 80, y: 470 };
+/** Where each trouble sits, and what helps, in order. */
+export const CURES: Record<TroubleId, { at: Point; steps: readonly TroubleStep[] }> = {
+  bloat: { at: { x: -150, y: 540 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 0.9 }, { tool: 'massage', way: 'circle', amount: 2.5 }, { tool: 'meter', way: 'hold', amount: 1.4 }] },
+  swallowed: { at: STOMACH, steps: [{ tool: 'xray', way: 'hold', amount: 1.2 }, { tool: 'rod', way: 'lift', amount: 1 }] },
+  heartburn: { at: STOMACH, steps: [{ tool: 'stethoscope', way: 'hold', amount: 0.9 }, { tool: 'foam', way: 'spots', amount: 0.45 }] },
+  blocked: { at: { x: 160, y: 650 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 0.9 }, { tool: 'plum', way: 'feed', amount: 3 }, { tool: 'massage', way: 'circle', amount: 2 }] },
+  rumble: { at: { x: -30, y: 680 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 0.9 }, { tool: 'tea', way: 'feed', amount: 1 }, { tool: 'bottle', way: 'hold', amount: 2.4 }] },
+};
+/** The wind comes out below. */
+export const EXIT: Point = { x: 0, y: 790 };
+/** Fires in the stomach, seen from its middle. */
+const FIRES: readonly Point[] = [{ x: -62, y: -24 }, { x: 4, y: 34 }, { x: 52, y: -34 }, { x: 74, y: 44 }];
+
+export interface Trouble {
+  id: TroubleId;
+  step: number;
+  /** How far the current step is, 0 to 1. */
+  progress: number;
+  /** What is left of each spot, 0 to 1. */
+  spots: number[];
+  solved: boolean;
+}
+
+export type PrepStep = 'cheeks' | 'gel' | 'light';
+export const PREP: readonly PrepStep[] = ['cheeks', 'gel', 'light'];
+/** Middle of the behind during the preparation, and the switch of the camera. */
+export const RIM: Point = { x: 0, y: 470 };
+export const SWITCH: Point = { x: 0, y: 760 };
+
+export type BellyCommand =
+  | { type: 'start'; level: 'easy' | 'tricky' }
+  | { type: 'takeTool'; tool: BellyTool }
+  | { type: 'returnTool' }
+  | { type: 'pointer'; x: number; y: number; down: boolean }
+  | { type: 'help' }
+  | { type: 'nextPatient' };
+
+export type BellyEvent =
+  | { type: 'patientArrived' }
+  | { type: 'toolTaken'; tool: BellyTool }
+  | { type: 'toolReturned' }
+  /** The stethoscope hears something; `near` rises to 1 at the source. */
+  | { type: 'heard'; trouble: TroubleId | null; near: number }
+  | { type: 'found'; trouble: TroubleId }
+  | { type: 'stepDone'; trouble: TroubleId; tool: BellyTool }
+  | { type: 'solved'; trouble: TroubleId }
+  | { type: 'farted'; strength: number }
+  | { type: 'fed'; tool: BellyTool }
+  | { type: 'doused' }
+  /** The way round matters. */
+  | { type: 'wrongWay' }
+  | { type: 'funny'; tool: BellyTool }
+  | { type: 'allSolved' }
+  | { type: 'prepared'; step: PrepStep }
+  | { type: 'raceReady' }
+  | { type: 'helpShown' };
+
+export interface BellyState {
+  rngState: number;
+  time: number;
+  phase: 'title' | 'treat' | 'relief' | 'prep' | 'done';
+  since: number;
+  level: 'easy' | 'tricky';
+  patient: number;
+  head: Head;
+  item: number;
+  troubles: Trouble[];
+  tool: { active: BellyTool | null; x: number; y: number; down: boolean; working: boolean };
+  /** Getting ready for the race. */
+  prep: { step: number; progress: number };
+  helpUntil: number;
+}
+type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
+export type ReadonlyBellyState = DeepReadonly<BellyState>;
+
+export const HELP_SECONDS = 6;
+/** Time to be glad before the preparation. */
+const RELIEF_SECONDS = 2.6;
+const HOLD_REACH = 92;
+const SPOT_REACH = 52;
+const MOUTH_REACH = 95;
+const FUNNY_SECONDS = 2;
+const PULL = 170;
+
+export const onBelly = (x: number, y: number, grow = 1): boolean => ((x - BELLY.x) / (BELLY.rx * grow)) ** 2 + ((y - BELLY.y) / (BELLY.ry * grow)) ** 2 <= 1;
+export const stepOf = (t: DeepReadonly<Trouble>): TroubleStep | null => (t.solved ? null : CURES[t.id].steps[t.step] ?? null);
+export const fireAt = (i: number): Point => ({ x: STOMACH.x + FIRES[i]!.x, y: STOMACH.y + FIRES[i]!.y });
+/** Where a step is done. */
+export function placeOf(t: DeepReadonly<Trouble>): Point {
+  const step = stepOf(t);
+  const { at } = CURES[t.id];
+  if (step?.way === 'feed') return MOUTH;
+  if (step?.way === 'circle') return { x: BELLY.x, y: BELLY.y - 150 };
+  if (step?.tool === 'meter') return EXIT;
+  if (step?.way === 'spots') return fireAt(Math.max(0, t.spots.findIndex((s) => s > 0)));
+  return at;
+}
+
+export class Belly {
+  private readonly data: BellyState;
+  private readonly rng: Rng;
+  private events: BellyEvent[] = [];
+  private angle: number | null = null;
+  /** Turned since the finger came down, to notice the wrong way. */
+  private turned = 0;
+  private wind = 0;
+  private idle = 0;
+  private quietUntil = 0;
+  private heardAt = -9;
+  private pressed: Point | null = null;
+  private carrying = false;
+  private readonly wanted: readonly TroubleId[] | undefined;
+
+  constructor(seed: number, options: { troubles?: readonly TroubleId[] } = {}) {
+    this.wanted = options.troubles;
+    const holder = { rngState: seed >>> 0 };
+    const head = createHead(new Rng(holder));
+    this.data = {
+      rngState: holder.rngState, time: 0, phase: 'title', since: 0, level: 'easy', patient: 1, head, item: 0, troubles: [],
+      tool: { active: null, x: 0, y: 0, down: false, working: false }, prep: { step: 0, progress: 0 }, helpUntil: -1,
+    };
+    this.rng = new Rng(this.data);
+  }
+
+  get state(): ReadonlyBellyState {
+    return this.data;
+  }
+
+  drainEvents(): BellyEvent[] {
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  private emit(event: BellyEvent): void {
+    this.events.push(event);
+  }
+
+  private enter(phase: BellyState['phase']): void {
+    this.data.phase = phase;
+    this.data.since = this.data.time;
+  }
+
+  dispatch(command: BellyCommand): void {
+    const s = this.data;
+    switch (command.type) {
+      case 'start':
+        if (s.phase !== 'title') return;
+        s.level = command.level;
+        return this.welcome([]);
+      case 'nextPatient': {
+        if (s.phase !== 'done') return;
+        s.patient++;
+        const before = s.troubles.map((t) => t.id);
+        s.head = createHead(this.rng, s.head.look as Look);
+        return this.welcome(before);
+      }
+      case 'takeTool':
+        if (s.phase !== 'treat' || !BELLY_TOOLS.includes(command.tool) || s.tool.active === command.tool) return;
+        s.tool = { ...s.tool, active: command.tool, down: false, working: false };
+        this.lift();
+        return this.emit({ type: 'toolTaken', tool: command.tool });
+      case 'returnTool':
+        if (!s.tool.active) return;
+        s.tool = { ...s.tool, active: null, down: false, working: false };
+        this.lift();
+        return this.emit({ type: 'toolReturned' });
+      case 'pointer': return this.point(command.x, command.y, command.down);
+      case 'help':
+        if (s.phase !== 'treat' && s.phase !== 'prep') return;
+        s.helpUntil = s.time + HELP_SECONDS;
+        return this.emit({ type: 'helpShown' });
+    }
+  }
+
+  private welcome(before: readonly TroubleId[]): void {
+    const s = this.data;
+    const count = s.level === 'easy' ? Math.min(2, s.patient) : this.rng.int(2, 3);
+    let ids = this.wanted ?? this.rng.shuffle(TROUBLES).slice(0, count);
+    // Not the same complaints twice in a row.
+    if (!this.wanted && ids.length === before.length && ids.every((id) => before.includes(id))) ids = [TROUBLES.find((id) => !before.includes(id))!, ...ids.slice(1)];
+    s.troubles = ids.map((id) => ({ id, step: 0, progress: 0, spots: id === 'heartburn' ? FIRES.map(() => 1) : [], solved: false }));
+    s.item = this.rng.int(0, ITEMS.length - 1);
+    s.tool = { active: null, x: 0, y: 0, down: false, working: false };
+    s.prep = { step: 0, progress: 0 };
+    s.helpUntil = -1;
+    this.lift();
+    this.enter('treat');
+    this.emit({ type: 'patientArrived' });
+  }
+
+  /** The finger is gone, or something else begins. */
+  private lift(): void {
+    this.angle = null;
+    this.turned = 0;
+    this.idle = 0;
+    this.pressed = null;
+    this.carrying = false;
+  }
+
+  private point(x: number, y: number, down: boolean): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    const s = this.data;
+    const { tool } = s;
+    const fresh = down && !tool.down;
+    Object.assign(tool, { x, y, down });
+    if (!down) {
+      tool.working = false;
+      // What was let go on the way to the mouth sinks back.
+      for (const t of s.troubles) if (stepOf(t)?.way === 'lift') t.progress = 0;
+      if (s.phase === 'prep' && PREP[s.prep.step] === 'cheeks') s.prep.progress = 0;
+      return this.lift();
+    }
+    if (fresh) {
+      this.pressed = { x, y };
+      if (s.phase === 'treat') this.touch(x, y);
+      else if (s.phase === 'prep' && PREP[s.prep.step] === 'light' && Math.hypot(x - SWITCH.x, y - SWITCH.y) < 130) this.prepared();
+    }
+    if (s.phase === 'prep' && PREP[s.prep.step] === 'cheeks' && this.pressed) {
+      s.prep.progress = Math.min(1, Math.abs(x - this.pressed.x) / PULL);
+      if (s.prep.progress === 1) this.prepared();
+    }
+  }
+
+  private current(): { trouble: Trouble; step: TroubleStep }[] {
+    const { troubles, tool } = this.data;
+    return troubles.flatMap((trouble) => { const step = stepOf(trouble); return step && step.tool === tool.active ? [{ trouble, step }] : []; });
+  }
+
+  /** Things that happen once per touch. */
+  private touch(x: number, y: number): void {
+    for (const { trouble, step } of this.current()) {
+      if (step.way === 'feed' && Math.hypot(x - MOUTH.x, y - MOUTH.y) < MOUTH_REACH) {
+        this.emit({ type: 'fed', tool: step.tool });
+        this.advance(trouble, 1 / step.amount);
+        return;
+      }
+      if (step.way === 'lift') this.carrying = Math.hypot(x - CURES[trouble.id].at.x, y - CURES[trouble.id].at.y) < HOLD_REACH;
+    }
+  }
+
+  private advance(trouble: Trouble, by: number): void {
+    const s = this.data;
+    trouble.progress = Math.min(1, trouble.progress + by);
+    if (trouble.progress < 1 - 1e-9) return;
+    const { steps } = CURES[trouble.id];
+    const { tool } = steps[trouble.step]!;
+    if (trouble.step === 0) this.emit({ type: 'found', trouble: trouble.id });
+    trouble.step++;
+    trouble.progress = 0;
+    this.lift();
+    if (trouble.step < steps.length) return this.emit({ type: 'stepDone', trouble: trouble.id, tool });
+    trouble.solved = true;
+    this.emit({ type: 'solved', trouble: trouble.id });
+    if (s.troubles.some((t) => !t.solved)) return;
+    s.tool = { ...s.tool, active: null, down: false, working: false };
+    this.enter('relief');
+    this.emit({ type: 'allSolved' });
+  }
+
+  tick(): void {
+    const s = this.data;
+    s.time += STEP;
+    if (s.phase === 'relief' && s.time - s.since > RELIEF_SECONDS) this.enter('prep');
+    else if (s.phase === 'prep') this.prepare();
+    else if (s.phase === 'treat' && s.tool.down && s.tool.active) {
+      s.tool.working = this.work(s.tool.active, s.tool.x, s.tool.y);
+      if (s.tool.working) this.idle = 0;
+      else if (s.tool.active && (this.idle += STEP) > 0.7 && s.time > this.quietUntil && (onBelly(s.tool.x, s.tool.y) || Math.hypot(s.tool.x - MOUTH.x, s.tool.y - MOUTH.y) < MOUTH_REACH)) {
+        this.quietUntil = s.time + FUNNY_SECONDS;
+        // Listening somewhere else is never wrong.
+        if (s.tool.active !== 'stethoscope') this.emit({ type: 'funny', tool: s.tool.active });
+      }
+    }
+  }
+
+  private work(tool: BellyTool, x: number, y: number): boolean {
+    if (tool === 'stethoscope') this.listen(x, y);
+    if (tool === 'massage') return this.rub(x, y);
+    for (const { trouble, step } of this.current()) {
+      const at = placeOf(trouble);
+      if (step.way === 'hold' && Math.hypot(x - at.x, y - at.y) < HOLD_REACH) {
+        if (tool === 'meter' && Math.floor(trouble.progress * 3) !== Math.floor((trouble.progress + STEP / step.amount) * 3)) this.emit({ type: 'farted', strength: 1 });
+        this.advance(trouble, STEP / step.amount);
+        return true;
+      }
+      if (step.way === 'spots') {
+        const i = trouble.spots.findIndex((left, k) => left > 0 && Math.hypot(x - fireAt(k).x, y - fireAt(k).y) < SPOT_REACH);
+        if (i < 0) continue;
+        trouble.spots[i] = Math.max(0, trouble.spots[i]! - STEP / step.amount);
+        if (trouble.spots[i] === 0) this.emit({ type: 'doused' });
+        const burnt = 1 - trouble.spots.reduce((a, b) => a + b, 0) / trouble.spots.length;
+        this.advance(trouble, burnt - trouble.progress);
+        return true;
+      }
+      if (step.way === 'lift' && this.carrying) {
+        const from = CURES[trouble.id].at.y;
+        this.advance(trouble, Math.max(trouble.progress, Math.min(1, (from - y) / (from - MOUTH.y - 40))) - trouble.progress);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Clockwise, as the bowel goes. */
+  private rub(x: number, y: number): boolean {
+    const [dx, dy] = [(x - BELLY.x) / BELLY.rx, (y - BELLY.y) / BELLY.ry];
+    const far = Math.hypot(dx, dy);
+    const before = this.angle;
+    this.angle = Math.atan2(dy, dx);
+    // Too close to the navel every direction is a circle.
+    if (far < 0.2 || far > 1.15) this.angle = null;
+    if (before === null || this.angle === null) return false;
+    const change = (((this.angle - before + Math.PI * 3) % (Math.PI * 2)) - Math.PI) / (Math.PI * 2);
+    if (change === 0) return false;
+    const [job] = this.current();
+    this.turned += change;
+    if (this.turned < -0.4) {
+      this.turned = 0;
+      if (job) this.emit({ type: 'wrongWay' });
+      return false;
+    }
+    if (!job || change < 0) return false;
+    // One fingertip cannot jump round the belly.
+    const turns = Math.min(change, 0.12);
+    this.wind += turns;
+    if (this.wind > 0.3) {
+      this.wind = 0;
+      this.emit({ type: 'farted', strength: job.trouble.progress });
+    }
+    this.advance(job.trouble, turns / job.step.amount);
+    return true;
+  }
+
+  private listen(x: number, y: number): void {
+    const s = this.data;
+    if (s.time - this.heardAt < 0.55 || !onBelly(x, y, 1.05)) return;
+    this.heardAt = s.time;
+    const near = s.troubles.filter((t) => !t.solved).map((t) => ({ id: t.id, d: Math.hypot(CURES[t.id].at.x - x, CURES[t.id].at.y - y) })).sort((a, b) => a.d - b.d)[0];
+    const close = near ? Math.max(0, 1 - near.d / 340) : 0;
+    this.emit({ type: 'heard', trouble: near && close > 0.3 ? near.id : null, near: close });
+  }
+
+  private prepare(): void {
+    const s = this.data;
+    const { x, y, down } = s.tool;
+    if (PREP[s.prep.step] !== 'gel' || !down || Math.hypot(x - RIM.x, y - RIM.y) > 170) return;
+    s.prep.progress = Math.min(1, s.prep.progress + STEP / 1.2);
+    if (s.prep.progress === 1) this.prepared();
+  }
+
+  private prepared(): void {
+    const s = this.data;
+    this.emit({ type: 'prepared', step: PREP[s.prep.step]! });
+    s.prep = { step: s.prep.step + 1, progress: 0 };
+    // Each step wants a touch of its own.
+    this.pressed = null;
+    s.tool.down = false;
+    if (s.prep.step < PREP.length) return;
+    this.enter('done');
+    this.emit({ type: 'raceReady' });
+  }
+}
+
+/** What to do next in the practice; the same trouble until it is solved. */
+export function nextCure(s: ReadonlyBellyState): { trouble: number; step: TroubleStep; at: Point } | null {
+  if (s.phase !== 'treat') return null;
+  const begun = s.troubles.findIndex((t) => !t.solved && (t.step > 0 || t.progress > 0));
+  const trouble = begun >= 0 ? begun : s.troubles.findIndex((t) => !t.solved);
+  const t = s.troubles[trouble];
+  const step = t && stepOf(t);
+  return t && step ? { trouble, step, at: placeOf(t) } : null;
+}
