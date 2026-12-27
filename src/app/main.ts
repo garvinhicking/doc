@@ -100,6 +100,7 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'shaved': return event.what === 'beard' ? sound.giggle(pitch) : sound.ouch(pitch);
     case 'clipped': return sound.clink();
     case 'washedOff': return sound.boing();
+    case 'shaky': return sound.nope();
     case 'toolKnocked': return event.tool === 'pliers' || event.tool === 'pick' ? sound.pop() : sound.plop();
     case 'stepDone': return event.tool === 'drill' ? sound.germ() : sound.step();
     case 'toothHealed': return sound.healed();

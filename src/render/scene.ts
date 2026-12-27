@@ -259,6 +259,7 @@ export class Scene {
         this.say({ earring: 'Klips! Der Ohrring ist ab.', necklace: 'Klips! Tschüss, Kette!', piercing: 'Klips! Das Piercing ist ab.' }[event.what], state);
         break;
       case 'washedOff': this.say('Die ganze Schminke ist futsch!', state); break;
+      case 'shaky': this.say('Pssst! Ganz still halten!', state, 1.6); break;
       case 'toolKnocked': {
         const [x, y] = this.visibleTip(state);
         this.fx.burst('star', 3, x, y, { speed: 300, gravity: 500, life: 0.4, scale: 0.8 });

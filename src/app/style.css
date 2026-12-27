@@ -50,10 +50,11 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 #pair { background: var(--hot); color: #fff; }
 #menu { display: flex; flex-wrap: wrap; justify-content: center; gap: 1vh 3vw; }
 #question { flex-basis: 100%; text-align: center; font: 400 min(5.4vh, 4vw)/1.1 'Bangers', cursive; letter-spacing: 0.04em; color: #fff; }
-#level { flex-basis: 100%; display: flex; justify-content: center; gap: 2vw; }
+#level { flex-basis: 100%; display: flex; justify-content: center; align-items: center; gap: 2vw; margin-bottom: 1.6vh; }
+#level span { font: 400 min(5.4vh, 4vw)/1.1 'Bangers', cursive; letter-spacing: 0.04em; color: #fff; }
 #level[hidden] { display: none; }
 #level button {
-  min-width: 13em; padding: 0.35em 1em; font: 700 min(3vh, 2.2vw)/1.25 'Baloo 2', sans-serif; color: #fff; cursor: pointer;
+  min-width: 13em; padding: 0.35em 1em; font: 700 max(14px, min(3vh, 2.2vw))/1.2 'Baloo 2', sans-serif; color: #fff; cursor: pointer;
   background: #5a26c4; border: 0.16em solid var(--ink); border-radius: 0.9em 0.7em 1em 0.6em;
 }
 #level b { display: block; font: 400 1.6em/1.1 'Bangers', cursive; letter-spacing: 0.04em; }

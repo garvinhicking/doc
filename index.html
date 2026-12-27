@@ -33,13 +33,14 @@
       <h1><span>Dr.</span> Wackelzahn</h1>
       <p>Die verrückteste Praxis der Stadt</p>
       <div id="menu">
+        <div id="level" role="radiogroup" aria-label="Schwierigkeitsgrad" hidden>
+          <span>Wie schwer?</span>
+          <button type="button" role="radio" data-level="easy" aria-checked="true"><b>Leicht</b>Das richtige Tablett kommt</button>
+          <button type="button" role="radio" data-level="tricky" aria-checked="false"><b>Knifflig</b>Du suchst das Tablett</button>
+        </div>
         <span id="question" hidden>Wie viele spielen mit?</span>
         <button id="start" class="big" type="button" disabled>Bohrer läuft warm …</button>
         <button id="pair" class="big" type="button" hidden>2 Spieler</button>
-        <div id="level" role="radiogroup" aria-label="Schwierigkeitsgrad" hidden>
-          <button type="button" role="radio" data-level="easy" aria-checked="true"><b>Leicht</b>Werkzeuge kommen zu dir</button>
-          <button type="button" role="radio" data-level="tricky" aria-checked="false"><b>Knifflig</b>Du suchst sie selbst</button>
-        </div>
       </div>
       <form id="names" autocomplete="off" hidden>
         <label class="one"><span>Name 1</span><input type="text" maxlength="12" placeholder="Dr. Bohrwurm" spellcheck="false" enterkeyhint="next" /></label>

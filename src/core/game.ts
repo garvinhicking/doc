@@ -99,6 +99,8 @@ export type GameEvent =
   | { type: 'shaved'; what: 'beard' | 'brow'; side: 0 | 1 }
   | { type: 'clipped'; what: Trinket; side: 0 | 1 }
   | { type: 'washedOff' }
+  /** The syringe pauses because the hand moves too fast. */
+  | { type: 'shaky' }
   /** One tug or tap that helped. */
   | { type: 'toolKnocked'; tooth: number; tool: ToolId }
   | { type: 'stepDone'; tooth: number; tool: ToolId }
@@ -190,6 +192,8 @@ export interface GameState {
   teeth: Tooth[];
   /** Index of the visible tray. */
   tray: number;
+  /** The tooth treated last. */
+  lastTooth: number | null;
   tool: ToolState;
   hint: { step: NextStep; until: number };
   partyAt: number;
@@ -265,7 +269,9 @@ export function nextStep(state: ReadonlyGameState): NextStep {
     return tool ? (trayStep(state, tool, null) ?? { type: 'obstacle', tool }) : { type: 'obstacle', tool };
   }
   const open = state.teeth.map((t, i) => ({ t, i })).filter(({ t }) => t.problem !== null && !t.healed);
-  const started = open.find(({ t }) => t.step > 0 || t.progress > 0);
+  const begun = open.filter(({ t }) => t.step > 0 || t.progress > 0);
+  // Stay with the tooth the child is working on.
+  const started = begun.find(({ i }) => i === state.lastTooth) ?? begun[0];
   // Nothing begun: prefer what the open tray can start, so there is less paging.
   const handy = open.find(({ t }) => TRAYS[state.tray]!.includes(neededTool(t)!));
   const { t, i } = started ?? handy ?? open[0]!;
@@ -302,6 +308,7 @@ export class Game {
   private readonly motion = new Motion();
   /** On the easy level the next needed tray comes once the tool is lifted. */
   private trayDue = false;
+  private shakyAt = -Infinity;
   /** Tooth whose step was just finished; no complaints until the tool is lifted or moved on. */
   private justDone: number | null = null;
   /** Something was just taken off; the spot is not touchy until the tool is lifted. */
@@ -328,6 +335,7 @@ export class Game {
       greetings: [...FULL_ROUTINE.greetings],
       level: 'tricky' as Level,
       tray: 0,
+      lastTooth: null as number | null,
       tool: this.createTool(),
       hint: { step: { type: 'none' } as NextStep, until: 0 },
       partyAt: Infinity,
@@ -462,6 +470,8 @@ export class Game {
       this.updateSaliva();
       this.motion.tick(STEP);
       this.updateTool();
+      // Tugs and taps beside the tooth are not saved up.
+      this.motion.take('hold');
       this.bringTray();
       this.updateFidget();
       if (s.time >= s.partyAt) this.startParty();
@@ -577,6 +587,7 @@ export class Game {
     s.bib = this.createBib(s.bib.style);
     s.tool = this.createTool();
     s.tray = 0;
+    s.lastTooth = null;
     s.hint = { step: { type: 'none' }, until: 0 };
     s.patientNumber++;
     s.partyAt = Infinity;
@@ -1001,9 +1012,18 @@ export class Game {
     const chain = PROBLEMS[tooth.problem!];
     s.tool.working = true;
     const technique = techniqueOf(tool);
+    s.lastTooth = index;
     const knock = this.motion.take(technique);
+    if (pace(technique, this.motion.speed, this.motion.drift) === 0) {
+      s.tool.working = false;
+      if (s.time - this.shakyAt > 2.5) {
+        this.shakyAt = s.time;
+        this.emit({ type: 'shaky' });
+      }
+      return;
+    }
     if (knock > 0) this.emit({ type: 'toolKnocked', tooth: index, tool });
-    tooth.progress += ((STEP * pace(technique, this.motion.speed) + knock) / chain[tooth.step]!.seconds) * (isSoaked(s, index) ? 0.4 : 1);
+    tooth.progress += ((STEP * pace(technique, this.motion.speed, this.motion.drift) + knock) / chain[tooth.step]!.seconds) * (isSoaked(s, index) ? 0.4 : 1);
     if (TOOLS[tool].nasty && !s.patient.eyesResting && s.time >= s.patient.numbUntil) s.patient.fear = clamp01(s.patient.fear + STEP * 0.09);
     if (tooth.progress < 1) return;
 
@@ -1044,7 +1064,6 @@ export class Game {
       if (target.what === 'earring') mess.earrings[target.side] = false;
       else mess[target.what] = false;
       this.justRemoved = true;
-    this.trayDue = true;
       this.setMood('sad', 1.4);
       return this.emit({ type: 'clipped', what: target.what, side: target.side });
     }
@@ -1052,7 +1071,6 @@ export class Game {
       s.obstacle.progress += STEP / 2.4;
       if (s.obstacle.progress < 1) return;
       this.justRemoved = true;
-    this.trayDue = true;
       return this.freeMouth();
     }
     if (target.kind === 'beard') {
@@ -1060,14 +1078,12 @@ export class Game {
       this.setMood('tickled', 0.8);
       if (mess.beard > 0) return;
       this.justRemoved = true;
-    this.trayDue = true;
       this.emit({ type: 'shaved', what: 'beard', side: 0 });
       return;
     }
     mess.brows[target.side] = clamp01(mess.brows[target.side] - STEP / 0.8);
     if (mess.brows[target.side] > 0) return;
     this.justRemoved = true;
-    this.trayDue = true;
     this.setMood('angry', 1.8);
     this.emit({ type: 'shaved', what: 'brow', side: target.side });
   }

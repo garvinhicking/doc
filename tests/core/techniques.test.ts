@@ -3,6 +3,8 @@ import type { ProblemId, ToolId } from '../../src/core/content';
 import { TRAYS } from '../../src/core/content';
 import { type Level, nextStep } from '../../src/core/game';
 import { toScenePoint } from '../../src/core/geometry';
+import type { Look } from '../../src/core/look';
+import { browPoint } from '../../src/core/mess';
 import { Driver } from '../support/play';
 
 /** A tooth whose next step needs this tool. */
@@ -62,6 +64,35 @@ describe('techniques', () => {
   });
 });
 
+it('tugging beside the tooth is not saved up', () => {
+  const { d, i, press } = at('rotten', 1, 'pliers');
+  let tick = 0;
+  d.wait(1.5, () => d.game.dispatch({ type: 'pointer', x: 700 + swing(tick++), y: 300, down: true }));
+  d.wait(0.1, () => press(0));
+  expect(d.s.teeth[i]!.progress).toBeLessThan(0.15);
+});
+
+it('trembling does not stop the syringe, swinging does and says so', () => {
+  const run = (offset: (tick: number) => number): [number, boolean] => {
+    const { d, i, press } = at('rotten', 0, 'syringe');
+    let tick = 0;
+    d.wait(0.7, () => press(offset(tick++)));
+    return [d.s.teeth[i]!.progress, d.has('shaky')];
+  };
+  const [calm, warned] = run((tick) => (tick % 2 ? 4 : -4));
+  expect([calm > 0.4, warned]).toEqual([true, false]);
+  expect(run(swing)[1]).toBe(true);
+});
+
+it('stays with the tooth in work instead of an earlier begun one', () => {
+  const d = new Driver(3, ['cavity', 'broken']).ready();
+  const [a, b] = [d.firstSick(), d.firstSick(() => true, 'broken')];
+  d.hold('drill', () => d.tooth(a), 0.6).hold('dryer', () => d.tooth(b), 0.6).do({ type: 'returnTool' });
+  expect(nextStep(d.s)).toMatchObject({ tooth: b });
+  d.hold('drill', () => d.tooth(a), 0.3).do({ type: 'returnTool' });
+  expect(nextStep(d.s)).toMatchObject({ tooth: a });
+});
+
 describe('levels', () => {
   /** Ready to treat, with a finished drill step whose successor lies on the same tray, then plaque foam. */
   const played = (level: Level): Driver => {
@@ -88,6 +119,14 @@ describe('levels', () => {
       const { tray } = d.s;
       expect(d.wait(1).s.tray).toBe(tray);
     }
+  });
+
+  it('shaving for fun leaves the tray alone', () => {
+    const d = played('easy');
+    d.do({ type: 'turnTray', direction: 1 }, { type: 'turnTray', direction: 1 }, { type: 'turnTray', direction: 1 }, { type: 'takeTool', tool: 'razor' });
+    const { tray } = d.s;
+    d.hold('razor', browPoint(d.s.patient.look as Look, 1), 1).wait(0.3);
+    expect([d.has('shaved'), d.s.tray === tray]).toEqual([true, true]);
   });
 
   it('easy never asks to look for a tray after a finished step', () => {
