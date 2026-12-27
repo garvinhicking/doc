@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../../src/core/game';
 import { Rng } from '../../src/core/rng';
-import { replay } from '../support/replay';
+import { type ScriptEntry, replay } from '../support/play';
 import { FixedStepper, MAX_CATCH_UP, STEP } from '../../src/core/stepper';
 
 describe('Rng', () => {
@@ -35,7 +35,7 @@ describe('Game', () => {
   it('reports a valid command once and ignores an invalid one', () => {
     const g = new Game(1);
     g.dispatch({ type: 'start' });
-    expect(g.drainEvents()).toEqual([{ type: 'gameStarted' }]);
+    expect(g.drainEvents().filter((e) => e.type === 'gameStarted')).toHaveLength(1);
     const before = JSON.stringify(g.state);
     g.dispatch({ type: 'start' });
     expect(g.drainEvents()).toEqual([]);
@@ -44,14 +44,24 @@ describe('Game', () => {
 });
 
 describe('replay', () => {
-  const script = [{ step: 40, command: { type: 'start' } as const }];
+  const script: ScriptEntry[] = [
+    { step: 40, command: { type: 'start' } },
+    ...[0, 1, 2].flatMap((lamp): ScriptEntry[] => [
+      { step: 50 + lamp, command: { type: 'toggleLamp', lamp } },
+      { step: 60 + lamp, command: { type: 'aimLamp', lamp, x: 10, y: 620 } },
+      { step: 70 + lamp, command: { type: 'releaseLamp', lamp } },
+    ]),
+    { step: 90, command: { type: 'order', order: 'aah' } },
+    { step: 200, command: { type: 'takeTool', tool: 'drill' } },
+    { step: 210, command: { type: 'pointer', x: 118, y: 318, down: true } },
+  ];
 
   it('gives identical state and events for the same seed and inputs', () => {
-    expect(replay(5, script, 120, 3)).toEqual(replay(5, script, 120, 3));
-    expect(replay(5, script, 120, 3).state).not.toEqual(replay(6, script, 120, 3).state);
+    expect(replay(5, script, 120, 20)).toEqual(replay(5, script, 120, 20));
+    expect(replay(5, script, 120, 20).state).not.toEqual(replay(6, script, 120, 20).state);
   });
 
   it('is identical at 60 and 120 fps', () => {
-    expect(replay(5, script, 60, 3)).toEqual(replay(5, script, 120, 3));
+    expect(replay(5, script, 60, 20)).toEqual(replay(5, script, 120, 20));
   });
 });

@@ -1,0 +1,274 @@
+import { Container, Graphics, Text } from 'pixi.js';
+import type { Order, ToolId } from '../core/content';
+import { type ReadonlyGameState, remainingTeeth } from '../core/game';
+import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
+import type { Layout, Rect } from './layout';
+import { TOOL_NAMES, ToolArt } from './tools';
+
+export const ORDER_LABELS: Record<Order, string> = {
+  aah: 'Aaah machen!', mouthClose: 'Mund zu', tongueIn: 'Zunge rein', tongueOut: 'Zunge raus',
+  swallow: 'Schlucken', eyesClose: 'Augen zu', calm: 'Alles ist gut',
+};
+const ORDER_COLORS: Record<Order, number> = {
+  aah: 0xffd21f, mouthClose: 0xff9ac4, tongueIn: 0x8be9d6, tongueOut: 0xffb27a, swallow: 0x9fd8ff, eyesClose: 0xcdb5ff, calm: 0xc4f07a,
+};
+
+function label(text: string, size: number, font: 'Bangers' | 'Baloo 2' = 'Baloo 2', fill = INK): Text {
+  return new Text({ text, style: { fontFamily: font, fontSize: size, fontWeight: font === 'Bangers' ? '400' : '700', fill, align: 'center' }, resolution: 2, anchor: 0.5 });
+}
+
+const centre = (r: Rect): Pt => [r.x + r.w / 2, r.y + r.h / 2];
+
+/** Little mouth faces that show the action without reading. */
+function orderIcon(g: Graphics, order: Order): void {
+  const arrow = (x: number, y: number, dir: 1 | -1): void => {
+    inkShape(g, [[x - 5, y - 13 * dir], [x + 5, y - 13 * dir], [x + 5, y], [x + 13, y], [x, y + 15 * dir], [x - 13, y], [x - 5, y]], { fill: 0xffffff, line: 4 });
+  };
+  const tongue = (h: number): void => {
+    inkShape(g, smooth([[-15, 0], [15, 0], [17, h * 0.6], [0, h], [-17, h * 0.6]], true, 5), { fill: 0xff4f7e, line: 4 });
+    inkStroke(g, [[0, 4], [0, h * 0.7]], 4, 0xb81d55);
+  };
+  switch (order) {
+    case 'aah':
+      inkShape(g, ellipse(0, 0, 40, 32), { fill: 0xe8174f, line: 5 });
+      g.poly(flat(ellipse(0, 1, 31, 23))).fill(0x3a0626);
+      g.poly(flat(smooth([[-24, -10], [0, -15], [24, -10], [20, -21], [0, -26], [-20, -21]], true, 4))).fill(0xffffff);
+      g.poly(flat(ellipse(0, 15, 17, 9))).fill(0xff5f8a);
+      break;
+    case 'mouthClose':
+      inkShape(g, smooth([[-36, 0], [-14, -15], [0, -9], [14, -15], [36, 0], [0, 19]], true, 6), { fill: 0xe8174f, line: 5 });
+      inkStroke(g, [[-33, 0], [0, 5], [33, 0]], 6);
+      break;
+    case 'tongueIn':
+      inkShape(g, ellipse(-12, 2, 30, 24), { fill: 0x3a0626, line: 5 });
+      g.poly(flat(ellipse(-12, 13, 19, 10))).fill(0xff5f8a);
+      arrow(34, 0, -1);
+      break;
+    case 'tongueOut':
+      g.position.x -= 10;
+      inkShape(g, ellipse(0, -9, 30, 17), { fill: 0x3a0626, line: 5 });
+      tongue(30);
+      arrow(42, 2, 1);
+      break;
+    case 'swallow':
+      inkShape(g, smooth([[-10, -26], [8, -5], [2, 15], [-22, 15], [-28, -5]], true, 6), { fill: 0x39b6ff, line: 5 });
+      g.ellipse(-17, -1, 4, 8).fill(0xffffff);
+      arrow(26, 0, 1);
+      break;
+    case 'eyesClose':
+      for (const s of [-1, 1]) {
+        inkStroke(g, [[s * 22 - 16, -4], [s * 22, 8], [s * 22 + 16, -4]], 9, INK, 0.5);
+        for (const d of [-11, 0, 11]) inkStroke(g, [[s * 22 + d, 4], [s * 22 + d * 1.5, 18]], 6, INK, 0.3);
+      }
+      break;
+    case 'calm':
+      inkShape(g, smooth([[0, 26], [-31, -2], [-24, -23], [-7, -22], [0, -9], [7, -22], [24, -23], [31, -2]], true, 6), { fill: 0xff3d6e, line: 5, shade: true, lit: 0.78 });
+      break;
+  }
+}
+
+function button(rect: Rect, color: number): Container {
+  const c = new Container();
+  const g = new Graphics();
+  const [cx, cy] = centre(rect);
+  c.position.set(cx, cy);
+  g.poly(flat(wonkyBox(-rect.w / 2 + 6, -rect.h / 2 + 8, rect.w - 6, rect.h - 6, 22))).fill(INK);
+  inkShape(g, wonkyBox(-rect.w / 2 + 5, -rect.h / 2 + 4, rect.w - 10, rect.h - 14, 20), { fill: color, line: 5 });
+  inkStroke(g, [[-rect.w / 2 + 18, -rect.h / 2 + 15], [0, -rect.h / 2 + 11], [rect.w / 2 - 22, -rect.h / 2 + 14]], 6, 0xffffff, 0.1);
+  c.addChild(g);
+  return c;
+}
+
+export class Hud {
+  readonly view = new Container();
+  readonly overlay = new Container();
+  private readonly bubble = new Container();
+  private readonly orders = new Map<Order, Container>();
+  private readonly slots = new Map<ToolId, { art: ToolArt; hole: Graphics }>();
+  private readonly side = new Container();
+  private readonly tray = new Container();
+  private readonly captionBox = new Container();
+  private readonly captionText = label('', 27);
+  private readonly count = label('', 74, 'Bangers', 0xffffff);
+  private readonly next = new Container();
+  private readonly pointer = new Graphics();
+  private readonly gauge = new Graphics();
+  private readonly percent = label('', 30, 'Bangers');
+  private readonly pressed = new Map<Order, number>();
+  private countBump = 0;
+  private shown = -1;
+  private captionPop = 0;
+
+  constructor(private readonly layout: Layout) {
+    this.buildBubble();
+    this.buildSide();
+    this.buildTray();
+    const next = button(layout.next, 0x19d3b0);
+    next.addChild(Object.assign(label('Der Nächste, bitte!', 56, 'Bangers'), { y: -3 }));
+    this.next.addChild(next);
+    this.view.addChild(this.side, this.bubble, this.tray, this.next);
+    this.overlay.addChild(this.gauge, this.percent, this.pointer);
+  }
+
+  caption(text: string): void {
+    if (this.captionText.text === text) return;
+    this.captionText.text = text;
+    this.captionPop = 1;
+  }
+
+  press(order: Order): void {
+    this.pressed.set(order, 1);
+  }
+
+  private buildBubble(): void {
+    const { bubble, orders } = this.layout;
+    const g = new Graphics();
+    const y = bubble.y + 250;
+    inkShape(g, [[bubble.x + 8, y - 30], [bubble.x - 58, y + 8], [bubble.x + 8, y + 34]], { fill: 0xffffff, line: 8 });
+    inkShape(g, wonkyBox(bubble.x, bubble.y, bubble.w, bubble.h, 38, 4), { fill: 0xffffff, line: 8 });
+    g.poly([bubble.x + 14, y - 26, bubble.x - 48, y + 7, bubble.x + 14, y + 30]).fill(0xffffff);
+    this.bubble.addChild(g);
+    for (const { order, rect } of orders) {
+      const b = button(rect, ORDER_COLORS[order]);
+      const icon = new Graphics();
+      const wide = rect.w > 200;
+      icon.position.set(wide ? -90 : 0, wide ? -4 : -18);
+      icon.scale.set(wide ? 0.88 : 0.9);
+      orderIcon(icon, order);
+      const text = label(ORDER_LABELS[order], wide ? 32 : 20, wide ? 'Bangers' : 'Baloo 2');
+      text.position.set(wide ? 38 : 0, wide ? -4 : 26);
+      b.addChild(icon, text);
+      this.orders.set(order, b);
+      this.bubble.addChild(b);
+    }
+  }
+
+  private buildSide(): void {
+    const { counter, help, caption } = this.layout;
+    const g = new Graphics();
+    inkShape(g, wonkyBox(counter.x, counter.y, counter.w, counter.h, 30, 4), { fill: 0x3a7bff, line: 8, shade: true, lit: 0.95 });
+    const tooth = smooth([[-30, -34], [0, -26], [30, -34], [38, -6], [24, 16], [18, 40], [6, 34], [0, 14], [-6, 34], [-18, 40], [-24, 16], [-38, -6]], true, 5)
+      .map(([x, y]): Pt => [x + counter.x + 54, y + counter.y + 64]);
+    inkShape(g, tooth, { fill: 0xffffff, line: 6, shade: 0xc9d3f7, lit: 0.84 });
+    this.count.position.set(counter.x + 130, counter.y + 64);
+    this.count.style.stroke = { color: INK, width: 10, join: 'round' };
+    const q = button(help, 0xffd21f);
+    q.addChild(Object.assign(label('?', 92, 'Bangers'), { y: -4 }));
+    this.side.addChild(g, this.count, q);
+
+    const box = new Graphics();
+    const [cx, cy] = centre(caption);
+    inkShape(box, wonkyBox(-caption.w / 2, -caption.h / 2, caption.w, caption.h, 16, 4), { fill: 0xfff3b0, line: 7 });
+    this.captionText.style.wordWrap = true;
+    this.captionText.style.wordWrapWidth = caption.w - 30;
+    this.captionText.style.lineHeight = 33;
+    this.captionBox.position.set(cx, cy);
+    this.captionBox.addChild(box, this.captionText);
+    this.side.addChild(this.captionBox);
+  }
+
+  private buildTray(): void {
+    const { tray, slots } = this.layout;
+    const g = new Graphics();
+    inkShape(g, wonkyBox(tray.x, tray.y, tray.w, tray.h + 40, 34, 4), { fill: 0xb9c5f5, line: 9 });
+    inkShape(g, wonkyBox(tray.x + 16, tray.y + 14, tray.w - 32, tray.h + 30, 24, 3), { fill: 0xe6ecff, line: 4 });
+    inkStroke(g, [[tray.x + 40, tray.y + 22], [0, tray.y + 18], [tray.x + tray.w - 60, tray.y + 23]], 7, 0xffffff, 0.2);
+    this.tray.addChild(g);
+    for (const { tool, rect } of slots) {
+      const [cx] = centre(rect);
+      const hole = new Graphics();
+      const poly = wonkyBox(cx - 62, rect.y + 24, 124, 72, 26, 3);
+      hole.poly(flat(poly)).fill(0xa9b5ea).stroke({ color: INK, width: 4 });
+      inkStroke(hole, [[cx, rect.y + 40], [cx, rect.y + 66]], 10, INK, 1);
+      hole.poly([cx - 17, rect.y + 62, cx + 17, rect.y + 62, cx, rect.y + 84]).fill(INK);
+      hole.visible = false;
+      const art = new ToolArt(tool);
+      art.view.scale.set(0.42);
+      art.view.rotation = -1.18;
+      art.view.position.set(cx - 58, rect.y + 34);
+      const text = label(TOOL_NAMES[tool], 23);
+      text.position.set(cx, rect.y + 113);
+      this.tray.addChild(hole, art.view, text);
+      this.slots.set(tool, { art, hole });
+    }
+  }
+
+  update(state: ReadonlyGameState, time: number, dt: number, target: Pt | null, progress: number | null): void {
+    const treat = state.phase === 'treat';
+    const party = state.phase === 'party';
+    const left = remainingTeeth(state);
+    this.bubble.visible = treat;
+    this.side.visible = state.phase !== 'title';
+    this.tray.visible = !party;
+    this.next.visible = party && state.canContinue;
+    if (this.next.visible) this.next.children[0]!.scale.set(1 + Math.sin(time * 5) * 0.035);
+
+    if (this.shown !== left) {
+      this.shown = left;
+      this.count.text = String(left);
+      this.countBump = 1;
+    }
+    this.countBump *= Math.exp(-dt * 6);
+    this.count.scale.set(1 + this.countBump * 0.6);
+    this.captionPop *= Math.exp(-dt * 8);
+    this.captionBox.scale.set(1 + this.captionPop * 0.12);
+    this.captionBox.rotation = -0.02 + this.captionPop * 0.05;
+
+    for (const [order, b] of this.orders) {
+      const v = (this.pressed.get(order) ?? 0) * Math.exp(-dt * 9);
+      this.pressed.set(order, v);
+      b.scale.set(1 - v * 0.13);
+    }
+    for (const [tool, { art, hole }] of this.slots) {
+      const taken = state.tool.active === tool;
+      art.view.visible = !taken;
+      hole.visible = taken;
+    }
+    this.updateGauge(target, progress);
+    this.updatePointer(state, time);
+  }
+
+  private updateGauge(target: Pt | null, progress: number | null): void {
+    const g = this.gauge.clear();
+    this.percent.visible = progress !== null && target !== null;
+    if (progress === null || !target) return;
+    // Sits beside the tooth, away from the hand coming from the lower right.
+    const [x, y] = [target[0] - 98, target[1] - 62];
+    g.circle(x, y, 47).fill(INK).circle(x, y, 41).fill(0xffffff);
+    g.moveTo(x, y).arc(x, y, 41, -Math.PI / 2, -Math.PI / 2 + Math.max(0.01, progress) * Math.PI * 2).lineTo(x, y).fill(0x5cf06a);
+    g.circle(x, y, 29).fill(0xffffff).stroke({ color: INK, width: 4 });
+    this.percent.text = `${Math.floor(progress * 100)}%`;
+    this.percent.scale.set(progress >= 0.995 ? 0.7 : 0.82);
+    this.percent.position.set(x, y);
+  }
+
+  private updatePointer(state: ReadonlyGameState, time: number): void {
+    const g = this.pointer.clear();
+    const { step, until } = state.hint;
+    if (state.time >= until) return;
+    const spots: [Pt, number][] = [];
+    if (step.type === 'lamp') {
+      const at = this.layout.lamps[step.lamp]!;
+      spots.push([[at.x, at.y], 112]);
+      if (step.action === 'aim') spots.push([[0, 625], 90]);
+    } else if (step.type === 'order') {
+      const o = this.layout.orders.find((entry) => entry.order === step.order)!;
+      spots.push([centre(o.rect), 74]);
+    } else if (step.type === 'tooth') {
+      if (this.hintTooth) spots.push([this.hintTooth, 50]);
+      if (state.tool.active !== step.tool) spots.push([centre(this.layout.slots.find((s) => s.tool === step.tool)!.rect), 74]);
+    }
+    const pulse = 0.5 + 0.5 * Math.sin(time * 9);
+    for (const [[x, y], r] of spots) {
+      const size = r + pulse * 14;
+      g.poly(flat(starPoly(x, y, 14, size + 20, size + 4, time * 0.8))).stroke({ color: INK, width: 15 });
+      g.poly(flat(starPoly(x, y, 14, size + 20, size + 4, time * 0.8))).stroke({ color: pulse > 0.5 ? 0xffffff : 0xffd21f, width: 8 });
+      if (y < 200) continue;
+      const ay = y - r - 38 - pulse * 22;
+      inkShape(g, [[x - 13, ay - 48], [x + 13, ay - 48], [x + 13, ay - 14], [x + 34, ay - 14], [x, ay + 24], [x - 34, ay - 14], [x - 13, ay - 14]], { fill: 0xff3d8b, line: 7 });
+    }
+  }
+
+  /** Scene position of the hinted tooth, set by the scene every frame. */
+  hintTooth: Pt | null = null;
+}

@@ -4,7 +4,7 @@ import { preview } from 'vite';
 
 const server = await preview({ preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const url = server.resolvedUrls.local[0] + '?seed=1';
+const url = server.resolvedUrls.local[0] + '?debug&seed=1';
 const errors = [];
 const check = (ok, text) => ok || errors.push(text);
 
@@ -19,6 +19,42 @@ async function open(name, init) {
   await page.click('#start');
   await page.waitForSelector('#title', { state: 'hidden', timeout: 5000 });
   return page;
+}
+
+/** Plays with real touch events only: lamps, "aah", drilling one tooth, returning the tool. */
+async function treatment() {
+  const page = await open('treatment');
+  const cdp = await page.context().newCDPSession(page);
+  const client = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
+  const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+  const drag = async (from, to) => {
+    const [a, b] = [await client(...from), await client(...to)];
+    await touch('touchStart', a);
+    for (let i = 1; i <= 8; i++) await touch('touchMove', { x: a.x + ((b.x - a.x) * i) / 8, y: a.y + ((b.y - a.y) * i) / 8 });
+  };
+  const tap = async (x, y) => { await touch('touchStart', await client(x, y)); await touch('touchEnd'); };
+  const state = (pick) => page.evaluate(`(${pick})(window.debug.game.state)`);
+  const until = (test) => page.waitForFunction(`(${test})(window.debug.game.state)`, null, { timeout: 8000 });
+  const layout = await page.evaluate(() => window.debug.layout());
+  const mid = (r) => [r.x + r.w / 2, r.y + r.h / 2];
+
+  for (const [i, lamp] of layout.lamps.entries()) {
+    await tap(lamp.x, lamp.y);
+    const aim = await state(`(s) => s.lamps[${i}].aim`);
+    await drag([lamp.x, lamp.y], [lamp.x - aim.x / 1.35, lamp.y + (625 - aim.y) / 1.35]);
+    await touch('touchEnd');
+  }
+  await until(`(s) => s.phase === 'treat'`);
+  await tap(...mid(layout.orders.find((o) => o.order === 'aah').rect));
+  await until('(s) => s.patient.mouthOpen === 1');
+  // Seed 1 has a hole in tooth 3, left of the centre. The tip floats 70 units above the finger.
+  const drill = layout.slots.find((s) => s.tool === 'drill').rect;
+  await drag(mid(drill), [-31, 571 + 70]);
+  await until('(s) => s.teeth[3].progress > 0.2');
+  await touch('touchEnd');
+  await until('(s) => !s.tool.working && s.tool.active === "drill"');
+  await tap(...mid(drill));
+  await until('(s) => s.tool.active === null');
 }
 
 async function main() {
@@ -42,7 +78,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

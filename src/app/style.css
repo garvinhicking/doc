@@ -48,7 +48,7 @@ button#start:disabled { background: #b9a6e0; cursor: progress; }
 button#start:active:enabled { transform: rotate(1.5deg) translate(0.07em, 0.1em); box-shadow: 0.02em 0.03em 0 var(--ink); }
 button#start:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 #fullscreen {
-  position: fixed; right: 2vh; top: 2vh; width: 8.5vh; height: 8.5vh; min-width: 44px; min-height: 44px; padding: 1.6vh;
+  position: fixed;
   color: var(--ink); background: var(--sun); border: 0.7vh solid var(--ink); border-radius: 2.4vh 2vh 2.6vh 1.8vh; cursor: pointer;
 }
 #rotate svg { width: 44vw; animation: turn 2.4s ease-in-out infinite alternate; }

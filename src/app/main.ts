@@ -1,9 +1,12 @@
 import '@fontsource/bangers';
 import '@fontsource/baloo-2/700.css';
-import { Application } from 'pixi.js';
-import { Game } from '../core/game';
+import { Application, Container } from 'pixi.js';
+import { Sound } from '../audio/sound';
+import { Game, type GameEvent } from '../core/game';
 import { FixedStepper } from '../core/stepper';
-import { fitViewport } from '../render/viewport';
+import { Scene } from '../render/scene';
+import { fitViewport, toScene } from '../render/viewport';
+import { attachInput } from './input';
 
 const stage = document.getElementById('stage') as HTMLElement;
 const title = document.getElementById('title') as HTMLElement;
@@ -33,40 +36,104 @@ function updateFullscreenButton(): void {
 fullscreenButton.addEventListener('click', requestFullscreen);
 document.addEventListener('fullscreenchange', updateFullscreenButton);
 
+const VOICES = { boy: 290, girl: 330, man: 125, woman: 215 };
+
+function playSound(sound: Sound, game: Game, event: GameEvent): void {
+  const pitch = VOICES[game.state.patient.look.kind];
+  switch (event.type) {
+    case 'lampSwitched': return sound.click(event.on);
+    case 'lampAligned': return sound.snap();
+    case 'lightsReady': return sound.step();
+    case 'tooDark': case 'wrongTool': return sound.nope();
+    case 'orderGiven':
+      if (event.order === 'aah') return sound.aah(pitch);
+      if (event.order === 'swallow') return sound.gulp();
+      return event.order === 'calm' ? sound.relief(pitch) : sound.mumble(pitch);
+    case 'fidget': return sound.mumble(pitch);
+    case 'toolTaken': return sound.pop();
+    case 'toolReturned': return sound.put();
+    case 'reaction': return event.reaction === 'tickle' ? sound.giggle(pitch) : sound.ouch(pitch);
+    case 'stepDone': return sound.step();
+    case 'toothHealed': return sound.healed();
+    case 'partyStarted': return sound.party();
+    case 'helpShown': return sound.pop();
+    default: return undefined;
+  }
+}
+
 async function boot(): Promise<void> {
   const app = new Application();
-  await app.init({
-    background: '#7b3ff2', antialias: true, autoDensity: true,
-    resolution: Math.min(window.devicePixelRatio, 2), resizeTo: stage, preference: 'webgl',
-  });
+  await Promise.all([
+    app.init({
+      background: '#7b3ff2', antialias: true, autoDensity: true,
+      resolution: Math.min(window.devicePixelRatio, 2), resizeTo: stage, preference: 'webgl',
+    }),
+    document.fonts.load('40px Bangers'),
+    document.fonts.load('700 40px "Baloo 2"'),
+  ]);
   stage.append(app.canvas);
 
-  const seed = Number(new URLSearchParams(location.search).get('seed')) || crypto.getRandomValues(new Uint32Array(1))[0]!;
+  const params = new URLSearchParams(location.search);
+  const seed = Number(params.get('seed')) || crypto.getRandomValues(new Uint32Array(1))[0]!;
   const game = new Game(seed);
   const stepper = new FixedStepper();
+  const sound = new Sound();
 
+  let viewport = fitViewport(app.screen.width, app.screen.height);
+  const scene = new Scene(viewport.width);
+  const root = new Container();
+  root.addChild(scene.view);
+  app.stage.addChild(root);
   const layout = (): void => {
-    const v = fitViewport(app.screen.width, app.screen.height);
-    app.stage.position.set(v.offsetX, v.offsetY);
-    app.stage.scale.set(v.scale);
+    viewport = fitViewport(app.screen.width, app.screen.height);
+    root.position.set(viewport.offsetX + (viewport.width / 2) * viewport.scale, viewport.offsetY);
+    root.scale.set(viewport.scale);
+    scene.resize(viewport.width);
+    const { x, y, w } = scene.layout.fullscreen;
+    const size = Math.max(44, w * viewport.scale);
+    Object.assign(fullscreenButton.style, {
+      left: `${viewport.offsetX + (x + viewport.width / 2) * viewport.scale}px`, top: `${viewport.offsetY + y * viewport.scale}px`,
+      width: `${size}px`, height: `${size}px`, padding: `${size * 0.2}px`,
+    });
   };
   app.renderer.on('resize', layout);
   layout();
 
+  attachInput(app.canvas, {
+    game,
+    layout: () => scene.layout,
+    toScene: (x, y) => {
+      const p = toScene(viewport, x, y);
+      return { x: p.x - viewport.width / 2, y: p.y };
+    },
+  });
+
   startButton.addEventListener('click', () => {
     requestFullscreen();
+    sound.unlock();
     game.dispatch({ type: 'start' });
   });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
+  document.addEventListener('visibilitychange', () => sound.suspend(document.hidden));
 
   app.ticker.maxFPS = 0;
   app.ticker.add((t) => {
     for (let i = stepper.advance(t.elapsedMS / 1000); i > 0; i--) game.tick();
-    for (const event of game.drainEvents()) if (event.type === 'gameStarted') {
-      title.hidden = true;
-      updateFullscreenButton();
+    for (const event of game.drainEvents()) {
+      if (event.type === 'gameStarted') {
+        title.hidden = true;
+        updateFullscreenButton();
+      }
+      scene.handle(event, game.state);
+      playSound(sound, game, event);
     }
+    const { state } = game;
+    app.renderer.background.color = state.patient.look.background;
+    sound.tool(state.tool.down ? state.tool.active : null, state.tool.working ? 1 : 0);
+    scene.update(state, Math.min(t.elapsedMS / 1000, 0.1));
   });
+  // Read-only access for the browser smoke test.
+  if (params.has('debug')) Object.assign(window, { debug: { game, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
   startButton.textContent = 'Praxis öffnen';
   startButton.disabled = false;
   document.documentElement.dataset.ready = 'true';

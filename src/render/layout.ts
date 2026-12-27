@@ -1,0 +1,57 @@
+import { ORDERS, type Order, type ToolId } from '../core/content';
+
+/** Screen layout in scene coordinates (origin top centre, height 1000). Pure maths, shared by drawing and input. */
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface Layout {
+  width: number;
+  lamps: { x: number; y: number }[];
+  bubble: Rect;
+  orders: { order: Order; rect: Rect }[];
+  counter: Rect;
+  help: Rect;
+  fullscreen: Rect;
+  caption: Rect;
+  tray: Rect;
+  slots: { tool: ToolId; rect: Rect }[];
+  next: Rect;
+}
+
+export const LAMP_RADIUS = 105;
+
+export const contains = (r: Rect, x: number, y: number): boolean => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+
+export function createLayout(width: number, tools: readonly ToolId[]): Layout {
+  const half = width / 2;
+  // On very wide screens the side panels stay close to the face.
+  const edge = Math.min(half, 800) - 18;
+  const bubble: Rect = { x: edge - 288, y: 366, w: 288, h: 468 };
+  const cellW = 130;
+  const cellH = 104;
+  const orders = ORDERS.map((order, i) => {
+    const wide = i === 0;
+    const col = wide ? 0 : (i - 1) % 2;
+    const row = wide ? 0 : 1 + Math.floor((i - 1) / 2);
+    return { order, rect: { x: bubble.x + 10 + col * (cellW + 8), y: bubble.y + 14 + row * (cellH + 8), w: wide ? cellW * 2 + 8 : cellW, h: cellH } };
+  });
+  const tray: Rect = { x: -Math.min(half - 14, 640), y: 862, w: 2 * Math.min(half - 14, 640), h: 150 };
+  const slotW = (tray.w - 40) / tools.length;
+  return {
+    width,
+    lamps: [{ x: -(edge - 130), y: 176 }, { x: 0, y: 52 }, { x: edge - 130, y: 176 }],
+    bubble,
+    orders,
+    counter: { x: -edge, y: 372, w: 180, h: 128 },
+    help: { x: -edge + 8, y: 520, w: 122, h: 122 },
+    fullscreen: { x: -edge + 144, y: 531, w: 100, h: 100 },
+    caption: { x: -edge, y: 664, w: 286, h: 170 },
+    tray,
+    slots: tools.map((tool, i) => ({ tool, rect: { x: tray.x + 21 + i * slotW, y: tray.y + 4, w: slotW - 2, h: 134 } })),
+    next: { x: -230, y: 868, w: 460, h: 112 },
+  };
+}
