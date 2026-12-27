@@ -43,3 +43,7 @@ Zum Ausprobieren: `?debug&seed=5&guise=pirate&obstacle=duck&problems=cavity,stuc
 ## Lizenz
 
 MIT, siehe `LICENSE`. Schriften: Bangers und Baloo 2 (SIL Open Font License).
+
+## Vorlesen
+
+Gibt es auf dem Gerät eine deutsche Vorlesestimme, liest das Spiel die Hinweise vor. Antippen des Hinweiszettels wiederholt den Text, der Ton-Knopf schaltet das Vorlesen ab. Online-Stimmen werden nie benutzt, damit kein Text und kein Name das Gerät verlässt.

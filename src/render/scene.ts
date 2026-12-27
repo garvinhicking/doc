@@ -183,8 +183,20 @@ export class Scene {
   }
 
   private attachHud(): void {
+    this.hud.readable = this.canRead;
     this.hudSlot.addChild(this.hud.view);
     this.overlaySlot.addChild(this.hud.overlay);
+  }
+
+  /** The note as it can be read aloud. */
+  get hint(): string {
+    return this.hud.hint;
+  }
+
+  private canRead = false;
+  set readable(on: boolean) {
+    this.canRead = on;
+    this.hud.readable = on;
   }
 
   private say(text: string, state: ReadonlyGameState, seconds = 2.6): void {

@@ -97,6 +97,7 @@ export class Hud {
   private countBump = 0;
   private shown = -1;
   private captionPop = 0;
+  private readonly speakerIcon = new Graphics();
 
   constructor(private layout: Layout, tray: number) {
     this.buildBubble();
@@ -114,6 +115,16 @@ export class Hud {
     this.wall.addChild(wall);
     this.view.addChild(this.nameTag, this.side, this.bubble, this.tray, this.next, this.wall);
     this.overlay.addChild(this.gauge, this.percent, this.pointer);
+  }
+
+  /** What the note says right now. */
+  get hint(): string {
+    return this.captionText.text;
+  }
+
+  /** Shows that the note can be read aloud. */
+  set readable(on: boolean) {
+    this.speakerIcon.visible = on;
   }
 
   caption(text: string): void {
@@ -172,7 +183,12 @@ export class Hud {
     this.captionText.style.wordWrapWidth = caption.w - 30;
     this.captionText.style.lineHeight = 33;
     this.captionBox.position.set(cx, cy);
-    this.captionBox.addChild(box, this.captionText);
+    this.captionBox.addChild(box, this.captionText, this.speakerIcon);
+    const i = this.speakerIcon.clear();
+    i.circle(0, 0, 22).fill(0x19d3b0).stroke({ color: INK, width: 5 });
+    i.poly([-12, -5, -6, -5, 2, -12, 2, 12, -6, 5, -12, 5]).fill(INK);
+    i.moveTo(7, -7).quadraticCurveTo(12, 0, 7, 7).stroke({ color: INK, width: 4, cap: 'round' });
+    i.position.set(caption.w / 2 - 14, -caption.h / 2 + 6);
     this.side.addChild(this.captionBox);
   }
 

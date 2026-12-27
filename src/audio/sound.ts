@@ -8,6 +8,7 @@ export const SOUND_MODES = ['all', 'effects', 'off'] as const;
 export type SoundMode = (typeof SOUND_MODES)[number];
 
 const MUSIC_LEVEL = 0.34;
+const MUSIC_VOICED = 0.12;
 /** Music steps back while a tool runs. */
 const MUSIC_DUCKED = 0.12;
 
@@ -29,6 +30,7 @@ export class Sound {
   private barAt = 0;
   private out!: GainNode;
   private mode: SoundMode = 'all';
+  private voiced = false;
   private noise!: AudioBuffer;
   private readonly loops = new Map<ToolId, Loop>();
 
@@ -49,6 +51,13 @@ export class Sound {
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     if (this.mode === 'off') this.sleep();
+  }
+
+  /** Music steps back while somebody speaks. */
+  duckForVoice(speaking: boolean): void {
+    if (this.voiced === speaking) return;
+    this.voiced = speaking;
+    if (this.ctx && this.mode === 'all') this.music.gain.setTargetAtTime(speaking ? MUSIC_VOICED : MUSIC_LEVEL, this.ctx.currentTime, speaking ? 0.08 : 0.4);
   }
 
   setMode(mode: SoundMode): void {
@@ -86,7 +95,7 @@ export class Sound {
       loop.gain.gain.setTargetAtTime(0.5 + load * 0.5, now, 0.04);
       loop.tune(load);
     }
-    this.music.gain.setTargetAtTime(this.mode !== 'all' ? 0 : active ? MUSIC_DUCKED : MUSIC_LEVEL, now, active ? 0.08 : 0.5);
+    this.music.gain.setTargetAtTime(this.mode !== 'all' ? 0 : this.voiced ? MUSIC_VOICED : active ? MUSIC_DUCKED : MUSIC_LEVEL, now, active ? 0.08 : 0.5);
   }
 
   /** Keeps the music planned a little ahead of the clock. Call it every frame. */

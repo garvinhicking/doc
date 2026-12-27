@@ -290,6 +290,31 @@ async function album() {
   check(!(await page.isVisible('#open-album')) && (await count()).length === 0, 'album not empty after wiping');
 }
 
+/** Hints are read by a voice on the device, never by an online one. */
+const fakeVoice = (local) => `(() => {
+  const spoken = (window.spoken = []);
+  const synth = Object.assign(new EventTarget(), { getVoices: () => [{ lang: 'de-DE', localService: ${local}, voiceURI: 'x', name: 'x' }], speak(u) { if (u.volume > 0) spoken.push(u.text); setTimeout(() => u.onend?.(), 300); }, cancel() {} });
+  Object.defineProperty(window, 'speechSynthesis', { value: synth });
+  window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; this.volume = 1; } };
+})()`;
+async function voice() {
+  const page = await open('voice', fakeVoice(true));
+  await page.waitForFunction(() => window.spoken.length > 0, null, { timeout: 5000 });
+  const before = await page.evaluate(() => window.spoken.length);
+  const at = await page.evaluate(() => { const r = window.debug.layout().caption; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  await page.waitForTimeout(400);
+  await page.touchscreen.tap(at.x, at.y);
+  check(await page.evaluate((n) => window.spoken.length === n + 1 && window.spoken[n] === window.spoken[n - 1], before), 'tapping the note does not read it again');
+  const modes = [];
+  for (let i = 0; i < 4; i++) { await page.click('#mute'); modes.push(await page.getAttribute('#mute', 'data-mode')); }
+  check(modes.join() === 'quiet,effects,off,all', `modes with a voice: ${modes}`);
+}
+async function onlineVoice() {
+  const page = await open('onlineVoice', fakeVoice(false));
+  await page.waitForTimeout(1500);
+  check(await page.evaluate(() => window.spoken.length === 0), 'an online voice was used');
+}
+
 /** The game goes on if the browser refuses to store anything. */
 async function noStorage() {
   const page = await open('noStorage', () => { IDBFactory.prototype.open = () => { throw new Error('blocked'); }; Storage.prototype.setItem = () => { throw new Error('blocked'); }; });
@@ -391,7 +416,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), sign(), greetings(), techniques(), assistant(), germs(), album(), noStorage(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), sign(), greetings(), techniques(), assistant(), germs(), album(), noStorage(), voice(), onlineVoice(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

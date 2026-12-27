@@ -1,7 +1,8 @@
 import '@fontsource/bangers';
 import '@fontsource/baloo-2/700.css';
 import { Application, Container } from 'pixi.js';
-import { SOUND_MODES, Sound } from '../audio/sound';
+import { SOUND_MODES, Sound, type SoundMode } from '../audio/sound';
+import { Speaker } from '../audio/speaker';
 import { TOOL_SOUNDS } from '../audio/tool-sounds';
 import { Game, type GameEvent, eyeAreas, type Level } from '../core/game';
 import { PROBLEMS, type ProblemId } from '../core/content';
@@ -126,6 +127,9 @@ function stayAwake(): void {
   if (title.hidden && !document.hidden) navigator.wakeLock?.request('screen').catch(() => undefined);
 }
 
+/** The call for the next player, as it is spoken. */
+const callText = (state: Game['state']): string => `Jetzt operiert ${state.players[state.player]}! ${state.players[1 - state.player]} hilft mit Teddy und Sauger.`;
+
 async function boot(): Promise<void> {
   const app = new Application();
   const quality = new Quality(window.devicePixelRatio);
@@ -171,6 +175,12 @@ async function boot(): Promise<void> {
   app.renderer.on('resize', layout);
   layout();
 
+  const speaker = new Speaker();
+  speaker.onVoice = () => {
+    scene.readable = speaker.available;
+    muteButton.dataset.voice = String(speaker.available);
+  };
+  speaker.onVoice();
   const album = new Album();
   const round = `${Date.now()}-${seed}`;
   scene.gallery.keeping = album.keeping ? 'on' : 'off';
@@ -200,6 +210,11 @@ async function boot(): Promise<void> {
       if (game.state.photos.length <= 10) return;
       scene.gallery.turn(direction, game.state, scene.layout);
       sound.swish();
+    },
+    onNote: () => {
+      if (!speaker.available || speaker.silent) return false;
+      speaker.again(scene.hint, performance.now() / 1000);
+      return true;
     },
     onKeep: () => {
       const { gallery } = scene;
@@ -242,6 +257,7 @@ async function boot(): Promise<void> {
   const start = (players?: string[]): void => {
     requestFullscreen();
     sound.unlock();
+    speaker.unlock();
     game.dispatch({ type: 'start', level, ...(players && { players }) });
   };
   startButton.addEventListener('click', () => start());
@@ -268,17 +284,23 @@ async function boot(): Promise<void> {
     (document.activeElement as HTMLElement | null)?.blur();
     start([...names.querySelectorAll('input')].map((input) => input.value));
   });
-  let mode = 0;
+  /** Each step takes one layer away; without a voice there is none to take. */
+  type Mode = SoundMode | 'quiet';
+  let mode: Mode = 'all';
   muteButton.addEventListener('click', () => {
-    mode = (mode + 1) % SOUND_MODES.length;
-    const name = SOUND_MODES[mode]!;
-    muteButton.dataset.mode = name;
-    muteButton.setAttribute('aria-label', { all: 'Ton: alles an', effects: 'Ton: ohne Musik', off: 'Ton: aus' }[name]);
-    sound.setMode(name);
+    const modes: Mode[] = speaker.available ? ['all', 'quiet', 'effects', 'off'] : [...SOUND_MODES];
+    mode = modes[(modes.indexOf(mode) + 1) % modes.length]!;
+    muteButton.dataset.mode = mode;
+    muteButton.setAttribute('aria-label', { all: 'Ton: alles an', quiet: 'Ton: ohne Vorlesen', effects: 'Ton: ohne Musik', off: 'Ton: aus' }[mode]);
+    sound.setMode(mode === 'quiet' ? 'all' : mode);
+    speaker.auto = mode === 'all';
+    speaker.silent = mode === 'off';
+    if (mode !== 'all') speaker.stop();
   });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('visibilitychange', () => {
     sound.suspend(document.hidden);
+    if (document.hidden) speaker.stop();
     stayAwake();
   });
 
@@ -310,6 +332,9 @@ async function boot(): Promise<void> {
     // The dance follows the flourish of the party.
     sound.play(state.phase === 'title' || state.announcing ? null : state.phase !== 'party' ? 'sneak' : state.time > state.partyAt + 2.4 ? 'dance' : null);
     scene.update(state, Math.min(t.elapsedMS / 1000, 0.1));
+    const now = performance.now() / 1000;
+    speaker.update(state.phase === 'title' || state.wallOpen || document.hidden ? '' : state.announcing ? callText(state) : scene.hint, now);
+    sound.duckForVoice(speaker.speaking);
   });
   // Read-only access for the browser smoke test.
   if (params.has('debug')) Object.assign(window, { debug: { game, germAt, Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });

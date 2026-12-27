@@ -38,6 +38,8 @@ export interface InputHost {
   onWallTurn(direction: 1 | -1): void;
   onFinish(): void;
   onKeep(): void;
+  /** The note was tapped; returns whether it can be read aloud. */
+  onNote(): boolean;
   /** Opens or closes a patient file on the wall; returns whether the tap was used. */
   onWallTap(x: number, y: number): boolean;
   /** The fresh photo at the party was tapped. */
@@ -72,6 +74,7 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       target.setPointerCapture(e.pointerId);
       return game.dispatch({ type: 'moveHelper', helper, ...home });
     }
+    if (!s.announcing && s.phase !== 'party' && s.phase !== 'title' && contains(layout.caption, x, y) && host.onNote()) return;
     if (busy) {
       const extra = s.phase === 'treat' ? layout.orders.find((entry) => contains(entry.rect, x, y)) : undefined;
       if (extra) game.dispatch({ type: 'order', order: extra.order });

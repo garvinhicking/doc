@@ -101,7 +101,10 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 #title.naming h1 { font-size: min(9vh, 8vw); }
 #mute path:not(.speaker) { fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linecap: round; }
 #mute circle { fill: currentColor; }
-#mute .cross, #mute .waves, #mute .note { display: none; }
+#mute .cross, #mute .waves, #mute .note, #mute .bubble { display: none; }
+#mute[data-mode='all'][data-voice='true'] .bubble { display: inline; fill: #fff; stroke-width: 3; }
+#mute[data-mode='all'][data-voice='true'] .waves { display: none; }
+#mute[data-mode='quiet'] .waves { display: inline; }
 #mute[data-mode='all'] .waves, #mute[data-mode='effects'] .note, #mute[data-mode='off'] .cross { display: inline; }
 #fullscreen, #mute {
   position: fixed;
