@@ -19,7 +19,7 @@ const SLOPPY_TAP = 60;
 const TAP_MS = 350;
 const DOUBLE_TAP_MS = 450;
 /** So far a finger on a grip may slip before the panel moves. */
-const GRIP_PIXELS = 5;
+const GRIP_PIXELS = 10;
 /** So far a finger on the shelf may slip before it scrolls. */
 const SCROLL_PIXELS = 14;
 /** So far sideways it has to go to pull a tool off the shelf. */
@@ -55,6 +55,7 @@ export interface InputHost {
   /** A panel follows the finger, stays where it is let go, or goes back to its place. */
   carryPanel(panel: Panel, dx: number, dy: number): void;
   dropPanel(): void;
+  cancelPanel(): void;
   resetPanel(panel: Panel): void;
   /** Shows a switch being pulled or turned; null when released. */
   onSwitch(lamp: number, drag: SwitchDrag | null): void;
@@ -145,8 +146,10 @@ export function attachInput(target: HTMLElement, host: InputHost): { follow(): v
       target.setPointerCapture(e.pointerId);
       return game.dispatch({ type: 'moveHelper', helper, ...home });
     }
-    if (!covered && !onBib && !s.announcing && !s.wallOpen && s.phase !== 'title' && contains(layout.caption, x, y) && host.onNote()) return;
+    const onNext = s.phase === 'party' && s.canContinue && [layout.next, layout.wall].some((b) => contains(b, x, y));
+    if (!covered && !onBib && !onNext && !s.announcing && !s.wallOpen && s.phase !== 'title' && contains(layout.caption, x, y) && host.onNote()) return;
     if (busy) {
+      if (gesture?.kind === 'panel') return;
       if (layout.rail && s.phase === 'treat' && onTray(layout, x, y)) {
         if (second || gesture?.kind === 'rail') return;
         second = { ...grabRail(e, x, y), id: e.pointerId };
@@ -356,8 +359,9 @@ export function attachInput(target: HTMLElement, host: InputHost): { follow(): v
     host.onRest(e.pointerType === 'touch');
     if (gesture?.kind === 'panel') {
       const { panel, moved } = gesture;
-      if (moved) host.dropPanel();
-      else if (e.type === 'pointerup') {
+      if (e.type !== 'pointerup') host.cancelPanel();
+      else if (moved) host.dropPanel();
+      else {
         if (lastGrip.panel === panel && e.timeStamp - lastGrip.at < DOUBLE_TAP_MS) host.resetPanel(panel);
         lastGrip = { panel, at: e.timeStamp };
       }

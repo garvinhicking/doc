@@ -95,7 +95,7 @@ export class Hud {
   private readonly count = label('', 50, 'Bangers');
   private readonly pins = new Container();
   private readonly grips = new Map<Panel, Graphics>();
-  /** Above all panels, so one that lies under another can still be pulled out. */
+  /** Above all panels, so no button hides them. */
   private readonly gripLayer = new Container();
   /** 1 right after the lamps have moved: the columns slide in. */
   entrance = 0;
@@ -432,11 +432,11 @@ export class Hud {
     this.captionBox.position.set(...centre(this.layout.caption));
     for (const panel of ['orders', 'pins', 'tools'] as const) this.panel(panel).position.y = 0;
     const loose = movable(state.phase, this.layout.lit);
-    for (const { panel, x, y } of this.layout.handles) {
+    for (const { panel, x, y, covered } of this.layout.handles) {
       const grip = this.grips.get(panel)!;
       const by = carried?.panel === panel ? carried.by : { x: 0, y: 0 };
       grip.position.set(x + by.x + (panel === 'note' ? this.side : this.panel(panel)).position.x, y + by.y);
-      grip.visible = loose.includes(panel) && !state.announcing;
+      grip.visible = loose.includes(panel) && !covered && !state.announcing;
       grip.tint = carried?.panel === panel ? 0xffd21f : 0xffffff;
     }
     if (carried) {

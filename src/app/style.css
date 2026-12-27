@@ -143,3 +143,4 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
   :is(#album, #book) .photo { font-size: 12px; }
 }
 #build { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(6px, env(safe-area-inset-bottom, 0px)); font-size: 12px; line-height: 1.3; color: #fff; opacity: 0.85; pointer-events: none; }
+@media (max-height: 345px) { #build { font-size: 9px; bottom: 1px; } }

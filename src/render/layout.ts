@@ -1,6 +1,6 @@
 import { ORDERS, type Order, PINNED, type ToolId } from '../core/content';
 
-import { type Handle, type Panel, findHandles, panelRects } from './panels';
+import { type Handle, type Offset, type Panel, findHandles, panelRects } from './panels';
 import { type Rail, createRail, visibleSlots } from './rail';
 
 /** Screen layout in scene coordinates (origin top centre, height 1000). Pure maths, shared by drawing and input. */
@@ -15,6 +15,8 @@ export interface Layout {
   width: number;
   /** Places of the panels before anybody moved them. */
   base: Record<Panel, Rect>;
+  /** How far they are from there now. */
+  offsets: Record<Panel, Offset>;
   handles: Handle[];
   /** The tools were moved, so there may be patient around them on all sides. */
   loose: boolean;
@@ -145,5 +147,6 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     wallPrev: { x: -330, y: 876, w: 130, h: 104 },
     wallNext: { x: 200, y: 876, w: 130, h: 104 },
   };
-  return { ...layout, loose: false, base: panelRects(layout), handles: findHandles({ ...layout, loose: false, base: panelRects(layout) }) };
+  const still = (): Offset => ({ x: 0, y: 0 });
+  return { ...layout, loose: false, offsets: { tools: still(), orders: still(), note: still(), pins: still() }, base: panelRects(layout), handles: findHandles({ ...layout, loose: false, base: panelRects(layout) }) };
 }

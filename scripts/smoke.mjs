@@ -258,6 +258,17 @@ async function panels() {
   await page.click('#start');
   await ready();
   check(JSON.stringify(await places()) === JSON.stringify(moved), 'panels are not remembered');
+  // The system may take the finger away in the middle of it.
+  const from = await grip('orders');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  for (const k of [30, 60, 90]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x - k, y: from.y + k }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  check(JSON.stringify(await places()) === JSON.stringify(moved), 'an aborted drag moves the panel');
+  // During a blackout everything makes room for the switches.
+  await page.evaluate(() => { const l = window.debug.game.state.lamps[0]; l.on = false; l.level = 0; });
+  await page.waitForFunction((y) => window.debug.layout().tray.y === y, start.tools, { timeout: 5000 });
+  await page.evaluate(() => window.debug.game.dispatch({ type: 'toggleLamp', lamp: 0 }));
+  await page.waitForFunction((y) => window.debug.layout().tray.y === y, moved.tools, { timeout: 5000 });
   const at = await grip('pins');
   await page.touchscreen.tap(at.x, at.y);
   await page.touchscreen.tap(at.x, at.y);

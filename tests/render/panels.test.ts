@@ -56,6 +56,32 @@ describe.each(devices)('grips of moved panels, width %i, compact %s', (width, co
   });
 });
 
+describe.each(devices)('neighbours of moved panels, width %i, compact %s', (width, compact) => {
+  const places = [-1, -0.6, -0.3, 0, 0.3, 1].flatMap((x) => [-1, -0.5, 0, 1].map((y) => ({ x: x * width, y: y * 1000 })));
+
+  it.each(PANELS)('%s keeps clear of the corner and all its buttons stay big enough', (panel) => {
+    for (const offset of places) {
+      const l = make(width, compact, { [panel]: offset });
+      const box = panelRects(l)[panel];
+      const parts = { tools: [...l.slots.map((s) => s.rect), ...(l.rail ? [] : [l.trayPrev, l.trayNext, l.sign])], orders: l.orders.map((o) => o.rect), note: [l.caption], pins: l.pins.map((p) => p.rect) }[panel];
+      for (const rect of [box, ...parts]) for (const b of [l.counter, l.help, l.mute, l.fullscreen]) {
+        expect(rect.x < b.x + b.w && b.x < rect.x + rect.w && rect.y < b.y + b.h && b.y < rect.y + rect.h).toBe(false);
+      }
+      for (const rect of parts) expect(rect.y).toBeGreaterThanOrEqual(0);
+      for (const rect of parts) expect(Math.min(rect.w, rect.h)).toBeGreaterThanOrEqual(76);
+    }
+  });
+
+  it('hides grips below another panel, the uppermost one always has its grip', () => {
+    for (const offset of places) for (const panel of PANELS) {
+      const l = make(width, compact, { [panel]: offset });
+      const seen = l.handles.filter((h) => !h.covered);
+      expect(seen.map((h) => h.panel)).toContain('tools');
+      for (const h of seen) if (h.panel !== 'tools') expect(h.x > l.tray.x && h.x < l.tray.x + l.tray.w && h.y > l.tray.y && h.y < l.tray.y + l.tray.h).toBe(false);
+    }
+  });
+});
+
 describe('arrangement', () => {
   it('survives a reload, apart for phone and tablet', () => {
     const data = new Map<string, string>();

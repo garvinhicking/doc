@@ -282,6 +282,7 @@ async function boot(): Promise<void> {
       sound.pop();
       saveArrangement(() => localStorage, scene.arrangement);
     },
+    cancelPanel: () => scene.cancelPanel(),
     resetPanel: (panel) => {
       scene.resetPanel(panel);
       sound.swish();

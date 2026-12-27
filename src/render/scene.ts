@@ -23,7 +23,7 @@ import type { ObstacleId } from '../core/obstacles';
 import type { Pt } from './ink';
 import { LampsView } from './lamps';
 import { type Layout, contains, createLayout } from './layout';
-import { type Offset, type Offsets, type Panel, clampOffset, movePanels } from './panels';
+import { type Offset, type Offsets, type Panel, clampOffset, movePanels, settle } from './panels';
 import { Camera } from './camera';
 import { RailScroll, trayAt, visibleSlots } from './rail';
 import { PartyView } from './party';
@@ -227,7 +227,8 @@ export class Scene {
 
   private plan(width: number, compact: boolean, lit: boolean): Layout {
     const layout = createLayout(width, TRAYS[this.tray]!, compact, lit);
-    return movePanels(layout, this.arrangement[layout.rail ? 'phone' : 'tablet']);
+    // Preparation and blackout need room for lamps, switches and bib.
+    return lit ? movePanels(layout, this.arrangement[layout.rail ? 'phone' : 'tablet']) : layout;
   }
 
   private rebuild(layout: Layout, state?: ReadonlyGameState): void {
@@ -248,8 +249,8 @@ export class Scene {
 
   /** Shows a panel on its way with the finger. */
   carryPanel(panel: Panel, dx: number, dy: number): void {
-    const { base, width } = this.layout;
-    const from = clampOffset(base[panel], width, this.offsets[panel] ?? { x: 0, y: 0 });
+    const { base, width, offsets } = this.layout;
+    const from = offsets[panel];
     const to = clampOffset(base[panel], width, { x: from.x + dx, y: from.y + dy });
     this.carried = { panel, by: { x: to.x - from.x, y: to.y - from.y } };
   }
@@ -258,10 +259,14 @@ export class Scene {
   dropPanel(): void {
     if (!this.carried) return;
     const { panel, by } = this.carried;
-    const { base, width } = this.layout;
-    const from = clampOffset(base[panel], width, this.offsets[panel] ?? { x: 0, y: 0 });
-    this.offsets[panel] = { x: Math.round(from.x + by.x), y: Math.round(from.y + by.y) };
+    const from = this.layout.offsets[panel];
+    this.offsets[panel] = settle(this.layout, panel, { x: Math.round(from.x + by.x), y: Math.round(from.y + by.y) });
     this.replan();
+  }
+
+  /** The system took the finger away, so the panel goes back to where it came from. */
+  cancelPanel(): void {
+    this.carried = null;
   }
 
   resetPanel(panel: Panel): void {

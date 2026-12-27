@@ -17,6 +17,18 @@ Werkzeuge, Patientenanweisungen, Hinweiszettel und die Dauerwerkzeuge als Gruppe
 - **WHEN** ein Panel über den Bildschirmrand gezogen wird
 - **THEN** bleibt es am Rand stehen
 
+#### Scenario: Ecke mit Zähler und Hilfe
+- **WHEN** ein Panel in die Ecke mit Zähler und Hilfe gezogen wird
+- **THEN** weicht es aus oder wird kürzer, und alle Knöpfe bleiben erreichbar
+
+#### Scenario: Vorbereitung und Stromausfall
+- **WHEN** Lampen zu sehen sind
+- **THEN** stehen alle Panels am ursprünglichen Platz, damit Schalter und Lätzchen frei bleiben
+
+#### Scenario: Abbruch
+- **WHEN** das System die Berührung beim Ziehen abbricht
+- **THEN** bleibt das Panel, wo es vorher war
+
 #### Scenario: Regal auf der anderen Seite
 - **WHEN** das Werkzeugregal links vom Gesicht steht
 - **THEN** werden Werkzeuge nach rechts herausgezogen
