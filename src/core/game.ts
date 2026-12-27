@@ -1,5 +1,6 @@
 import { EASY_PROBLEMS, LIP_PROBLEMS, type Order, PROBLEMS, TONGUE_PROBLEMS, SPECIAL_SPOTS, TOOTH_PROBLEMS, type ProblemId, TOOLS, TRAYS, type ToolId, trayDirection } from './content';
 import { FULL_ROUTINE, type Greeting, type GreetingId, type LampChore, PULL_OFF, STROKES, STROKE_LENGTH, TAP_PROGRESS, isPulled, prepare } from './greetings';
+import { type Helper, type HelperId, HELPER_HOME, TEAM_BONUS, createHelpers, helps } from './assistant';
 import { Motion, STICKY_REACH, pace, techniqueOf } from './techniques';
 import {
   type Contact, type EyeArea, type HeadPose, LIPS, MOUTH_TARGET, OPEN_ENOUGH, type Point, SPOT_COUNT, TONGUE, TOOTH_COUNT, contactAt, isUpper, spotBox, toFace,
@@ -29,6 +30,9 @@ export type Command =
   | { type: 'greet'; greeting: GreetingId; dx: number; dy: number }
   | { type: 'tapGreeting'; greeting: GreetingId }
   | { type: 'releaseGreeting' }
+  /** The second player holds the teddy or the sucker here. */
+  | { type: 'moveHelper'; helper: HelperId; x: number; y: number }
+  | { type: 'dropHelper'; helper: HelperId }
   | { type: 'openWall' }
   | { type: 'closeWall' }
   | { type: 'toggleLamp'; lamp: number }
@@ -99,6 +103,9 @@ export type GameEvent =
   | { type: 'shaved'; what: 'beard' | 'brow'; side: 0 | 1 }
   | { type: 'clipped'; what: Trinket; side: 0 | 1 }
   | { type: 'washedOff' }
+  | { type: 'helperTaken'; helper: HelperId }
+  /** Both players help the patient at once; once per patient. */
+  | { type: 'teamwork' }
   /** The syringe pauses because the hand moves too fast. */
   | { type: 'shaky' }
   /** One tug or tap that helped. */
@@ -192,6 +199,8 @@ export interface GameState {
   teeth: Tooth[];
   /** Index of the visible tray. */
   tray: number;
+  /** Only in a round for two. */
+  helpers: Helper[];
   /** The tooth treated last. */
   lastTooth: number | null;
   tool: ToolState;
@@ -309,6 +318,8 @@ export class Game {
   /** On the easy level the next needed tray comes once the tool is lifted. */
   private trayDue = false;
   private shakyAt = -Infinity;
+  /** Teamwork was praised for this patient. */
+  private praised = false;
   /** Tooth whose step was just finished; no complaints until the tool is lifted or moved on. */
   private justDone: number | null = null;
   /** Something was just taken off; the spot is not touchy until the tool is lifted. */
@@ -336,6 +347,7 @@ export class Game {
       level: 'tricky' as Level,
       tray: 0,
       lastTooth: null as number | null,
+      helpers: [] as Helper[],
       tool: this.createTool(),
       hint: { step: { type: 'none' } as NextStep, until: 0 },
       partyAt: Infinity,
@@ -368,13 +380,26 @@ export class Game {
         if (s.phase !== 'title') return;
         s.phase = 'lights';
         s.level = command.level ?? s.level;
-        if (command.players && command.players.length === 2) s.players = cleanNames(command.players);
+        if (command.players && command.players.length === 2) {
+          s.players = cleanNames(command.players);
+          s.helpers = createHelpers();
+        }
         this.emit({ type: 'gameStarted' }, { type: 'patientArrived' });
         return this.announce();
       case 'beginTurn':
         if (!s.announcing || s.time < s.announcedAt + CALL_SECONDS) return;
         s.announcing = false;
         return this.emit({ type: 'turnBegun' });
+      case 'moveHelper': {
+        const helper = s.helpers.find((h) => h.id === command.helper);
+        if (!helper || s.phase !== 'treat' || !Number.isFinite(command.x + command.y)) return;
+        if (!helper.held) this.emit({ type: 'helperTaken', helper: helper.id });
+        helper.held = true;
+        helper.pos = { x: command.x, y: command.y };
+        return;
+      }
+      case 'dropHelper':
+        return this.dropHelper(command.helper);
       case 'openWall':
       case 'closeWall': {
         const open = command.type === 'openWall';
@@ -467,6 +492,7 @@ export class Game {
     if (s.phase === 'party' && s.time >= s.partyAt + PHOTO_AT && s.photos.at(-1)?.patientNumber !== s.patientNumber) this.takePhoto();
     this.updateBody();
     if (s.phase === 'treat') {
+      this.updateHelpers();
       this.updateSaliva();
       this.motion.tick(STEP);
       this.updateTool();
@@ -588,6 +614,8 @@ export class Game {
     s.tool = this.createTool();
     s.tray = 0;
     s.lastTooth = null;
+    s.helpers = s.players.length === 2 ? createHelpers() : [];
+    this.praised = false;
     s.hint = { step: { type: 'none' }, until: 0 };
     s.patientNumber++;
     s.partyAt = Infinity;
@@ -879,6 +907,26 @@ export class Game {
     };
   }
 
+  private dropHelper(id: HelperId): void {
+    const helper = this.s.helpers.find((h) => h.id === id);
+    if (helper) Object.assign(helper, { held: false, working: false, pos: { ...HELPER_HOME[id] } });
+  }
+
+  private updateHelpers(): void {
+    const { s } = this;
+    const p = s.patient;
+    for (const helper of s.helpers) {
+      helper.working = helper.held && helps(helper.id, toFace(helper.pos, p.head), p.mouthOpen);
+      if (!helper.working) continue;
+      if (helper.id === 'sucker') p.saliva = clamp01(p.saliva - STEP / 1.8);
+      else {
+        p.fear = clamp01(p.fear - STEP * 0.25);
+        // Whoever cuddles sits still.
+        p.fidgetAt += STEP;
+      }
+    }
+  }
+
   private updateSaliva(): void {
     const { s } = this;
     const p = s.patient;
@@ -1022,8 +1070,13 @@ export class Game {
       }
       return;
     }
+    const team = s.helpers.some((h) => h.working);
+    if (team && !this.praised) {
+      this.praised = true;
+      this.emit({ type: 'teamwork' });
+    }
     if (knock > 0) this.emit({ type: 'toolKnocked', tooth: index, tool });
-    tooth.progress += ((STEP * pace(technique, this.motion.speed, this.motion.drift) + knock) / chain[tooth.step]!.seconds) * (isSoaked(s, index) ? 0.4 : 1);
+    tooth.progress += ((STEP * pace(technique, this.motion.speed, this.motion.drift) + knock) / chain[tooth.step]!.seconds) * (isSoaked(s, index) ? 0.4 : 1) * (team ? TEAM_BONUS : 1);
     if (TOOLS[tool].nasty && !s.patient.eyesResting && s.time >= s.patient.numbUntil) s.patient.fear = clamp01(s.patient.fear + STEP * 0.09);
     if (tooth.progress < 1) return;
 
@@ -1139,6 +1192,7 @@ export class Game {
     const { s } = this;
     const p = s.patient;
     this.returnTool();
+    for (const { id } of s.helpers) this.dropHelper(id);
     s.phase = 'party';
     p.fear = 0;
     p.moodUntil = s.time;

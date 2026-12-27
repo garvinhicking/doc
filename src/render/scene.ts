@@ -1,4 +1,6 @@
+import { HELPER_HOME } from '../core/assistant';
 import { techniqueOf } from '../core/techniques';
+import { AssistantView } from './assistant';
 import { GREETING_SPOTS } from '../core/greetings';
 import { Container } from 'pixi.js';
 import { type Order, type ProblemId, TRAYS, type ToolId } from '../core/content';
@@ -134,6 +136,8 @@ export class Scene {
   private tray = 0;
 
   /** `snap` turns the patient into a texture for the photo wall. */
+  private readonly assistant = new AssistantView();
+
   constructor(width: number, snap: Snap) {
     this.gallery = new GalleryView(snap);
     this.gallery.view.zIndex = 6;
@@ -147,9 +151,10 @@ export class Scene {
     this.germs.view.zIndex = 3;
     this.trinkets.view.zIndex = 1.8;
     this.fx.view.zIndex = 4;
+    this.assistant.view.zIndex = 0.8;
     this.overlaySlot.zIndex = 5;
     this.view.sortableChildren = true;
-    this.view.addChild(this.shaker, this.hudSlot, this.bibSlot, this.trinkets.view, this.hand.view, this.germs.view, this.fx.view, this.overlaySlot, this.gallery.view, this.turnCall.view);
+    this.view.addChild(this.shaker, this.hudSlot, this.bibSlot, this.trinkets.view, this.hand.view, this.germs.view, this.assistant.view, this.fx.view, this.overlaySlot, this.gallery.view, this.turnCall.view);
     this.attachHud();
   }
 
@@ -190,7 +195,7 @@ export class Scene {
 
   handle(event: GameEvent, state: ReadonlyGameState): void {
     switch (event.type) {
-      case 'turnAnnounced': this.turnCall.announce(state.players[event.player]!, event.player); break;
+      case 'turnAnnounced': this.turnCall.announce(state.players[event.player]!, event.player, state.players[1 - event.player]!); break;
       case 'turnBegun': this.introduce(state); break;
       case 'photoTaken': this.gallery.take(event.photo, this.patient!.view, state.patient.look.background, state.players.length > 0); this.say(`Klick! Foto von ${event.photo.name}.`, state, 3); break;
       case 'wallToggled': this.gallery.toggle(event.open, state, this.layout); break;
@@ -259,6 +264,11 @@ export class Scene {
         this.say({ earring: 'Klips! Der Ohrring ist ab.', necklace: 'Klips! Tschüss, Kette!', piercing: 'Klips! Das Piercing ist ab.' }[event.what], state);
         break;
       case 'washedOff': this.say('Die ganze Schminke ist futsch!', state); break;
+      case 'helperTaken': break;
+      case 'teamwork':
+        this.say('Teamwork! Zusammen geht es schneller!', state, 2.4);
+        for (const { id } of state.helpers) this.fx.burst('star', 8, HELPER_HOME[id].x, HELPER_HOME[id].y, { speed: 420, gravity: 300, life: 0.7 });
+        break;
       case 'shaky': this.say('Pssst! Ganz still halten!', state, 1.6); break;
       case 'toolKnocked': {
         const [x, y] = this.visibleTip(state);
@@ -333,6 +343,7 @@ export class Scene {
     this.fx.update(dt);
     this.germs.update(dt);
     this.trinkets.update(dt);
+    this.assistant.update(state, time, dt);
     this.gallery.update(state, dt, this.layout.width);
     this.turnCall.update(state.announcing, dt, this.layout.width);
 

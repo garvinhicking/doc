@@ -184,6 +184,35 @@ async function techniques() {
   check(await step(broken.i) === 3, 'tapping did not finish the crown');
 }
 
+/** Two children at once: the teddy comes first, then the drill works beside it. */
+async function assistant() {
+  const page = await open('assistant', undefined, '&problems=cavity', async (p) => { await p.click('#pair'); await p.click('#go'); });
+  await page.waitForFunction(() => window.debug.game.state.time > window.debug.game.state.announcedAt + 0.9);
+  await page.evaluate(() => {
+    const g = window.debug.game;
+    g.dispatch({ type: 'beginTurn' });
+    g.dispatch({ type: 'wearBib' });
+    for (const lamp of [0, 1, 2]) { g.dispatch({ type: 'toggleLamp', lamp }); g.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
+    g.dispatch({ type: 'order', order: 'aah' });
+    g.dispatch({ type: 'takeTool', tool: 'drill' });
+  });
+  await page.waitForTimeout(700);
+  const at = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  const [home, cheek] = [{ ...await at(-318, 770), id: 1 }, { ...await at(-210, 480), id: 1 }];
+  const tooth = await page.evaluate(() => { const s = window.debug.game.state; const b = window.debug.toothBox(s.teeth.findIndex((t) => t.problem), s.patient.mouthOpen); return { ...window.debug.toClient(b.x + s.patient.head.x, b.y + s.patient.head.y), id: 2 }; });
+  await touch('touchStart', home);
+  await touch('touchMove', cheek);
+  await touch('touchStart', cheek, tooth);
+  await page.waitForFunction(() => { const s = window.debug.game.state; return s.tool.working && s.helpers[0].working; }, null, { timeout: 5000 }).catch(async () => { throw new Error('both at once: ' + await page.evaluate(() => { const s = window.debug.game.state; return JSON.stringify([s.phase, s.tool, s.helpers, s.patient.mouthOpen]); })); });
+  // Only the finger with the drill lifts.
+  await touch('touchEnd', tooth);
+  await page.waitForFunction(() => { const s = window.debug.game.state; return !s.tool.down && s.helpers[0].held; }, null, { timeout: 5000 });
+  await touch('touchEnd');
+  await page.waitForFunction(() => !window.debug.game.state.helpers[0].held, null, { timeout: 5000 });
+}
+
 /** Ending the round needs a second tap and leads back to the title. */
 async function finish() {
   const page = await open('finish');
@@ -289,7 +318,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), sign(), greetings(), techniques(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), sign(), greetings(), techniques(), assistant(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

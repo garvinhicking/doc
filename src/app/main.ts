@@ -100,6 +100,8 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'shaved': return event.what === 'beard' ? sound.giggle(pitch) : sound.ouch(pitch);
     case 'clipped': return sound.clink();
     case 'washedOff': return sound.boing();
+    case 'helperTaken': return sound.squeak();
+    case 'teamwork': return sound.step();
     case 'shaky': return sound.nope();
     case 'toolKnocked': return event.tool === 'pliers' || event.tool === 'pick' ? sound.pop() : sound.plop();
     case 'stepDone': return event.tool === 'drill' ? sound.germ() : sound.step();
@@ -256,7 +258,9 @@ async function boot(): Promise<void> {
       updateFullscreenButton();
     }
     app.renderer.background.color = state.patient.look.background;
-    sound.tool(state.tool.down ? state.tool.active : null, state.tool.working || state.tool.target ? 1 : 0);
+    const slurping = state.helpers.some((h) => h.id === 'sucker' && h.working);
+    if (!state.tool.down && slurping) sound.tool('suction', 1);
+    else sound.tool(state.tool.down ? state.tool.active : null, state.tool.working || state.tool.target ? 1 : 0);
     // The dance follows the flourish of the party.
     sound.play(state.phase === 'title' || state.announcing ? null : state.phase !== 'party' ? 'sneak' : state.time > state.partyAt + 2.4 ? 'dance' : null);
     scene.update(state, Math.min(t.elapsedMS / 1000, 0.1));

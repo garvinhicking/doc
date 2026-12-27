@@ -1,4 +1,5 @@
 import { type Game, isAwayFromTray } from '../core/game';
+import { HELPER_HOME, type HelperId, helperAt } from '../core/assistant';
 import { toFace } from '../core/geometry';
 import { type GreetingId, greetingAt } from '../core/greetings';
 import { isOnObstacle } from '../core/obstacles';
@@ -48,6 +49,8 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
   const { game } = host;
   let pointer: number | null = null;
   let gesture: Gesture | null = null;
+  /** Fingers of the assisting player, apart from the leading one. */
+  const assistants = new Map<number, { helper: HelperId; dx: number; dy: number }>();
 
   const down = (e: PointerEvent): void => {
     // A resting thumb must not block the game; a second finger may always press buttons.
@@ -55,6 +58,14 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     const { x, y } = host.toScene(e.clientX, e.clientY);
     const layout = host.layout();
     const s = game.state;
+    const helper = s.phase === 'treat' && !s.announcing ? helperAt(s.helpers, { x, y }) : null;
+    if (helper) {
+      // It stays where it was grabbed, so nothing jumps.
+      const home = HELPER_HOME[helper];
+      assistants.set(e.pointerId, { helper, dx: home.x - x, dy: home.y - y });
+      target.setPointerCapture(e.pointerId);
+      return game.dispatch({ type: 'moveHelper', helper, ...home });
+    }
     if (busy) {
       const extra = s.phase === 'treat' ? layout.orders.find((entry) => contains(entry.rect, x, y)) : undefined;
       if (extra) game.dispatch({ type: 'order', order: extra.order });
@@ -141,6 +152,11 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
   };
 
   const move = (e: PointerEvent): void => {
+    const assistant = assistants.get(e.pointerId);
+    if (assistant) {
+      const { x, y } = host.toScene(e.clientX, e.clientY);
+      return game.dispatch({ type: 'moveHelper', helper: assistant.helper, x: x + assistant.dx, y: y + assistant.dy });
+    }
     if (e.pointerId !== pointer) {
       // A hovering mouse carries the tool without using it.
       if (pointer === null && e.pointerType === 'mouse' && game.state.tool.active) {
@@ -188,6 +204,11 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
   };
 
   const up = (e: PointerEvent): void => {
+    const assistant = assistants.get(e.pointerId);
+    if (assistant) {
+      assistants.delete(e.pointerId);
+      return game.dispatch({ type: 'dropHelper', helper: assistant.helper });
+    }
     if (e.pointerId !== pointer) return;
     pointer = null;
     host.onRest(e.pointerType === 'touch');

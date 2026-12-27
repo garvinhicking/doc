@@ -246,7 +246,7 @@ export class TurnCall {
   private age = 0;
   private ready: Text | null = null;
 
-  announce(name: string, player: number): void {
+  announce(name: string, player: number, helper: string): void {
     this.age = 0;
     for (const c of this.card.removeChildren()) c.destroy({ children: true });
     const g = new Graphics();
@@ -259,8 +259,10 @@ export class TurnCall {
     };
     const big = shout(name, 150, 4, 0xffd21f);
     big.scale.set(Math.min(1, 680 / big.width));
-    this.ready = shout('Antippen und los!', 48, 136, 0xffffff);
-    this.card.addChild(g, shout('Jetzt operiert', 62, -128, 0xffffff), big, this.ready);
+    this.ready = shout('Antippen und los!', 44, 196, 0xffd21f);
+    const help = shout(`${helper} hilft mit Teddy und Sauger`, 44, 126, 0xffffff);
+    help.scale.set(Math.min(1, 640 / help.width));
+    this.card.addChild(g, help, shout('Jetzt operiert', 62, -128, 0xffffff), big, this.ready);
   }
 
   constructor() {
