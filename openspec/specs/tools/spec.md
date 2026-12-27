@@ -67,7 +67,11 @@ Pfeile an beiden Enden des Tabletts MUST zum vorigen und nächsten Tablett blät
 
 #### Scenario: Fremdes Werkzeug ablegen
 - **WHEN** das aktive Werkzeug nicht auf dem sichtbaren Tablett liegt
-- **THEN** wird das Namensschild zur Ablage, und Antippen legt das Werkzeug zurück
+- **THEN** wird das Namensschild zur Ablage, und kurzes Antippen legt das Werkzeug zurück
+
+#### Scenario: Finger liegt auf dem Schild
+- **WHEN** der Finger beim Arbeiten an Zunge oder Lippen auf dem Schild liegt
+- **THEN** bleibt das Werkzeug in der Hand
 
 #### Scenario: Neuer Patient
 - **WHEN** ein neuer Patient kommt

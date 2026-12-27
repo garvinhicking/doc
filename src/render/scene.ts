@@ -204,6 +204,8 @@ export class Scene {
       case 'orderGiven': this.hud.press(event.order); this.say(event.order === 'eyesClose' && !state.patient.eyesResting ? '„Darf ich gucken?“' : ORDER_CAPTIONS[event.order], state, 1.5); break;
       case 'fidget': this.say(event.what === 'sleep' ? 'Zzzzz … Eingeschlafen! Weck es auf!' : event.what === 'mouth' ? 'Ups! Der Mund ist wieder zu.' : state.patient.look.guise === 'dog' ? 'Hechel, hechel! Zunge rein!' : 'He! Die Zunge ist im Weg.', state, 3.5); break;
       case 'toolTaken': if (state.time > this.factUntil) this.say(`${TOOL_NAMES[event.tool]}!`, state, 1); break;
+      // Help wins over whatever is written there.
+      case 'helpShown': this.captionUntil = this.factUntil = 0; break;
       case 'trayTurned': this.showTray(event.tray, event.direction); break;
       case 'wrongTool': this.say(NEEDED_FOR[state.teeth[event.tooth]!.problem!]?.[event.needed] ?? NEEDED[event.needed], state, 3.5); break;
       case 'reaction':

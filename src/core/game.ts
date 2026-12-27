@@ -2,7 +2,7 @@ import { EASY_PROBLEMS, LIP_PROBLEMS, type Order, PROBLEMS, TONGUE_PROBLEMS, SPE
 import {
   type Contact, type EyeArea, type HeadPose, LIPS, MOUTH_TARGET, OPEN_ENOUGH, type Point, SPOT_COUNT, TONGUE, TOOTH_COUNT, contactAt, isUpper, toFace,
 } from './geometry';
-import { type Look, createLook, eyeBoxes, leanX } from './look';
+import { type Look, createLook, eyeBoxes, leanX, isChild, type Kind } from './look';
 import { GUISE_IDS, GUISES, type GuiseId } from './guises';
 import { type Mess, type Target, type Trinket, createMess, findTarget, isHair } from './mess';
 import { BURST_PULL, OBSTACLES, type Obstacle, type ObstacleId, createObstacle, pickObstacle } from './obstacles';
@@ -201,6 +201,8 @@ const NUMB_SECONDS = 25;
 const GUISE_CHANCE = 0.4;
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
+/** Only children have milk teeth that come loose and grow again. */
+const fitting = (problems: readonly ProblemId[], kind: Kind): ProblemId[] => problems.filter((p) => p !== 'wobbly' || isChild(kind));
 const approach = (value: number, target: number, step: number): number =>
   value < target ? Math.min(target, value + step) : Math.max(target, value - step);
 
@@ -288,7 +290,7 @@ export class Game {
     const holder = { rngState: seed >>> 0 };
     this.rng = new Rng(holder);
     const patient = this.createPatient(0, undefined, options.guise);
-    const teeth = this.createTeeth(options.problems ?? (options.guise ? this.diagnose(options.guise) : undefined) ?? this.rng.shuffle<ProblemId>(['cavity', 'plaque', this.rng.pick(EASY_PROBLEMS)]));
+    const teeth = this.createTeeth(options.problems ?? (options.guise ? this.diagnose(patient.look.kind, options.guise) : undefined) ?? this.rng.shuffle<ProblemId>(['cavity', 'plaque', this.rng.pick(fitting(EASY_PROBLEMS, patient.look.kind))]));
     this.s = Object.assign(holder, {
       phase: 'title' as Phase,
       time: 0,
@@ -463,16 +465,17 @@ export class Game {
   }
 
   /** Three to five different problems, at least two of them on teeth. */
-  private diagnose(guise: GuiseId | null = null): ProblemId[] {
+  private diagnose(kind: Kind, guise: GuiseId | null = null): ProblemId[] {
     const { rng } = this;
+    const common = fitting(TOOTH_PROBLEMS, kind);
     if (guise) {
       const own = GUISES[guise].problems;
-      return [...own, ...rng.shuffle([...TOOTH_PROBLEMS]).slice(0, Math.max(2, 4 - own.length))];
+      return [...own, ...rng.shuffle([...common]).slice(0, Math.max(2, 4 - own.length))];
     }
     const soft: ProblemId[] = [];
     if (rng.chance(0.3)) soft.push(rng.pick(TONGUE_PROBLEMS));
     if (rng.chance(0.35)) soft.push(rng.pick(LIP_PROBLEMS));
-    return [...rng.shuffle([...TOOTH_PROBLEMS]).slice(0, Math.max(2, rng.int(3, 5) - soft.length)), ...soft];
+    return [...rng.shuffle([...common]).slice(0, Math.max(2, rng.int(3, 5) - soft.length)), ...soft];
   }
 
   /** Spreads the problems over both jaws, tongue and lips. */
@@ -518,7 +521,7 @@ export class Game {
     const s = this.s;
     const guise = this.rng.chance(GUISE_CHANCE) ? this.drawGuise() : null;
     s.patient = this.createPatient(s.time, s.patient.look, guise);
-    s.teeth = this.createTeeth(this.diagnose(guise));
+    s.teeth = this.createTeeth(this.diagnose(s.patient.look.kind, guise));
     s.obstacle = guise === null ? pickObstacle(this.rng, s.patient.look.kind, this.lastObstacle) : guise === 'dino' ? createObstacle('bone') : null;
     this.lastObstacle = s.obstacle?.id ?? null;
     s.lampModel = this.rng.pick(LAMP_MODELS.filter((m) => m !== s.lampModel));

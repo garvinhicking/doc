@@ -10,13 +10,15 @@ import { type SwitchDrag, dimLevel, togglesOnRelease } from './switches';
 const TOUCH_LIFT = 70;
 const TAP_DISTANCE = 14;
 const SLOPPY_TAP = 60;
+const TAP_MS = 350;
 
 type Gesture =
   | { kind: 'lamp'; lamp: number; startX: number; startY: number; offsetX: number; offsetY: number; moved: boolean; byBeam: boolean }
   | { kind: 'switch'; lamp: number; startX: number; startY: number; level: number; drag: SwitchDrag }
   | { kind: 'bib'; startX: number; startY: number; moved: boolean; distance: number }
   | { kind: 'obstacle'; startX: number; startY: number; distance: number }
-  | { kind: 'tool'; lift: number };
+  /** `sign` is set when the finger landed on the sign that puts the tool away. */
+  | { kind: 'tool'; lift: number; sign?: { x: number; y: number; at: number } };
 
 export interface InputHost {
   game: Game;
@@ -90,7 +92,6 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       gesture = { kind: 'bib', startX: x, startY: y, moved: false, distance: 0 };
       return;
     }
-    if (isAwayFromTray(s) && contains(layout.sign, x, y)) return game.dispatch({ type: 'returnTool' });
     if (contains(layout.trayPrev, x, y)) return game.dispatch({ type: 'turnTray', direction: -1 });
     if (contains(layout.trayNext, x, y)) return game.dispatch({ type: 'turnTray', direction: 1 });
     const lift = e.pointerType === 'touch' ? TOUCH_LIFT : 0;
@@ -120,7 +121,9 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       return;
     }
     if (s.tool.active) {
-      gesture = { kind: 'tool', lift };
+      // The finger may rest on the sign while the tip works on tongue or lips above it; only a tap puts the tool away.
+      const sign = isAwayFromTray(s) && contains(layout.sign, x, y) ? { x, y, at: e.timeStamp } : undefined;
+      gesture = { kind: 'tool', lift, ...(sign && { sign }) };
       game.dispatch({ type: 'pointer', x, y: y - lift, lift, down: true });
     }
   };
@@ -184,6 +187,9 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       game.dispatch(gesture.distance > SLOPPY_TAP || e.type !== 'pointerup' ? { type: 'dropBib' } : { type: 'wearBib' });
     } else if (gesture?.kind === 'tool') {
       game.dispatch({ type: 'pointer', ...game.state.tool.tip, down: false });
+      const { sign } = gesture;
+      const { x, y } = host.toScene(e.clientX, e.clientY);
+      if (sign && e.type === 'pointerup' && e.timeStamp - sign.at < TAP_MS && Math.hypot(x - sign.x, y - sign.y) <= TAP_DISTANCE * 2) game.dispatch({ type: 'returnTool' });
     }
     gesture = null;
   };

@@ -48,3 +48,10 @@ Ist noch kein Problem begonnen, SHALL die Hilfe zuerst eines vorschlagen, das mi
 #### Scenario: Passendes Tablett offen
 - **WHEN** das offene Tablett das erste Werkzeug für ein Problem enthält
 - **THEN** schlägt die Hilfe dieses Problem vor, statt zum Blättern aufzufordern
+
+### Requirement: Hilfe hat Vorrang
+Wird Hilfe angefordert, MUST der Text sofort den nächsten Schritt nennen, auch wenn gerade ein Zahnfakt zu lesen ist.
+
+#### Scenario: Fakt steht noch da
+- **WHEN** direkt nach einer Heilung das Fragezeichen angetippt wird
+- **THEN** ersetzt die Anleitung den Zahnfakt

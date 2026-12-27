@@ -120,6 +120,27 @@ async function pair() {
   await state('(s) => s.announcing && s.player === 1');
 }
 
+/** A finger resting on the sign keeps the tool, a tap puts it away. */
+async function sign() {
+  const page = await open('sign', undefined, '&problems=stuck');
+  await page.evaluate(() => {
+    const { game } = window.debug;
+    game.dispatch({ type: 'wearBib' });
+    for (const lamp of [0, 1, 2]) { game.dispatch({ type: 'toggleLamp', lamp }); game.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
+    game.dispatch({ type: 'takeTool', tool: 'drill' });
+    game.dispatch({ type: 'turnTray', direction: 1 });
+  });
+  const at = await page.evaluate(() => { const r = window.debug.layout().sign; return window.debug.toClient(r.x + r.w / 2, r.y + r.h * 0.3); });
+  const active = () => page.evaluate(() => window.debug.game.state.tool.active);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+  await page.waitForTimeout(700);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  check((await active()) === 'drill', 'resting on the sign takes the tool away');
+  await page.touchscreen.tap(at.x, at.y);
+  check((await active()) === null, 'tapping the sign does not put the tool away');
+}
+
 /** Ending the round needs a second tap and leads back to the title. */
 async function finish() {
   const page = await open('finish');
@@ -128,7 +149,9 @@ async function finish() {
   await page.waitForTimeout(150);
   const at = await page.evaluate(() => { const r = window.debug.layout().finish; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
   await page.touchscreen.tap(at.x, at.y);
-  check(await page.evaluate(() => window.debug.game.state.wallOpen), 'one tap already ends the round');
+  await page.touchscreen.tap(at.x, at.y);
+  await page.waitForTimeout(1200);
+  check(await page.evaluate(() => window.debug.game.state.wallOpen), 'a double tap already ends the round');
   await page.touchscreen.tap(at.x, at.y);
   await page.waitForSelector('#title', { state: 'visible', timeout: 8000 });
 }
@@ -223,7 +246,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), sign(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

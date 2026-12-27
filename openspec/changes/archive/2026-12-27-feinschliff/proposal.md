@@ -23,7 +23,10 @@ Nicht dabei: neue Inhalte, Speichern, Offline-Betrieb.
 ### Modified Capabilities
 
 - `game-round`: Runde beenden
+- `treatment`: Wackelzahn nur bei Kindern
+- `help-and-progress`: Hilfe hat Vorrang vor Zahnfakten
+- `tools`: Ablageschild reagiert nur auf kurzes Antippen
 
 ## Impact
 
-App-Hülle, Praxis-Wand, Tests. Der Spielkern bleibt unverändert.
+App-Hülle, Praxis-Wand, Tests. Im Spielkern ändert sich nur die Verteilung der Probleme.

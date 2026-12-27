@@ -51,6 +51,7 @@ export class GalleryView {
   private open = false;
   private two = false;
   private asked = false;
+  private askedFor = 0;
   private page = 0;
   private slide = 0;
   private pinned: Container[] = [];
@@ -116,7 +117,8 @@ export class GalleryView {
 
   /** Asks before the round ends. Returns true if it was already asked. */
   finish(state: ReadonlyGameState, layout: Layout): boolean {
-    if (this.asked) return true;
+    // A double tap is not an answer.
+    if (this.asked) return this.askedFor > 1;
     this.build(state, layout, true);
     return false;
   }
@@ -138,6 +140,7 @@ export class GalleryView {
   build(state: ReadonlyGameState, layout: Layout, ask = false): void {
     if (!this.open) return;
     this.asked = ask;
+    this.askedFor = 0;
     this.clear(this.wall);
     this.clear(this.file);
     const half = layout.width / 2;
@@ -210,6 +213,7 @@ export class GalleryView {
 
   update(state: ReadonlyGameState, dt: number, width: number): void {
     this.prune(state);
+    this.askedFor += dt;
     this.flashing *= Math.exp(-dt * 6);
     this.flash.visible = this.flashing > 0.02;
     this.flash.alpha = this.flashing;
