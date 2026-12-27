@@ -26,4 +26,4 @@ Schwierigkeitsgrad, Spielerzahl, Namen und Optionen MUST für jeden Beruf gelten
 
 #### Scenario: Optionen im Rennen
 - **WHEN** die Optionen während der Fahrt geöffnet und geschlossen werden
-- **THEN** geht die Fahrt an derselben Stelle weiter
+- **THEN** geht die Fahrt nach kurzem Einzählen an derselben Stelle weiter

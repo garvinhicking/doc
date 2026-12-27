@@ -28,7 +28,7 @@ Bei einem Zusammenstoß mit Polyp oder Wand MUST der Lichtpunkt kurz blinken und
 - **THEN** blinkt er, wird langsam und fährt von selbst wieder an
 
 ### Requirement: Polypen abknipsen
-Mit der Schlinge MUST sich ein Polyp abknipsen lassen, solange er kurz vor der Kamera ist. Das MUST Punkte geben und einen Zusammenstoß mit ihm verhindern. Ein Fehlversuch MUST NOT bremsen, die Schlinge SHALL danach kurz brauchen, bis sie wieder bereit ist.
+Mit der Schlinge MUST sich ein Polyp abknipsen lassen, solange er kurz vor der Kamera ist. Das MUST Punkte geben und einen Zusammenstoß mit ihm verhindern. Bloßes Dauertippen MUST NOT zum Ziel führen. Ein Fehlversuch MUST NOT bremsen, die Schlinge SHALL danach kurz brauchen, bis sie wieder bereit ist.
 
 #### Scenario: Rechtzeitig
 - **WHEN** die Schlinge ausgelöst wird, während ein Polyp in Reichweite ist

@@ -3,7 +3,7 @@
 Reihenfolge der Berufe. Vorschläge liegen in `openspec/changes/`.
 
 1. Frisör: fertig
-2. Gastroenterologe mit „Ass Zero“ (`gastroenterologe`)
+2. Gastroenterologe mit „Ass Zero“: fertig
 3. Danach, Reihenfolge offen: Unfallchirurg (`unfallchirurg`), Augen-Werkstatt (`optiker`), HNO (`hno`), Hautarzt (`hautarzt`)
 
 ## Später
@@ -20,5 +20,7 @@ Entscheidungen, die ich nachts selbst getroffen habe, stehen mit meiner Annahme 
 
 1. **Name im Menü:** Dort steht „Gastroenterologe“, auf dem Titel „Ass Zero“. Angenommen: bleibt so. Alternative für Jüngere: „Bauchdoktor“.
 2. **Bildrate auf echten Tablets:** Hier läuft der Testbrowser ohne Grafikkarte. Läuft das Rennen auf euren Geräten flüssig?
-3. **Schwierigkeit des Rennens:** Bei „Leicht“ kommt man fast ohne Lenken mit einigen Rumsern durch. Zu leicht oder genau richtig für Siebenjährige?
+3. **Schwierigkeit des Rennens:** Ankommen klappt immer, drei Sterne gibt es nur mit Lenken. Passt das für Siebenjährige?
 4. **Sammelheft und Album** auch für Frisör und Gastroenterologe? Angenommen: später, eigener Change.
+5. **Reihenfolge danach:** Vorschlag Unfallchirurg, HNO, Hautarzt, Augen-Werkstatt.
+6. **Zusammenführen:** `friseur`, `planung-aerzte` und `ass-zero` bauen aufeinander auf. Soll `ass-zero` nach `main`?

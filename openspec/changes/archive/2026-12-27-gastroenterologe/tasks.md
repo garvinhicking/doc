@@ -26,7 +26,7 @@
 
 ## 5. Review
 
-- [ ] 5.1 Mindestens eine Review-Runde durch Sonnet, Ergebnis in review.md, Befunde umgesetzt
+- [x] 5.1 Mindestens eine Review-Runde durch Sonnet, Ergebnis in review.md, Befunde umgesetzt
 
 ## Workflow follow-up
 
