@@ -1,5 +1,6 @@
 import { EASY_PROBLEMS, LIP_PROBLEMS, type Order, PROBLEMS, TONGUE_PROBLEMS, SPECIAL_SPOTS, TOOTH_PROBLEMS, type ProblemId, TOOLS, TRAYS, type ToolId, trayDirection } from './content';
 import { FULL_ROUTINE, type Greeting, type GreetingId, type LampChore, PULL_OFF, STROKES, STROKE_LENGTH, TAP_PROGRESS, isPulled, prepare } from './greetings';
+import { HICCUP_BEAT, SURPRISE_SECONDS, type Surprise, type SurpriseId, createSurprise, drawSurprise, hiccup } from './surprises';
 import { type Helper, type HelperId, HELPER_CALL, HELPER_HOME, HELPER_SECONDS, HELPER_STROKE, TEAM_BONUS, createHelpers, helps } from './assistant';
 import { Motion, STICKY_REACH, pace, techniqueOf } from './techniques';
 import {
@@ -33,6 +34,7 @@ export type Command =
   /** The second player holds the teddy or the sucker here. */
   | { type: 'moveHelper'; helper: HelperId; x: number; y: number }
   | { type: 'dropHelper'; helper: HelperId }
+  | { type: 'tapGerm'; germ: number }
   | { type: 'openWall' }
   | { type: 'closeWall' }
   | { type: 'toggleLamp'; lamp: number }
@@ -61,6 +63,8 @@ export type NextStep =
   | { type: 'lamp'; lamp: number; action: 'switch' | 'aim' }
   | { type: 'bib' }
   | { type: 'greet'; greeting: GreetingId }
+  /** A loose germ to catch. */
+  | { type: 'germ'; germ: number }
   /** Something is in front of the mouth; pull it off or use the tool. */
   | { type: 'obstacle'; tool: ToolId | null }
   | { type: 'order'; order: Order }
@@ -103,6 +107,11 @@ export type GameEvent =
   | { type: 'shaved'; what: 'beard' | 'brow'; side: 0 | 1 }
   | { type: 'clipped'; what: Trinket; side: 0 | 1 }
   | { type: 'washedOff' }
+  | { type: 'surpriseStarted'; surprise: SurpriseId }
+  /** `solved` is false if it ended by itself. */
+  | { type: 'surpriseOver'; surprise: SurpriseId; solved: boolean }
+  | { type: 'germCaught'; germ: number; left: number }
+  | { type: 'hiccup' }
   | { type: 'helperTaken'; helper: HelperId }
   /** The patient needs the assisting player. */
   | { type: 'helperWanted'; helper: HelperId }
@@ -201,6 +210,7 @@ export interface GameState {
   teeth: Tooth[];
   /** Index of the visible tray. */
   tray: number;
+  surprise: Surprise | null;
   /** Only in a round for two. */
   helpers: Helper[];
   /** The tooth treated last. */
@@ -275,6 +285,9 @@ export function nextStep(state: ReadonlyGameState): NextStep {
   if (state.phase !== 'treat' || remainingTeeth(state) === 0) return { type: 'none' };
   const dark = state.lamps.findIndex((l) => !l.on);
   if (dark >= 0) return { type: 'lamp', lamp: dark, action: 'switch' };
+  const trouble = state.surprise?.stage === 'running' ? state.surprise : null;
+  if (trouble?.id === 'germs') return { type: 'germ', germ: trouble.germs.findIndex((g) => !g.caught) };
+  if (trouble?.id === 'hiccups') return { type: 'order', order: 'swallow' };
   if (state.obstacle) {
     const tool = OBSTACLES[state.obstacle.id].distance === null ? 'razor' : null;
     return tool ? (trayStep(state, tool, null) ?? { type: 'obstacle', tool }) : { type: 'obstacle', tool };
@@ -320,6 +333,7 @@ export class Game {
   /** On the easy level the next needed tray comes once the tool is lifted. */
   private trayDue = false;
   private shakyAt = -Infinity;
+  private lastSurprise: SurpriseId | null = null;
   /** Teamwork was praised for this patient. */
   private praised = false;
   /** Tooth whose step was just finished; no complaints until the tool is lifted or moved on. */
@@ -330,7 +344,7 @@ export class Game {
   private guises: GuiseId[] = [];
 
   /** `problems` fixes the diagnosis of the first patient. */
-  constructor(seed: number, options: { problems?: readonly ProblemId[]; obstacle?: ObstacleId; guise?: GuiseId } = {}) {
+  constructor(seed: number, options: { problems?: readonly ProblemId[]; obstacle?: ObstacleId; guise?: GuiseId; surprise?: SurpriseId } = {}) {
     const holder = { rngState: seed >>> 0 };
     this.rng = new Rng(holder);
     const patient = this.createPatient(0, undefined, options.guise);
@@ -350,6 +364,7 @@ export class Game {
       tray: 0,
       lastTooth: null as number | null,
       helpers: [] as Helper[],
+      surprise: options.surprise ? { ...createSurprise(this.rng, options.surprise), steps: 1 } : null,
       tool: this.createTool(),
       hint: { step: { type: 'none' } as NextStep, until: 0 },
       partyAt: Infinity,
@@ -404,6 +419,16 @@ export class Game {
       }
       case 'dropHelper':
         return this.dropHelper(command.helper);
+      case 'tapGerm': {
+        const { surprise } = s;
+        const germ = surprise?.stage === 'running' ? surprise.germs[command.germ] : undefined;
+        if (!surprise || !germ || germ.caught) return;
+        germ.caught = true;
+        const left = surprise.germs.filter((g) => !g.caught).length;
+        this.emit({ type: 'germCaught', germ: command.germ, left });
+        if (left === 0) this.endSurprise(true);
+        return;
+      }
       case 'openWall':
       case 'closeWall': {
         const open = command.type === 'openWall';
@@ -496,6 +521,7 @@ export class Game {
     if (s.phase === 'party' && s.time >= s.partyAt + PHOTO_AT && s.photos.at(-1)?.patientNumber !== s.patientNumber) this.takePhoto();
     this.updateBody();
     if (s.phase === 'treat') {
+      this.updateSurprise();
       this.updateHelpers();
       this.updateSaliva();
       this.motion.tick(STEP);
@@ -620,6 +646,8 @@ export class Game {
     s.lastTooth = null;
     s.helpers = s.players.length === 2 ? createHelpers() : [];
     this.praised = false;
+    s.surprise = drawSurprise(this.rng, s.patientNumber + 1, this.lastSurprise);
+    this.lastSurprise = s.surprise?.id ?? this.lastSurprise;
     s.hint = { step: { type: 'none' }, until: 0 };
     s.patientNumber++;
     s.partyAt = Infinity;
@@ -797,6 +825,7 @@ export class Game {
     if (order === 'aah') this.scheduleFidget();
     else p.fidgetAt = Math.max(p.fidgetAt, s.time + ORDER_GRACE);
     this.emit({ type: 'orderGiven', order });
+    if (order === 'swallow' && s.surprise?.id === 'hiccups' && s.surprise.stage === 'running' && --s.surprise.left <= 0) this.endSurprise(true);
     if (roar) this.quirk(1.3);
     if (guise === 'cat' && order === 'calm') this.quirk(2.6);
   }
@@ -906,9 +935,43 @@ export class Game {
     const sway = s.time * (guise ? GUISES[guise].tempo : 1);
     p.head = {
       x: Math.sin(sway * 0.7) * 5 + p.turn * 62 + upset,
-      y: Math.sin(sway * 1.1) * 3 + giggle,
+      y: Math.sin(sway * 1.1) * 3 + giggle - hiccup(s.surprise, s.time) * 48,
       angle: Math.sin(sway * 0.5) * 0.012 + p.turn * 0.13,
     };
+  }
+
+  private updateSurprise(): void {
+    const { s } = this;
+    const { surprise } = s;
+    if (!surprise || surprise.stage === 'over') return;
+    if (surprise.stage === 'waiting') {
+      if (surprise.steps > 0 || s.tool.down || s.obstacle || remainingTeeth(s) === 0 || !s.lamps.every((l) => l.on)) return;
+      Object.assign(surprise, { stage: 'running', startedAt: s.time });
+      this.clearHint();
+      if (surprise.id === 'blackout') for (const lamp of s.lamps) Object.assign(lamp, { level: 0, on: false });
+      s.patient.shockUntil = s.time + 0.7;
+      return this.emit({ type: 'surpriseStarted', surprise: surprise.id });
+    }
+    if (surprise.id === 'blackout') {
+      if (s.lamps.every((l) => l.on)) this.endSurprise(true);
+      return;
+    }
+    const age = s.time - surprise.startedAt;
+    if (surprise.id === 'hiccups' && Math.floor(age / HICCUP_BEAT) > Math.floor((age - STEP) / HICCUP_BEAT)) {
+      s.patient.shockUntil = s.time + 0.35;
+      this.emit({ type: 'hiccup' });
+    }
+    if (age > SURPRISE_SECONDS[surprise.id]) this.endSurprise(false);
+  }
+
+  private endSurprise(solved: boolean): void {
+    const surprise = this.s.surprise!;
+    surprise.stage = 'over';
+    this.clearHint();
+    // The tray that was due may come now.
+    this.trayDue = true;
+    if (solved) this.setMood('relieved', 1.4);
+    this.emit({ type: 'surpriseOver', surprise: surprise.id, solved });
   }
 
   private dropHelper(id: HelperId): void {
@@ -1096,6 +1159,7 @@ export class Game {
     this.justDone = index;
     this.clearHint();
     this.trayDue = true;
+    if (s.surprise?.stage === 'waiting') s.surprise.steps--;
     this.emit({ type: 'stepDone', tooth: index, tool });
     if (tooth.step < chain.length) return;
     tooth.healed = true;
@@ -1203,6 +1267,7 @@ export class Game {
     const p = s.patient;
     this.returnTool();
     for (const { id } of s.helpers) this.dropHelper(id);
+    s.surprise = null;
     s.phase = 'party';
     p.fear = 0;
     p.moodUntil = s.time;

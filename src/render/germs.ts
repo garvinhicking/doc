@@ -3,6 +3,13 @@ import { INK, type Pt, ellipse, inkShape, inkStroke, smooth } from './ink';
 
 const CRIES = ['Neeeein!', 'Mein Zuckerloch!', 'Ich zieh aus!', 'Menno!'];
 
+export function drawGerm(g: Graphics, fill: number): void {
+  inkShape(g, smooth([[-34, 14], [-28, -24], [-9, -14], [6, -36], [17, -13], [34, -20], [32, 21], [0, 33]], true, 6), { fill, line: 5, shade: true, lit: 0.84 });
+  g.circle(-12, -2, 11).circle(14, -4, 13).fill(0xffffff).stroke({ color: INK, width: 3 });
+  g.circle(-11, 0, 4).circle(13, -2, 4.5).fill(INK);
+  g.ellipse(1, 18, 9, 7).fill(INK);
+}
+
 interface Escape {
   view: Container;
   body: Graphics;
@@ -25,10 +32,7 @@ export class Germs {
     const view = new Container();
     const body = new Graphics();
     const extra = new Graphics();
-    inkShape(body, smooth([[-34, 14], [-28, -24], [-9, -14], [6, -36], [17, -13], [34, -20], [32, 21], [0, 33]], true, 6), { fill: 0x9be02b, line: 5, shade: true, lit: 0.84 });
-    body.circle(-12, -2, 11).circle(14, -4, 13).fill(0xffffff).stroke({ color: INK, width: 3 });
-    body.circle(-11, 0, 4).circle(13, -2, 4.5).fill(INK);
-    body.ellipse(1, 18, 9, 7).fill(INK);
+    drawGerm(body, 0x9be02b);
     const text = new Text({ text: CRIES[kind]!, anchor: 0.5, resolution: 2, style: { fontFamily: 'Bangers', fontSize: 40, fill: 0xffffff, stroke: { color: INK, width: 9, join: 'round' }, padding: 10 } });
     text.position.set(0, -66);
     view.addChild(extra, body, text);

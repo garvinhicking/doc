@@ -12,6 +12,7 @@ import { FixedStepper } from '../core/stepper';
 import { Scene } from '../render/scene';
 import { fitViewport, toScene } from '../render/viewport';
 import { attachInput } from './input';
+import { SURPRISE_IDS, type SurpriseId, germAt } from '../core/surprises';
 import { Quality } from './quality';
 
 const stage = document.getElementById('stage') as HTMLElement;
@@ -100,6 +101,10 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'shaved': return event.what === 'beard' ? sound.giggle(pitch) : sound.ouch(pitch);
     case 'clipped': return sound.clink();
     case 'washedOff': return sound.boing();
+    case 'surpriseStarted': return event.surprise === 'blackout' ? sound.powerCut() : event.surprise === 'germs' ? sound.germ() : sound.hic();
+    case 'surpriseOver': return event.solved ? sound.step() : undefined;
+    case 'germCaught': sound.pop(); return sound.squeak();
+    case 'hiccup': return sound.hic();
     case 'helperWanted': case 'helperTaken': return sound.squeak();
     case 'teamwork': return sound.step();
     case 'shaky': return sound.nope();
@@ -137,7 +142,8 @@ async function boot(): Promise<void> {
   const problems = wish.get('problems')?.split(',').filter((p): p is ProblemId => p in PROBLEMS);
   const obstacle = wish.get('obstacle');
   const guise = wish.get('guise');
-  const game = new Game(seed, { ...(guise && guise in GUISES && { guise: guise as GuiseId }), ...(problems && { problems }), ...(obstacle && obstacle in OBSTACLES && { obstacle: obstacle as ObstacleId }) });
+  const surprise = wish.get('surprise');
+  const game = new Game(seed, { ...(surprise && SURPRISE_IDS.includes(surprise as SurpriseId) && { surprise: surprise as SurpriseId }), ...(guise && guise in GUISES && { guise: guise as GuiseId }), ...(problems && { problems }), ...(obstacle && obstacle in OBSTACLES && { obstacle: obstacle as ObstacleId }) });
   const stepper = new FixedStepper();
   const sound = new Sound();
 
@@ -266,7 +272,7 @@ async function boot(): Promise<void> {
     scene.update(state, Math.min(t.elapsedMS / 1000, 0.1));
   });
   // Read-only access for the browser smoke test.
-  if (params.has('debug')) Object.assign(window, { debug: { game, Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
+  if (params.has('debug')) Object.assign(window, { debug: { game, germAt, Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
   startButton.textContent = '1 Spieler';
   startButton.disabled = false;
   pairButton.hidden = false;

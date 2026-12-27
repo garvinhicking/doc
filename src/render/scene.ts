@@ -1,6 +1,8 @@
 import { HELPER_HOME } from '../core/assistant';
 import { techniqueOf } from '../core/techniques';
+import { SurpriseView } from './surprises';
 import { AssistantView } from './assistant';
+import { germAt } from '../core/surprises';
 import { GREETING_SPOTS } from '../core/greetings';
 import { Container } from 'pixi.js';
 import { type Order, type ProblemId, TRAYS, type ToolId } from '../core/content';
@@ -137,6 +139,7 @@ export class Scene {
 
   /** `snap` turns the patient into a texture for the photo wall. */
   private readonly assistant = new AssistantView();
+  private readonly surprise = new SurpriseView();
 
   constructor(width: number, snap: Snap) {
     this.gallery = new GalleryView(snap);
@@ -152,9 +155,10 @@ export class Scene {
     this.trinkets.view.zIndex = 1.8;
     this.fx.view.zIndex = 4;
     this.assistant.view.zIndex = 0.8;
+    this.surprise.view.zIndex = 0.7;
     this.overlaySlot.zIndex = 5;
     this.view.sortableChildren = true;
-    this.view.addChild(this.shaker, this.hudSlot, this.bibSlot, this.trinkets.view, this.hand.view, this.germs.view, this.assistant.view, this.fx.view, this.overlaySlot, this.gallery.view, this.turnCall.view);
+    this.view.addChild(this.shaker, this.hudSlot, this.bibSlot, this.trinkets.view, this.hand.view, this.germs.view, this.assistant.view, this.surprise.view, this.fx.view, this.overlaySlot, this.gallery.view, this.turnCall.view);
     this.attachHud();
   }
 
@@ -186,6 +190,12 @@ export class Scene {
   private say(text: string, state: ReadonlyGameState, seconds = 2.6): void {
     this.hud.caption(text);
     this.captionUntil = state.time + seconds;
+  }
+
+  /** With two players the assistant is asked by name. */
+  private catcher(state: ReadonlyGameState): string {
+    const name = state.players[1 - state.player];
+    return name ? `${name}! ` : '';
   }
 
   private toothPoint(state: ReadonlyGameState, tooth: number): Pt {
@@ -265,6 +275,21 @@ export class Scene {
         break;
       case 'washedOff': this.say('Die ganze Schminke ist futsch!', state); break;
       case 'helperTaken': case 'helperWanted': break;
+      case 'surpriseStarted':
+        this.shake = 0.8;
+        this.say({ blackout: 'Rums! Stromausfall! Alle Lampen wieder an!', germs: `${this.catcher(state)}Keime entwischt! Tipp sie an!`, hiccups: 'Hicks! Schluckauf! Lass zweimal schlucken!' }[event.surprise], state, 3);
+        break;
+      case 'surpriseOver':
+        this.say(event.solved ? { blackout: 'Es werde Licht! Puh.', germs: 'Alle gefangen! Ab ins Zahnputzglas!', hiccups: 'Weg ist er! … Hoffentlich.' }[event.surprise] : event.surprise === 'germs' ? 'Weg sind sie! Beim nächsten Putzen kriegen wir sie.' : 'Der Schluckauf hat sich gelangweilt.', state, 2.6);
+        break;
+      case 'germCaught': {
+        const { surprise } = state;
+        const p = toScenePoint(germAt(surprise!.germs[event.germ]!, state.time - surprise!.startedAt), state.patient.head);
+        this.fx.burst('foam', 12, p.x, p.y, { speed: 380, gravity: 300, life: 0.6 });
+        this.fx.burst('star', 5, p.x, p.y, { speed: 420, gravity: 0, life: 0.5 });
+        break;
+      }
+      case 'hiccup': this.shake = Math.max(this.shake, 0.25); break;
       case 'teamwork':
         this.say('Teamwork! Zusammen geht es schneller!', state, 2.4);
         for (const { id } of state.helpers) this.fx.burst('star', 8, HELPER_HOME[id].x, HELPER_HOME[id].y, { speed: 420, gravity: 300, life: 0.7 });
@@ -343,6 +368,7 @@ export class Scene {
     this.fx.update(dt);
     this.germs.update(dt);
     this.trinkets.update(dt);
+    this.surprise.update(state, time);
     this.assistant.update(state, time, dt, this.layout.caption.x + this.layout.caption.w, Math.min(...this.layout.orders.map((o) => o.rect.x)) - 24);
     this.gallery.update(state, dt, this.layout.width);
     this.turnCall.update(state.announcing, dt, this.layout.width);
@@ -401,6 +427,8 @@ export class Scene {
     const step = nextStep(state);
     if (step.type === 'lamp' && state.phase === 'treat') return 'Huch, dunkel! Lampe wieder an.';
     if (step.type === 'lamp') return step.action === 'switch' ? Scene.SWITCH_TEXT[state.lampModel] : 'Zieh das Licht auf den Mund!';
+    if (step.type === 'germ') return `${this.catcher(state)}Fang die Keime! Tipp sie an!`;
+    if (step.type === 'order' && state.surprise?.id === 'hiccups' && state.surprise.stage === 'running') return state.surprise.left > 1 ? 'Hicks! Sag: „Schlucken!“' : 'Hicks! Noch einmal schlucken!';
     if (step.type === 'greet') return step.greeting === 'hat' ? HAT_TEXT[state.greetings.find((g) => g.id === 'hat')!.style]! : GREETING_TEXT[step.greeting];
     if (step.type === 'bib') return 'Jetzt das Lätzchen um den Hals!';
     if (step.type === 'order') return step.order === 'aah' ? 'Sag: „Aaah machen!“' : step.order === 'swallow' ? 'Der Zahn wird wieder nass! Schlucken oder absaugen.' : step.order === 'tongueOut' ? 'Pelzige Zunge! Sag: „Zunge raus!“' : 'Die Zunge muss wieder rein!';

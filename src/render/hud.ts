@@ -1,3 +1,5 @@
+import { toScenePoint } from '../core/geometry';
+import { germAt } from '../core/surprises';
 import { GREETING_SPOTS } from '../core/greetings';
 import { Container, Graphics, type Text } from 'pixi.js';
 import { type Order, TRAYS, type ToolId } from '../core/content';
@@ -344,6 +346,13 @@ export class Hud {
       const at = this.layout.lamps[step.lamp]!;
       if (step.action === 'switch') spots.push([centre(this.layout.switches[step.lamp]!), 62]);
       else spots.push([[at.x, at.y], 112], [[0, 625], 90]);
+    } else if (step.type === 'germ') {
+      const { surprise } = state;
+      const germ = surprise?.germs[step.germ];
+      if (surprise && germ && !germ.caught) {
+        const p = toScenePoint(germAt(germ, state.time - surprise.startedAt), state.patient.head);
+        spots.push([[p.x, p.y], 70]);
+      }
     } else if (step.type === 'greet') {
       const [x, y] = GREETING_SPOTS[step.greeting][0]!;
       spots.push([[x, step.greeting === 'shades' ? 330 : step.greeting === 'hat' ? 225 : y], step.greeting === 'shades' ? 190 : 120]);

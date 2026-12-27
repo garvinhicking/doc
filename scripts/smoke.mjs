@@ -214,6 +214,34 @@ async function assistant() {
   await page.waitForFunction(() => !window.debug.game.state.helpers[0].held, null, { timeout: 5000 });
 }
 
+/** One finger drills, another one catches germs. */
+async function germs() {
+  const page = await open('germs', undefined, '&problems=cavity,plaque&surprise=germs');
+  await page.evaluate(() => {
+    const g = window.debug.game;
+    g.dispatch({ type: 'wearBib' });
+    for (const lamp of [0, 1, 2]) { g.dispatch({ type: 'toggleLamp', lamp }); g.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
+    g.dispatch({ type: 'order', order: 'aah' });
+    g.state.surprise.steps = 0;
+    g.dispatch({ type: 'takeTool', tool: 'drill' });
+  });
+  await page.waitForFunction(() => window.debug.game.state.surprise.stage === 'running', null, { timeout: 5000 });
+  await page.waitForTimeout(500);
+  const cdp = await page.context().newCDPSession(page);
+  const tooth = await page.evaluate(() => { const s = window.debug.game.state; const b = window.debug.toothBox(s.teeth.findIndex((t) => t.problem === 'cavity'), s.patient.mouthOpen); return { ...window.debug.toClient(b.x + s.patient.head.x, b.y + s.patient.head.y), id: 1 }; });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tooth] });
+  await page.waitForFunction(() => window.debug.game.state.tool.working, null, { timeout: 5000 });
+  const total = await page.evaluate(() => window.debug.game.state.surprise.germs.length);
+  for (let k = 0; k < 20; k++) {
+    const at = await page.evaluate(() => { const { game, germAt, toClient } = window.debug; const s = game.state; const g = s.surprise?.germs.find((x) => !x.caught); if (!g) return null; const p = germAt(g, s.time - s.surprise.startedAt + 0.05); return { ...toClient(p.x + s.patient.head.x, p.y + s.patient.head.y), id: 2 }; });
+    if (!at) break;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tooth, at] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [at] });
+  }
+  const { caught, down } = await page.evaluate(() => { const s = window.debug.game.state; return { caught: s.surprise.germs.filter((g) => g.caught).length, down: s.tool.down }; });
+  check(caught === total && down, `germs caught ${caught} of ${total}, drill down: ${down}`);
+}
+
 /** Ending the round needs a second tap and leads back to the title. */
 async function finish() {
   const page = await open('finish');
@@ -261,7 +289,7 @@ async function sounds() {
     const distance = (a, b) => a.colour.reduce((s, v, i) => s + Math.abs(v - b.colour[i]), 0) + 2 * a.rhythm.reduce((s, v, i) => s + Math.abs(v - b.rhythm[i]), 0);
     const tools = await Promise.all(Object.keys(TOOL_SOUNDS).map(async (id) => { const data = await render(1.6, (s) => s.tool(id, 1)); return { id, ...level(data), print: print(data) }; }));
     const pairs = tools.flatMap((a, i) => tools.slice(i + 1).map((b) => ({ pair: `${a.id}/${b.id}`, d: distance(a.print, b.print) }))).sort((a, b) => a.d - b.d);
-    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], clap: [], tweet: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], nope: [], step: [], healed: [], party: [] };
+    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], clap: [], powerCut: [], hic: [], tweet: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], nope: [], step: [], healed: [], party: [] };
     const effects = await Promise.all(Object.entries(once).map(async ([id, args]) => ({ id, ...level(await render(1, (s) => s[id](...args))) })));
     const music = await Promise.all(['sneak', 'dance'].map(async (id) => ({ id, ...level(await render(6, (s) => s.play(id, 6))) })));
     const mute = level(await render(6, (s) => { s.play('sneak', 6); s.setMode('effects'); s.tool(null, 0); })).rms;
@@ -319,7 +347,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), sign(), greetings(), techniques(), assistant(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), sign(), greetings(), techniques(), assistant(), germs(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

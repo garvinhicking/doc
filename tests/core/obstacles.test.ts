@@ -10,7 +10,7 @@ const PULLED = ALL.filter((id) => OBSTACLES[id].distance !== null);
 describe('obstacles', () => {
   it('appear sometimes, fit the patient and never on the first one', () => {
     const seen = new Set<ObstacleId | undefined>();
-    for (let seed = 0; seed < 30; seed++) {
+    for (let seed = 0; seed < 45; seed++) {
       const d = new Driver(seed);
       expect(d.s.obstacle).toBe(null);
       for (let i = 0; i < 5; i++) {

@@ -1,5 +1,6 @@
 import { type Game, isAwayFromTray } from '../core/game';
 import { HELPER_HOME, type HelperId, helperAt } from '../core/assistant';
+import { type Surprise, germUnder } from '../core/surprises';
 import { toFace } from '../core/geometry';
 import { type GreetingId, greetingAt } from '../core/greetings';
 import { isOnObstacle } from '../core/obstacles';
@@ -58,6 +59,9 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     const { x, y } = host.toScene(e.clientX, e.clientY);
     const layout = host.layout();
     const s = game.state;
+    // Loose germs can be caught with any finger.
+    const germ = s.announcing || s.wallOpen ? -1 : germUnder(s.surprise as Surprise | null, toFace({ x, y }, s.patient.head), s.time);
+    if (germ >= 0) return game.dispatch({ type: 'tapGerm', germ });
     const onButton = y > layout.tray.y || layout.orders.some((entry) => contains(entry.rect, x, y));
     const helper = s.phase === 'treat' && !s.announcing && !onButton ? helperAt(s.helpers, { x, y }) : null;
     if (helper) {

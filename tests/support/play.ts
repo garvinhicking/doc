@@ -5,6 +5,7 @@ import type { Look } from '../../src/core/look';
 import type { GuiseId } from '../../src/core/guises';
 import type { ObstacleId } from '../../src/core/obstacles';
 import { techniqueOf } from '../../src/core/techniques';
+import type { SurpriseId } from '../../src/core/surprises';
 import { FixedStepper, STEP } from '../../src/core/stepper';
 
 export interface ScriptEntry {
@@ -33,8 +34,8 @@ export class Driver {
   readonly game: Game;
   readonly log: GameEvent[] = [];
 
-  constructor(seed = 1, problems?: readonly ProblemId[], obstacle?: ObstacleId, guise?: GuiseId) {
-    this.game = new Game(seed, { ...(problems && { problems }), ...(obstacle && { obstacle }), ...(guise && { guise }) });
+  constructor(seed = 1, problems?: readonly ProblemId[], obstacle?: ObstacleId, guise?: GuiseId, surprise?: SurpriseId) {
+    this.game = new Game(seed, { ...(problems && { problems }), ...(obstacle && { obstacle }), ...(guise && { guise }), ...(surprise && { surprise }) });
   }
 
   get s() {
@@ -113,6 +114,7 @@ export class Driver {
         else this.do({ type: 'aimLamp', lamp: step.lamp, x: 30, y: 600 }, { type: 'releaseLamp', lamp: step.lamp });
         this.wait(0.8);
       } else if (step.type === 'greet') this.do({ type: 'tapGreeting', greeting: step.greeting }).wait(0.4);
+      else if (step.type === 'germ') this.do({ type: 'tapGerm', germ: step.germ }).wait(0.4);
       else if (step.type === 'bib') this.do({ type: 'moveBib', x: 40, y: 760 }, { type: 'dropBib' }).wait(0.8);
       else if (step.type === 'order') this.do({ type: 'order', order: step.order }).wait(0.9);
       else if (step.type === 'obstacle' && step.tool) this.hold(step.tool, { x: 20, y: 620 }, 0.5);
