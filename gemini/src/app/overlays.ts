@@ -147,6 +147,7 @@ export class OverlayController {
   private readonly host: HTMLElement;
   private readonly engine: GameEngine;
   private readonly onAudioUnlock: () => void;
+  private readonly onToolPointerDown?: (event: PointerEvent) => void;
 
   private selectedPlayerCount: 1 | 2 = 1;
   private playerNames: [string, string] = ['', ''];
@@ -167,10 +168,12 @@ export class OverlayController {
     host: HTMLElement,
     engine: GameEngine,
     onAudioUnlock: () => void,
+    onToolPointerDown?: (event: PointerEvent) => void,
   ) {
     this.host = host;
     this.engine = engine;
     this.onAudioUnlock = onAudioUnlock;
+    this.onToolPointerDown = onToolPointerDown;
 
     this.unsubscribers.push(
       engine.events.on('phase:changed', () => this.render()),
@@ -543,6 +546,9 @@ export class OverlayController {
           <span class="wall-label">Praxis-Wand</span>
           <span class="wall-count">${wallCount}</span>
         </button>
+        <button type="button" class="hud-restart-btn" data-action="restart-session" title="Neues Spiel / Spieler wechseln" aria-label="Neues Spiel">
+          <span>Neu</span>
+        </button>
       </div>
       ${
         showSpeechBubble
@@ -575,6 +581,14 @@ export class OverlayController {
       });
 
     this.host
+      .querySelector<HTMLButtonElement>('[data-action="restart-session"]')
+      ?.addEventListener('click', () => {
+        this.onAudioUnlock();
+        this.engine.events.emit({ type: 'audio:cue', cueId: 'ui:pop', intensity: 0.8 });
+        this.engine.restartToSetup();
+      });
+
+    this.host
       .querySelector<HTMLButtonElement>('[data-action="request-hint"]')
       ?.addEventListener('click', () => {
         this.onAudioUnlock();
@@ -602,7 +616,22 @@ export class OverlayController {
     this.host
       .querySelectorAll<HTMLButtonElement>('[data-tool-id]')
       .forEach((btn) => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('pointerdown', (event) => {
+          this.onAudioUnlock();
+          const id = btn.dataset.toolId as ToolId | undefined;
+          if (!id) return;
+          const wasActive =
+            this.engine.getToolTraySnapshot().activeToolId === id;
+          this.engine.tapToolSlot(id);
+          if (!wasActive) {
+            // Start continuous 120Hz drag across window so kids can drag straight from tray to mouth
+            this.onToolPointerDown?.(event);
+          }
+          event.preventDefault();
+        });
+        btn.addEventListener('click', (event) => {
+          // Keyboard activation (Enter/Space has detail === 0); pointer taps are handled in pointerdown
+          if (event.detail !== 0) return;
           this.onAudioUnlock();
           const id = btn.dataset.toolId as ToolId | undefined;
           if (id) {
@@ -675,6 +704,9 @@ export class OverlayController {
             <h1 class="comic-title">Praxis-Wand</h1>
             ${scoresHtml}
             <div class="gallery-actions">
+              <button type="button" class="comic-big-btn gallery-restart-btn" data-action="restart-gallery">
+                <span>Neues Spiel</span>
+              </button>
               <button type="button" class="comic-big-btn gallery-close-btn" data-action="close-gallery">
                 ${ICON_BACK}
                 <span>Zurück</span>
@@ -695,6 +727,14 @@ export class OverlayController {
     this.host
       .querySelector<HTMLButtonElement>('[data-action="close-gallery"]')
       ?.addEventListener('click', closeGallery);
+
+    this.host
+      .querySelector<HTMLButtonElement>('[data-action="restart-gallery"]')
+      ?.addEventListener('click', () => {
+        this.onAudioUnlock();
+        this.engine.events.emit({ type: 'audio:cue', cueId: 'ui:pop', intensity: 0.8 });
+        this.engine.restartToSetup();
+      });
 
     const backdrop = this.host.querySelector<HTMLElement>(
       '[data-action="gallery-backdrop"]',

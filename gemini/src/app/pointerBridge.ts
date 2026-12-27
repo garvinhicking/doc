@@ -24,6 +24,7 @@ export class PointerBridge {
 
   private cachedRect: DOMRect;
   private interacted = false;
+  private externalPointerId: number | null = null;
 
   private readonly refreshRect = (): void => {
     this.cachedRect = this.element.getBoundingClientRect();
@@ -93,6 +94,50 @@ export class PointerBridge {
     this.dispatchEvent(event, 'cancel');
   };
 
+  private readonly handleWindowMove = (event: PointerEvent): void => {
+    if (this.externalPointerId !== event.pointerId) return;
+    this.handleMove(event);
+  };
+
+  private readonly handleWindowUp = (event: PointerEvent): void => {
+    if (this.externalPointerId !== event.pointerId) return;
+    this.stopExternalDrag();
+    this.handleUp(event);
+  };
+
+  private readonly handleWindowCancel = (event: PointerEvent): void => {
+    if (this.externalPointerId !== event.pointerId) return;
+    this.stopExternalDrag();
+    this.handleCancel(event);
+  };
+
+  /**
+   * Starts a continuous 120Hz drag originating from a DOM overlay (e.g. tool tray),
+   * tracking the pointer across `window` even if the source DOM button re-renders.
+   */
+  startExternalDrag(event: PointerEvent): void {
+    this.onFirstInteraction?.();
+    this.refreshRect();
+    this.externalPointerId = event.pointerId;
+    window.addEventListener('pointermove', this.handleWindowMove, {
+      passive: false,
+    });
+    window.addEventListener('pointerup', this.handleWindowUp, {
+      passive: false,
+    });
+    window.addEventListener('pointercancel', this.handleWindowCancel, {
+      passive: false,
+    });
+    this.dispatchEvent(event, 'down');
+  }
+
+  private stopExternalDrag(): void {
+    this.externalPointerId = null;
+    window.removeEventListener('pointermove', this.handleWindowMove);
+    window.removeEventListener('pointerup', this.handleWindowUp);
+    window.removeEventListener('pointercancel', this.handleWindowCancel);
+  }
+
   private readonly preventContext = (event: MouseEvent): void => {
     event.preventDefault();
   };
@@ -151,6 +196,7 @@ export class PointerBridge {
   }
 
   destroy(): void {
+    this.stopExternalDrag();
     this.resizeObserver?.disconnect();
     this.element.removeEventListener('pointerdown', this.handleDown);
     this.element.removeEventListener('pointermove', this.handleMove);

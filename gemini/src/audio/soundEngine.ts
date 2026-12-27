@@ -143,7 +143,12 @@ export class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(Math.max(0.002, volume), now + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.001, now + recipe.durationSec);
 
-    osc.connect(gain);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(recipe.filterHz ?? 2600, now);
+
+    osc.connect(filter);
+    filter.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
     lfo.start(now);
@@ -160,14 +165,9 @@ export class SoundEngine {
         endHz * recipe.harmonicRatio,
         now + recipe.durationSec,
       );
-      overGain.gain.setValueAtTime(0.001, now);
-      overGain.gain.exponentialRampToValueAtTime(
-        Math.max(0.002, volume * 0.35),
-        now + 0.02,
-      );
-      overGain.gain.exponentialRampToValueAtTime(0.001, now + recipe.durationSec);
+      overGain.gain.setValueAtTime(0.35, now);
       overtone.connect(overGain);
-      overGain.connect(ctx.destination);
+      overGain.connect(filter);
       overtone.start(now);
       overtone.stop(now + recipe.durationSec + 0.02);
     }
@@ -290,6 +290,8 @@ export class SoundEngine {
 
     notes.forEach((hz, idx) => {
       const start = now + idx * step * 0.8;
+      const noteLen = step * 0.9;
+      const attack = Math.min(0.01, noteLen * 0.35);
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
@@ -301,9 +303,9 @@ export class SoundEngine {
       gain.gain.setValueAtTime(0.001, start);
       gain.gain.exponentialRampToValueAtTime(
         Math.max(0.002, volume * 0.75),
-        start + 0.01,
+        start + attack,
       );
-      gain.gain.exponentialRampToValueAtTime(0.001, start + step * 0.9);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + noteLen);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(start);
@@ -330,6 +332,8 @@ export class SoundEngine {
 
     notes.forEach((hz, idx) => {
       const start = now + idx * step * 0.88;
+      const noteLen = step * 0.95;
+      const attack = Math.min(0.014, noteLen * 0.35);
       for (const [mult, level] of [
         [1, volume * 0.75],
         [ratio, volume * 0.3],
@@ -345,9 +349,9 @@ export class SoundEngine {
         gain.gain.setValueAtTime(0.001, start);
         gain.gain.exponentialRampToValueAtTime(
           Math.max(0.002, level),
-          start + 0.014,
+          start + attack,
         );
-        gain.gain.exponentialRampToValueAtTime(0.001, start + step * 0.95);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + noteLen);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(start);
@@ -373,6 +377,7 @@ export class SoundEngine {
       const start = now + idx * stepDur * 0.85;
       const isLast = idx === notes.length - 1;
       const noteLen = isLast ? stepDur * 1.8 : stepDur * 1.1;
+      const attack = Math.min(0.014, noteLen * 0.35);
 
       for (const [mult, wave, level] of [
         [1, recipe.waveform ?? 'triangle', volume * 0.72],
@@ -385,7 +390,7 @@ export class SoundEngine {
         gain.gain.setValueAtTime(0.001, start);
         gain.gain.exponentialRampToValueAtTime(
           Math.max(0.002, level),
-          start + 0.014,
+          start + attack,
         );
         gain.gain.exponentialRampToValueAtTime(0.001, start + noteLen);
         osc.connect(gain);
@@ -405,6 +410,7 @@ export class SoundEngine {
     const now = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
+    src.loop = true;
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
@@ -434,6 +440,8 @@ export class SoundEngine {
 
     notes.forEach((hz, idx) => {
       const start = now + idx * stepDur * 0.85;
+      const noteLen = stepDur * 1.15;
+      const attack = Math.min(0.012, noteLen * 0.35);
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
@@ -443,9 +451,9 @@ export class SoundEngine {
       gain.gain.setValueAtTime(0.001, start);
       gain.gain.exponentialRampToValueAtTime(
         Math.max(0.002, volume),
-        start + 0.012,
+        start + attack,
       );
-      gain.gain.exponentialRampToValueAtTime(0.001, start + stepDur * 1.15);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + noteLen);
 
       osc.connect(gain);
       gain.connect(ctx.destination);

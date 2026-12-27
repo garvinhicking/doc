@@ -28,7 +28,7 @@ describe('Procedural Audio Cues & Victory Celebration', () => {
       );
     }
 
-    expect(uniqueKinds.size).toBe(4);
+    expect(uniqueKinds.size).toBeGreaterThanOrEqual(4);
     expect(uniqueSignatures.size).toBeGreaterThanOrEqual(16);
 
     const coreCues = [

@@ -669,6 +669,15 @@ export class GameEngine {
     this.transitionTo('gallery');
   }
 
+  restartToSetup(): void {
+    if (this.phase === 'setup') return;
+    this.toolTray.putDownTool();
+    this.victory.stop();
+    this.popups.clear();
+    this.resetPointer();
+    this.transitionTo('setup');
+  }
+
   transitionTo(nextPhase: GamePhase): void {
     if (nextPhase === this.phase) return;
 
