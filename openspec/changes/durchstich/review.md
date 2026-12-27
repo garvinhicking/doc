@@ -20,3 +20,16 @@
 | Kleine Displays | Größere Symbole statt Beschriftung |
 
 Zurückgestellt: blaue Härtelampe als eigenes Werkzeug (Vorschlag für den Change zu Zahnproblemen).
+
+## Runde 2 (Sonnet, umgesetzt durch Opus)
+
+Ein Patient wurde vollständig per Touch durchgespielt. Die großen Befunde aus Runde 1 sind bestätigt behoben.
+
+| Befund | Umsetzung |
+| --- | --- |
+| Finger am Zahnrand oben trifft Haut oder Nase | Zielerkennung kennt Spitze und Finger, Test für Rand und Mitte |
+| Kranker Nachbar schnappt sich das Werkzeug | Der Zahn unter dem Finger gewinnt immer |
+| Werkzeug nach Antippen unter dem Bildrand | Hand wartet sichtbar neben dem Mund |
+| Zweiter Finger wechselt kein Werkzeug | Werkzeugwechsel mit zweitem Finger möglich |
+| Sabber nach Schlucken sofort zurück | Schlucken leert fast vollständig |
+| Abschied im Dunkeln | Licht bleibt an, bis der alte Patient draußen ist |

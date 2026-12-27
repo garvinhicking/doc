@@ -12,7 +12,8 @@ type Gesture =
 export interface InputHost {
   game: Game;
   layout(): Layout;
-  onPointerType(type: string): void;
+  /** The hand moves aside once a finger lets go. */
+  onRest(resting: boolean): void;
   /** Client pixels to scene coordinates with the origin at the top centre. */
   toScene(x: number, y: number): { x: number; y: number };
 }
@@ -32,13 +33,18 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     if (busy) {
       const extra = s.phase === 'treat' ? layout.orders.find((entry) => contains(entry.rect, x, y)) : undefined;
       if (extra) game.dispatch({ type: 'order', order: extra.order });
-      else if (contains(layout.help, x, y)) game.dispatch({ type: 'help' });
+      const swap = layout.slots.find((entry) => contains(entry.rect, x, y));
+      if (swap) {
+        const { tip, lift: held, down: pressed } = structuredClone(s.tool);
+        game.dispatch(s.tool.active === swap.tool ? { type: 'returnTool' } : { type: 'takeTool', tool: swap.tool });
+        game.dispatch({ type: 'pointer', ...tip, lift: held, down: pressed });
+      } else if (contains(layout.help, x, y)) game.dispatch({ type: 'help' });
       return;
     }
     pointer = e.pointerId;
     target.setPointerCapture(e.pointerId);
     gesture = null;
-    host.onPointerType(e.pointerType);
+    host.onRest(false);
 
     if (s.phase === 'party') {
       if (contains(layout.next, x, y)) game.dispatch({ type: 'nextPatient' });
@@ -68,7 +74,7 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     }
     if (s.tool.active) {
       gesture = { kind: 'tool', lift };
-      game.dispatch({ type: 'pointer', x, y: y - lift, down: true });
+      game.dispatch({ type: 'pointer', x, y: y - lift, lift, down: true });
     }
   };
 
@@ -86,7 +92,7 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       const { x, y } = host.toScene(point.clientX, point.clientY);
       if (gesture.kind === 'tool') {
         const overTray = y > host.layout().tray.y;
-        game.dispatch({ type: 'pointer', x, y: y - gesture.lift, down: !overTray });
+        game.dispatch({ type: 'pointer', x, y: y - gesture.lift, lift: gesture.lift, down: !overTray });
       } else {
         const [dx, dy] = [x - gesture.startX, y - gesture.startY];
         gesture.moved ||= Math.hypot(dx, dy) > TAP_DISTANCE;
@@ -101,6 +107,7 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
   const up = (e: PointerEvent): void => {
     if (e.pointerId !== pointer) return;
     pointer = null;
+    host.onRest(e.pointerType === 'touch');
     if (gesture?.kind === 'lamp') {
       if (gesture.moved) game.dispatch({ type: 'releaseLamp', lamp: gesture.lamp });
       else if (!gesture.byBeam && e.type === 'pointerup') game.dispatch({ type: 'toggleLamp', lamp: gesture.lamp });

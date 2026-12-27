@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ORDERS } from '../../src/core/content';
 import { Game } from '../../src/core/game';
-import { EYES, NOSE, TOOTH_COUNT, contactAt, isUpper, toFace, toScenePoint, toothBox } from '../../src/core/geometry';
+import { type Point, EYES, NOSE, TOOTH_COUNT, contactAt, isUpper, toFace, toScenePoint, toothBox } from '../../src/core/geometry';
 import { BACKGROUNDS, EYE_COLORS, HAIR_COLORS, HAIR_STYLES, KINDS, SKINS, createLook } from '../../src/core/look';
 import { Rng } from '../../src/core/rng';
 import { Driver } from '../support/play';
@@ -40,19 +40,21 @@ describe('problems', () => {
   });
 });
 
+const at = (p: Point, open: number, tongueOut: number) => contactAt({ tip: p, finger: p, open, tongueOut, sick: [], waiting: [] });
+
 describe('geometry', () => {
   it('hits every tooth, eyes, nose and skin', () => {
-    for (let i = 0; i < TOOTH_COUNT; i++) expect(contactAt(toothBox(i, 1), 1, 0)).toEqual({ kind: 'tooth', tooth: i });
-    EYES.forEach((p, eye) => expect(contactAt(p, 1, 0)).toEqual({ kind: 'eye', eye }));
-    expect(contactAt(NOSE, 0, 0).kind).toBe('nose');
-    expect(contactAt({ x: 0, y: 200 }, 0, 0).kind).toBe('skin');
-    expect(contactAt({ x: 600, y: 200 }, 1, 0).kind).toBe('none');
+    for (let i = 0; i < TOOTH_COUNT; i++) expect(at(toothBox(i, 1), 1, 0)).toEqual({ kind: 'tooth', tooth: i });
+    EYES.forEach((p, eye) => expect(at(p, 1, 0)).toEqual({ kind: 'eye', eye }));
+    expect(at(NOSE, 0, 0).kind).toBe('nose');
+    expect(at({ x: 0, y: 200 }, 0, 0).kind).toBe('skin');
+    expect(at({ x: 600, y: 200 }, 1, 0).kind).toBe('none');
   });
 
   it('hides teeth behind closed lips and lower teeth behind the tongue', () => {
-    expect(contactAt(toothBox(2, 0), 0, 0).kind).toBe('skin');
-    expect(contactAt(toothBox(11, 1), 1, 1).kind).not.toBe('tooth');
-    expect(contactAt(toothBox(3, 1), 1, 1).kind).toBe('tooth');
+    expect(at(toothBox(2, 0), 0, 0).kind).toBe('skin');
+    expect(at(toothBox(11, 1), 1, 1).kind).not.toBe('tooth');
+    expect(at(toothBox(3, 1), 1, 1).kind).toBe('tooth');
   });
 
   it('keeps upper and lower teeth apart when open', () => {

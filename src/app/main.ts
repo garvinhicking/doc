@@ -106,7 +106,7 @@ async function boot(): Promise<void> {
   attachInput(app.canvas, {
     game,
     layout: () => scene.layout,
-    onPointerType: (type) => { scene.touch = type === 'touch'; },
+    onRest: (resting) => { scene.resting = resting; },
     toScene: (x, y) => {
       const p = toScene(viewport, x, y);
       return { x: p.x - viewport.width / 2, y: p.y };

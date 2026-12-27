@@ -28,9 +28,10 @@ export class LampsView {
     this.kick[lamp] = 1;
   }
 
-  update(state: ReadonlyGameState, layout: Layout, time: number): void {
+  update(state: ReadonlyGameState, layout: Layout, time: number, farewell: boolean): void {
     const lit = state.lamps.reduce((n, l) => n + (l.on ? (l.aligned || state.phase === 'treat' ? 1 : 0.45) : 0), 0);
-    const goal = state.phase === 'party' ? 0 : Math.max(0, 0.72 * (1 - lit / 3));
+    // The old patient leaves in full light.
+    const goal = farewell || state.phase === 'party' ? 0 : Math.max(0, 0.72 * (1 - lit / 3));
     this.darkness += (goal - this.darkness) * 0.12;
     this.dark.clear().rect(-layout.width, -500, layout.width * 2, 2000).fill({ color: 0x1b0c4d, alpha: this.darkness });
 

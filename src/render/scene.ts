@@ -46,8 +46,8 @@ export class Scene {
   private leaving: PatientView | null = null;
   private leaveTime = 0;
   private fact = 0;
-  /** Touch input: the resting hand moves aside. */
-  touch = false;
+  /** Touch input: no finger down, the hand waits beside the mouth. */
+  resting = false;
   private rest = 0;
   private shake = 0;
   private arrival = 0;
@@ -146,7 +146,7 @@ export class Scene {
     if (!this.leaving || this.leaveTime > 0.6) this.arrival *= Math.exp(-dt * 5);
     this.patient!.view.position.y = this.arrival * 900;
     this.patient!.update(state, time);
-    this.lamps.update(state, this.layout, time);
+    this.lamps.update(state, this.layout, time, this.leaving !== null);
 
     this.shake *= Math.exp(-dt * 5);
     this.shaker.position.set(Math.sin(time * 71) * this.shake * 14, Math.cos(time * 63) * this.shake * 10);
@@ -161,12 +161,14 @@ export class Scene {
     const touched = tool.contact.kind === 'tooth' ? state.teeth[tool.contact.tooth]! : null;
     const progress = tool.working && touched ? touched.progress : null;
     this.hand.setTool(tool.active);
-    this.rest += ((this.touch && !tool.down ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
+    this.rest += ((this.resting ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
     const tip = this.visibleTip(state);
-    this.hand.update(tip[0] + this.rest * 150, tip[1] + this.rest * 70, time, tool.down, progress ?? 0);
-    this.hand.view.alpha = 1 - this.rest * 0.35;
+    const home: Pt = tool.tip.y > 780 ? [272, 690] : [tip[0] + 150, tip[1] + 70];
+    const at = (k: 0 | 1): number => tip[k] + (home[k] - tip[k]) * this.rest;
+    this.hand.update(at(0), at(1), time, tool.down, progress ?? 0);
+    this.hand.view.alpha = tool.tip.y > 780 ? 1 : 1 - this.rest * 0.35;
     // The sleeve stays behind tray and buttons while treating, so everything remains visible.
-    this.hand.view.zIndex = tool.tip.y < 800 ? 0.5 : 2;
+    this.hand.view.zIndex = at(1) < 800 ? 0.5 : 2;
     const target = tool.contact.kind === 'tooth' ? this.toothPoint(state, tool.contact.tooth) : null;
     this.hud.hintTooth = state.hint.step.type === 'tooth' ? this.toothPoint(state, state.hint.step.tooth) : null;
     if (time > this.captionUntil) this.hud.caption(this.instruction(state));

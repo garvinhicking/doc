@@ -92,38 +92,58 @@ export type Contact =
 
 export const OPEN_ENOUGH = 0.7;
 const TOOTH_REACH = 20;
-/** Sick teeth attract the tip from further away, so a finger right on the tooth works too. */
+/** Sick teeth attract a finger from further away than a mouse. */
 const SICK_REACH = 55;
 
-/** What a point in face coordinates touches. `prefer` wins over neighbours when it is within reach. */
-export function contactAt(p: Point, open: number, tongueOut: number, prefer: readonly number[] = []): Contact {
-  for (let eye = 0; eye < EYES.length; eye++) {
-    if (Math.hypot(p.x - EYES[eye]!.x, p.y - EYES[eye]!.y) < EYE_RADIUS) return { kind: 'eye', eye };
-  }
-  if (Math.hypot(p.x - NOSE.x, p.y - NOSE.y) < NOSE_RADIUS) return { kind: 'nose' };
+export interface Aim {
+  /** Tool tip in face coordinates. */
+  tip: Point;
+  /** The finger below the tip; equals the tip for a mouse. */
+  finger: Point;
+  open: number;
+  tongueOut: number;
+  sick: readonly number[];
+  /** Sick teeth that need the active tool right now. */
+  waiting: readonly number[];
+}
 
+function outside(p: Point, box: ToothBox): number {
+  return Math.hypot(Math.max(0, Math.abs(p.x - box.x) - box.width / 2), Math.max(0, Math.abs(p.y - box.y) - box.height / 2));
+}
+
+/**
+ * What the player means to touch: a tooth under tip or finger, else a sick tooth close to the line between both,
+ * else whatever lies under the tip.
+ */
+export function contactAt({ tip, finger, open, tongueOut, sick, waiting }: Aim): Contact {
+  if (open >= OPEN_ENOUGH) {
+    const visible = Array.from({ length: TOOTH_COUNT }, (_, tooth) => ({ tooth, box: toothBox(tooth, open) }))
+      .filter(({ box }) => box.upper || tongueOut <= 0.4);
+    const touched = visible.filter(({ box }) => outside(tip, box) === 0 || outside(finger, box) === 0);
+    const closest = (list: typeof visible, score: (entry: (typeof visible)[number]) => number): Contact | null => {
+      const best = list.map((entry) => ({ tooth: entry.tooth, score: score(entry) })).sort((a, b) => a.score - b.score)[0];
+      return best ? { kind: 'tooth', tooth: best.tooth } : null;
+    };
+    const isSick = ({ tooth }: { tooth: number }): boolean => sick.includes(tooth);
+    const bonus = (tooth: number): number => (waiting.includes(tooth) ? -30 : 0);
+    const direct = closest(touched.filter(isSick), ({ tooth, box }) => Math.abs(finger.x - box.x) + bonus(tooth))
+      ?? closest(touched, ({ box }) => outside(tip, box));
+    if (direct) return direct;
+
+    const line = [0, 0.25, 0.5, 0.75, 1].map((t): Point => ({ x: tip.x + (finger.x - tip.x) * t, y: tip.y + (finger.y - tip.y) * t }));
+    const gap = (box: ToothBox): number => Math.min(...line.map((p) => outside(p, box)));
+    const reach = finger.y === tip.y ? TOOTH_REACH : SICK_REACH;
+    const near = closest(visible.filter((v) => isSick(v) && gap(v.box) <= reach), ({ tooth, box }) => gap(box) + Math.abs(finger.x - box.x) * 0.5 + bonus(tooth))
+      ?? closest(visible.filter(({ box }) => outside(tip, box) <= TOOTH_REACH), ({ box }) => outside(tip, box));
+    if (near) return near;
+  }
+  for (let eye = 0; eye < EYES.length; eye++) {
+    if (Math.hypot(tip.x - EYES[eye]!.x, tip.y - EYES[eye]!.y) < EYE_RADIUS) return { kind: 'eye', eye };
+  }
+  if (Math.hypot(tip.x - NOSE.x, tip.y - NOSE.y) < NOSE_RADIUS) return { kind: 'nose' };
   if (open >= OPEN_ENOUGH) {
     const mouth = mouthShape(open);
-    let best = -1;
-    let bestDistance = Infinity;
-    for (let tooth = 0; tooth < TOOTH_COUNT; tooth++) {
-      const box = toothBox(tooth, open);
-      if (!box.upper && tongueOut > 0.4) continue;
-      const dx = Math.max(0, Math.abs(p.x - box.x) - box.width / 2);
-      const dy = Math.max(0, Math.abs(p.y - box.y) - box.height / 2);
-      const outside = Math.hypot(dx, dy);
-      if (outside > (prefer.includes(tooth) ? SICK_REACH : TOOTH_REACH)) continue;
-      // Being right on a tooth always wins, then the sick ones.
-      const distance = outside === 0 ? -1000 : outside - (prefer.includes(tooth) ? 60 : 0);
-      if (distance < bestDistance) {
-        best = tooth;
-        bestDistance = distance;
-      }
-    }
-    if (best >= 0) return { kind: 'tooth', tooth: best };
-    const inX = Math.abs(p.x) < mouth.halfWidth;
-    if (inX && p.y > mouth.topY && p.y < mouth.bottomY + (tongueOut > 0.4 ? 60 : 0)) return { kind: 'mouth' };
+    if (Math.abs(tip.x) < mouth.halfWidth && tip.y > mouth.topY && tip.y < mouth.bottomY + (tongueOut > 0.4 ? 60 : 0)) return { kind: 'mouth' };
   }
-  const inHead = (p.x / 300) ** 2 + ((p.y - 455) / 365) ** 2 < 1;
-  return inHead ? { kind: 'skin' } : { kind: 'none' };
+  return (tip.x / 300) ** 2 + ((tip.y - 455) / 365) ** 2 < 1 ? { kind: 'skin' } : { kind: 'none' };
 }

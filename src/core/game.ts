@@ -18,8 +18,8 @@ export type Command =
   | { type: 'order'; order: Order }
   | { type: 'takeTool'; tool: ToolId }
   | { type: 'returnTool' }
-  /** Position of the tool tip in scene coordinates; `down` while the finger presses. */
-  | { type: 'pointer'; x: number; y: number; down: boolean }
+  /** Position of the tool tip in scene coordinates; `down` while pressing, `lift` is the finger's distance below the tip. */
+  | { type: 'pointer'; x: number; y: number; down: boolean; lift?: number }
   | { type: 'help' }
   | { type: 'nextPatient' };
 
@@ -97,6 +97,7 @@ export interface Patient {
 export interface ToolState {
   active: ToolId | null;
   tip: Point;
+  lift: number;
   down: boolean;
   contact: Contact;
   /** Seconds the tool has been on the same unpleasant spot. */
@@ -234,6 +235,7 @@ export class Game {
       case 'pointer':
         if (!Number.isFinite(command.x) || !Number.isFinite(command.y)) return;
         s.tool.tip = { x: command.x, y: command.y };
+        s.tool.lift = command.lift ?? 0;
         s.tool.down = command.down;
         if (!command.down) this.justDone = null;
         return;
@@ -319,7 +321,7 @@ export class Game {
   }
 
   private createTool(): ToolState {
-    return { active: null, tip: { x: 0, y: 900 }, down: false, contact: { kind: 'none' }, dwell: 0, working: false };
+    return { active: null, tip: { x: 0, y: 900 }, lift: 0, down: false, contact: { kind: 'none' }, dwell: 0, working: false };
   }
 
   private nextPatient(): void {
@@ -395,7 +397,7 @@ export class Game {
         p.tongueWanted = false;
         break;
       case 'swallow':
-        p.saliva = Math.max(0, p.saliva - 0.5);
+        p.saliva = Math.min(p.saliva, 0.15);
         p.drooling = false;
         p.swallowUntil = s.time + 0.7;
         break;
@@ -503,7 +505,14 @@ export class Game {
       return;
     }
     const sick = s.teeth.flatMap((tooth, i) => (tooth.problem && !tooth.healed ? [i] : []));
-    const contact = contactAt(toFace(t.tip, p.head), p.mouthOpen, p.tongueOut, sick);
+    const contact = contactAt({
+      tip: toFace(t.tip, p.head),
+      finger: toFace({ x: t.tip.x, y: t.tip.y + t.lift }, p.head),
+      open: p.mouthOpen,
+      tongueOut: p.tongueOut,
+      sick,
+      waiting: sick.filter((i) => neededTool(s.teeth[i]!) === t.active),
+    });
     const toothOf = (c: Contact): number => (c.kind === 'tooth' ? c.tooth : -1);
     const same = contact.kind === t.contact.kind && toothOf(contact) === toothOf(t.contact);
     if (!same) this.justDone = null;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PROBLEMS, TOOLS, TRAYS, type ProblemId, type ToolId } from '../../src/core/content';
 import { isSoaked, neededTool, nextStep, remainingTeeth } from '../../src/core/game';
-import { EYES, NOSE, contactAt, isUpper } from '../../src/core/geometry';
+import { EYES, NOSE, contactAt, isUpper, toothBox } from '../../src/core/geometry';
 import { Driver } from '../support/play';
 
 const CHEEK = { x: -230, y: 450 };
@@ -128,13 +128,24 @@ describe('wrong use', () => {
 });
 
 describe('forgiving touch', () => {
-  it('treats a sick tooth with the finger right on it (tip 70 above)', () => {
+  it.each([-0.4, 0, 0.4])('treats the tooth under the finger, wherever it is hit (%f)', (part) => {
     for (let seed = 0; seed < 40; seed++) {
       const d = new Driver(seed).ready();
-      d.s.teeth.forEach((t, i) => {
-        const above = { x: d.tooth(i).x, y: d.tooth(i).y - 70 };
-        if (t.problem) expect(contactAt(above, 1, 0, [i]), `seed ${seed} tooth ${i}`).toEqual({ kind: 'tooth', tooth: i });
-      });
+      const sick = d.s.teeth.flatMap((t, i) => (t.problem ? [i] : []));
+      for (const tooth of sick) {
+        const box = toothBox(tooth, 1);
+        const finger = { x: box.x, y: box.y + part * box.height };
+        // Even a neighbour that waits for this tool must not steal it.
+        const contact = contactAt({ tip: { x: finger.x, y: finger.y - 70 }, finger, open: 1, tongueOut: 0, sick, waiting: sick.filter((i) => i !== tooth) });
+        expect(contact, `seed ${seed}`).toEqual({ kind: 'tooth', tooth });
+      }
+    }
+  });
+
+  it('still hits the tooth at the tip when the finger is in the gap', () => {
+    for (let tooth = 0; tooth < 16; tooth++) {
+      const tip = toothBox(tooth, 1);
+      expect(contactAt({ tip, finger: { x: tip.x, y: tip.y + 70 }, open: 1, tongueOut: 0, sick: [tooth], waiting: [] })).toEqual({ kind: 'tooth', tooth });
     }
   });
 
