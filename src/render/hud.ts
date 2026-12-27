@@ -1,3 +1,4 @@
+import { GREETING_SPOTS } from '../core/greetings';
 import { Container, Graphics, type Text } from 'pixi.js';
 import { type Order, TRAYS, type ToolId } from '../core/content';
 import { type ReadonlyGameState, isAwayFromTray, remainingTeeth } from '../core/game';
@@ -343,6 +344,9 @@ export class Hud {
       const at = this.layout.lamps[step.lamp]!;
       if (step.action === 'switch') spots.push([centre(this.layout.switches[step.lamp]!), 62]);
       else spots.push([[at.x, at.y], 112], [[0, 625], 90]);
+    } else if (step.type === 'greet') {
+      const [x, y] = GREETING_SPOTS[step.greeting][0]!;
+      spots.push([[x, step.greeting === 'shades' ? 330 : y], step.greeting === 'shades' ? 190 : 120]);
     } else if (step.type === 'bib') {
       spots.push([centre(this.layout.bib), 84]);
     } else if (step.type === 'order') {

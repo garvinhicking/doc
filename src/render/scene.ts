@@ -1,3 +1,4 @@
+import { GREETING_SPOTS } from '../core/greetings';
 import { Container } from 'pixi.js';
 import { type Order, type ProblemId, TRAYS, type ToolId } from '../core/content';
 import { type GameEvent, type ReadonlyGameState, nextStep } from '../core/game';
@@ -56,6 +57,8 @@ const NEEDED_FOR: Partial<Record<ProblemId, Partial<Record<ToolId, string>>>> = 
   icicle: { dryer: 'Das Eis muss warm weggepustet werden!' },
   brokenFang: { spareTooth: 'Jetzt eine neue Spitze ankleben!' },
 };
+const HAT_TEXT = ['Mütze ab, bitte! Zieh dran.', 'Ein Kochtopf? Runter damit!', 'Ein Verkehrskegel? Zieh ihn ab!'] as const;
+const GREETING_TEXT = { shades: 'Sonnenbrille ab! Zieh dran.', pat: 'Da hat jemand Angst. Streichle den Kopf!', highfive: 'Hallo! Schlag ein!' } as const;
 const GUISE_INTRO: Record<GuiseId, string> = {
   hero: 'Ein Superheld! Hoffentlich ohne Superangst.', rabbit: 'Hoppla, ein Hase! Der hat noch Möhre im Mund.', lion: 'Ein Löwe! Halt die Lampen fest!',
   dog: 'Wuff! Der Hund hat seine Zunge nicht im Griff.', cat: 'Miau! Sag ihr, dass alles gut ist.', yeti: 'Brrr, ein Yeti! Wer hat den Trockner?',
@@ -198,6 +201,15 @@ export class Scene {
       case 'lampSwitched': this.lamps.bump(event.lamp); break;
       case 'lampAligned': this.lamps.bump(event.lamp); this.fx.burst('star', 5, 0, 625, { speed: 420, gravity: 0, life: 0.5 }); break;
       case 'lightsReady': this.say('Volle Beleuchtung!', state, 1.6); break;
+      case 'greetingTugged': this.patient?.greeting.bump(); break;
+      case 'greeted': {
+        this.patient?.greeting.release(event.greeting, [event.pull.x, event.pull.y]);
+        const [x, y, r] = GREETING_SPOTS[event.greeting][0]!;
+        this.fx.burst('star', event.greeting === 'highfive' ? 14 : 8, x, y, { speed: 380 + r, gravity: 200, life: 0.7, ...(event.greeting === 'pat' && { tint: 0xff7fb4 }) });
+        if (event.greeting === 'highfive') this.shake = 0.7;
+        this.say(event.greeting === 'hat' ? 'Piep! Da wohnt ja jemand!' : { shades: 'Aha, da sind ja Augen!', pat: 'Ahhh … schon viel besser!', highfive: 'Klatsch! Wir sind ein Team!' }[event.greeting], state, 2.2);
+        break;
+      }
       case 'bibWorn': this.fx.burst('star', 7, 0, 810, { speed: 460, gravity: 300, life: 0.6 }); this.say('Sitzt, wackelt und hat Luft!', state, 1.8); break;
       case 'bibMissed': this.say('Das Lätzchen gehört um den Hals!', state); break;
       case 'tooDark': this.say('Zu dunkel! Erst alle Lampen an.', state); break;
@@ -364,6 +376,7 @@ export class Scene {
     const step = nextStep(state);
     if (step.type === 'lamp' && state.phase === 'treat') return 'Huch, dunkel! Lampe wieder an.';
     if (step.type === 'lamp') return step.action === 'switch' ? Scene.SWITCH_TEXT[state.lampModel] : 'Zieh das Licht auf den Mund!';
+    if (step.type === 'greet') return step.greeting === 'hat' ? HAT_TEXT[state.greetings.find((g) => g.id === 'hat')!.style]! : GREETING_TEXT[step.greeting];
     if (step.type === 'bib') return 'Jetzt das Lätzchen um den Hals!';
     if (step.type === 'order') return step.order === 'aah' ? 'Sag: „Aaah machen!“' : step.order === 'swallow' ? 'Der Zahn wird wieder nass! Schlucken oder absaugen.' : step.order === 'tongueOut' ? 'Pelzige Zunge! Sag: „Zunge raus!“' : 'Die Zunge muss wieder rein!';
     if (step.type === 'obstacle') return state.obstacle!.burst ? 'Alles klebt! Zieh das Kaugummi ab!' : OBSTACLE_TEXT[state.obstacle!.id].hint;

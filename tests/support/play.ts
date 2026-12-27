@@ -104,7 +104,8 @@ export class Driver {
         if (step.action === 'switch') this.do({ type: 'toggleLamp', lamp: step.lamp });
         else this.do({ type: 'aimLamp', lamp: step.lamp, x: 30, y: 600 }, { type: 'releaseLamp', lamp: step.lamp });
         this.wait(0.8);
-      } else if (step.type === 'bib') this.do({ type: 'moveBib', x: 40, y: 760 }, { type: 'dropBib' }).wait(0.8);
+      } else if (step.type === 'greet') this.do({ type: 'tapGreeting', greeting: step.greeting }).wait(0.4);
+      else if (step.type === 'bib') this.do({ type: 'moveBib', x: 40, y: 760 }, { type: 'dropBib' }).wait(0.8);
       else if (step.type === 'order') this.do({ type: 'order', order: step.order }).wait(0.9);
       else if (step.type === 'obstacle' && step.tool) this.hold(step.tool, { x: 20, y: 620 }, 0.5);
       else if (step.type === 'obstacle') this.do({ type: 'tapObstacle' }).wait(0.5);

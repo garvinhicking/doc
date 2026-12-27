@@ -1,5 +1,6 @@
 import { type Game, isAwayFromTray } from '../core/game';
 import { toFace } from '../core/geometry';
+import { type GreetingId, greetingAt } from '../core/greetings';
 import { isOnObstacle } from '../core/obstacles';
 import { BIB_HOME } from '../core/practice';
 import { LAMP_RADIUS, type Layout, contains } from '../render/layout';
@@ -16,6 +17,7 @@ type Gesture =
   | { kind: 'lamp'; lamp: number; startX: number; startY: number; offsetX: number; offsetY: number; moved: boolean; byBeam: boolean }
   | { kind: 'switch'; lamp: number; startX: number; startY: number; level: number; drag: SwitchDrag }
   | { kind: 'bib'; startX: number; startY: number; moved: boolean; distance: number }
+  | { kind: 'greeting'; id: GreetingId; startX: number; startY: number; lastX: number; lastY: number; distance: number }
   | { kind: 'obstacle'; startX: number; startY: number; distance: number }
   /** `sign` is set when the finger landed on the sign that puts the tool away. */
   | { kind: 'tool'; lift: number; sign?: { x: number; y: number; at: number } };
@@ -113,6 +115,13 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     }
     // With a tool in the hand only the switches work, otherwise reaching for the hair turns off a lamp.
     const lampAt = s.tool.active ? -1 : layout.lamps.findIndex((l) => Math.hypot(x - l.x, y - l.y) < LAMP_RADIUS);
+    // The upper lamp hangs close to the hat and wins.
+    const greeting = s.phase === 'lights' && lampAt < 0 ? greetingAt(s.greetings, toFace({ x, y }, s.patient.head), { x, y }) : null;
+    if (greeting) {
+      gesture = { kind: 'greeting', id: greeting, startX: x, startY: y, lastX: x, lastY: y, distance: 0 };
+      if (greeting === 'highfive') game.dispatch({ type: 'tapGreeting', greeting });
+      return;
+    }
     const beamAt = s.phase === 'lights' ? s.lamps.findIndex((l) => l.on && !l.aligned && Math.hypot(x - l.aim.x, y - l.aim.y) < 125) : -1;
     const lamp = lampAt >= 0 ? lampAt : beamAt;
     if (lamp >= 0) {
@@ -153,6 +162,12 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
         const [dx, dy] = [x - gesture.startX, y - gesture.startY];
         gesture.distance = Math.max(gesture.distance, Math.hypot(dx, dy));
         if (gesture.distance > TAP_DISTANCE) game.dispatch({ type: 'pullObstacle', dx, dy });
+      } else if (gesture.kind === 'greeting') {
+        const { id, startX, startY, lastX, lastY } = gesture;
+        gesture.distance += Math.hypot(x - lastX, y - lastY);
+        Object.assign(gesture, { lastX: x, lastY: y });
+        if (id === 'pat') game.dispatch({ type: 'greet', greeting: id, dx: x - lastX, dy: y - lastY });
+        else if (gesture.distance > TAP_DISTANCE) game.dispatch({ type: 'greet', greeting: id, dx: x - startX, dy: y - startY });
       } else if (gesture.kind === 'bib') {
         const [dx, dy] = [x - gesture.startX, y - gesture.startY];
         gesture.distance = Math.hypot(dx, dy);
@@ -182,6 +197,9 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     } else if (gesture?.kind === 'obstacle') {
       game.dispatch({ type: 'releaseObstacle' });
       if ((gesture.distance <= SLOPPY_TAP || game.state.obstacle?.id === 'longBeard') && e.type === 'pointerup') game.dispatch({ type: 'tapObstacle' });
+    } else if (gesture?.kind === 'greeting') {
+      game.dispatch({ type: 'releaseGreeting' });
+      if (gesture.distance <= SLOPPY_TAP && e.type === 'pointerup') game.dispatch({ type: 'tapGreeting', greeting: gesture.id });
     } else if (gesture?.kind === 'bib') {
       // A tap that slipped a little still counts.
       game.dispatch(gesture.distance > SLOPPY_TAP || e.type !== 'pointerup' ? { type: 'dropBib' } : { type: 'wearBib' });

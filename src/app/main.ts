@@ -60,6 +60,12 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'lampAligned': return sound.snap();
     case 'lightsReady': return sound.step();
     case 'bibWorn': return sound.fasten(game.state.bib.style);
+    case 'greetingTugged': return sound.pop();
+    case 'greeted':
+      if (event.greeting === 'highfive') return sound.clap();
+      if (event.greeting === 'pat') return guise === 'cat' ? sound.purr() : sound.relief(pitch);
+      sound.plop();
+      return event.greeting === 'hat' ? sound.tweet() : undefined;
     case 'bibMissed': return sound.put();
     case 'tooDark': case 'wrongTool': return sound.nope();
     case 'orderGiven':

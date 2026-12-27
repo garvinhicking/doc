@@ -1,4 +1,5 @@
 import { EASY_PROBLEMS, LIP_PROBLEMS, type Order, PROBLEMS, TONGUE_PROBLEMS, SPECIAL_SPOTS, TOOTH_PROBLEMS, type ProblemId, TOOLS, TRAYS, type ToolId, trayDirection } from './content';
+import { FULL_ROUTINE, type Greeting, type GreetingId, type LampChore, PULL_OFF, STROKE_LENGTH, TAP_PROGRESS, isPulled, prepare } from './greetings';
 import {
   type Contact, type EyeArea, type HeadPose, LIPS, MOUTH_TARGET, OPEN_ENOUGH, type Point, SPOT_COUNT, TONGUE, TOOTH_COUNT, contactAt, isUpper, toFace,
 } from './geometry';
@@ -20,6 +21,10 @@ export type Command =
   | { type: 'start'; players?: readonly string[] }
   /** The announced player is ready. */
   | { type: 'beginTurn' }
+  /** Pulls hat or glasses by this distance, or strokes the head by this much more. */
+  | { type: 'greet'; greeting: GreetingId; dx: number; dy: number }
+  | { type: 'tapGreeting'; greeting: GreetingId }
+  | { type: 'releaseGreeting' }
   | { type: 'openWall' }
   | { type: 'closeWall' }
   | { type: 'toggleLamp'; lamp: number }
@@ -47,6 +52,7 @@ export type Command =
 export type NextStep =
   | { type: 'lamp'; lamp: number; action: 'switch' | 'aim' }
   | { type: 'bib' }
+  | { type: 'greet'; greeting: GreetingId }
   /** Something is in front of the mouth; pull it off or use the tool. */
   | { type: 'obstacle'; tool: ToolId | null }
   | { type: 'order'; order: Order }
@@ -64,6 +70,8 @@ export type GameEvent =
   | { type: 'wallToggled'; open: boolean }
   | { type: 'lampSwitched'; lamp: number; on: boolean }
   | { type: 'lampAligned'; lamp: number }
+  | { type: 'greeted'; greeting: GreetingId; style: number; pull: Point }
+  | { type: 'greetingTugged'; greeting: GreetingId }
   | { type: 'bibWorn' }
   | { type: 'bibMissed' }
   | { type: 'lightsReady' }
@@ -168,6 +176,7 @@ export interface GameState {
   lampModel: LampModel;
   lamps: Lamp[];
   bib: Bib;
+  greetings: Greeting[];
   /** The 16 teeth, then tongue and lips. */
   teeth: Tooth[];
   /** Index of the visible tray. */
@@ -230,6 +239,8 @@ export function isSoaked(state: ReadonlyGameState, tooth: number): boolean {
 
 export function nextStep(state: ReadonlyGameState): NextStep {
   if (state.phase === 'lights') {
+    const hello = state.greetings.find((g) => !g.done);
+    if (hello) return { type: 'greet', greeting: hello.id };
     const off = state.lamps.findIndex((l) => !l.on);
     if (off >= 0) return { type: 'lamp', lamp: off, action: 'switch' };
     const lamp = state.lamps.findIndex((l) => !l.aligned);
@@ -299,8 +310,9 @@ export class Game {
       obstacle: options.obstacle ? createObstacle(options.obstacle) : options.guise === 'dino' ? createObstacle('bone') : null,
       teeth,
       lampModel: this.rng.pick(LAMP_MODELS),
-      lamps: this.createLamps(),
+      lamps: this.createLamps(FULL_ROUTINE.lamps),
       bib: this.createBib(),
+      greetings: [...FULL_ROUTINE.greetings],
       tray: 0,
       tool: this.createTool(),
       hint: { step: { type: 'none' } as NextStep, until: 0 },
@@ -349,6 +361,18 @@ export class Game {
         s.wallOpen = open;
         return this.emit({ type: 'wallToggled', open });
       }
+      case 'greet':
+        return this.greet(command.greeting, command.dx, command.dy);
+      case 'tapGreeting': {
+        const greeting = this.openGreeting(command.greeting);
+        if (!greeting) return;
+        greeting.progress = clamp01(greeting.progress + TAP_PROGRESS[greeting.id]);
+        this.emit({ type: 'greetingTugged', greeting: greeting.id });
+        return this.finishGreeting(greeting);
+      }
+      case 'releaseGreeting':
+        for (const greeting of s.greetings) if (!greeting.done) greeting.pull = { x: 0, y: 0 };
+        return;
       case 'toggleLamp':
         return this.toggleLamp(command.lamp);
       case 'dimLamp':
@@ -500,13 +524,14 @@ export class Game {
     return teeth;
   }
 
-  private createLamps(): Lamp[] {
-    return LAMP_START.map((p) => ({
-      level: 0,
-      on: false,
-      aligned: false,
-      aim: { x: p.x + this.rng.range(-50, 50), y: p.y + this.rng.range(-50, 50) },
-    }));
+  private createLamps(chores: readonly LampChore[]): Lamp[] {
+    return LAMP_START.map((p, i) => {
+      const chore = chores[i]!;
+      const on = chore === 'none' || chore === 'aim';
+      const askew = chore === 'both' || chore === 'aim';
+      const start = { x: p.x + this.rng.range(-50, 50), y: p.y + this.rng.range(-50, 50) };
+      return { level: on ? 1 : 0, on, aligned: on && !askew, aim: askew ? start : { ...MOUTH_TARGET } };
+    });
   }
 
   private createBib(previous?: BibStyle): Bib {
@@ -525,7 +550,11 @@ export class Game {
     s.obstacle = guise === null ? pickObstacle(this.rng, s.patient.look.kind, this.lastObstacle) : guise === 'dino' ? createObstacle('bone') : null;
     this.lastObstacle = s.obstacle?.id ?? null;
     s.lampModel = this.rng.pick(LAMP_MODELS.filter((m) => m !== s.lampModel));
-    s.lamps = this.createLamps();
+    const { lamps, greetings } = prepare(this.rng, s.patient.look, s.greetings);
+    s.lamps = this.createLamps(lamps);
+    s.greetings = greetings;
+    // Whoever wants to be patted is really scared.
+    if (greetings.some((g) => g.id === 'pat')) s.patient.fear = 0.85;
     s.bib = this.createBib(s.bib.style);
     s.tool = this.createTool();
     s.tray = 0;
@@ -613,6 +642,37 @@ export class Game {
     this.checkReady();
   }
 
+  private openGreeting(id: GreetingId): Greeting | undefined {
+    return this.s.phase === 'lights' ? this.s.greetings.find((g) => g.id === id && !g.done) : undefined;
+  }
+
+  private greet(id: GreetingId, dx: number, dy: number): void {
+    const greeting = this.openGreeting(id);
+    if (!greeting || !Number.isFinite(dx + dy)) return;
+    if (isPulled(id)) {
+      greeting.pull = { x: dx, y: dy };
+      if (Math.hypot(dx, dy) >= PULL_OFF) greeting.progress = 1;
+    } else if (id === 'pat') {
+      const { patient, time } = this.s;
+      const step = Math.hypot(dx, dy) / STROKE_LENGTH;
+      greeting.progress = clamp01(greeting.progress + step);
+      patient.fear = clamp01(patient.fear - step * 0.6);
+      patient.eyesShutUntil = time + 0.35;
+    }
+    this.finishGreeting(greeting);
+  }
+
+  private finishGreeting(greeting: Greeting): void {
+    if (greeting.progress < 1) return;
+    const p = this.s.patient;
+    greeting.done = true;
+    this.clearHint();
+    if (greeting.id === 'pat') p.fear = Math.min(p.fear, 0.1);
+    this.setMood(greeting.id === 'highfive' ? 'tickled' : 'relieved', 1.2);
+    this.emit({ type: 'greeted', greeting: greeting.id, style: greeting.style, pull: { ...greeting.pull } });
+    this.checkReady();
+  }
+
   private wearBib(): void {
     const { bib, time } = this.s;
     Object.assign(bib, { worn: true, wornAt: time, pos: { ...BIB_WORN } });
@@ -623,7 +683,7 @@ export class Game {
 
   private checkReady(): void {
     const s = this.s;
-    if (s.phase !== 'lights' || !s.bib.worn || !s.lamps.every((l) => l.on && l.aligned)) return;
+    if (s.phase !== 'lights' || !s.bib.worn || !s.greetings.every((g) => g.done) || !s.lamps.every((l) => l.on && l.aligned)) return;
     s.phase = 'treat';
     this.emit({ type: 'lightsReady' });
     if (s.patient.look.guise === 'pirate') this.quirk(1);

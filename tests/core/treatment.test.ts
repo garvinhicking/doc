@@ -275,7 +275,7 @@ describe('whole treatment', () => {
       d.do({ type: 'takeTool', tool: 'drill' }, { type: 'nextPatient' });
       expect([d.s.tool.active, d.s.patientNumber]).toEqual([null, 1]);
       d.wait(3.1).do({ type: 'nextPatient' });
-      expect([d.s.phase, d.s.patientNumber, d.s.lamps.some((l) => l.on)]).toEqual(['lights', 2, false]);
+      expect([d.s.phase, d.s.patientNumber, d.s.lamps.every((l) => l.on && l.aligned)]).toEqual(['lights', 2, false]);
       expect([d.s.patient.look.guise, d.s.patient.look.kind]).not.toEqual([look.guise, look.kind]);
     }
   });

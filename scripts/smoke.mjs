@@ -141,6 +141,21 @@ async function sign() {
   check((await active()) === null, 'tapping the sign does not put the tool away');
 }
 
+/** Pulls off a hat, strokes the head and gives a high five with a finger. */
+async function greetings() {
+  const page = await open('greetings');
+  await page.evaluate(() => window.debug.game.state.greetings.push(...['hat', 'shades', 'pat', 'highfive'].map((id) => ({ id, style: 1, progress: 0, pull: { x: 0, y: 0 }, done: false }))));
+  const cdp = await page.context().newCDPSession(page);
+  const touch = async (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [await page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y])] });
+  const swipe = async (...points) => { await touch('touchStart', ...points[0]); for (const p of points.slice(1)) await touch('touchMove', ...p); await touch('touchEnd'); };
+  await swipe([0, 225], [80, 225], [200, 225]);
+  await swipe([-105, 330], [-200, 340], [-300, 340]);
+  await swipe(...Array.from({ length: 14 }, (_, i) => [i % 2 ? 110 : -110, 225]));
+  await swipe([405, 500], [406, 500]);
+  const open_ = await page.evaluate(() => window.debug.game.state.greetings.filter((g) => !g.done).map((g) => g.id));
+  check(open_.length === 0, `greetings left: ${open_}`);
+}
+
 /** Ending the round needs a second tap and leads back to the title. */
 async function finish() {
   const page = await open('finish');
@@ -188,7 +203,7 @@ async function sounds() {
     const distance = (a, b) => a.colour.reduce((s, v, i) => s + Math.abs(v - b.colour[i]), 0) + 2 * a.rhythm.reduce((s, v, i) => s + Math.abs(v - b.rhythm[i]), 0);
     const tools = await Promise.all(Object.keys(TOOL_SOUNDS).map(async (id) => { const data = await render(1.6, (s) => s.tool(id, 1)); return { id, ...level(data), print: print(data) }; }));
     const pairs = tools.flatMap((a, i) => tools.slice(i + 1).map((b) => ({ pair: `${a.id}/${b.id}`, d: distance(a.print, b.print) }))).sort((a, b) => a.d - b.d);
-    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], nope: [], step: [], healed: [], party: [] };
+    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], clap: [], tweet: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], nope: [], step: [], healed: [], party: [] };
     const effects = await Promise.all(Object.entries(once).map(async ([id, args]) => ({ id, ...level(await render(1, (s) => s[id](...args))) })));
     const music = await Promise.all(['sneak', 'dance'].map(async (id) => ({ id, ...level(await render(6, (s) => s.play(id, 6))) })));
     const mute = level(await render(6, (s) => { s.play('sneak', 6); s.setMode('effects'); s.tool(null, 0); })).rms;
@@ -246,7 +261,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), sign(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), sounds(), finish(), sign(), greetings(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();
