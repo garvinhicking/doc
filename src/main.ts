@@ -9,6 +9,7 @@ import {
   candidates,
   commands,
   tools,
+  trays,
   durations,
   type Patient,
 } from './game'
@@ -128,6 +129,27 @@ function gallery() {
   dialog.onclose = () => dialog.remove()
   dialog.showModal()
 }
+function trayContents() {
+  const tray = trays[game.tray]
+  return (
+    button('prevTray', 'Vorheriges Tablett', icon(11), 'tray-nav') +
+    `<span class="tray-name">${tray.name} · ${game.tray + 1}/${trays.length}</span>` +
+    tray.ids
+      .map((i) =>
+        button(
+          'tool' + i,
+          tools[i],
+          icon(i) +
+            '<svg class="return" viewBox="0 0 64 64" aria-hidden="true"><path d="M22 9L7 24L22 39M9 24H40C62 24 61 53 40 53H31" stroke="#241c40" stroke-linecap="round" stroke-linejoin="round" stroke-width="7" fill="none"/></svg><span>' +
+            tools[i] +
+            '</span>',
+          game.tool === i ? 'tool active' : 'tool',
+        ),
+      )
+      .join('') +
+    button('nextTray', 'Nächstes Tablett', icon(12), 'tray-nav')
+  )
+}
 function chair() {
   const g = game
   page(
@@ -140,7 +162,7 @@ function chair() {
  ${g.draped && !g.bib ? button('fasten', 'Lätzchen schließen', clasp(g.fastening), 'fasten') : ''}
  ${g.bib ? `<aside>${commands.map((c, i) => button('cmd' + i, c, icon(15 + i) + `<span>${c}</span>`, 'cmd')).join('')}</aside>` : ''}
  <div id="status" aria-live="polite">${g.bib && g.ready ? 'Wähle ein Werkzeug' : g.hint().text}</div>
- <div class="tray">${g.bib ? tools.map((t, i) => button('tool' + i, t, icon(i) + `<span>${t}</span>`, g.tool === i ? 'tool active' : 'tool')).join('') : g.draped ? '' : button('bib', 'Lätzchen anlegen', svg(cloth(g), '114 435 272 127') + 'Lätzchen', 'tool bib')}</div>
+ <div class="tray">${g.bib ? trayContents() : g.draped ? '' : button('bib', 'Lätzchen anlegen', svg(cloth(g), '114 435 272 127') + 'Lätzchen', 'tool bib')}</div>
  ${button('help', 'Hilfe', '?', 'round yellow')}
  <div id="hand"></div><div id="progress"></div>`,
   )
@@ -153,6 +175,10 @@ new ResizeObserver(() => {
 }).observe(app)
 function showHint() {
   const { key, text, id } = game.hint()
+  if (key.startsWith('tool') && !get(key)) {
+    game.revealTool(Number(key.slice(4)))
+    app.querySelector('.tray')!.innerHTML = trayContents()
+  }
   app.querySelectorAll('.hint').forEach((e) => e.classList.remove('hint'))
   get(key)?.classList.add('hint')
   if (id !== undefined)
@@ -199,7 +225,15 @@ function sniff() {
   }
 }
 function act(id: string) {
-  const n = Number(id.at(-1))
+  const n = Number(id.startsWith('tool') ? id.slice(4) : id.at(-1))
+  if (id === 'prevTray' || id === 'nextTray') {
+    game.setTray(
+      (game.tray + (id === 'prevTray' ? -1 : 1) + trays.length) % trays.length,
+    )
+    chair()
+    fx(245, 425, 0.22)
+    return
+  }
   if (id === 'sound') {
     sound = !sound
     get(id).classList.toggle('muted', !sound)
@@ -267,7 +301,9 @@ function act(id: string) {
     sniff()
     app
       .querySelectorAll('.tool')
-      .forEach((el, i) => el.classList.toggle('active', i === game.tool))
+      .forEach((el) =>
+        el.classList.toggle('active', el.id === 'tool' + game.tool),
+      )
     get('status').textContent =
       game.ready && !game.tongue
         ? game.tool < 0
@@ -380,7 +416,7 @@ function tick(now: number) {
   const moved =
     Math.abs(d.angle) > 0.64 || Math.hypot(d.x - d.startX, d.y - d.startY) > 6
   if (moved && d.source.startsWith('lamp')) {
-    const index = Number(d.source.at(-1))
+    const index = Number(d.source.slice(4))
     if (game.lamps[index]) directLights(game, { index, x: d.x, y: d.y })
     else if (d.pivot) {
       const dx = (d.x - d.startX) / d.pivot.width,
@@ -407,7 +443,7 @@ function tick(now: number) {
     }
   } else if (moved || !d.source) {
     if (d.source.startsWith('tool')) {
-      game.tool = Number(d.source.at(-1))
+      game.tool = Number(d.source.slice(4))
       if (!get('hand').innerHTML) sniff()
       app
         .querySelectorAll('.tool')
@@ -502,7 +538,7 @@ window.onpointerup = (e) => {
   d.y = e.clientY
   if (!d.used && (!d.source || moved)) {
     if (d.source.startsWith('lamp')) {
-      const index = Number(d.source.at(-1))
+      const index = Number(d.source.slice(4))
       const width = d.pivot!.width
       const locked = game.lamps[index]
         ? game.aimAt(index, ...anatomy(d.x, d.y))
@@ -530,7 +566,7 @@ window.onpointerup = (e) => {
       }
     } else {
       if (d.source) {
-        game.tool = Number(d.source.at(-1))
+        game.tool = Number(d.source.slice(4))
         app
           .querySelectorAll('.tool')
           .forEach((el) => el.classList.toggle('active', el.id === d.source))
@@ -559,7 +595,9 @@ window.onpointercancel = () => {
     game.tool = drag.previous
     app
       .querySelectorAll('.tool')
-      .forEach((el, i) => el.classList.toggle('active', i === game.tool))
+      .forEach((el) =>
+        el.classList.toggle('active', el.id === 'tool' + game.tool),
+      )
   }
   finish()
 }

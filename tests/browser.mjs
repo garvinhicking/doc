@@ -122,6 +122,18 @@ try {
       assert.equal(await p.locator('#cmd0.hint').count(), 1)
       await tap('cmd0')
       await p.waitForTimeout(500)
+      if (width === 390) {
+        await tap('tool0')
+        assert.equal(await p.locator('#tool0.active').count(), 1)
+        await tap('tool0')
+        assert.equal(await p.locator('.tool.active').count(), 0)
+        await tap('tool0')
+        await tap('nextTray')
+        assert.equal(await p.locator('#tool0').count(), 0)
+        await tap('prevTray')
+        assert.equal(await p.locator('#tool0').count(), 1)
+        assert.equal(await p.locator('.tool.active').count(), 0)
+      }
       const hint = async () => {
         await tap('help')
         return p.locator('button.hint').getAttribute('id')

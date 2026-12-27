@@ -11,6 +11,10 @@ export type Patient = {
   bib: number
 }
 export const tools = ['Zahnpasta', 'Bürste', 'Brause', 'Sauger', 'Pinzette']
+export const trays = [
+  { name: 'Reinigung', ids: [0, 1] },
+  { name: 'Pflege', ids: [2, 3, 4] },
+]
 export const commands = [
   'Aaah machen',
   'Zunge rein',
@@ -107,6 +111,15 @@ export class Game {
   upset = false
   mistakes = 0
   tool = -1
+  tray = 0
+  setTray(index: number) {
+    if (index === this.tray || !trays[index]) return
+    this.tray = index
+    this.tool = -1
+  }
+  revealTool(id: number) {
+    this.setTray(trays.findIndex((tray) => tray.ids.includes(id)))
+  }
   recorded = false
   tasks: Task[] = []
   get lit() {
