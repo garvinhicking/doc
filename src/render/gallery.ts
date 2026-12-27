@@ -1,13 +1,14 @@
 import { Container, Graphics, Rectangle, Sprite, Text, type Texture } from 'pixi.js';
 import type { ReadonlyGameState } from '../core/game';
-import type { Photo } from '../core/round';
+import { CALL_SECONDS, type Photo } from '../core/round';
 import { button, label } from './controls';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, starPoly, wonkyBox } from './ink';
 import type { Layout } from './layout';
+import { patientFile } from './patient-file';
 
 export const PLAYER_COLORS = [0x2f9bff, 0xff3d8b] as const;
 /** Part of the patient that fits on a photo, in scene coordinates. */
-export const PHOTO_FRAME = new Rectangle(-390, 10, 780, 860);
+export const PHOTO_FRAME = new Rectangle(-480, -60, 960, 1060);
 export type Snap = (target: Container, frame: Rectangle) => Texture;
 
 const PER_PAGE = 10;
@@ -15,7 +16,7 @@ const W = 176;
 const H = 226;
 
 /** Instant photo with the patient, a pin in the colour of the player and a handwritten name. */
-function polaroid(texture: Texture, background: number, photo: Photo, two: boolean): Container {
+export function polaroid(texture: Texture, background: number, photo: Photo, two: boolean): Container {
   const c = new Container();
   const g = new Graphics();
   g.poly(flat(wonkyBox(-W / 2 + 7, -H / 2 + 9, W, H, 7, 2))).fill({ color: INK, alpha: 0.45 });
@@ -48,14 +49,17 @@ export class GalleryView {
   private freshAge = 0;
   private flashing = 0;
   private open = false;
+  private two = false;
   private page = 0;
   private slide = 0;
   private pinned: Container[] = [];
-  private poked: { card: Container; age: number } | null = null;
+  /** An opened patient file; the next tap closes it. */
+  private readonly file = new Container();
+  private fileAge = 0;
 
   constructor(private readonly snap: Snap) {
     this.flash.visible = false;
-    this.view.addChild(this.fresh, this.wall, this.flash);
+    this.view.addChild(this.fresh, this.wall, this.file, this.flash);
   }
 
   take(photo: Photo, patient: Container, background: number, two: boolean): void {
@@ -78,30 +82,55 @@ export class GalleryView {
 
   toggle(open: boolean, state: ReadonlyGameState, layout: Layout): void {
     this.open = open;
-    this.page = Math.max(0, Math.ceil(this.photos.length / PER_PAGE) - 1);
+    this.two = state.players.length === 2;
+    this.page = Math.max(0, this.pages() - 1);
     if (open) this.build(state, layout);
-    else this.clear(this.wall);
+    else {
+      this.clear(this.wall);
+      this.clear(this.file);
+    }
   }
 
   turn(direction: 1 | -1, state: ReadonlyGameState, layout: Layout): void {
-    const pages = Math.ceil(this.photos.length / PER_PAGE);
+    const pages = this.pages();
+    if (pages < 2) return;
     this.page = (this.page + direction + pages) % pages;
     this.slide = direction;
     this.build(state, layout);
   }
 
-  /** A tapped photo wiggles. Returns its name. */
-  poke(x: number, y: number): string | null {
-    const card = this.pinned.find((c) => Math.abs(x - c.x) < W / 2 && Math.abs(y - c.y) < H / 2);
-    if (!card) return null;
-    this.poked = { card, age: 0 };
-    return card.label;
+  /** Opens the file of a tapped photo, or closes the open one. Returns whether the tap was used. */
+  tap(x: number, y: number, width: number): boolean {
+    if (this.file.children.length > 0) {
+      this.clear(this.file);
+      return true;
+    }
+    const index = this.pinned.findIndex((c) => Math.abs(x - c.x) < (W / 2) * c.scale.x && Math.abs(y - c.y) < (H / 2) * c.scale.y);
+    if (index < 0) return false;
+    const { photo, texture, background } = this.photos[this.start() + index]!;
+    this.fileAge = 0;
+    this.file.addChild(new Graphics().rect(-width, 0, width * 2, 1000).fill({ color: INK, alpha: 0.6 }), patientFile(photo, polaroid(texture, background, photo, this.two)));
+    return true;
+  }
+
+  /** The fresh photo at the party leads to the wall. */
+  isOnFresh(x: number, y: number): boolean {
+    return this.fresh.visible && Math.abs(x - this.fresh.x) < (W / 2) * this.fresh.scale.x && Math.abs(y - this.fresh.y) < (H / 2) * this.fresh.scale.y;
+  }
+
+  private pages(): number {
+    return Math.ceil(this.photos.length / PER_PAGE);
+  }
+
+  /** Pages are filled from the end, so the wall always opens on a full one. */
+  private start(): number {
+    return Math.max(0, this.photos.length - (this.pages() - this.page) * PER_PAGE);
   }
 
   build(state: ReadonlyGameState, layout: Layout): void {
     if (!this.open) return;
     this.clear(this.wall);
-    this.poked = null;
+    this.clear(this.file);
     const half = layout.width / 2;
     const g = new Graphics();
     g.rect(-half - 40, 0, layout.width + 80, 1000).fill(0xffd9a0);
@@ -137,8 +166,8 @@ export class GalleryView {
       this.wall.addChild(tag);
     });
 
-    const start = this.page * PER_PAGE;
-    this.pinned = this.photos.slice(start, start + PER_PAGE).map(({ photo, texture, background }, i, all) => {
+    const end = this.photos.length - (this.pages() - 1 - this.page) * PER_PAGE;
+    this.pinned = this.photos.slice(this.start(), end).map(({ photo, texture, background }, i, all) => {
       const card = polaroid(texture, background, photo, two);
       const columns = Math.min(5, all.length);
       const row = Math.floor(i / 5);
@@ -147,7 +176,6 @@ export class GalleryView {
       card.position.set(((i % 5) - (inRow - 1) / 2) * gap, all.length > 5 ? 316 + row * 268 : 470);
       card.scale.set(all.length > 5 ? 1.06 : Math.min(1.5, (gap * 0.92) / W));
       card.rotation = (((photo.patientNumber * 37) % 11) - 5) * 0.018;
-      card.label = photo.name;
       this.wall.addChild(card);
       return card;
     });
@@ -155,7 +183,12 @@ export class GalleryView {
     const close = button(layout.wallClose, 0x19d3b0);
     close.addChild(Object.assign(label('Zurück zum Fest', 42, 'Bangers'), { y: -3 }));
     this.wall.addChild(close);
-    if (this.photos.length > PER_PAGE) for (const [rect, s] of [[layout.wallPrev, -1], [layout.wallNext, 1]] as const) {
+    if (this.pages() > 1) {
+      const dots = new Graphics();
+      for (let i = 0; i < this.pages(); i++) dots.circle((i - (this.pages() - 1) / 2) * 34, 816, i === this.page ? 12 : 8).fill(i === this.page ? 0xff3d8b : 0xffffff).stroke({ color: INK, width: 5 });
+      this.wall.addChild(dots);
+    }
+    if (this.pages() > 1) for (const [rect, s] of [[layout.wallPrev, -1], [layout.wallNext, 1]] as const) {
       const b = button(rect, 0xffd21f);
       const arrow = new Graphics();
       inkShape(arrow, ([[-22, -11], [2, -13], [0, -34], [36, -2], [2, 32], [2, 11], [-22, 12]] as Pt[]).map(([x, y]): Pt => [x * s - 5 * s, y - 3]), { fill: 0xffffff, line: 6 });
@@ -179,9 +212,13 @@ export class GalleryView {
     this.fresh.rotation = 0.07 + Math.sin(this.freshAge * 1.7) * 0.025;
     this.slide *= Math.exp(-dt * 10);
     for (const c of this.pinned) if (!c.destroyed) c.pivot.x = -this.slide * 420;
-    if (this.poked && !this.poked.card.destroyed) {
-      this.poked.age += dt;
-      this.poked.card.skew.x = Math.sin(this.poked.age * 22) * 0.16 * Math.exp(-this.poked.age * 3);
+    const sheet = this.file.children[1];
+    if (sheet) {
+      this.fileAge += dt;
+      const pop = Math.min(1, this.fileAge * 5);
+      sheet.position.set(0, 490);
+      sheet.scale.set((pop + Math.sin(pop * Math.PI) * 0.12) * Math.min(1, (width - 30) / 1080));
+      sheet.rotation = -0.02 + Math.sin(this.fileAge * 1.6) * 0.008;
     }
   }
 }
@@ -192,6 +229,7 @@ export class TurnCall {
   private readonly shade = new Graphics();
   private readonly card = new Container();
   private age = 0;
+  private ready: Text | null = null;
 
   announce(name: string, player: number): void {
     this.age = 0;
@@ -206,7 +244,8 @@ export class TurnCall {
     };
     const big = shout(name, 150, 4, 0xffd21f);
     big.scale.set(Math.min(1, 680 / big.width));
-    this.card.addChild(g, shout('Jetzt operiert', 62, -128, 0xffffff), big, shout('Antippen und los!', 48, 136, 0xffffff));
+    this.ready = shout('Antippen und los!', 48, 136, 0xffffff);
+    this.card.addChild(g, shout('Jetzt operiert', 62, -128, 0xffffff), big, this.ready);
   }
 
   constructor() {
@@ -218,6 +257,7 @@ export class TurnCall {
     this.view.visible = active;
     if (!active) return;
     this.age += dt;
+    this.ready!.visible = this.age > CALL_SECONDS;
     this.shade.clear().rect(-width, 0, width * 2, 1000).fill({ color: INK, alpha: Math.min(0.6, this.age * 2) });
     const pop = Math.min(1, this.age * 3.2);
     this.card.position.set(0, 490);

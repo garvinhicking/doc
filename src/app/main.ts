@@ -67,13 +67,25 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
       return event.order === 'calm' ? sound.relief(pitch) : sound.mumble(pitch);
     case 'turnAnnounced': return sound.fanfare();
     case 'photoTaken': return sound.shutter();
-    case 'wallToggled': case 'turnBegun': return sound.swish();
-    case 'quirk': return event.guise === 'lion' ? sound.roar() : event.guise === 'cat' ? sound.purr() : event.guise === 'meerkat' ? sound.sniff() : sound.ouch(pitch);
+    case 'wallToggled': return sound.swish();
+    // With two players the fanfare comes first, the bell rings once the next one is ready.
+    case 'patientArrived': return game.state.announcing ? undefined : sound.arrive(pitch);
+    case 'turnBegun': return sound.arrive(pitch);
+    case 'canContinue': return sound.ready();
+    case 'quirk':
+      switch (event.guise) {
+        case 'lion': return sound.roar();
+        case 'cat': return sound.purr();
+        case 'meerkat': return sound.sniff();
+        case 'pirate': return sound.arr(pitch);
+        case 'vampire': return sound.hiss();
+        default: return undefined;
+      }
     case 'mumbled': return event.obstacle === 'duck' ? sound.squeak() : sound.mumble(pitch);
     case 'bubbleBurst': return sound.bang();
     case 'obstacleTugged': return event.obstacle === 'duck' ? sound.squeak() : sound.pop();
     case 'obstacleGone': return event.obstacle === 'duck' ? sound.squeak() : event.obstacle === 'spaghetti' ? sound.slurp() : sound.plop();
-    case 'fidget': return event.what === 'sleep' ? sound.snore() : sound.mumble(pitch);
+    case 'fidget': return event.what === 'sleep' ? sound.snore() : guise === 'dog' ? sound.pant() : sound.mumble(pitch);
     case 'toolTaken': return sound.pop();
     case 'toolReturned': return sound.put();
     case 'reaction': return event.reaction === 'tickle' ? sound.giggle(pitch) : sound.ouch(pitch);
@@ -112,7 +124,7 @@ async function boot(): Promise<void> {
   const sound = new Sound();
 
   let viewport = fitViewport(app.screen.width, app.screen.height);
-  const scene = new Scene(viewport.width, (target, frame) => app.renderer.generateTexture({ target, frame, resolution: 0.5, antialias: true }));
+  const scene = new Scene(viewport.width, (target, frame) => app.renderer.generateTexture({ target, frame, resolution: 0.45, antialias: true }));
   const root = new Container();
   root.addChild(scene.view);
   app.stage.addChild(root);
@@ -137,13 +149,17 @@ async function boot(): Promise<void> {
     layout: () => scene.layout,
     onSwitch: (lamp, drag) => scene.pullSwitch(lamp, drag),
     onRest: (resting) => { scene.resting = resting; },
-    onWall: (action) => {
-      if ('turn' in action) {
-        if (game.state.photos.length <= 10) return;
-        scene.gallery.turn(action.turn, game.state, scene.layout);
-        sound.swish();
-      } else if (scene.gallery.poke(action.x, action.y)) sound.squeak();
+    onWallTurn: (direction) => {
+      if (game.state.photos.length <= 10) return;
+      scene.gallery.turn(direction, game.state, scene.layout);
+      sound.swish();
     },
+    onWallTap: (x, y) => {
+      const used = scene.gallery.tap(x, y, viewport.width);
+      if (used) sound.swish();
+      return used;
+    },
+    isOnPhoto: (x, y) => scene.gallery.isOnFresh(x, y),
     toScene: (x, y) => {
       const p = toScene(viewport, x, y);
       return { x: p.x - viewport.width / 2, y: p.y };
@@ -166,6 +182,13 @@ async function boot(): Promise<void> {
     names.hidden = true;
     menu.hidden = false;
     title.classList.remove('naming');
+  });
+  // "Next" on the keyboard leads to the second name instead of starting the game.
+  const [first, second] = [...names.querySelectorAll('input')] as [HTMLInputElement, HTMLInputElement];
+  first.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    second.focus();
   });
   names.addEventListener('submit', (e) => {
     e.preventDefault();

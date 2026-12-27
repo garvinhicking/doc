@@ -37,7 +37,7 @@ describe('fun characters', () => {
 
   it('dog only ever lets its tongue hang out', () => {
     const d = guest('dog').ready();
-    for (let i = 0; i < 6; i++) d.wait(10).do({ type: 'order', order: 'aah' });
+    for (let i = 0; i < 6; i++) d.wait(15).do({ type: 'order', order: 'aah' });
     const fidgets = d.log.filter((e) => e.type === 'fidget');
     expect(fidgets.length).toBeGreaterThan(4);
     expect(fidgets.every((e) => e.type === 'fidget' && e.what === 'tongue')).toBe(true);
@@ -59,6 +59,14 @@ describe('fun characters', () => {
   it('dinosaur cannot open its mouth around the bone', () => {
     const d = guest('dino').lights().do({ type: 'order', order: 'aah' }).wait(1);
     expect([d.s.obstacle?.id, d.s.patient.mouthOpen]).toEqual(['bone', 0]);
+  });
+
+  it('dog keeps its tongue in while a tool is at work', () => {
+    const d = guest('dog').ready();
+    d.do({ type: 'takeTool', tool: 'brush' }, { type: 'pointer', x: 600, y: 900, down: true }).wait(30);
+    expect(d.has('fidget')).toBe(false);
+    d.do({ type: 'pointer', x: 600, y: 900, down: false }).wait(0.1);
+    expect(d.has('fidget')).toBe(true);
   });
 
   it('sloth moves in slow motion, falls asleep and wakes up on any order', () => {

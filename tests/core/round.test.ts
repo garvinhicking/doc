@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_NAMES, MAX_PHOTOS, NAME_LENGTH, cleanNames } from '../../src/core/round';
+import { CALL_SECONDS, DEFAULT_NAMES, MAX_PHOTOS, NAME_LENGTH, cleanNames } from '../../src/core/round';
 import { Driver } from '../support/play';
 
 const two = (): Driver => new Driver(1, ['stuck']).do({ type: 'start', players: ['Mia', 'Tom'] });
@@ -25,7 +25,9 @@ describe('two players', () => {
     expect([d.s.announcing, d.s.players, d.s.player]).toEqual([true, ['Mia', 'Tom'], 0]);
     d.do({ type: 'toggleLamp', lamp: 0 });
     expect(d.s.lamps[0]!.on).toBe(false);
-    d.do({ type: 'beginTurn' }, { type: 'toggleLamp', lamp: 0 });
+    // A double tap must not skip the call.
+    expect(d.do({ type: 'beginTurn' }).s.announcing).toBe(true);
+    d.wait(CALL_SECONDS + 0.05).do({ type: 'beginTurn' }, { type: 'toggleLamp', lamp: 0 });
     expect(d.s.lamps[0]!.on).toBe(true);
   });
 
@@ -33,7 +35,7 @@ describe('two players', () => {
     const d = two();
     for (let i = 0; i < 4; i++) {
       expect(d.s.player).toBe(i % 2);
-      heal(d.do({ type: 'beginTurn' })).do({ type: 'nextPatient' });
+      heal(d.wait(CALL_SECONDS + 0.05).do({ type: 'beginTurn' })).do({ type: 'nextPatient' });
     }
     expect(d.s.photos.map((p) => [p.patientNumber, p.player])).toEqual([[1, 0], [2, 1], [3, 0], [4, 1]]);
   });
@@ -52,6 +54,7 @@ describe('photo wall', () => {
     expect(d.do({ type: 'openWall' }).s.wallOpen).toBe(false);
     heal(d).do({ type: 'openWall' }, { type: 'nextPatient' });
     expect([d.s.wallOpen, d.s.patientNumber, d.s.photos.length]).toEqual([true, 1, 1]);
+    expect(d.s.photos[0]!.problems).toContain('stuck');
     expect(d.do({ type: 'closeWall' }, { type: 'nextPatient' }).s.patientNumber).toBe(2);
   });
 

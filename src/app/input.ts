@@ -25,7 +25,12 @@ export interface InputHost {
   onRest(resting: boolean): void;
   /** Shows a switch being pulled or turned; null when released. */
   onSwitch(lamp: number, drag: SwitchDrag | null): void;
-  onWall(action: { turn: 1 | -1 } | { x: number; y: number }): void;
+  /** Turns the pages of the photo wall. */
+  onWallTurn(direction: 1 | -1): void;
+  /** Opens or closes a patient file on the wall; returns whether the tap was used. */
+  onWallTap(x: number, y: number): boolean;
+  /** The fresh photo at the party was tapped. */
+  isOnPhoto(x: number, y: number): boolean;
   /** Client pixels to scene coordinates with the origin at the top centre. */
   toScene(x: number, y: number): { x: number; y: number };
 }
@@ -62,13 +67,14 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
 
     if (s.announcing) return game.dispatch({ type: 'beginTurn' });
     if (s.wallOpen) {
+      if (host.onWallTap(x, y)) return;
       if (contains(layout.wallClose, x, y)) return game.dispatch({ type: 'closeWall' });
-      if (contains(layout.wallPrev, x, y)) return host.onWall({ turn: -1 });
-      if (contains(layout.wallNext, x, y)) return host.onWall({ turn: 1 });
-      return host.onWall({ x, y });
+      if (contains(layout.wallPrev, x, y)) return host.onWallTurn(-1);
+      if (contains(layout.wallNext, x, y)) return host.onWallTurn(1);
+      return;
     }
     if (s.phase === 'party') {
-      if (contains(layout.wall, x, y)) return game.dispatch({ type: 'openWall' });
+      if (contains(layout.wall, x, y) || (!contains(layout.next, x, y) && host.isOnPhoto(x, y))) return game.dispatch({ type: 'openWall' });
       if (contains(layout.next, x, y)) game.dispatch({ type: 'nextPatient' });
       return;
     }

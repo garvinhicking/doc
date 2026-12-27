@@ -31,6 +31,10 @@ Zu zweit MUST nach jedem geheilten Patienten die andere Person dran sein. Das Sp
 - **WHEN** zu zweit der nächste Patient kommt
 - **THEN** erscheint der Name der anderen Person und Eingaben am Patienten sind bis zum Antippen gesperrt
 
+#### Scenario: Doppelt getippt
+- **WHEN** direkt nach dem Erscheinen der Ansage noch einmal getippt wird
+- **THEN** bleibt die Ansage stehen
+
 ### Requirement: Foto
 Beim Fest MUST ein Foto des strahlenden Patienten entstehen, mit allen Spuren der Behandlung.
 
@@ -44,6 +48,10 @@ Beim Fest MUST sich die Praxis-Wand mit den Polaroids der laufenden Runde öffne
 #### Scenario: Wand ansehen
 - **WHEN** die Praxis-Wand geöffnet wird
 - **THEN** hängen dort alle geheilten Patienten, die neuesten zuletzt
+
+#### Scenario: Patientenakte
+- **WHEN** ein Foto an der Wand angetippt wird
+- **THEN** erscheint es groß mit allem, was geheilt wurde
 
 #### Scenario: Viele Patienten
 - **WHEN** mehr Bilder da sind, als auf eine Seite passen

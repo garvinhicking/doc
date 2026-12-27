@@ -21,7 +21,12 @@ function mouthPoly(open: number, smile: number): Pt[] {
 
 /** Opening as it is drawn; the party grin chews although the mouth counts as closed. */
 export function visibleOpen(state: ReadonlyGameState, time: number): number {
-  if (state.phase !== 'party') return state.patient.mouthOpen;
+  if (state.phase !== 'party') {
+    const { mouthOpen, look, quirkUntil } = state.patient;
+    // A lion opens wider than anyone else, but only to roar.
+    const left = look.guise === 'lion' ? quirkUntil - state.time : 0;
+    return left > 0 ? Math.max(mouthOpen, Math.min(1, left * 4, (1.3 - left) * 6) * (1.16 + Math.sin(time * 40) * 0.05)) : mouthOpen;
+  }
   const partyIn = Math.min(1, Math.max(0, (state.time - state.partyAt) * 3));
   return Math.max(state.patient.mouthOpen, (0.3 + Math.abs(Math.sin(time * 6)) * 0.22) * partyIn);
 }

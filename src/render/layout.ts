@@ -85,7 +85,7 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     slots: tools.map((tool, i) => ({ tool, rect: { x: inner + 1 + i * slotW, y: tray.y + 4, w: slotW - 2, h: 134 } })),
     next: { x: -300, y: 868, w: 420, h: 112 },
     wall: { x: 140, y: 868, w: 270, h: 112 },
-    name: { x: -edge, y: 322, w: 250, h: 50 },
+    name: { x: -edge, y: 278, w: 270, h: 62 },
     wallClose: { x: -170, y: 876, w: 340, h: 104 },
     wallPrev: { x: -330, y: 876, w: 130, h: 104 },
     wallNext: { x: 200, y: 876, w: 130, h: 104 },

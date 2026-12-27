@@ -51,11 +51,16 @@ const OBSTACLE_TEXT: Record<ObstacleId, { hint: string; mumble: string; gone: st
   spaghetti: { hint: 'Da hängt noch das Mittagessen. Zieh dran!', mumble: '„Schlüüürf!“', gone: 'Puh, die war aber lang!' },
 };
 
+/** Where the general sentence would be wrong. */
+const NEEDED_FOR: Partial<Record<ProblemId, Partial<Record<ToolId, string>>>> = {
+  icicle: { dryer: 'Das Eis muss warm weggepustet werden!' },
+  brokenFang: { spareTooth: 'Jetzt eine neue Spitze ankleben!' },
+};
 const GUISE_INTRO: Record<GuiseId, string> = {
-  hero: 'Ein Superheld! Hoffentlich hat er keine Superangst.', rabbit: 'Hoppla, ein Hase! Der hat noch Möhre im Mund.', lion: 'Ein Löwe! Halt die Lampen fest!',
+  hero: 'Ein Superheld! Hoffentlich ohne Superangst.', rabbit: 'Hoppla, ein Hase! Der hat noch Möhre im Mund.', lion: 'Ein Löwe! Halt die Lampen fest!',
   dog: 'Wuff! Der Hund hat seine Zunge nicht im Griff.', cat: 'Miau! Sag ihr, dass alles gut ist.', yeti: 'Brrr, ein Yeti! Wer hat den Trockner?',
   dino: 'Ein Dinosaurier! Der hat seit 66 Millionen Jahren nicht geputzt.', sloth: 'Das … Faultier … kommt … gleich …', meerkat: 'Ein Erdmännchen! Ganz ruhig, kein Adler da.',
-  pirate: 'Arrr! Ein Pirat mit Holzzahn!', vampire: 'Ein Vampir! Er mag kein Licht. Und keinen Knoblauch.',
+  pirate: 'Arrr! Ein Pirat mit Holzzahn!', vampire: 'Ein Vampir! Bloß kein Licht. Und kein Knoblauch!',
 };
 const QUIRK_TEXT: Partial<Record<GuiseId, string>> = {
   lion: '„ROOOAAAAR!“', cat: '„Schnurrrrrrr …“', vampire: '„Aaah! Zu hell! Zu hell!“', pirate: '„Arrr! Ich will einen Goldzahn!“', meerkat: '„Schnüff, schnüff?“',
@@ -64,7 +69,7 @@ const QUIRK_TEXT: Partial<Record<GuiseId, string>> = {
 /** Short, true facts after each healed problem. */
 const FACTS: Record<ProblemId, readonly [string, string]> = {
   carrot: ['Möhren sind ein super Snack für Zähne!', 'Hasenzähne wachsen ein Leben lang nach!'],
-  fishbone: ['Katzen haben 30 Zähne!', 'Fisch und Milch enthalten Kalzium. Das mögen Zähne!'],
+  fishbone: ['Katzen haben 30 Zähne!', 'Milch und Käse enthalten Kalzium. Das macht Zähne stark!'],
   icicle: ['Auf Eis beißen macht Risse in den Zahnschmelz!', 'Tut Kaltes am Zahn weh? Sag es dem Zahnarzt!'],
   goldTooth: ['Gold hält im Mund jahrzehntelang!', 'Früher gab es wirklich Zähne aus Holz und Knochen!'],
   brokenFang: ['Die spitzen Zähne heißen Eckzähne. Du hast vier!', 'Eckzähne haben die längsten Wurzeln!'],
@@ -181,13 +186,13 @@ export class Scene {
   handle(event: GameEvent, state: ReadonlyGameState): void {
     switch (event.type) {
       case 'turnAnnounced': this.turnCall.announce(state.players[event.player]!, event.player); break;
+      case 'turnBegun': this.introduce(state); break;
       case 'photoTaken': this.gallery.take(event.photo, this.patient!.view, state.patient.look.background, state.players.length > 0); this.say(`Klick! Foto von ${event.photo.name}.`, state, 3); break;
       case 'wallToggled': this.gallery.toggle(event.open, state, this.layout); break;
       case 'patientArrived': {
         this.arrival = 1;
         this.captionUntil = 0;
-        const { guise } = state.patient.look;
-        if (guise) this.say(GUISE_INTRO[guise], state, 4);
+        this.introduce(state);
         break;
       }
       case 'lampSwitched': this.lamps.bump(event.lamp); break;
@@ -197,10 +202,10 @@ export class Scene {
       case 'bibMissed': this.say('Das Lätzchen gehört um den Hals!', state); break;
       case 'tooDark': this.say('Zu dunkel! Erst alle Lampen an.', state); break;
       case 'orderGiven': this.hud.press(event.order); this.say(event.order === 'eyesClose' && !state.patient.eyesResting ? '„Darf ich gucken?“' : ORDER_CAPTIONS[event.order], state, 1.5); break;
-      case 'fidget': this.say(event.what === 'sleep' ? 'Zzzzz … Eingeschlafen! Weck es auf!' : event.what === 'mouth' ? 'Ups! Der Mund ist wieder zu.' : 'He! Die Zunge ist im Weg.', state, 3.5); break;
+      case 'fidget': this.say(event.what === 'sleep' ? 'Zzzzz … Eingeschlafen! Weck es auf!' : event.what === 'mouth' ? 'Ups! Der Mund ist wieder zu.' : state.patient.look.guise === 'dog' ? 'Hechel, hechel! Zunge rein!' : 'He! Die Zunge ist im Weg.', state, 3.5); break;
       case 'toolTaken': if (state.time > this.factUntil) this.say(`${TOOL_NAMES[event.tool]}!`, state, 1); break;
       case 'trayTurned': this.showTray(event.tray, event.direction); break;
-      case 'wrongTool': this.say(NEEDED[event.needed], state, 3.5); break;
+      case 'wrongTool': this.say(NEEDED_FOR[state.teeth[event.tooth]!.problem!]?.[event.needed] ?? NEEDED[event.needed], state, 3.5); break;
       case 'reaction':
         this.shake = event.reaction === 'dodge' ? 1 : 0;
         this.say({ dodge: 'Autsch! Doch nicht da!', wet: 'Iiiih, nass!', tickle: 'Hihihi, das kitzelt!' }[event.reaction], state);
@@ -212,7 +217,8 @@ export class Scene {
           const m = toScenePoint({ x: 0, y: 620 }, state.patient.head);
           for (let i = 0; i < 16; i++) this.fx.spawn('puff', m.x, m.y, { speed: 900, life: 0.7, gravity: 0, scale: 1.6 });
         }
-        if (QUIRK_TEXT[event.guise]) this.say(QUIRK_TEXT[event.guise]!, state, event.guise === 'meerkat' ? 1.2 : 2.4);
+        // Sniffing at a new tool must not hide what a child is reading.
+        if (QUIRK_TEXT[event.guise] && !(event.guise === 'meerkat' && state.time < this.factUntil)) this.say(QUIRK_TEXT[event.guise]!, state, event.guise === 'meerkat' ? 1.2 : 2.4);
         break;
       case 'mumbled': this.hud.press(event.order); this.patient?.obstacle.bump(); this.say(OBSTACLE_TEXT[event.obstacle].mumble, state, 1.6); break;
       case 'bubbleBurst': this.fx.burst('star', 12, 0, 580, { speed: 700, gravity: 300, life: 0.6, tint: 0xff9ad2 }); this.shake = 1; this.say('PENG! Jetzt zieh das Kaugummi ab!', state); break;
@@ -251,6 +257,11 @@ export class Scene {
     }
   }
 
+  private introduce(state: ReadonlyGameState): void {
+    const { guise } = state.patient.look;
+    if (guise) this.say(GUISE_INTRO[guise], state, 4);
+  }
+
   update(state: ReadonlyGameState, dt: number): void {
     const time = state.time;
     if (state.patientNumber !== this.patientNumber) {
@@ -268,13 +279,13 @@ export class Scene {
     }
     if (this.leaving) {
       this.leaveTime += dt;
-      this.leaving.leave(Math.min(1, this.leaveTime / 0.9), this.layout.width);
-      if (this.leaveTime >= 0.9) {
+      this.leaving.leave(Math.min(1, this.leaveTime / this.leaving.exit), this.layout.width);
+      if (this.leaveTime >= this.leaving.exit) {
         this.leaving.view.destroy({ children: true });
         this.leaving = null;
       }
     }
-    if (!this.leaving || this.leaveTime > 0.6) this.arrival *= Math.exp(-dt * 5);
+    if (!this.leaving || this.leaveTime > this.leaving.exit * 0.67) this.arrival *= Math.exp(-dt * 5);
     if (state.tray !== this.tray) this.showTray(state.tray, 1);
     this.patient!.view.position.y = this.arrival * 900;
     this.patient!.update(state, time, dt);
@@ -284,6 +295,7 @@ export class Scene {
 
     this.roar *= Math.exp(-dt * 1.6);
     this.lamps.view.position.set(Math.sin(time * 34) * this.roar * 26, Math.cos(time * 41) * this.roar * 12);
+    this.bibSlot.position.set(Math.sin(time * 52) * this.roar * 16, 0);
     this.shake *= Math.exp(-dt * 5);
     this.shaker.position.set(Math.sin(time * 71) * this.shake * 14, Math.cos(time * 63) * this.shake * 10);
 

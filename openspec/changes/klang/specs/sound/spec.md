@@ -18,7 +18,7 @@ Beim Behandeln SHALL leise Musik laufen, beim Fest schnellere. Läuft ein Werkze
 
 #### Scenario: Fest
 - **WHEN** das Fest beginnt
-- **THEN** wechselt die Musik nach dem Tusch zur Tanzmusik
+- **THEN** verstummt die alte Musik sofort und nach dem Tusch folgt Tanzmusik
 
 #### Scenario: Werkzeug läuft
 - **WHEN** ein Werkzeug benutzt wird

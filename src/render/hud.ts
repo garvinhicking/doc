@@ -311,10 +311,12 @@ export class Hud {
     for (const c of this.nameTag.removeChildren()) c.destroy({ children: true });
     const { name: rect } = this.layout;
     const g = new Graphics();
-    inkShape(g, wonkyBox(-rect.w / 2, -rect.h / 2, rect.w, rect.h, 14, 3), { fill: PLAYER_COLORS[state.player]!, line: 6 });
-    const text = label(name, 34, 'Bangers', 0xffffff);
-    text.scale.set(Math.min(1, (rect.w - 24) / text.width));
+    inkShape(g, wonkyBox(-rect.w / 2, -rect.h / 2, rect.w, rect.h, 14, 3), { fill: 0xffffff, line: 6 });
+    inkShape(g, wonkyBox(-rect.w / 2 + 9, -rect.h / 2 + 8, rect.w - 18, rect.h - 16, 10, 3), { fill: PLAYER_COLORS[state.player]!, line: 0 });
+    const text = label(name, 40, 'Bangers', 0xffffff);
+    text.scale.set(Math.min(1, (rect.w - 44) / text.width));
     this.nameTag.position.set(...centre(rect));
+    text.y = -4;
     this.nameTag.addChild(g, text);
   }
 

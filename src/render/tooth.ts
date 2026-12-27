@@ -122,7 +122,15 @@ export class ToothView {
         else this.drawGlue(under, x, -y * 0.6 * f, f, step === 1 ? progress : 1);
         return;
       }
-      case 'brokenFang': return step < 2 ? this.drawCrowning(over, x, y, f, step, progress) : undefined;
+      case 'brokenFang':
+        if (step < 2) return this.drawCrowning(over, x, y, f, step, progress);
+        this.drawGlue(over, x, 0, f, 1);
+        if (progress > 0) {
+          const out = (1 - progress) * y * 1.3;
+          const tip: Pt[] = [[-x * 0.8, -y * 0.1], [-x * 0.3, y * 0.08], [x * 0.2, -y * 0.12], [x * 0.8, 0], [x * 0.5, y * 0.7], [x * 0.05, y * 1.3], [-x * 0.45, y * 0.7]];
+          inkShape(over, tip.map(([a, b]): Pt => [a, (b + out) * f]), { fill: 0xffffff, line: 4, shade: 0xc9d3f7, lit: 0.8 });
+        }
+        return;
       case 'cavity': return this.drawHole(g, w, step, progress);
       case 'plaque': return this.drawPlaque(over, x, y, f, step, progress);
       case 'rotten': return step < 2 ? this.drawRot(g, x, y, f) : undefined;

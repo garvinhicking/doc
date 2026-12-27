@@ -1,3 +1,4 @@
+import type { ProblemId } from './content';
 import type { Look } from './look';
 
 export const NAME_LENGTH = 12;
@@ -10,7 +11,12 @@ export interface Photo {
   /** Index of the player who treated the patient. */
   player: number;
   name: string;
+  /** Everything that was healed. */
+  problems: readonly ProblemId[];
 }
+
+/** A double tap must not skip the call for the next player. */
+export const CALL_SECONDS = 0.8;
 
 /** Trims names and replaces empty or equal ones. */
 export function cleanNames(names: readonly string[]): string[] {

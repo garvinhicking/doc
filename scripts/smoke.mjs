@@ -86,11 +86,14 @@ async function pair() {
   const page = await open('pair', undefined, '&problems=stuck', async (p) => {
     await p.click('#pair');
     await p.fill('.one input', 'Mia');
-    await p.click('#go');
+    await p.press('.one input', 'Enter');
+    check(await p.evaluate(() => document.activeElement.matches('.two input')), 'enter does not lead to the second name');
+    await p.press('.two input', 'Enter');
   });
   const tap = async (key) => { const at = await page.evaluate((k) => { const r = window.debug.layout()[k]; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); }, key); await page.touchscreen.tap(at.x, at.y); };
   const state = (test) => page.waitForFunction(`(${test})(window.debug.game.state)`, null, { timeout: 8000 });
   await state("(s) => s.announcing && s.players.join() === 'Mia,Dr. Zahnfee'");
+  await state('(s) => s.time > s.announcedAt + 0.9');
   await page.touchscreen.tap(590, 400);
   await state('(s) => !s.announcing && s.player === 0');
   await page.evaluate(() => {
@@ -110,6 +113,7 @@ async function pair() {
   await state('(s) => s.wallOpen');
   await tap('wallClose');
   await state('(s) => !s.wallOpen');
+  await tap('next');
   await tap('next');
   await state('(s) => s.announcing && s.player === 1');
 }
@@ -146,13 +150,25 @@ async function sounds() {
     const distance = (a, b) => a.colour.reduce((s, v, i) => s + Math.abs(v - b.colour[i]), 0) + 2 * a.rhythm.reduce((s, v, i) => s + Math.abs(v - b.rhythm[i]), 0);
     const tools = await Promise.all(Object.keys(TOOL_SOUNDS).map(async (id) => { const data = await render(1.6, (s) => s.tool(id, 1)); return { id, ...level(data), print: print(data) }; }));
     const pairs = tools.flatMap((a, i) => tools.slice(i + 1).map((b) => ({ pair: `${a.id}/${b.id}`, d: distance(a.print, b.print) }))).sort((a, b) => a.d - b.d);
-    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], nope: [], step: [], healed: [], party: [] };
+    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], nope: [], step: [], healed: [], party: [] };
     const effects = await Promise.all(Object.entries(once).map(async ([id, args]) => ({ id, ...level(await render(1, (s) => s[id](...args))) })));
     const music = await Promise.all(['sneak', 'dance'].map(async (id) => ({ id, ...level(await render(6, (s) => s.play(id, 6))) })));
-    const ducked = level(await render(6, (s) => { s.play('sneak', 6); s.setMode('effects'); s.tool(null, 0); })).rms;
-    return { tools: tools.map(({ id, rms, peak }) => ({ id, rms, peak })), pairs: pairs.slice(0, 8), effects, music, ducked };
+    const mute = level(await render(6, (s) => { s.play('sneak', 6); s.setMode('effects'); s.tool(null, 0); })).rms;
+    // A steady tone cancels out, what remains is the music behind the tool.
+    const [alone, both] = await Promise.all([false, true].map((music) => render(6, (s) => { if (music) s.play('sneak', 6); s.tool('spareTooth', 1); })));
+    const ducked = level(both.map((v, i) => v - alone[i])).rms;
+    // Changing the mood silences the notes that are already planned.
+    const ctx = new OfflineAudioContext(1, RATE * 2, RATE);
+    const sound = new Sound();
+    sound.unlock(ctx);
+    sound.play('sneak', 2);
+    ctx.suspend(0.8).then(() => { sound.play(null); ctx.resume(); });
+    const cut = (await ctx.startRendering()).getChannelData(0);
+    const rest = level(cut.subarray(RATE * 1.2)).peak;
+    const loops = sound.loops.size;
+    return { tools: tools.map(({ id, rms, peak }) => ({ id, rms, peak })), pairs: pairs.slice(0, 8), effects, music, mute, ducked, rest, loops };
   });
-  const { tools, pairs, effects, music, ducked } = result;
+  const { tools, pairs, effects, music, mute, ducked, rest, loops } = result;
   check(tools.length === 24, 'a tool has no sound');
   for (const { id, rms, peak } of [...tools, ...music]) check(rms > 0.004 && peak < 1, `sound ${id}: level ${rms.toFixed(4)}, peak ${peak.toFixed(2)}`);
   // Short sounds are judged by their peak, the mean over a second says nothing about them.
@@ -160,7 +176,10 @@ async function sounds() {
   check(pairs[0].d > 0.4, `two tools sound alike: ${pairs[0].pair}`);
   const quietest = Math.min(...tools.map((t) => t.rms));
   for (const { id, rms } of music) check(rms < quietest, `music ${id} is louder than a tool`);
-  check(ducked < music[0].rms / 3, 'music does not stop');
+  check(mute < music[0].rms / 3, 'music does not stop');
+  check(ducked < music[0].rms * 0.6, `music does not step back: ${ducked}`);
+  check(rest < 0.002, `old music goes on: ${rest}`);
+  check(loops === 0, 'silent tools keep running');
   if (process.env.SOUNDS) console.log(JSON.stringify(result, (_, v) => (typeof v === 'number' ? +v.toFixed(3) : v)).replaceAll('},', '},\n'));
   // The button cycles through its three steps.
   const modes = [];

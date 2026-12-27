@@ -6,7 +6,7 @@ import { type Look, createLook, eyeBoxes, leanX } from './look';
 import { GUISE_IDS, GUISES, type GuiseId } from './guises';
 import { type Mess, type Target, type Trinket, createMess, findTarget, isHair } from './mess';
 import { BURST_PULL, OBSTACLES, type Obstacle, type ObstacleId, createObstacle, pickObstacle } from './obstacles';
-import { MAX_PHOTOS, type Photo, cleanNames, patientName } from './round';
+import { CALL_SECONDS, MAX_PHOTOS, type Photo, cleanNames, patientName } from './round';
 import { BIB_HOME, BIB_STYLES, BIB_WORN, type Bib, type BibStyle, LAMP_MODELS, type LampModel, isAtNeck } from './practice';
 import { Rng } from './rng';
 import { STEP } from './stepper';
@@ -182,6 +182,7 @@ export interface GameState {
   player: number;
   /** The next player is being called; everything else waits. */
   announcing: boolean;
+  announcedAt: number;
   /** Healed patients of this round, oldest first. */
   photos: Photo[];
   wallOpen: boolean;
@@ -306,6 +307,7 @@ export class Game {
       players: [] as string[],
       player: 0,
       announcing: false,
+      announcedAt: 0,
       photos: [] as Photo[],
       wallOpen: false,
     });
@@ -333,7 +335,7 @@ export class Game {
         this.emit({ type: 'gameStarted' }, { type: 'patientArrived' });
         return this.announce();
       case 'beginTurn':
-        if (!s.announcing) return;
+        if (!s.announcing || s.time < s.announcedAt + CALL_SECONDS) return;
         s.announcing = false;
         return this.emit({ type: 'turnBegun' });
       case 'openWall':
@@ -538,12 +540,13 @@ export class Game {
     const { s } = this;
     if (s.players.length === 0) return;
     s.announcing = true;
+    s.announcedAt = s.time;
     this.emit({ type: 'turnAnnounced', player: s.player });
   }
 
   private takePhoto(): void {
     const { s } = this;
-    const photo = { patientNumber: s.patientNumber, player: s.player, name: patientName(s.patient.look, s.patientNumber) };
+    const photo = { patientNumber: s.patientNumber, player: s.player, name: patientName(s.patient.look, s.patientNumber), problems: s.teeth.flatMap((t) => (t.problem ? [t.problem] : [])) };
     s.photos.push(photo);
     if (s.photos.length > MAX_PHOTOS) s.photos.shift();
     this.emit({ type: 'photoTaken', photo });
@@ -716,7 +719,7 @@ export class Game {
     const p = this.s.patient;
     const { guise } = p.look;
     // The dog cannot keep its tongue in, the sloth not its eyes open.
-    const pause = guise === 'dog' ? this.rng.range(5, 9) : guise === 'sloth' ? this.rng.range(13, 19) : 3 + (1 - p.fear) * 12 + this.rng.range(0, 6);
+    const pause = guise === 'dog' ? this.rng.range(9, 14) : guise === 'sloth' ? this.rng.range(13, 19) : 3 + (1 - p.fear) * 12 + this.rng.range(0, 6);
     p.fidgetAt = this.s.time + Math.max(ORDER_GRACE, pause);
   }
 
@@ -725,6 +728,8 @@ export class Game {
     const p = s.patient;
     if (s.time < p.fidgetAt || !p.mouthWanted || p.tongueWanted || remainingTeeth(s) === 0) return;
     const { guise } = p.look;
+    // The dog waits politely until nobody is working.
+    if (guise === 'dog' && s.tool.down) return;
     if (guise === 'sloth') {
       p.asleep = true;
       p.mouthWanted = false;
@@ -769,10 +774,11 @@ export class Game {
     // Slow idle sway; the head shakes while the patient is upset.
     const upset = p.mood === 'angry' || p.mood === 'sad' ? Math.sin(s.time * 17) * 9 : 0;
     const giggle = p.mood === 'tickled' ? Math.sin(s.time * 38) * 5 : 0;
+    const sway = s.time * (guise ? GUISES[guise].tempo : 1);
     p.head = {
-      x: Math.sin(s.time * 0.7) * 5 + p.turn * 62 + upset,
-      y: Math.sin(s.time * 1.1) * 3 + giggle,
-      angle: Math.sin(s.time * 0.5) * 0.012 + p.turn * 0.13,
+      x: Math.sin(sway * 0.7) * 5 + p.turn * 62 + upset,
+      y: Math.sin(sway * 1.1) * 3 + giggle,
+      angle: Math.sin(sway * 0.5) * 0.012 + p.turn * 0.13,
     };
   }
 

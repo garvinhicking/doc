@@ -5,6 +5,8 @@ import { INK, type InkStyle, type Pt, ellipse, flat, inkShape, inkStroke, mix, s
 
 /** The three layers a costume can use: behind the skull, below the eyes, above the forehead. */
 export interface Layers {
+  /** Cape or collar behind everything; never gets wet or fluffy. */
+  cape: Graphics;
   back: Graphics;
   under: Graphics;
   front: Graphics;
@@ -44,11 +46,17 @@ function goggles(g: Graphics, look: Look, color: number, extra: number): void {
 }
 
 const COSTUMES: Record<GuiseId, (layers: Layers, look: Look) => void> = {
-  hero({ under, front }, look) {
+  hero({ cape, under, front }, look) {
     const color = [0x2a2350, RED, 0x1f8bff][look.variant]!;
+    // A collar that would never fit through a door.
+    const cloth = look.variant === 1 ? 0x2f6bff : RED;
+    pair(cape, [[120, 800], [262, 620], [372, 452], [470, 372], [520, 470], [474, 640], [540, 780], [420, 900]], { fill: cloth, line: 10, shade: true, lit: 0.86 }, 4);
+    pair(cape, [[190, 790], [300, 640], [398, 480], [452, 430], [470, 490], [420, 640], [430, 800]], { fill: shadeOf(cloth, 0.4), line: 0 }, 4);
     if (look.variant === 0) {
       // Cowl with bat ears.
       inkShape(under, [[-288, 452], [-296, 250], [-226, 128], [-262, -8], [-128, 84], [0, 62], [128, 84], [246, -26], [226, 128], [296, 250], [288, 452], [170, 440], [70, 400], [0, 452], [-70, 400], [-170, 440]], { fill: color, line: 9, shade: true, lit: 0.9 });
+      // White eye holes, so the face stays readable on the dark cloth.
+      for (const e of eyeBoxes(look)) inkShape(under, smooth([[e.x - e.rx - 22, e.y - 8], [e.x, e.y - e.ry - 20], [e.x + e.rx + 22, e.y - 8], [e.x + e.rx * 0.7, e.y + e.ry + 14], [e.x - e.rx * 0.7, e.y + e.ry + 14]], true, 6), { fill: 0xf4f0ff, line: 6 });
       inkShape(under, starPoly(0, 142, 5, 48, 21), { fill: 0xffd21f, line: 6 });
       return;
     }
@@ -158,9 +166,9 @@ const COSTUMES: Record<GuiseId, (layers: Layers, look: Look) => void> = {
     inkStroke(front, [[-268, eye.x < 0 ? 330 : 214], [eye.x, eye.y - 30], [268, eye.x < 0 ? 214 : 330]], 13);
     inkShape(front, smooth([[eye.x - eye.rx - 14, eye.y - eye.ry * 0.72], [eye.x + eye.rx + 14, eye.y - eye.ry * 0.72], [eye.x + eye.rx * 0.8, eye.y + eye.ry * 0.7], [eye.x, eye.y + eye.ry + 12], [eye.x - eye.rx * 0.8, eye.y + eye.ry * 0.7]], true, 6), { fill: 0x2a1c44, line: 8, shade: 0x4a3870, lit: 0.8 });
   },
-  vampire({ back, under, front }, look) {
-    pair(back, [[150, 790], [250, 560], [390, 330], [476, 250], [470, 520], [400, 760], [300, 880]], { fill: 0x2a1c44, line: 10 }, 3);
-    pair(back, [[190, 780], [276, 590], [392, 400], [434, 350], [428, 520], [366, 720]], { fill: RED, line: 0 }, 3);
+  vampire({ cape, back, under, front }, look) {
+    pair(cape, [[150, 790], [250, 560], [390, 330], [476, 250], [470, 520], [400, 760], [300, 880]], { fill: 0x2a1c44, line: 10 }, 3);
+    pair(cape, [[190, 780], [276, 590], [392, 400], [434, 350], [428, 520], [366, 720]], { fill: RED, line: 0 }, 3);
     pair(back, [[222, 440], [262, 330], [372, 226], [346, 382], [290, 470]], { fill: look.skin, line: 8, shade: true, lit: 0.8 }, 3);
     for (const e of eyeBoxes(look)) under.poly(flat(ellipse(e.x, e.y + 12, e.rx + 16, e.ry + 12))).fill({ color: 0x8a5ab8, alpha: 0.4 });
     inkShape(front, smooth([[-280, 384], [-304, 190], [-190, 62], [0, 26], [190, 62], [304, 190], [280, 384], [246, 240], [150, 162], [56, 176], [0, 250], [-56, 176], [-150, 162], [-246, 240]], true, 6), { fill: look.hairColor, line: 9 });

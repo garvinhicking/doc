@@ -15,11 +15,15 @@ const MUSIC_DUCKED = 0.12;
 interface Loop {
   gain: GainNode;
   tune: (load: number) => void;
+  stop: () => void;
 }
 
 export class Sound {
   private ctx: BaseAudioContext | null = null;
   private music!: GainNode;
+  /** Notes of the current mood; cut off when the mood changes. */
+  private tune: GainNode | null = null;
+  private hidden = false;
   private mood: Mood | null = null;
   private bar = 0;
   private barAt = 0;
@@ -44,28 +48,43 @@ export class Sound {
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    for (const id of Object.keys(TOOL_SOUNDS) as ToolId[]) this.loops.set(id, this.buildLoop(ctx, id));
+    if (this.mode === 'off') this.sleep();
   }
 
   setMode(mode: SoundMode): void {
     this.mode = mode;
     if (this.ctx) this.out.gain.setTargetAtTime(mode === 'off' ? 0 : 0.5, this.ctx.currentTime, 0.02);
+    this.sleep();
   }
 
   suspend(hidden: boolean): void {
-    if (!(this.ctx instanceof AudioContext)) return;
-    if (hidden) void this.ctx.suspend();
+    this.hidden = hidden;
+    this.sleep();
+  }
+
+  /** Nothing is computed while nobody can hear it. */
+  private sleep(): void {
+    if (typeof AudioContext === 'undefined' || !(this.ctx instanceof AudioContext)) return;
+    if (this.hidden || this.mode === 'off') void this.ctx.suspend();
     else void this.ctx.resume();
   }
 
   /** Runs the sound of the active tool; `load` rises when it touches something. */
   tool(active: ToolId | null, load: number): void {
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    for (const [id, loop] of this.loops) {
-      const on = id === active;
-      loop.gain.gain.setTargetAtTime(on ? 0.5 + load * 0.5 : 0, now, 0.04);
-      if (on) loop.tune(load);
+    const { ctx } = this;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Only the running tool exists, 24 silent ones would drain the battery.
+    for (const [id, loop] of this.loops) if (id !== active) {
+      loop.gain.gain.setTargetAtTime(0, now, 0.04);
+      loop.stop();
+      this.loops.delete(id);
+    }
+    if (active) {
+      const loop = this.loops.get(active) ?? this.buildLoop(ctx, active);
+      this.loops.set(active, loop);
+      loop.gain.gain.setTargetAtTime(0.5 + load * 0.5, now, 0.04);
+      loop.tune(load);
     }
     this.music.gain.setTargetAtTime(this.mode !== 'all' ? 0 : active ? MUSIC_DUCKED : MUSIC_LEVEL, now, active ? 0.08 : 0.5);
   }
@@ -76,6 +95,11 @@ export class Sound {
     if (!ctx) return;
     if (mood !== this.mood) {
       this.mood = mood;
+      const old = this.tune;
+      old?.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+      if (old && ctx instanceof AudioContext) setTimeout(() => old.disconnect(), 600);
+      this.tune = ctx.createGain();
+      this.tune.connect(this.music);
       this.bar = 0;
       this.barAt = ctx.currentTime + 0.1;
     }
@@ -91,20 +115,28 @@ export class Sound {
 
   private planBar(mood: Mood, bar: number, start: number): void {
     const delay = start - this.ctx!.currentTime;
+    const into = this.tune!;
     for (const { at, length, pitch, part } of barNotes(mood, bar)) {
       // A little swing makes it tiptoe.
       const when = delay + (at + (mood === 'sneak' && at % 2 ? 0.28 : 0)) * TEMPO[mood];
       const seconds = length * TEMPO[mood];
       const hz = pitch === null ? 0 : 440 * 2 ** ((pitch - 69) / 12);
-      if (part === 'kick') this.note(130, 45, seconds, 'sine', 0.6, when, this.music);
-      else if (part === 'hat') this.rumble(7000, 0.05, 0.25, when, this.music);
-      else if (part === 'bass') this.note(hz * 1.02, hz, seconds, 'triangle', 0.6, when, this.music);
-      else if (part === 'chord') this.note(hz, hz, seconds, 'triangle', 0.13, when, this.music);
-      else this.note(hz * 0.97, hz, seconds, mood === 'dance' ? 'sawtooth' : 'square', mood === 'dance' ? 0.13 : 0.11, when, this.music);
+      if (part === 'kick') {
+        // Starts high enough for the small speaker of a tablet.
+        this.note(280, 50, seconds, 'sine', 0.6, when, into);
+        this.rumble(1800, 0.03, 0.3, when, into);
+      } else if (part === 'hat') this.rumble(7000, 0.05, 0.25, when, into);
+      else if (part === 'bass') {
+        this.note(hz * 1.02, hz, seconds, 'triangle', 0.45, when, into);
+        this.note(hz * 2.04, hz * 2, seconds, 'triangle', 0.3, when, into);
+      }
+      else if (part === 'chord') this.note(hz, hz, seconds, 'triangle', 0.13, when, into);
+      else this.note(hz * 0.97, hz, seconds, mood === 'dance' ? 'sawtooth' : 'square', mood === 'dance' ? 0.13 : 0.11, when, into);
     }
   }
 
   private buildLoop(ctx: BaseAudioContext, id: ToolId): Loop {
+    const sources: AudioScheduledSourceNode[] = [];
     const gain = ctx.createGain();
     gain.gain.value = 0;
     gain.connect(this.out);
@@ -116,6 +148,7 @@ export class Sound {
       amount.gain.value = depth;
       o.connect(amount).connect(target);
       o.start();
+      sources.push(o);
     };
     const tuned = TOOL_SOUNDS[id].map(({ wave, hz, level, q, wobble, beat, bite = 1 }) => {
       const strike = ctx.createGain();
@@ -137,18 +170,24 @@ export class Sound {
         pitch = filter.frequency;
         src.connect(filter).connect(strike);
         src.start();
+        sources.push(src);
       } else {
         const o = ctx.createOscillator();
         o.type = wave;
         pitch = o.frequency;
         o.connect(strike);
         o.start();
+        sources.push(o);
       }
       pitch.value = hz;
       if (wobble) lfo(wobble[1], wobble[0], pitch);
       return { pitch, hz, bite };
     });
-    return { gain, tune: (load) => { for (const { pitch, hz, bite } of tuned) if (bite !== 1) pitch.setTargetAtTime(hz * (1 + (bite - 1) * load), ctx.currentTime, 0.06); } };
+    const stop = (): void => {
+      for (const source of sources) source.stop(ctx.currentTime + 0.35);
+      if (sources[0]) sources[0].onended = () => gain.disconnect();
+    };
+    return { gain, stop, tune: (load) => { for (const { pitch, hz, bite } of tuned) if (bite !== 1) pitch.setTargetAtTime(hz * (1 + (bite - 1) * load), ctx.currentTime, 0.06); } };
   }
 
   private note(from: number, to: number, seconds: number, type: OscillatorType = 'triangle', level = 0.3, delay = 0, into: AudioNode = this.out): void {
@@ -234,6 +273,17 @@ export class Sound {
   }
   purr(): void { for (let i = 0; i < 26; i++) this.note(52, 44, 0.07, 'sawtooth', 0.16 + Math.sin((i / 26) * Math.PI) * 0.14, i * 0.095); }
   snore(): void { this.rumble(260, 0.9, 1, 0); this.note(62, 88, 0.8, 'sawtooth', 0.2); this.note(900, 1500, 0.7, 'sine', 0.1, 1); }
+  pant(): void { for (let i = 0; i < 7; i++) this.rumble(i % 2 ? 900 : 1500, 0.13, 0.7, i * 0.17); }
+  arr(pitch: number): void { this.voice([1, 1.35, 1.2, 1.1, 0.8].map((f) => pitch * f), [Sound.A, Sound.A, Sound.O], 0.17, 0.8); this.rumble(260, 0.8, 0.4, 0); }
+  hiss(): void { this.rumble(5200, 0.7, 0.7, 0); this.note(900, 1900, 0.5, 'sawtooth', 0.08); }
+  /** Doorbell and a silly hello. */
+  arrive(pitch: number): void {
+    this.note(880, 875, 0.35, 'sine', 0.35);
+    this.note(660, 655, 0.6, 'sine', 0.35, 0.24);
+    this.note(1760, 1750, 0.25, 'triangle', 0.08);
+    this.voice([1, 1.02, 1.5, 1.2].map((f) => pitch * f), [Sound.O, Sound.O, Sound.A, Sound.O], 0.13, 0.4);
+  }
+  ready(): void { [1047, 1568].forEach((f, i) => this.note(f, f, 0.3, 'triangle', 0.35, i * 0.1)); }
   sniff(): void { for (const t of [0, 0.17, 0.42, 0.58]) this.rumble(2600, 0.1, 0.35, t); }
   /** Short filtered noise. */
   private rumble(frequency: number, seconds: number, level: number, delay: number, into: AudioNode = this.out): void {
