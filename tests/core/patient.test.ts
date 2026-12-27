@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ORDERS } from '../../src/core/content';
 import { Game } from '../../src/core/game';
-import { type Point, EYES, NOSE, TOOTH_COUNT, contactAt, isUpper, toFace, toScenePoint, toothBox } from '../../src/core/geometry';
-import { BACKGROUNDS, EYE_COLORS, HAIR_COLORS, HAIR_STYLES, KINDS, SKINS, createLook } from '../../src/core/look';
+import { type Point, EYES, EYE_RADIUS, NOSE, TOOTH_COUNT, contactAt, isUpper, toFace, toScenePoint, toothBox } from '../../src/core/geometry';
+import {
+  BACKGROUNDS, BEARDS, BROW_SHAPES, EARRINGS, EYE_COLORS, EYE_SHAPES, HAIR_COLORS, HAIR_STYLES, KINDS, LEAN_LINE, MAX_LEAN, MIN_CONTRAST, NECKLACES, PIERCINGS, SKINS,
+  TOOTH_SHAPES, colorDistance, createLook, isChild,
+} from '../../src/core/look';
 import { Rng } from '../../src/core/rng';
 import { Driver } from '../support/play';
 
@@ -12,9 +15,37 @@ describe('look', () => {
   const looks = SEEDS.map((s) => createLook(Rng.fromSeed(s)));
   it.each([
     ['kind', KINDS], ['skin', SKINS], ['hairColor', HAIR_COLORS], ['eyeColor', EYE_COLORS], ['background', BACKGROUNDS],
+    ['eyeShape', EYE_SHAPES], ['brows', BROW_SHAPES], ['browColor', HAIR_COLORS], ['teeth', TOOTH_SHAPES], ['earrings', EARRINGS], ['beard', BEARDS],
+    ['necklace', NECKLACES], ['piercing', PIERCINGS],
     ['hair', [...new Set(Object.values(HAIR_STYLES).flat())]],
   ] as const)('uses every %s', (key, values) => {
     expect(new Set<unknown>(looks.map((l) => l[key]))).toEqual(new Set<unknown>(values));
+  });
+
+  it('fits the kind', () => {
+    for (const l of looks) {
+      if (l.kind !== 'man') expect(l.beard).toBe('none');
+      if (isChild(l.kind)) expect(l.piercing).toBe('none');
+      if (l.kind === 'boy' || l.kind === 'man') expect(l.makeup).toBe(null);
+    }
+  });
+
+  it('keeps hair and background apart', () => {
+    for (const l of looks) expect(colorDistance(l.hairColor, l.background)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+  });
+
+  it('is always crooked, but keeps the eyes where they can be hit', () => {
+    for (const { shape } of looks) {
+      expect(Math.abs(shape.lean)).toBeGreaterThanOrEqual(0.05);
+      expect(Math.max(...shape.eyes) / Math.min(...shape.eyes)).toBeGreaterThan(1.1);
+    }
+    expect(MAX_LEAN * (LEAN_LINE - EYES[0]!.y)).toBeLessThan(EYE_RADIUS / 2);
+  });
+
+  it('gives children bigger eyes and shorter skulls', () => {
+    const [kids, adults] = [looks.filter((l) => isChild(l.kind)), looks.filter((l) => !isChild(l.kind))];
+    expect(Math.min(...kids.map((l) => Math.max(...l.shape.eyes)))).toBeGreaterThan(Math.max(...adults.map((l) => Math.max(...l.shape.eyes))));
+    expect(Math.max(...kids.map((l) => l.shape.topHeight))).toBeLessThan(Math.min(...adults.map((l) => l.shape.topHeight)));
   });
 
   it('differs from the previous patient', () => {

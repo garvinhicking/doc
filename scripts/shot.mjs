@@ -1,4 +1,4 @@
-// Dev helper: node scripts/shot.mjs <outDir> [seed...] – screenshots of key moments, one page per seed in parallel.
+// Dev helper: [QUICK=1] [SIZE=1180x820] node scripts/shot.mjs <outDir> [seed...] – screenshots of key moments, one page per seed in parallel.
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 const [out, ...seedArgs] = process.argv.slice(2);
@@ -36,6 +36,7 @@ async function shoot(seed) {
   await send({ type: 'order', order: 'aah' });
   await skip(0.8);
   await snap('3-mund-auf');
+  if (process.env.QUICK) return page.close();
   const sick = await page.evaluate(() => window.debug.game.state.teeth.flatMap((t, i) => (t.problem ? [[i, t.problem]] : [])).sort((a, b) => a[1].localeCompare(b[1])));
   await work(sick[0][0], 'drill', 1);
   await snap('4-bohren');

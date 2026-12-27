@@ -1,4 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
+import type { Look } from '../core/look';
 import type { ProblemId } from '../core/content';
 import type { ReadonlyGameState } from '../core/game';
 import { TOOTH_COUNT, mouthShape, toothBox } from '../core/geometry';
@@ -25,7 +26,8 @@ class ToothView {
   readonly germ = new Graphics();
   private key = '';
 
-  constructor(readonly index: number) {
+  constructor(readonly index: number, private readonly shape: Look['teeth']) {
+    if (shape === 'crooked') this.view.rotation = (((index * 53) % 9) - 4) * 0.045;
     this.view.addChild(this.germ);
   }
 
@@ -53,10 +55,13 @@ class ToothView {
     const [x, y] = [w / 2 - 2, h / 2];
     const f = upper ? 1 : -1; // gum side points up for upper teeth
     const lean = ((this.index * 37) % 7) - 3;
+    const slim = this.shape === 'gappy' ? 0.84 : 1;
+    const outer = this.shape === 'pointy' ? 0.62 : this.shape === 'square' ? 1 : 0.93;
+    const tip = this.shape === 'pointy' ? 0.16 : this.shape === 'square' ? 0.72 : 0.4;
     const body = smooth([
-      [-x * 0.8, -y * f], [0, -y * 1.04 * f], [x * 0.8, -y * f], [x, -y * 0.2 * f], [x * 0.93, y * 0.78 * f],
-      [x * 0.4, (y + lean * 0.5) * f], [-x * 0.4, (y - lean * 0.5) * f], [-x * 0.93, y * 0.8 * f], [-x, -y * 0.2 * f],
-    ], true, 5);
+      [-x * 0.8, -y * f], [0, -y * 1.04 * f], [x * 0.8, -y * f], [x, -y * 0.2 * f], [x * outer, y * 0.78 * f],
+      [x * tip, (y + lean * 0.5) * f], [-x * tip, (y - lean * 0.5) * f], [-x * outer, y * 0.8 * f], [-x, -y * 0.2 * f],
+    ].map(([a, b]): Pt => [a! * slim, b!]), true, 5);
     const sick = problem === 'cavity';
     const base = sick ? mix(0xffe58a, ENAMEL, step / 4) : ENAMEL;
     inkShape(g, body, { fill: base, shade: sick ? mix(0xd9a441, ENAMEL_SHADE, step / 4) : ENAMEL_SHADE, line: 4, lit: 0.8, anchor: [0.2, upper ? 0.35 : 0.3] });
@@ -143,10 +148,10 @@ export class MouthView {
   private readonly line = new Graphics();
   private readonly mask = new Graphics();
   private readonly inside = new Container();
-  private readonly teeth = Array.from({ length: TOOTH_COUNT }, (_, i) => new ToothView(i));
+  private readonly teeth = Array.from({ length: TOOTH_COUNT }, (_, i) => new ToothView(i, this.toothShape));
   private shapeKey = '';
 
-  constructor(private readonly lipColor: number) {
+  constructor(private readonly lipColor: number, private readonly toothShape: Look['teeth']) {
     const lower = this.teeth.slice(8).map((t) => t.view);
     const upper = this.teeth.slice(0, 8).map((t) => t.view);
     this.inside.addChild(this.cavity, this.tongue, this.gumsLower, ...lower, this.pool, this.gumsUpper, ...upper);
