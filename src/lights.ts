@@ -35,7 +35,7 @@ function arm(position: number) {
  ${strut(ink, 33) + strut('#546998', 23) + strut('#bad8ef', 15) + strut('#f6fffb', 4)}
  ${top ? joint(64, 6, 17) : joint(-3, 50, 21)}</g>`
 }
-function control(model: number, on: boolean) {
+function control(model: number, on: boolean, brightness: number) {
   const bulb = on ? '#76ff61' : '#ff6953'
   const dial = e(85, 71, 19, 17, ink, 4) + e(82, 68, 16, 15, bulb, 3)
   switch (model) {
@@ -66,8 +66,10 @@ function control(model: number, on: boolean) {
     case 4:
       return (
         p('M43 69Q86 85 134 63', 'none', 10) +
-        e(on ? 122 : 59, 71, 13, 14, bulb, 4) +
-        e(on ? 119 : 56, 67, 5, 4, 'white')
+        '<g class="slider">' +
+        e(59 + 63 * brightness, 71, 13, 14, bulb, 4) +
+        e(56 + 63 * brightness, 67, 5, 4, 'white') +
+        '</g>'
       )
     default:
       return (
@@ -77,7 +79,16 @@ function control(model: number, on: boolean) {
       )
   }
 }
-export function fixture(model: number, position: number, state: number) {
+function cord(position: number, on: boolean) {
+  const x = position === 2 ? 164 : 16
+  return `<g class="cord"><path d="M${x} 60v78" stroke-width="6"/><path d="M${x} 60v78" stroke="#ffe294" stroke-width="2" stroke-dasharray="3 5"/><g class="grip">${e(x, 143, 13, 16, on ? '#89ff73' : '#ffb023', 4) + e(x - 4, 137, 4, 5, 'white')}</g></g>`
+}
+export function fixture(
+  model: number,
+  position: number,
+  state: number,
+  brightness = state ? 1 : 0,
+) {
   const [paint, dark, light] = colors[model]
   const on = state !== 0
   const id = 'shell' + position
@@ -109,14 +120,14 @@ export function fixture(model: number, position: number, state: number) {
  ${[0, 1, 2].map((n) => p(`M${115 + n * 7} 76l4 -12`, 'none', 4)).join('')}
  </g>
  ${p(shells[model], 'none', 5)}
- ${control(model, on)}
+ <g class="switch">${control(model, on, brightness)}</g>
  ${plate}
  ${e(90, 121, 55, 18, on ? '#fff16d' : '#5f739e', 4)}
  <g class="glass">${leds}</g>
  ${p('M22 105Q49 95 74 97L42 102Z', 'white', 0)}
  ${e(148, 103, 7, 6, state === 2 ? '#91ff65' : on ? '#fff877' : '#473558', 3)}
  ${on ? p('M39 140L31 151 M89 148V162 M140 139L151 151', 'none', 5).replace('<path', '<path stroke="#fff591"') : ''}
- </g>`,
+ </g>${model === 5 ? cord(position, on) : ''}`,
     '0 0 180 170',
   )
 }
@@ -177,6 +188,7 @@ export function directLights(
     const angle = (Math.atan2(-dx, dy) * 180) / Math.PI
     lamp.style.setProperty('--tilt', angle + 'deg')
     const ray = document.getElementById('ray' + i)!
+    ray.style.opacity = String(g.brightness[i])
     const length = Math.hypot(dx, dy)
     const w = box.width * 0.25,
       r = box.width * 0.2,

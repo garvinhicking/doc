@@ -4,7 +4,6 @@ Dieses Verzeichnis ist der Einstieg für künftige OpenSpec-Changes. Die folgend
 
 ## Praxis
 
-- Die sechs Lampenmodelle haben bereits eine gemeinsame Tipp- und Ziehbedienung. Im weiteren Ausbau eigene Gesten für die Schalter und Regler sowie eine Ziehleine ergänzen.
 - Lätzchen in Weiß, bunt, kariert und gestreift. Knöpfe, Klammer oder Gummi aktiv befestigen.
 - Vorbereitende Hindernisse umfassen bei Erwachsenen Zigarette und langen Bart, außerdem Kaugummiblase, Lutscher und Seifenblasenpfeife. Als weitere Ideen stehen Partytröte, Schnorchel und eine endlose Spaghettinudel zur Auswahl.
 

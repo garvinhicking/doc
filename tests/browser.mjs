@@ -25,12 +25,50 @@ try {
       const errors = []
       p.on('pageerror', (e) => errors.push(e.message))
       const tap = (id) => p.locator('#' + id).tap()
+      // A stable desktop fixture puts the dimmer on the middle lamp.
+      if (width === 1200)
+        await p.addInitScript(() => {
+          const original = crypto.getRandomValues.bind(crypto)
+          crypto.getRandomValues = (values) =>
+            values instanceof Uint32Array && values.length === 1
+              ? values.fill(5)
+              : original(values)
+        })
       await p.goto('http://127.0.0.1:5190')
       await tap('two')
       await p.locator('input').first().fill('Kim')
       await p.locator('input').last().fill('Jona')
       await p.locator('form button').tap()
       await tap('patient1')
+      if (width === 1200) {
+        const slide = async (direction) => {
+          const { x, y, width, height } = await p
+            .locator('#lamp1')
+            .boundingBox()
+          await p.mouse.move(x + width / 2, y + height / 2)
+          await p.mouse.down()
+          await p.mouse.move(
+            x + width * (0.5 + direction * 0.35),
+            y + height / 2,
+            { steps: 6 },
+          )
+          await p.mouse.up()
+        }
+        await slide(-1)
+        assert.equal(await p.locator('#lamp0.state0').count(), 1)
+        assert.equal(await p.locator('#lamp1.state0.hint').count(), 1)
+        assert.equal(await p.locator('button.hint').count(), 1)
+        assert.match(
+          await p.locator('#status').innerText(),
+          /nach rechts.*tipp/i,
+        )
+        await slide(1)
+        assert.equal(await p.locator('#lamp1.state1').count(), 1)
+        await tap('lamp1')
+        assert.equal(await p.locator('#lamp1.state2').count(), 1)
+        await tap('lamp1')
+        assert.equal(await p.locator('#lamp1.state0').count(), 1)
+      }
       const lamp = p.locator('#lamp0')
       await lamp.click()
       assert.equal(

@@ -1,3 +1,4 @@
+import { turn, directions, intensity } from './switches'
 import '@fontsource/lilita-one/latin-400.css'
 import '@fontsource/nunito/latin-800.css'
 import './style.css'
@@ -133,7 +134,7 @@ function chair() {
  <div id="count">${svg(tooth)} <strong>${g.tasks.length}</strong></div>
  <div id="patient" class="${g.open ? 'zoom' : ''}">${face(g.patient, g)}</div>
  ${lightsLayer()}
- ${g.lamps.map((v, i) => button('lamp' + i, 'Lampe ' + (i + 1) + [' einschalten', ' ausrichten', ' ausschalten'][v], fixture(g.models[i], i, v), 'lamp l' + i + ' state' + v)).join('')}
+ ${g.lamps.map((v, i) => button('lamp' + i, 'Lampe ' + (i + 1) + [' einschalten', ' ausrichten', ' ausschalten'][v], fixture(g.models[i], i, v, g.brightness[i]), 'lamp l' + i + ' state' + v)).join('')}
  ${g.bib ? `<aside>${commands.map((c, i) => button('cmd' + i, c, icon(15 + i) + `<span>${c}</span>`, 'cmd')).join('')}</aside>` : ''}
  <div id="status" aria-live="polite">${g.bib && g.ready ? 'Wähle ein Werkzeug' : g.hint().text}</div>
  <div class="tray">${g.bib ? tools.map((t, i) => button('tool' + i, t, icon(i) + `<span>${t}</span>`, g.tool === i ? 'tool active' : 'tool')).join('') : button('bib', 'Lätzchen anlegen', icon(5) + 'Lätzchen', 'tool bib')}</div>
@@ -181,7 +182,12 @@ function lampFeedback(index: number) {
       `<i class="glint" style="left:${[32, 48, 64][index]}%">${svg(star)}</i>`,
     )
   }
-  fx(130 + index * 50, state === 2 ? 990 : state ? 580 : 72, 0.22, 'triangle')
+  fx(
+    [250, 142, 370, 110, 490, 700][game.models[index]],
+    state === 2 ? 990 : state ? 580 : 72,
+    0.22,
+    'triangle',
+  )
 }
 function act(id: string) {
   const n = Number(id.at(-1))
@@ -260,12 +266,19 @@ type Drag = {
   start: number
   auto: boolean
   previous: number
+  pivot?: { x: number; y: number; width: number }
+  angle: number
 }
 let drag: Drag | undefined
 function finish() {
   if (!drag) return
   cancelAnimationFrame(drag.frame)
-  if (drag.source.startsWith('lamp')) directLights(game)
+  if (drag.source.startsWith('lamp')) {
+    directLights(game)
+    get(drag.source)
+      ?.querySelectorAll('[style]')
+      .forEach((node) => node.removeAttribute('style'))
+  }
   drag = undefined
   if (get('hand')) get('hand').innerHTML = get('progress').innerHTML = ''
 }
@@ -333,10 +346,34 @@ function apply(d: Drag, now: number, release = false) {
 function tick(now: number) {
   const d = drag
   if (!d || d.used) return
-  const moved = Math.hypot(d.x - d.startX, d.y - d.startY) > 6
+  const moved =
+    Math.abs(d.angle) > 0.64 || Math.hypot(d.x - d.startX, d.y - d.startY) > 6
   if (moved && d.source.startsWith('lamp')) {
     const index = Number(d.source.at(-1))
     if (game.lamps[index]) directLights(game, { index, x: d.x, y: d.y })
+    else if (d.pivot) {
+      const dx = (d.x - d.startX) / d.pivot.width,
+        dy = (d.y - d.startY) / d.pivot.width
+      const model = game.models[index],
+        value = intensity(model, dx, dy, d.angle)
+      const part = get(d.source).querySelector<SVGGElement>(
+        model === 5 ? '.cord' : model === 4 ? '.slider' : '.switch',
+      )!
+      part.style.transform = [
+        'scale(.82)',
+        'rotateX(' + Math.min(60, Math.abs(dy) * 150) + 'deg)',
+        'rotate(' + d.angle + 'rad)',
+        'rotate(' + Math.sign(dx) * Math.min(40, Math.abs(dx) * 160) + 'deg)',
+        'translateX(' + value * 60 + 'px)',
+        'scaleY(' + (1 + Math.max(0, Math.min(0.6, dy))) + ')',
+      ][model]
+      part.style.filter = value ? 'drop-shadow(0 0 7px #92ff56)' : ''
+      get('status').textContent = value
+        ? model === 4
+          ? 'Licht ' + Math.round(value * 100) + ' %'
+          : 'Loslassen!'
+        : directions[model] + ' oder tippen'
+    }
   } else if (moved || !d.source) {
     if (d.source.startsWith('tool')) {
       game.tool = Number(d.source.at(-1))
@@ -389,10 +426,26 @@ app.onpointerdown = (e) => {
     start: performance.now(),
     auto: false,
     previous: game.tool,
+    angle: 0,
+  }
+  if (source.startsWith('lamp')) {
+    const rect = get(source).querySelector('.switch')!.getBoundingClientRect()
+    drag.pivot = {
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+      width: get(source).getBoundingClientRect().width,
+    }
   }
 }
 window.onpointermove = (e) => {
   if (drag?.pointer === e.pointerId) {
+    if (drag.pivot) {
+      const { x, y, width } = drag.pivot
+      drag.angle += turn(
+        { x: (drag.x - x) / width, y: (drag.y - y) / width },
+        { x: (e.clientX - x) / width, y: (e.clientY - y) / width },
+      )
+    }
     drag.x = e.clientX
     drag.y = e.clientY
   }
@@ -400,15 +453,33 @@ window.onpointermove = (e) => {
 window.onpointerup = (e) => {
   const d = drag
   if (!d || e.pointerId !== d.pointer) return
-  const moved = Math.hypot(d.startX - e.clientX, d.startY - e.clientY) > 6
+  const moved =
+    Math.abs(d.angle) > 0.64 ||
+    Math.hypot(d.startX - e.clientX, d.startY - e.clientY) > 6
   d.x = e.clientX
   d.y = e.clientY
   if (!d.used && (!d.source || moved)) {
     if (d.source.startsWith('lamp')) {
       const index = Number(d.source.at(-1))
-      const locked = game.aimAt(index, ...anatomy(d.x, d.y))
+      const width = d.pivot!.width
+      const locked = game.lamps[index]
+        ? game.aimAt(index, ...anatomy(d.x, d.y))
+        : game.switchOn(
+            index,
+            (d.x - d.startX) / width,
+            (d.y - d.startY) / width,
+            d.angle,
+          )
       chair()
       if (locked) lampFeedback(index)
+      else if (!game.lamps[index]) {
+        app
+          .querySelectorAll('.hint')
+          .forEach((el) => el.classList.remove('hint'))
+        get(d.source).classList.add('hint')
+        get('status').textContent =
+          directions[game.models[index]] + ' oder tippen'
+      }
     } else if (d.source === 'bib') {
       if (document.elementFromPoint(d.x, d.y)?.closest('#patient')) {
         game.dress()

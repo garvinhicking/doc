@@ -1109,3 +1109,25 @@ aside:before {
     opacity: 0;
   }
 }
+.switch,
+.cord {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.cord {
+  transform-origin: top;
+}
+.lamp:active .switch {
+  scale: 0.82;
+}
+.clicked .grip {
+  animation: tug 0.45s;
+}
+@keyframes tug {
+  35% {
+    translate: 0 12px;
+  }
+  65% {
+    translate: 0 -4px;
+  }
+}

@@ -1,3 +1,4 @@
+import { directions, intensity } from './switches'
 export type Patient = {
   name: string
   bunny: boolean
@@ -81,6 +82,7 @@ export class Session {
 export type Task = { id: number; steps: number[]; time: number }
 export class Game {
   models: number[]
+  brightness = [0, 0, 0]
   lamps = [0, 0, 0]
   bib = false
   open = false
@@ -126,9 +128,18 @@ export class Game {
     this.lamp(i, true)
     return true
   }
+  switchOn(i: number, dx: number, dy: number, angle: number) {
+    const value = intensity(this.models[i], dx, dy, angle)
+    if (this.won || this.lamps[i] !== 0 || !value) return false
+    this.lamp(i)
+    this.brightness[i] = value
+    return true
+  }
   lamp(i: number, aim = false) {
-    if (!this.won)
-      this.lamps[i] = aim && this.lamps[i] ? 2 : (this.lamps[i] + 1) % 3
+    if (this.won) return
+    if (this.lamps[i] === 0) this.brightness[i] = 1
+    this.lamps[i] = aim && this.lamps[i] ? 2 : (this.lamps[i] + 1) % 3
+    if (!this.lamps[i]) this.brightness[i] = 0
   }
   dress() {
     if (this.lit) this.bib = true
@@ -151,7 +162,9 @@ export class Game {
         key: 'lamp' + lamp,
         text: this.lamps[lamp]
           ? 'Zum Mund ziehen oder nochmal tippen'
-          : 'Licht an!',
+          : this.models[lamp] === 0
+            ? 'Licht an · Drücken'
+            : directions[this.models[lamp]] + ' oder tippen',
       }
     if (!this.bib) return { key: 'bib', text: 'Lätzchen anlegen' }
     if (this.upset || !this.open || this.tongue) {
