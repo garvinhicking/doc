@@ -25,4 +25,4 @@ Nach mindestens drei Sekunden Fest SHALL ein Knopf zum nächsten Patienten ersch
 
 #### Scenario: Weiter
 - **WHEN** der Knopf angetippt wird
-- **THEN** kommt ein neuer Patient mit ausgeschalteten Lampen und neuen Problemen
+- **THEN** verabschiedet sich der alte Patient sichtbar und es kommt ein neuer Patient mit ausgeschalteten Lampen und neuen Problemen

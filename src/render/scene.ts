@@ -1,8 +1,9 @@
 import { Container } from 'pixi.js';
 import { type Order, TRAYS, type ToolId } from '../core/content';
 import { type GameEvent, type ReadonlyGameState, nextStep } from '../core/game';
-import { mouthShape, toScenePoint, toothBox } from '../core/geometry';
+import { mouthShape, toFace, toScenePoint, toothBox } from '../core/geometry';
 import { Fx } from './fx';
+import { Germs } from './germs';
 import { Hud } from './hud';
 import type { Pt } from './ink';
 import { LampsView } from './lamps';
@@ -12,13 +13,19 @@ import { PatientView } from './patient';
 import { HandView, TOOL_NAMES } from './tools';
 
 const NEEDED: Record<ToolId, string> = {
-  drill: 'Erst das Faule wegbohren!', shower: 'Jetzt den Bohrstaub ausspülen!', dryer: 'Der Zahn muss erst trocken werden!',
-  filling: 'Jetzt kommt die Füllung rein!', suction: 'Erst den Sabber absaugen!', brush: 'Erst bürsten!',
+  drill: 'Erst das Faule wegbohren!', shower: 'Jetzt gründlich ausspülen!', dryer: 'Der Zahn muss erst trocken werden!',
+  filling: 'Jetzt kommt die Füllung rein!', suction: 'Erst den Sabber absaugen!', brush: 'Erst den Belag wegbürsten!',
 };
 const ORDER_CAPTIONS: Record<Order, string> = {
   aah: '„Aaaaaah!“', tongueIn: '„Schlupp!“', tongueOut: '„Bäääh!“', swallow: '„Glucks!“', mouthClose: '„Mmpf!“',
   eyesClose: '„Ich guck nicht!“', calm: '„Puh, danke!“',
 };
+
+/** One short, true fact after each healed tooth. */
+const FACTS = [
+  'Karies-Keime lieben Zucker. Du nicht mehr!', 'Zweimal täglich putzen, je zwei Minuten!', 'Zahnschmelz ist das Härteste im ganzen Körper!',
+  'Auch zwischen den Zähnen putzen: mit Zahnseide!', 'Abends nach dem Putzen: nichts Süßes mehr!', 'Erwachsene haben bis zu 32 Zähne!', 'Wasser löscht Durst ohne Zucker!',
+];
 
 /** Draws the read-only game state. Never changes the game. */
 export class Scene {
@@ -35,6 +42,13 @@ export class Scene {
   private readonly hudSlot = new Container();
   private readonly overlaySlot = new Container();
   private readonly shaker = new Container();
+  private readonly germs = new Germs();
+  private leaving: PatientView | null = null;
+  private leaveTime = 0;
+  private fact = 0;
+  /** Touch input: the resting hand moves aside. */
+  touch = false;
+  private rest = 0;
   private shake = 0;
   private arrival = 0;
   private captionUntil = 0;
@@ -45,13 +59,19 @@ export class Scene {
     this.layout = createLayout(width, TRAYS[0]!);
     this.hud = new Hud(this.layout);
     this.shaker.addChild(this.party.back, this.patientSlot, this.lamps.light, this.lamps.view, this.party.front);
-    this.view.addChild(this.shaker, this.hudSlot, this.hand.view, this.fx.view, this.overlaySlot);
+    this.hudSlot.zIndex = 1;
+    this.hand.view.zIndex = 2;
+    this.germs.view.zIndex = 3;
+    this.fx.view.zIndex = 4;
+    this.overlaySlot.zIndex = 5;
+    this.view.sortableChildren = true;
+    this.view.addChild(this.shaker, this.hudSlot, this.hand.view, this.germs.view, this.fx.view, this.overlaySlot);
     this.attachHud();
   }
 
-  resize(width: number): void {
-    if (Math.abs(width - this.layout.width) < 1) return;
-    this.layout = createLayout(width, TRAYS[0]!);
+  resize(width: number, compact: boolean): void {
+    if (Math.abs(width - this.layout.width) < 1 && compact === this.layout.compact) return;
+    this.layout = createLayout(width, TRAYS[0]!, compact);
     this.hud.view.destroy({ children: true });
     this.hud.overlay.destroy({ children: true });
     this.hud = new Hud(this.layout);
@@ -80,7 +100,7 @@ export class Scene {
       case 'lampAligned': this.lamps.bump(event.lamp); this.fx.burst('star', 5, 0, 625, { speed: 420, gravity: 0, life: 0.5 }); break;
       case 'lightsReady': this.say('Volle Beleuchtung!', state, 1.6); break;
       case 'tooDark': this.say('Zu dunkel! Erst alle Lampen an.', state); break;
-      case 'orderGiven': this.hud.press(event.order); this.say(ORDER_CAPTIONS[event.order], state, 1.5); break;
+      case 'orderGiven': this.hud.press(event.order); this.say(event.order === 'eyesClose' && !state.patient.eyesResting ? '„Darf ich gucken?“' : ORDER_CAPTIONS[event.order], state, 1.5); break;
       case 'fidget': this.say(event.what === 'mouth' ? 'Ups! Der Mund ist wieder zu.' : 'He! Die Zunge ist im Weg.', state, 3.5); break;
       case 'wrongTool': this.say(NEEDED[event.needed], state, 3.5); break;
       case 'reaction':
@@ -90,13 +110,13 @@ export class Scene {
       case 'stepDone': {
         const [x, y] = this.toothPoint(state, event.tooth);
         this.fx.burst('star', 5, x, y, { speed: 320, gravity: 200, life: 0.6, scale: 0.8 });
-        if (event.tool === 'drill') this.fx.burst('foam', 7, x, y, { speed: 380 });
+        if (event.tool === 'drill') this.germs.escape(x, y);
         break;
       }
       case 'toothHealed': {
         const [x, y] = this.toothPoint(state, event.tooth);
         this.fx.burst('star', 16, x, y, { speed: 520, gravity: 260, life: 0.95, scale: 1.25 });
-        this.say('Der glänzt wie neu!', state, 2);
+        this.say(FACTS[this.fact++ % FACTS.length]!, state, 4);
         break;
       }
       case 'partyStarted': this.fx.burst('confetti', 70, 0, 500, { speed: 1200, gravity: 700, life: 3 }); break;
@@ -108,13 +128,23 @@ export class Scene {
     const time = state.time;
     if (state.patientNumber !== this.patientNumber) {
       this.patientNumber = state.patientNumber;
-      this.patient?.view.destroy({ children: true });
+      this.leaving?.view.destroy({ children: true });
+      this.leaving = this.patient;
+      this.leaveTime = 0;
       this.patient = new PatientView(state.patient.look);
       this.patientSlot.addChild(this.patient.view);
       this.arrival = 1;
     }
-    this.arrival *= Math.exp(-dt * 5);
-    this.patientSlot.position.y = this.arrival * 900;
+    if (this.leaving) {
+      this.leaveTime += dt;
+      this.leaving.leave(Math.min(1, this.leaveTime / 0.9), this.layout.width);
+      if (this.leaveTime >= 0.9) {
+        this.leaving.view.destroy({ children: true });
+        this.leaving = null;
+      }
+    }
+    if (!this.leaving || this.leaveTime > 0.6) this.arrival *= Math.exp(-dt * 5);
+    this.patient!.view.position.y = this.arrival * 900;
     this.patient!.update(state, time);
     this.lamps.update(state, this.layout, time);
 
@@ -125,25 +155,43 @@ export class Scene {
     this.party.update(state.phase === 'party', elapsed, state.patientNumber, time, this.layout.width);
     this.emitEffects(state, dt);
     this.fx.update(dt);
+    this.germs.update(dt);
 
     const { tool } = state;
     const touched = tool.contact.kind === 'tooth' ? state.teeth[tool.contact.tooth]! : null;
     const progress = tool.working && touched ? touched.progress : null;
     this.hand.setTool(tool.active);
-    this.hand.update(tool.tip.x, tool.tip.y, time, tool.down, progress ?? 0);
+    this.rest += ((this.touch && !tool.down ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
+    const tip = this.visibleTip(state);
+    this.hand.update(tip[0] + this.rest * 150, tip[1] + this.rest * 70, time, tool.down, progress ?? 0);
+    this.hand.view.alpha = 1 - this.rest * 0.35;
+    // The sleeve stays behind tray and buttons while treating, so everything remains visible.
+    this.hand.view.zIndex = tool.tip.y < 800 ? 0.5 : 2;
     const target = tool.contact.kind === 'tooth' ? this.toothPoint(state, tool.contact.tooth) : null;
     this.hud.hintTooth = state.hint.step.type === 'tooth' ? this.toothPoint(state, state.hint.step.tooth) : null;
     if (time > this.captionUntil) this.hud.caption(this.instruction(state));
     this.hud.update(state, time, dt, target, progress);
   }
 
+  /** The hand visibly snaps to the sick tooth it is helping with. */
+  private visibleTip(state: ReadonlyGameState): Pt {
+    const { tip, contact } = state.tool;
+    if (contact.kind !== 'tooth') return [tip.x, tip.y];
+    const box = toothBox(contact.tooth, state.patient.mouthOpen);
+    const p = toFace(tip, state.patient.head);
+    const near = (v: number, c: number, half: number): number => Math.min(c + half, Math.max(c - half, v));
+    const q = toScenePoint({ x: near(p.x, box.x, box.width * 0.3), y: near(p.y, box.y, box.height * 0.3) }, state.patient.head);
+    return [q.x, q.y];
+  }
+
   private instruction(state: ReadonlyGameState): string {
     if (state.phase === 'party') return 'Geschafft! Was für ein Lächeln!';
     const step = nextStep(state);
+    if (step.type === 'lamp' && state.phase === 'treat') return 'Huch, dunkel! Lampe wieder an.';
     if (step.type === 'lamp') return step.action === 'switch' ? 'Licht an! Tipp auf die Lampen.' : 'Zieh das Licht auf den Mund!';
-    if (step.type === 'order') return step.order === 'aah' ? 'Sag: „Aaah machen!“' : 'Die Zunge muss wieder rein!';
+    if (step.type === 'order') return step.order === 'aah' ? 'Sag: „Aaah machen!“' : step.order === 'swallow' ? 'Der Zahn wird wieder nass! Schlucken oder absaugen.' : 'Die Zunge muss wieder rein!';
     if (state.patient.drooling) return 'Igitt, Sabber! Absaugen oder schlucken lassen.';
-    if (step.type === 'tooth') return state.tool.active === step.tool ? `${TOOL_NAMES[step.tool]} an den kranken Zahn halten!` : `Finde die Löcher! Nimm: ${TOOL_NAMES[step.tool]}.`;
+    if (step.type === 'tooth') return state.tool.active === step.tool ? `${TOOL_NAMES[step.tool]} an den kranken Zahn halten!` : `Da ist noch ein kranker Zahn! Nimm: ${TOOL_NAMES[step.tool]}.`;
     return '';
   }
 
@@ -152,7 +200,7 @@ export class Scene {
     this.spray += dt * 60;
     const ticks = Math.min(4, Math.floor(this.spray));
     this.spray -= Math.floor(this.spray);
-    const { x, y } = tool.tip;
+    const [x, y] = this.visibleTip(state);
     for (let i = 0; i < ticks; i++) {
       if (tool.down && tool.active === 'shower') this.fx.spawn('water', x, y - 4, { angle: -Math.PI / 2 - 0.35, spread: 1.5, speed: 430, gravity: 1500, life: 0.5, scale: 0.9 });
       if (tool.down && tool.active === 'dryer' && i % 2 === 0) this.fx.spawn('puff', x, y - 10, { angle: -Math.PI / 2 - 0.35, spread: 0.7, speed: 260, gravity: -80, life: 0.35 });

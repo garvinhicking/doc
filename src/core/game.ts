@@ -76,6 +76,9 @@ export interface Patient {
   eyesShutUntil: number;
   /** Eyes closed on request; the patient does not see the drill. */
   eyesResting: boolean;
+  restUntil: number;
+  /** Eyes pop out before the patient turns away. */
+  shockUntil: number;
   /** 0 open, 1 closed. */
   eyelids: number;
   blinkAt: number;
@@ -140,6 +143,12 @@ export function neededTool(tooth: DeepReadonly<Tooth>): ToolId | null {
   return tooth.problem === null || tooth.healed ? null : PROBLEMS[tooth.problem][tooth.step]!.tool;
 }
 
+/** Drool keeps lower teeth wet, which slows drying and filling. */
+export function isSoaked(state: ReadonlyGameState, tooth: number): boolean {
+  const needed = neededTool(state.teeth[tooth]!);
+  return state.patient.drooling && !isUpper(tooth) && (needed === 'dryer' || needed === 'filling');
+}
+
 export function nextStep(state: ReadonlyGameState): NextStep {
   if (state.phase === 'lights') {
     const off = state.lamps.findIndex((l) => !l.on);
@@ -148,11 +157,14 @@ export function nextStep(state: ReadonlyGameState): NextStep {
     return lamp >= 0 ? { type: 'lamp', lamp, action: 'aim' } : { type: 'none' };
   }
   if (state.phase !== 'treat' || remainingTeeth(state) === 0) return { type: 'none' };
+  const dark = state.lamps.findIndex((l) => !l.on);
+  if (dark >= 0) return { type: 'lamp', lamp: dark, action: 'switch' };
   if (!state.patient.mouthWanted) return { type: 'order', order: 'aah' };
   const open = state.teeth.map((t, i) => ({ t, i })).filter(({ t }) => t.problem !== null && !t.healed);
   const started = open.find(({ t }) => t.step > 0 || t.progress > 0);
   const { t, i } = started ?? open[0]!;
   if (state.patient.tongueWanted && !isUpper(i)) return { type: 'order', order: 'tongueIn' };
+  if (isSoaked(state, i)) return { type: 'order', order: 'swallow' };
   return { type: 'tooth', tooth: i, tool: neededTool(t)! };
 }
 
@@ -161,6 +173,8 @@ export class Game {
   private readonly rng: Rng;
   private events: GameEvent[] = [];
   private wrongToolAt = -Infinity;
+  /** Tooth whose step was just finished; no complaints until the tool is lifted or moved on. */
+  private justDone: number | null = null;
 
   constructor(seed: number) {
     const holder = { rngState: seed >>> 0 };
@@ -206,7 +220,7 @@ export class Game {
         if (s.phase !== 'lights' || !lamp) return;
         lamp.aim = { x: command.x, y: command.y };
         lamp.aligned = false;
-        return;
+        return this.alignLamp(command.lamp);
       }
       case 'releaseLamp':
         return this.alignLamp(command.lamp);
@@ -221,6 +235,7 @@ export class Game {
         if (!Number.isFinite(command.x) || !Number.isFinite(command.y)) return;
         s.tool.tip = { x: command.x, y: command.y };
         s.tool.down = command.down;
+        if (!command.down) this.justDone = null;
         return;
       case 'help': {
         const step = nextStep(s);
@@ -264,6 +279,8 @@ export class Game {
       tongueOut: 0,
       eyesShutUntil: now,
       eyesResting: false,
+      restUntil: now,
+      shockUntil: now,
       eyelids: 0,
       blinkAt: now + this.rng.range(1, 4),
       saliva: 0,
@@ -284,8 +301,12 @@ export class Game {
     const half = TOOTH_COUNT / 2;
     const upper = this.rng.int(0, half - 1);
     const lower = this.rng.int(half, TOOTH_COUNT - 1);
-    const rest = this.rng.shuffle(teeth.map((_, i) => i).filter((i) => i !== upper && i !== lower));
-    for (const i of [upper, lower, ...rest.slice(0, this.rng.int(1, 3))]) teeth[i]!.problem = 'cavity';
+    const others = this.rng.shuffle(teeth.map((_, i) => i).filter((i) => i !== upper && i !== lower));
+    const sick = this.rng.shuffle([upper, lower, ...others.slice(0, this.rng.int(1, 3))]);
+    // Both problems always occur, the rest is mixed.
+    sick.forEach((tooth, i) => {
+      teeth[tooth]!.problem = i === 0 ? 'cavity' : i === 1 ? 'plaque' : this.rng.chance(0.6) ? 'cavity' : 'plaque';
+    });
     return teeth;
   }
 
@@ -374,25 +395,27 @@ export class Game {
         p.tongueWanted = false;
         break;
       case 'swallow':
-        p.saliva = 0;
+        p.saliva = Math.max(0, p.saliva - 0.5);
         p.drooling = false;
         p.swallowUntil = s.time + 0.7;
         break;
       case 'eyesClose':
         p.eyesResting = !p.eyesResting;
+        p.restUntil = s.time + 15;
         break;
       case 'calm':
         p.fear = clamp01(p.fear - 0.25);
         this.setMood('relieved', 1.4);
         break;
     }
-    this.scheduleFidget();
+    if (order === 'aah') this.scheduleFidget();
+    else p.fidgetAt = Math.max(p.fidgetAt, s.time + ORDER_GRACE);
     this.emit({ type: 'orderGiven', order });
   }
 
   private scheduleFidget(): void {
     const p = this.s.patient;
-    const pause = 6 + (1 - p.fear) * 12 + this.rng.range(0, 7);
+    const pause = 3 + (1 - p.fear) * 12 + this.rng.range(0, 6);
     p.fidgetAt = this.s.time + Math.max(ORDER_GRACE, pause);
   }
 
@@ -422,7 +445,9 @@ export class Game {
     p.tongueOut = approach(p.tongueOut, p.tongueWanted && p.mouthOpen > 0.6 ? 1 : 0, STEP * 3.5);
 
     if (s.time > p.blinkAt + 0.16) p.blinkAt = s.time + this.rng.range(1.5, 5);
-    const shut = p.eyesResting || s.time < p.eyesShutUntil || s.time >= p.blinkAt;
+    if (s.time >= p.restUntil) p.eyesResting = false;
+    const shocked = s.time < p.shockUntil;
+    const shut = !shocked && (p.eyesResting || s.time < p.eyesShutUntil || s.time >= p.blinkAt);
     p.eyelids = approach(p.eyelids, shut ? 1 : 0, STEP * 14);
 
     if (s.time >= p.moodUntil) p.mood = s.phase === 'party' ? 'jubilant' : p.fear > 0.55 ? 'scared' : 'calm';
@@ -472,13 +497,17 @@ export class Game {
     const p = s.patient;
     t.working = false;
     if (!t.active || !t.down) {
+      this.justDone = null;
       t.contact = { kind: 'none' };
       t.dwell = 0;
       return;
     }
     const sick = s.teeth.flatMap((tooth, i) => (tooth.problem && !tooth.healed ? [i] : []));
     const contact = contactAt(toFace(t.tip, p.head), p.mouthOpen, p.tongueOut, sick);
-    t.dwell = contact.kind === t.contact.kind ? t.dwell + STEP : 0;
+    const toothOf = (c: Contact): number => (c.kind === 'tooth' ? c.tooth : -1);
+    const same = contact.kind === t.contact.kind && toothOf(contact) === toothOf(t.contact);
+    if (!same) this.justDone = null;
+    t.dwell = same ? t.dwell + STEP : 0;
     t.contact = contact;
 
     if (t.active === 'suction' && (contact.kind === 'mouth' || contact.kind === 'tooth')) {
@@ -494,11 +523,11 @@ export class Game {
     const tooth = s.teeth[index]!;
     const needed = neededTool(tooth);
     if (needed === null) {
-      if (TOOLS[tool].nasty && s.tool.dwell > 0.5) this.react('dodge', tool);
+      if (index !== this.justDone && TOOLS[tool].nasty && s.tool.dwell > 0.5) this.react('dodge', tool);
       return;
     }
     if (needed !== tool) {
-      if (s.time - this.wrongToolAt > 2.5 && s.tool.dwell > 0.25) {
+      if (index !== this.justDone && s.time - this.wrongToolAt > 2.5 && s.tool.dwell > 0.25) {
         this.wrongToolAt = s.time;
         this.emit({ type: 'wrongTool', tooth: index, tool, needed });
       }
@@ -506,12 +535,13 @@ export class Game {
     }
     const chain = PROBLEMS[tooth.problem!];
     s.tool.working = true;
-    tooth.progress += STEP / chain[tooth.step]!.seconds;
-    if (TOOLS[tool].nasty && !s.patient.eyesResting) s.patient.fear = clamp01(s.patient.fear + STEP * 0.02);
+    tooth.progress += (STEP / chain[tooth.step]!.seconds) * (isSoaked(s, index) ? 0.4 : 1);
+    if (TOOLS[tool].nasty && !s.patient.eyesResting) s.patient.fear = clamp01(s.patient.fear + STEP * 0.09);
     if (tooth.progress < 1) return;
 
     tooth.progress = 0;
     tooth.step++;
+    this.justDone = index;
     this.clearHint();
     this.emit({ type: 'stepDone', tooth: index, tool });
     if (tooth.step < chain.length) return;
@@ -544,9 +574,10 @@ export class Game {
       p.fear = clamp01(p.fear + 0.18);
       p.turnTarget = s.tool.tip.x < p.head.x ? 1 : -1;
       p.turnUntil = s.time + 1.1;
-      p.eyesShutUntil = s.time + 1.3;
+      p.shockUntil = s.time + 0.3;
+      p.eyesShutUntil = s.time + 0.9;
       if (p.fear > 0.6) p.mouthWanted = false;
-      this.setMood(this.rng.pick(['scared', 'sad', 'angry'] as const), 2.2);
+      this.setMood(this.rng.pick(['scared', 'sad', 'angry'] as const), 2.6);
     } else if (reaction === 'wet') {
       p.fear = clamp01(p.fear + 0.06);
       p.eyesShutUntil = s.time + 1.8;

@@ -19,12 +19,11 @@ async function shoot(seed) {
   /** Holds a tool on a tooth until the step is done or the time is over. */
   const work = (tooth, tool, seconds) => page.evaluate(([i, t, s]) => {
     const g = window.debug.game;
-    const col = i % 8, rank = col < 4 ? 3 - col : col - 4, side = col < 4 ? -1 : 1;
-    const xs = [31, 89, 139, 183], up = [571, 571, 583, 603], low = [735, 735, 725, 709];
+    const box = window.debug.toothBox(i, 1);
     g.dispatch({ type: 'order', order: 'aah' });
     for (let k = 0; k < 60; k++) g.tick();
     g.dispatch({ type: 'takeTool', tool: t });
-    g.dispatch({ type: 'pointer', x: side * xs[rank] * (i < 8 ? 1 : 0.9), y: i < 8 ? up[rank] : low[rank], down: true });
+    g.dispatch({ type: 'pointer', x: box.x, y: box.y, down: true });
     for (let k = 0; k < s * 120; k++) g.tick();
   }, [tooth, tool, seconds]);
   await page.click('#start');
@@ -37,22 +36,34 @@ async function shoot(seed) {
   await send({ type: 'order', order: 'aah' });
   await skip(0.8);
   await snap('3-mund-auf');
-  const sick = await page.evaluate(() => window.debug.game.state.teeth.flatMap((t, i) => (t.problem ? [i] : [])));
-  await work(sick[0], 'drill', 1);
+  const sick = await page.evaluate(() => window.debug.game.state.teeth.flatMap((t, i) => (t.problem ? [[i, t.problem]] : [])).sort((a, b) => a[1].localeCompare(b[1])));
+  await work(sick[0][0], 'drill', 1);
   await snap('4-bohren');
   await send({ type: 'pointer', x: -118, y: 318, down: true });
   await skip(0.4);
   await snap('5-autsch');
+  await page.waitForTimeout(400);
+  await snap('5b-gefuehl');
   await send({ type: 'returnTool' }, { type: 'order', order: 'tongueOut' });
   await skip(3);
   await send({ type: 'help' });
   await snap('6-zunge');
-  for (const tooth of sick) for (const [tool, s] of [['drill', 2.6], ['shower', 1.8], ['dryer', 1.8], ['filling', 2.2]]) await work(tooth, tool, s);
+  let first = true;
+  for (const [tooth, problem] of sick) {
+    for (const [tool, s] of problem === 'cavity' ? [['drill', 2.4], ['shower', 1.7], ['dryer', 3.6], ['filling', 4.6]] : [['brush', 1.4], ['brush', 1.4], ['shower', 1.4]]) {
+      await work(tooth, tool, s);
+      if (first && tool === 'drill') { await page.waitForTimeout(350); await snap('6b-keim'); }
+      if (tool === 'brush') await snap('6c-buerste');
+      first = false;
+    }
+  }
   await skip(1.2);
   await page.waitForTimeout(3600);
   await snap('7-party');
   const phase = await page.evaluate(() => window.debug.game.state.phase);
   if (phase !== 'party') console.error(seed, 'party not reached:', phase);
+  await send({ type: 'nextPatient' });
+  await snap('8-wechsel');
   await page.close();
 }
 await Promise.all(seeds.map(shoot));

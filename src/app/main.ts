@@ -3,6 +3,7 @@ import '@fontsource/baloo-2/700.css';
 import { Application, Container } from 'pixi.js';
 import { Sound } from '../audio/sound';
 import { Game, type GameEvent } from '../core/game';
+import { toothBox } from '../core/geometry';
 import { FixedStepper } from '../core/stepper';
 import { Scene } from '../render/scene';
 import { fitViewport, toScene } from '../render/viewport';
@@ -15,6 +16,8 @@ const startButton = document.getElementById('start') as HTMLButtonElement;
 const mascot = document.getElementById('mascot') as HTMLButtonElement;
 const gag = document.getElementById('gag') as HTMLElement;
 const fullscreenButton = document.getElementById('fullscreen') as HTMLButtonElement;
+
+const muteButton = document.getElementById('mute') as HTMLButtonElement;
 
 const GAGS = ['Hatschi!', 'Das kitzelt!', 'Ich wackle nur ein bisschen!', 'Hast du heute schon geputzt?', 'Aaaaah!'];
 let gagIndex = 0;
@@ -53,7 +56,7 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'toolTaken': return sound.pop();
     case 'toolReturned': return sound.put();
     case 'reaction': return event.reaction === 'tickle' ? sound.giggle(pitch) : sound.ouch(pitch);
-    case 'stepDone': return sound.step();
+    case 'stepDone': return event.tool === 'drill' ? sound.germ() : sound.step();
     case 'toothHealed': return sound.healed();
     case 'partyStarted': return sound.party();
     case 'helpShown': return sound.pop();
@@ -88,13 +91,14 @@ async function boot(): Promise<void> {
     viewport = fitViewport(app.screen.width, app.screen.height);
     root.position.set(viewport.offsetX + (viewport.width / 2) * viewport.scale, viewport.offsetY);
     root.scale.set(viewport.scale);
-    scene.resize(viewport.width);
-    const { x, y, w } = scene.layout.fullscreen;
-    const size = Math.max(44, w * viewport.scale);
-    Object.assign(fullscreenButton.style, {
-      left: `${viewport.offsetX + (x + viewport.width / 2) * viewport.scale}px`, top: `${viewport.offsetY + y * viewport.scale}px`,
-      width: `${size}px`, height: `${size}px`, padding: `${size * 0.2}px`,
-    });
+    scene.resize(viewport.width, viewport.scale < 0.55);
+    for (const [button, { x, y, w }] of [[fullscreenButton, scene.layout.fullscreen], [muteButton, scene.layout.mute]] as const) {
+      const size = Math.max(44, w * viewport.scale);
+      Object.assign(button.style, {
+        left: `${viewport.offsetX + (x + viewport.width / 2) * viewport.scale}px`, top: `${viewport.offsetY + y * viewport.scale}px`,
+        width: `${size}px`, height: `${size}px`, padding: `${size * 0.2}px`,
+      });
+    }
   };
   app.renderer.on('resize', layout);
   layout();
@@ -102,6 +106,7 @@ async function boot(): Promise<void> {
   attachInput(app.canvas, {
     game,
     layout: () => scene.layout,
+    onPointerType: (type) => { scene.touch = type === 'touch'; },
     toScene: (x, y) => {
       const p = toScene(viewport, x, y);
       return { x: p.x - viewport.width / 2, y: p.y };
@@ -113,6 +118,12 @@ async function boot(): Promise<void> {
     sound.unlock();
     game.dispatch({ type: 'start' });
   });
+  muteButton.addEventListener('click', () => {
+    const muted = muteButton.getAttribute('aria-pressed') !== 'true';
+    muteButton.setAttribute('aria-pressed', String(muted));
+    muteButton.setAttribute('aria-label', muted ? 'Ton an' : 'Ton aus');
+    sound.setMuted(muted);
+  });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('visibilitychange', () => sound.suspend(document.hidden));
 
@@ -122,6 +133,7 @@ async function boot(): Promise<void> {
     for (const event of game.drainEvents()) {
       if (event.type === 'gameStarted') {
         title.hidden = true;
+        muteButton.hidden = false;
         updateFullscreenButton();
       }
       scene.handle(event, game.state);
@@ -133,7 +145,7 @@ async function boot(): Promise<void> {
     scene.update(state, Math.min(t.elapsedMS / 1000, 0.1));
   });
   // Read-only access for the browser smoke test.
-  if (params.has('debug')) Object.assign(window, { debug: { game, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
+  if (params.has('debug')) Object.assign(window, { debug: { game, toothBox, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
   startButton.textContent = 'Praxis öffnen';
   startButton.disabled = false;
   document.documentElement.dataset.ready = 'true';

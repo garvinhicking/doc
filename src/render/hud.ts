@@ -95,6 +95,7 @@ export class Hud {
   private readonly gauge = new Graphics();
   private readonly percent = label('', 30, 'Bangers');
   private readonly pressed = new Map<Order, number>();
+  private eyesLabel: Text | null = null;
   private countBump = 0;
   private shown = -1;
   private captionPop = 0;
@@ -133,10 +134,13 @@ export class Hud {
       const icon = new Graphics();
       const wide = rect.w > 200;
       icon.position.set(wide ? -90 : 0, wide ? -4 : -18);
-      icon.scale.set(wide ? 0.88 : 0.9);
+      icon.scale.set((wide ? 0.88 : 0.9) * (this.layout.compact && !wide ? 1.35 : 1));
+      if (this.layout.compact && !wide) icon.position.y = -4;
       orderIcon(icon, order);
       const text = label(ORDER_LABELS[order], wide ? 32 : 20, wide ? 'Bangers' : 'Baloo 2');
       text.position.set(wide ? 38 : 0, wide ? -4 : 26);
+      text.visible = wide || !this.layout.compact;
+      if (order === 'eyesClose') this.eyesLabel = text;
       b.addChild(icon, text);
       this.orders.set(order, b);
       this.bubble.addChild(b);
@@ -183,11 +187,12 @@ export class Hud {
       hole.poly([cx - 17, rect.y + 62, cx + 17, rect.y + 62, cx, rect.y + 84]).fill(INK);
       hole.visible = false;
       const art = new ToolArt(tool);
-      art.view.scale.set(0.42);
+      art.view.scale.set(this.layout.compact ? 0.56 : 0.42);
       art.view.rotation = -1.18;
       art.view.position.set(cx - 58, rect.y + 34);
       const text = label(TOOL_NAMES[tool], 23);
       text.position.set(cx, rect.y + 113);
+      text.visible = !this.layout.compact;
       this.tray.addChild(hole, art.view, text);
       this.slots.set(tool, { art, hole });
     }
@@ -203,6 +208,8 @@ export class Hud {
     this.next.visible = party && state.canContinue;
     if (this.next.visible) this.next.children[0]!.scale.set(1 + Math.sin(time * 5) * 0.035);
 
+    const eyes = state.patient.eyesResting ? 'Augen auf' : 'Augen zu';
+    if (this.eyesLabel && this.eyesLabel.text !== eyes) this.eyesLabel.text = eyes;
     if (this.shown !== left) {
       this.shown = left;
       this.count.text = String(left);

@@ -20,6 +20,10 @@ Jede Lampe MUST durch Ziehen ausrichtbar sein. Zu Beginn zeigt keine Lampe auf d
 - **WHEN** der Lichtkegel einer eingeschalteten Lampe nah genug am Mund losgelassen wird
 - **THEN** gilt sie als ausgerichtet
 
+#### Scenario: Zum Mund ziehen
+- **WHEN** eine eingeschaltete Lampe am Gehäuse gegriffen und der Finger bis zum Mund gezogen wird
+- **THEN** folgt das Licht dem Finger und rastet am Mund ein
+
 #### Scenario: Ausgeschaltete Lampe
 - **WHEN** eine ausgeschaltete Lampe gezogen wird
 - **THEN** bewegt sie sich, zählt aber nicht als Licht auf dem Mund
@@ -30,6 +34,10 @@ Die Behandlung MUST erst beginnen, wenn alle drei Lampen leuchten und ausgericht
 #### Scenario: Licht fertig
 - **WHEN** die letzte Lampe eingeschaltet und ausgerichtet ist
 - **THEN** beginnt die Behandlungsphase und die Sprechblase erscheint
+
+#### Scenario: Lampe während der Behandlung aus
+- **WHEN** eine Lampe während der Behandlung ausgeschaltet wird
+- **THEN** weisen Anleitung und Hilfe auf diese Lampe hin
 
 #### Scenario: Zu dunkel
 - **WHEN** vorher ein Werkzeug gewählt wird

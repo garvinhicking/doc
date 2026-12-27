@@ -1,4 +1,4 @@
-import type { ToolId } from '../../src/core/content';
+import type { ProblemId, ToolId } from '../../src/core/content';
 import { Game, type Command, type GameEvent, nextStep } from '../../src/core/game';
 import { MOUTH_TARGET, type Point, toScenePoint, toothBox } from '../../src/core/geometry';
 import { FixedStepper, STEP } from '../../src/core/stepper';
@@ -83,8 +83,8 @@ export class Driver {
     return toothBox(index, this.s.patient.mouthOpen);
   }
 
-  firstSick(filter: (i: number) => boolean = () => true): number {
-    return this.s.teeth.findIndex((t, i) => t.problem !== null && !t.healed && filter(i));
+  firstSick(filter: (i: number) => boolean = () => true, problem: ProblemId = 'cavity'): number {
+    return this.s.teeth.findIndex((t, i) => t.problem === problem && !t.healed && filter(i));
   }
 
   /** Follows the hints only, with human-like reaction times. Returns the play time in seconds. */

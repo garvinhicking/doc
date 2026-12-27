@@ -31,6 +31,10 @@ Das aktive Werkzeug MUST an einer Hand der Berührung folgen und arbeiten, solan
 - **WHEN** zwischen zwei Bildern mehrere Berührungspunkte eintreffen
 - **THEN** werden alle Punkte in ihrer Reihenfolge verarbeitet
 
+#### Scenario: Zweiter Finger
+- **WHEN** ein Finger ein Werkzeug führt und ein zweiter eine Anweisung antippt
+- **THEN** wird die Anweisung ausgeführt
+
 #### Scenario: Loslassen
 - **WHEN** der Finger abhebt
 - **THEN** hört das Werkzeug auf zu arbeiten und bleibt aktiv

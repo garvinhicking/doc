@@ -22,6 +22,12 @@
 - [x] 3.1 Tippen und Ziehen mit zusammengefassten Berührungspunkten; Browser-Smoke-Test behandelt einen Zahn
 - [x] 3.2 Erste Klänge für Werkzeuge, Stimme und Fest; Smoke-Test läuft ohne Konsolenfehler
 
+## 4. Feedback aus Review-Runde 1
+
+- [x] 4.1 Zielhilfe, Lampen folgen dem Finger, keine falschen Fehlermeldungen; Unit-Tests und Smoke-Test mit natürlichen Gesten sind grün
+- [x] 4.2 Belag, Sabber mit Wirkung, Angst beim Bohren; Unit-Tests sind grün
+- [x] 4.3 Große Gesten, Keimflucht, Verabschiedung, Zahnwissen, Stumm-Knopf; Screenshots gesichtet
+
 ## Workflow follow-up
 
 - 1 bis 3 Review-Runden durch Sonnet, Umsetzung durch Opus, Ergebnis in review.md

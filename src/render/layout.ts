@@ -16,6 +16,9 @@ export interface Layout {
   counter: Rect;
   help: Rect;
   fullscreen: Rect;
+  mute: Rect;
+  /** Small screens show bigger icons instead of labels. */
+  compact: boolean;
   caption: Rect;
   tray: Rect;
   slots: { tool: ToolId; rect: Rect }[];
@@ -26,7 +29,7 @@ export const LAMP_RADIUS = 105;
 
 export const contains = (r: Rect, x: number, y: number): boolean => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 
-export function createLayout(width: number, tools: readonly ToolId[]): Layout {
+export function createLayout(width: number, tools: readonly ToolId[], compact = false): Layout {
   const half = width / 2;
   // On very wide screens the side panels stay close to the face.
   const edge = Math.min(half, 800) - 18;
@@ -43,12 +46,14 @@ export function createLayout(width: number, tools: readonly ToolId[]): Layout {
   const slotW = (tray.w - 40) / tools.length;
   return {
     width,
+    compact,
     lamps: [{ x: -(edge - 130), y: 176 }, { x: 0, y: 52 }, { x: edge - 130, y: 176 }],
     bubble,
     orders,
     counter: { x: -edge, y: 372, w: 180, h: 128 },
     help: { x: -edge + 8, y: 520, w: 122, h: 122 },
     fullscreen: { x: -edge + 144, y: 531, w: 100, h: 100 },
+    mute: { x: -edge + 190, y: 384, w: 100, h: 100 },
     caption: { x: -edge, y: 664, w: 286, h: 170 },
     tray,
     slots: tools.map((tool, i) => ({ tool, rect: { x: tray.x + 21 + i * slotW, y: tray.y + 4, w: slotW - 2, h: 134 } })),

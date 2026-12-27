@@ -21,7 +21,10 @@ export class PatientView {
   private readonly mouth: MouthView;
   private readonly arms = [new Container(), new Container()];
   private readonly lipstick: boolean;
+  private readonly hair: Graphics[];
   private skullKey = '';
+  private rage = 0;
+  private fright = 0;
   private gaze = { x: 0, y: 0 };
 
   constructor(private readonly look: Look) {
@@ -34,11 +37,19 @@ export class PatientView {
     const hairBack = new Graphics();
     const hairFront = new Graphics();
     const nose = new Graphics();
+    this.hair = [hairBack, hairFront];
     this.drawHair(hairBack, hairFront);
     this.drawNose(nose);
     this.head.addChild(hairBack, this.skull, this.cheeks, this.mouth.view, nose, this.eyes, hairFront, this.drips);
     this.head.pivot.set(NECK.x, NECK.y);
     this.view.addChild(body, this.head, ...this.arms);
+  }
+
+  /** Leaves the stage waving; `t` runs from 0 to 1. */
+  leave(t: number, width: number): void {
+    this.view.position.set(-t * t * (width / 2 + 700), -Math.abs(Math.sin(t * 14)) * 50);
+    this.view.rotation = -t * 0.12;
+    this.arms.forEach((arm, i) => { arm.rotation = (i ? 1 : -1) * 0.1 + Math.sin(t * 30) * 0.2; });
   }
 
   update(state: ReadonlyGameState, time: number): void {
@@ -50,7 +61,15 @@ export class PatientView {
     this.head.rotation = p.head.angle + (party ? Math.sin(time * 6) * 0.07 : 0);
 
     const open = p.mouthOpen;
-    const key = open.toFixed(3);
+    const ease = (v: number, on: boolean): number => (Math.abs(v - (on ? 1 : 0)) < 0.02 ? (on ? 1 : 0) : v + ((on ? 1 : 0) - v) * 0.15);
+    this.rage = ease(this.rage, p.mood === 'angry');
+    this.fright = ease(this.fright, state.time < p.shockUntil || (p.mood === 'scared' && state.time < p.moodUntil));
+    for (const h of this.hair) {
+      const lift = 1 + this.fright * (0.2 + Math.sin(time * 50) * 0.015);
+      h.scale.y = lift;
+      h.position.y = 330 * (1 - lift);
+    }
+    const key = `${open.toFixed(3)}|${this.rage.toFixed(2)}`;
     if (key !== this.skullKey) {
       this.skullKey = key;
       this.drawSkull(open);
@@ -93,7 +112,8 @@ export class PatientView {
   }
 
   private drawSkull(open: number): void {
-    const { skin, kind } = this.look;
+    const { kind } = this.look;
+    const skin = mix(this.look.skin, 0xff2a2a, this.rage * 0.55);
     const g = this.skull.clear();
     const man = kind === 'man' ? 1 : 0;
     const young = kind === 'boy' || kind === 'girl' ? 1 : 0;
@@ -140,8 +160,9 @@ export class PatientView {
     const { skin, eyeColor, kind, hairColor } = this.look;
     const g = this.eyes.clear();
     const mood = p.mood;
-    const happy = mood === 'jubilant' || mood === 'tickled';
-    const wide = mood === 'scared' ? 1.14 : 1;
+    const happy = !(state.time < p.shockUntil) && (mood === 'jubilant' || mood === 'tickled');
+    const shocked = state.time < p.shockUntil;
+    const wide = shocked ? 1.42 : mood === 'scared' ? 1.14 : 1;
     const tip = toFace(state.tool.tip, p.head);
     const watching = state.tool.active !== null;
     const goal = watching ? { x: tip.x, y: tip.y } : { x: Math.sin(time * 0.6) * 260, y: 420 + Math.cos(time * 0.43) * 160 };
@@ -163,14 +184,14 @@ export class PatientView {
         const dx = Math.max(-1, Math.min(1, (this.gaze.x - cx) / 200));
         const dy = Math.max(-1, Math.min(1, (this.gaze.y - cy) / 260));
         const shiver = mood === 'scared' ? Math.sin(time * 60 + i) * 1.5 : 0;
-        const iris = mood === 'scared' ? 17 : 29;
+        const iris = shocked ? 13 : mood === 'scared' ? 17 : 29;
         const [ix, iy] = [cx + dx * (rx - iris - 8) + shiver, cy + dy * (ry - iris - 10)];
         g.circle(ix, iy, iris + 4).fill(INK).circle(ix, iy, iris).fill(eyeColor).circle(ix, iy, iris * 0.52).fill(INK);
         g.circle(ix - iris * 0.35, iy - iris * 0.4, iris * 0.32).fill(0xffffff);
         // Upper lid, slanted by mood.
-        const rest = { calm: 0.24, relieved: 0.44, sad: 0.36, angry: 0.36, scared: 0 }[mood] ?? 0.2;
+        const rest = { calm: 0.24, relieved: 0.44, sad: 0.36, angry: 0.36, scared: 0, tickled: 0, jubilant: 0 }[mood];
         const slant = mood === 'angry' ? 26 * -s : mood === 'sad' ? 22 * s : 0;
-        const cover = rest + (1 - rest) * p.eyelids;
+        const cover = shocked ? 0 : rest + (1 - rest) * p.eyelids;
         if (cover > 0.02) {
           const edge = cy - ry + cover * 2 * ry;
           const lidLine = (x: number): number => edge + ((x - cx) / rx) * slant + (cover > 0.5 ? 10 : 6) * (1 - ((x - cx) / rx) ** 2);
@@ -191,7 +212,7 @@ export class PatientView {
       const inner = { scared: -22, angry: 30, sad: -30, relieved: -6, tickled: -4, jubilant: 0, calm: 0 }[mood];
       const by = cy - ry - 20 + lift + (mood === 'jubilant' ? Math.sin(time * 12 + i) * 6 : 0);
       const brow: Pt[] = [[cx - s * 52, by + inner], [cx - s * 8, by - 15 + inner * 0.3], [cx + s * 34, by - 13], [cx + s * 66, by + 12 - inner * 0.35]];
-      const browColor = this.look.hair === 'bald' ? 0x7a3b1d : shadeOf(hairColor, 0.35);
+      const browColor = this.look.hair === 'bald' ? 0x7a3b1d : shadeOf(hairColor, 0.62);
       const w = kind === 'man' ? 34 : kind === 'boy' ? 28 : 20;
       inkStroke(g, brow, w + 11, INK, 0.45);
       inkStroke(g, brow, w, browColor, 0.4);
@@ -210,15 +231,18 @@ export class PatientView {
       const s = i % 2 ? 1 : -1;
       drop(s * (222 + (i > 1 ? 24 : 0) + phase * 8), 215 + (i > 1 ? 70 : 0) + phase * phase * 170, 13 * Math.min(1, phase * 6));
     }
-    if (p.mood === 'sad' && p.eyelids < 0.95) for (const s of [-1, 1]) {
-      for (let i = 0; i < 2; i++) {
-        const phase = (time * 0.9 + i * 0.5 + (s > 0 ? 0.2 : 0)) % 1;
-        drop(s * (118 + phase * 34), 400 + phase * phase * 260, 15);
+    if (p.mood === 'sad') for (const s of [-1, 1]) {
+      for (let i = 0; i < 7; i++) {
+        const phase = (time * 1.3 + i / 7) % 1;
+        drop(s * (150 + phase * 250), 330 - Math.sin(phase * Math.PI) * 130 + phase * phase * 330, 11 + (i % 3) * 4);
       }
     }
     if (p.mood === 'angry') for (const s of [-1, 1]) {
-      const puff = (time * 1.6) % 1;
-      g.poly(flat(starPoly(s * (300 + puff * 70), 250 - puff * 60, 7, 40 * (1 - puff) + 12, 24 * (1 - puff) + 7, puff))).fill(0xffffff).stroke({ color: INK, width: 5 });
+      for (let i = 0; i < 3; i++) {
+        const puff = (time * 1.6 + i / 3) % 1;
+        const size = 22 + puff * 34;
+        g.poly(flat(starPoly(s * (322 + puff * 150), 400 - puff * 80 + Math.sin(i * 5) * 16, 8, size, size * 0.72, puff))).fill({ color: 0xffffff, alpha: Math.min(1, (1 - puff) * 3) }).stroke({ color: INK, width: 5, alpha: Math.min(1, (1 - puff) * 3) });
+      }
     }
     if (state.time < p.wetUntil) for (let i = 0; i < 9; i++) {
       const phase = (time * (0.6 + (i % 4) * 0.13) + i * 0.37) % 1;

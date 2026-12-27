@@ -1,4 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
+import type { ProblemId } from '../core/content';
 import type { ReadonlyGameState } from '../core/game';
 import { TOOTH_COUNT, mouthShape, toothBox } from '../core/geometry';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, outline, smooth, starPoly } from './ink';
@@ -34,12 +35,12 @@ class ToothView {
     this.view.position.set(box.x, box.y);
     const working = state.tool.working && state.tool.contact.kind === 'tooth' && state.tool.contact.tooth === this.index;
     this.view.x += working && state.tool.active === 'drill' ? Math.sin(time * 90) * 2 : 0;
-    const key = `${tooth.step}|${Math.round(tooth.progress * 24)}|${tooth.healed}|${party}`;
+    const key = `${tooth.problem}|${tooth.step}|${Math.round(tooth.progress * 24)}|${tooth.healed}|${party}`;
     if (key !== this.key) {
       this.key = key;
-      this.draw(box.width, box.height, box.upper, tooth.step, tooth.progress, tooth.problem !== null && !tooth.healed, tooth.healed || party);
+      this.draw(box.width, box.height, box.upper, tooth.step, tooth.progress, tooth.healed ? null : tooth.problem, tooth.healed || party);
     }
-    this.germ.visible = tooth.problem !== null && !tooth.healed && tooth.step === 0;
+    this.germ.visible = tooth.problem === 'cavity' && !tooth.healed && tooth.step === 0;
     if (this.germ.visible) {
       const panic = working ? 60 : 5;
       this.germ.position.set(Math.sin(time * panic + this.index) * 2.5, Math.cos(time * panic * 0.8 + this.index) * 2);
@@ -47,7 +48,7 @@ class ToothView {
     }
   }
 
-  private draw(w: number, h: number, upper: boolean, step: number, progress: number, sick: boolean, shiny: boolean): void {
+  private draw(w: number, h: number, upper: boolean, step: number, progress: number, problem: ProblemId | null, shiny: boolean): void {
     const g = this.view.clear();
     const [x, y] = [w / 2 - 2, h / 2];
     const f = upper ? 1 : -1; // gum side points up for upper teeth
@@ -56,6 +57,7 @@ class ToothView {
       [-x * 0.8, -y * f], [0, -y * 1.04 * f], [x * 0.8, -y * f], [x, -y * 0.2 * f], [x * 0.93, y * 0.78 * f],
       [x * 0.4, (y + lean * 0.5) * f], [-x * 0.4, (y - lean * 0.5) * f], [-x * 0.93, y * 0.8 * f], [-x, -y * 0.2 * f],
     ], true, 5);
+    const sick = problem === 'cavity';
     const base = sick ? mix(0xffe58a, ENAMEL, step / 4) : ENAMEL;
     inkShape(g, body, { fill: base, shade: sick ? mix(0xd9a441, ENAMEL_SHADE, step / 4) : ENAMEL_SHADE, line: 4, lit: 0.8, anchor: [0.2, upper ? 0.35 : 0.3] });
     inkStroke(g, [[-x * 0.55, -y * 0.45], [-x * 0.6, 0], [-x * 0.5, y * 0.4]], 6, 0xffffff);
@@ -65,6 +67,27 @@ class ToothView {
     }
     this.germ.clear();
     if (sick) this.drawHole(g, w, step, progress);
+    if (problem === 'plaque') this.drawPlaque(g, x, y, f, step, progress);
+  }
+
+  /** Sticky yellow film with sweets stuck in it, then foam that is washed away. */
+  private drawPlaque(g: Graphics, x: number, y: number, f: number, step: number, progress: number): void {
+    if (step === 0) {
+      const s = 1 - progress * 0.75;
+      const slime = smooth([[-x * 0.95, -y * 0.75], [0, -y * 0.85], [x * 0.95, -y * 0.75], [x * 0.92, y * 0.2], [x * 0.55, y * 0.62], [x * 0.25, y * 0.15], [-x * 0.1, y * 0.75], [-x * 0.45, y * 0.2], [-x * 0.8, y * 0.5]]
+        .map(([a, b]): Pt => [a! * s, (b! * s - y * 0.6 * (1 - s)) * f]), true, 5);
+      inkShape(g, slime, { fill: 0xd6dc2c, line: 3.5, shade: 0x9fa51a, lit: 0.82 });
+      inkStroke(g, [[-x * 0.5 * s, -y * 0.55 * f], [-x * 0.1 * s, -y * 0.6 * f]], 5, 0xf9ffb0, 0.3);
+      if (progress < 0.6) {
+        g.circle(x * 0.35, -y * 0.3 * f, 5).fill(0xff3d8b).stroke({ color: INK, width: 2 });
+        g.circle(-x * 0.35, -y * 0.05 * f, 4).fill(0x3a7bff).stroke({ color: INK, width: 2 });
+      }
+      return;
+    }
+    for (let i = 0; i < 9; i++) {
+      if (i / 9 < progress) continue;
+      g.circle(Math.cos(i * 2.4) * x * 0.65, Math.sin(i * 2.4) * y * 0.65, 7 + (i % 3) * 2).fill(0xffffff).stroke({ color: 0x8fb4ff, width: 2 });
+    }
   }
 
   private drawHole(g: Graphics, w: number, step: number, progress: number): void {
@@ -254,14 +277,14 @@ export class MouthView {
     const g = this.drool.clear();
     if (!on || open < 0.3) return;
     const m = mouthShape(open);
-    for (const [x, speed, seed] of [[118, 0.36, 0.1], [-150, 0.27, 0.6]] as const) {
+    for (const [x, speed, seed] of [[126, 0.31, 0.1], [-158, 0.19, 0.6]] as const) {
       const phase = (time * speed + seed) % 1;
       const y0 = m.bottomY - 22 + (Math.abs(x) - 118) * -0.7;
       const len = 30 + Math.min(phase / 0.75, 1) ** 2 * 88;
       const fall = phase > 0.75 ? ((phase - 0.75) * 4) ** 2 * 160 : 0;
-      const strand = smooth([[x - 13, y0], [x + 13, y0], [x + 6, y0 + len * 0.55], [x + 4, y0 + len * 0.7], [x - 4, y0 + len * 0.7], [x - 6, y0 + len * 0.55]], true, 5);
+      const strand = smooth([[x - 34, y0 - 4], [x + 28, y0 - 6], [x + 15, y0 + 12], [x + 9 + Math.sin(time * 4) * 3, y0 + len * 0.55], [x + 8, y0 + len * 0.75], [x - 8, y0 + len * 0.75], [x - 7 + Math.sin(time * 4) * 3, y0 + len * 0.55], [x - 15, y0 + 16]], true, 5);
       inkShape(g, strand, { fill: 0xb8f0ff, line: 4 });
-      const drop = smooth([[x, y0 + len * 0.66 + fall], [x + 12, y0 + len + fall], [x, y0 + len + 15 + fall], [x - 12, y0 + len + fall]], true, 5);
+      const drop = smooth([[x, y0 + len * 0.66 + fall], [x + 17, y0 + len + fall], [x + 2, y0 + len + 20 + fall], [x - 17, y0 + len + fall]], true, 5);
       inkShape(g, drop, { fill: 0xb8f0ff, line: 4 });
       g.ellipse(x - 4, y0 + len + fall, 3, 6).fill(0xffffff);
     }

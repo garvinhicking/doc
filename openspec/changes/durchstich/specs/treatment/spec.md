@@ -11,7 +11,7 @@ Jeder Patient MUST drei bis fünf Zähne mit Problemen haben, zufällig verteilt
 
 #### Scenario: Gültige Verteilung
 - **WHEN** Patienten für viele Seeds erzeugt werden
-- **THEN** hat jeder drei bis fünf Probleme an verschiedenen Zähnen und beide Kiefer kommen vor
+- **THEN** hat jeder drei bis fünf Probleme an verschiedenen Zähnen beide Kiefer und beide Problemarten kommen vor
 
 ### Requirement: Loch behandeln
 Ein Loch MUST mit dieser Kette geheilt werden: bohren, ausspülen, trocknen, Füllung einsetzen. Jeder Schritt braucht Zeit am Zahn.
@@ -27,6 +27,49 @@ Ein Loch MUST mit dieser Kette geheilt werden: bohren, ausspülen, trocknen, Fü
 #### Scenario: Falscher Schritt
 - **WHEN** am kranken Zahn ein Werkzeug benutzt wird, das gerade nicht dran ist
 - **THEN** gibt es keinen Fortschritt und einen freundlichen Hinweis, aber keine Angst
+
+### Requirement: Belag behandeln
+Zahnbelag MUST mit dieser Kette geheilt werden: bürsten, ausspülen.
+
+#### Scenario: Belag entfernen
+- **WHEN** erst gebürstet und dann ausgespült wird
+- **THEN** ist der Zahn geheilt
+
+### Requirement: Nachsicht beim Zielen
+Kranke Zähne SHALL die Werkzeugspitze anziehen. Kurzes Abrutschen und Weiterhalten nach einem fertigen Schritt MUST NOT bestraft oder bemängelt werden.
+
+#### Scenario: Finger direkt auf dem Zahn
+- **WHEN** der Finger statt der Werkzeugspitze auf der Mitte eines kranken Zahns liegt
+- **THEN** wird dieser Zahn behandelt
+
+#### Scenario: Weiterhalten nach Erfolg
+- **WHEN** ein Schritt fertig ist und das Werkzeug weiter am Zahn bleibt
+- **THEN** kommt kein Fehlerhinweis
+
+#### Scenario: Abrutschen
+- **WHEN** der Bohrer kurz auf einen gesunden Nachbarzahn rutscht
+- **THEN** gibt es keine Abwehrreaktion
+
+### Requirement: Nasse Zähne
+Fließender Speichel MUST Trocknen und Füllen an unteren Zähnen verlangsamen, aber nicht verhindern.
+
+#### Scenario: Sabber stört
+- **WHEN** ein unterer Zahn bei fließendem Speichel getrocknet wird
+- **THEN** geht es langsamer als nach dem Schlucken und das Spiel weist darauf hin
+
+### Requirement: Wissen nebenbei
+Nach jedem geheilten Zahn SHALL ein kurzer, wahrer Satz zur Zahngesundheit erscheinen.
+
+#### Scenario: Zahn geheilt
+- **WHEN** ein Zahn geheilt ist
+- **THEN** erscheint ein anderer Satz als beim Zahn davor
+
+### Requirement: Flucht der Keime
+Ist ein Loch ausgebohrt, SHALL der Keim sichtbar fliehen, auf wechselnde Art.
+
+#### Scenario: Keim verliert sein Loch
+- **WHEN** der Bohrschritt endet
+- **THEN** flieht der Keim anders als beim vorigen Mal
 
 ### Requirement: Falsche Anwendung
 Ein unangenehmes Werkzeug an Auge, Nase, Haut oder gesundem Zahn MUST eine Abwehrreaktion auslösen: Kopf wegdrehen, Augen oder Mund schließen oder Kopf schütteln. Nach einer Reaktion SHALL eine kurze Schonzeit gelten.

@@ -32,6 +32,10 @@ Der Patient MUST immer genau ein vorherrschendes Gefühl haben: ruhig, ängstlic
 - **WHEN** die Anweisung "Alles ist gut" gegeben wird
 - **THEN** sinkt der Angstwert
 
+#### Scenario: Augen zu beim Bohren
+- **WHEN** gebohrt wird und der Patient die Augen auf Anweisung geschlossen hat
+- **THEN** steigt die Angst nicht, bei offenen Augen dagegen spürbar
+
 ### Requirement: Lebendige Figur
 Der Patient SHALL auch ohne Eingabe leben: Er blinzelt, bewegt den Kopf leicht und folgt dem Werkzeug mit den Augen. Bei Angst erscheinen Schweißperlen und aufgerissene Augen.
 
@@ -44,7 +48,7 @@ Bei offenem Mund SHALL sich Speichel sammeln. Ab einem Schwellwert MUST er sicht
 
 #### Scenario: Schlucken
 - **WHEN** der Speichel fließt und "Schlucken" angewiesen wird
-- **THEN** sinkt der Speichel auf null
+- **THEN** sinkt der Speichel deutlich und fließt nicht mehr
 
 #### Scenario: Absaugen
 - **WHEN** der Sabbersauger im offenen Mund benutzt wird

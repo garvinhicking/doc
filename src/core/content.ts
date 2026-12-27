@@ -1,5 +1,5 @@
 export type ToolId = 'drill' | 'shower' | 'dryer' | 'filling' | 'suction' | 'brush';
-export type ProblemId = 'cavity';
+export type ProblemId = 'cavity' | 'plaque';
 export type Order = 'aah' | 'tongueIn' | 'tongueOut' | 'swallow' | 'mouthClose' | 'eyesClose' | 'calm';
 
 export interface ToolSpec {
@@ -32,6 +32,10 @@ export const PROBLEMS: Record<ProblemId, readonly TreatmentStep[]> = {
     { tool: 'shower', seconds: 1.4 },
     { tool: 'dryer', seconds: 1.4 },
     { tool: 'filling', seconds: 1.8 },
+  ],
+  plaque: [
+    { tool: 'brush', seconds: 2.4 },
+    { tool: 'shower', seconds: 1.2 },
   ],
 };
 

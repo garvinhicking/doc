@@ -10,6 +10,7 @@ interface Loop {
 export class Sound {
   private ctx: AudioContext | null = null;
   private out!: GainNode;
+  private muted = false;
   private noise!: AudioBuffer;
   private readonly loops = new Map<ToolId, Loop>();
 
@@ -21,12 +22,17 @@ export class Sound {
     this.ctx = ctx;
     const limiter = ctx.createDynamicsCompressor();
     this.out = ctx.createGain();
-    this.out.gain.value = 0.5;
+    this.out.gain.value = this.muted ? 0 : 0.5;
     this.out.connect(limiter).connect(ctx.destination);
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     this.buildLoops(ctx);
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (this.ctx) this.out.gain.setTargetAtTime(muted ? 0 : 0.5, this.ctx.currentTime, 0.02);
   }
 
   suspend(hidden: boolean): void {
@@ -160,6 +166,7 @@ export class Sound {
   ouch(pitch: number): void { this.voice([pitch * 1.7, pitch * 1.9, pitch * 1.1], [Sound.A, Sound.O, Sound.O], 0.13, 0.7); }
   giggle(pitch: number): void { this.voice([1.5, 1.75, 1.5, 1.8, 1.55, 1.9].map((f) => pitch * f), [Sound.I, Sound.E], 0.09); }
   relief(pitch: number): void { this.voice([pitch * 1.5, pitch * 1.2, pitch * 0.85], [Sound.A, Sound.O], 0.17, 0.45); }
+  germ(): void { this.note(900, 2600, 0.22, 'sawtooth', 0.08); this.note(2600, 700, 0.5, 'sawtooth', 0.08, 0.22); }
   gulp(): void { this.note(320, 90, 0.16, 'sine', 0.6); this.note(130, 420, 0.12, 'sine', 0.45, 0.17); }
   click(on: boolean): void { this.note(on ? 900 : 600, on ? 1500 : 300, 0.05, 'square', 0.14); }
   snap(): void { this.note(660, 660, 0.12, 'triangle', 0.35); this.note(990, 990, 0.22, 'triangle', 0.35, 0.08); }

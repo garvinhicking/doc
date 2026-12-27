@@ -10,11 +10,12 @@ Bevor viele Inhalte entstehen, muss feststehen, dass Grafikstil und Spielgefühl
 - Drei Lampen, die eingeschaltet und auf den Mund gerichtet werden
 - Sprechblase mit sieben Anweisungen, auf die der Patient reagiert; ab und zu wird er unruhig
 - Löcher in Zähnen mit vollständiger Behandlungskette: bohren, ausspülen, trocknen, füllen
+- Zahnbelag als zweites Problem: bürsten, ausspülen
 - Ein Tablett mit sechs Werkzeugen, geführt von einer Hand, bedienbar per Tippen und Ziehen
 - Fortschritt in Prozent, Zähler für offene Zähne, Hilfe-Knopf
 - Reaktionen auf falsche Anwendung
 - Gewinnanimation und nächster Patient
-- Erste Klänge im Code als Vorgeschmack
+- Erste Klänge im Code als Vorgeschmack, mit Stumm-Knopf
 
 Nicht enthalten: weitere Zahnprobleme und Tabletts, Lampen- und Lätzchenvarianten, Spaßfiguren, Hindernisse wie Bart oder Zigarette, nasse Haare und Abschminken, Spielerauswahl und Galerie. Dafür folgen eigene Changes.
 

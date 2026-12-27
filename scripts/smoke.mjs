@@ -33,24 +33,27 @@ async function treatment() {
     for (let i = 1; i <= 8; i++) await touch('touchMove', { x: a.x + ((b.x - a.x) * i) / 8, y: a.y + ((b.y - a.y) * i) / 8 });
   };
   const tap = async (x, y) => { await touch('touchStart', await client(x, y)); await touch('touchEnd'); };
-  const state = (pick) => page.evaluate(`(${pick})(window.debug.game.state)`);
   const until = (test) => page.waitForFunction(`(${test})(window.debug.game.state)`, null, { timeout: 8000 });
   const layout = await page.evaluate(() => window.debug.layout());
   const mid = (r) => [r.x + r.w / 2, r.y + r.h / 2];
 
-  for (const [i, lamp] of layout.lamps.entries()) {
+  for (const lamp of layout.lamps) {
     await tap(lamp.x, lamp.y);
-    const aim = await state(`(s) => s.lamps[${i}].aim`);
-    await drag([lamp.x, lamp.y], [lamp.x - aim.x / 1.35, lamp.y + (625 - aim.y) / 1.35]);
+    await drag([lamp.x, lamp.y], [0, 625]);
     await touch('touchEnd');
   }
   await until(`(s) => s.phase === 'treat'`);
   await tap(...mid(layout.orders.find((o) => o.order === 'aah').rect));
   await until('(s) => s.patient.mouthOpen === 1');
-  // Seed 1 has a hole in tooth 3, left of the centre. The tip floats 70 units above the finger.
+  // The finger goes right onto the first cavity, as a child would do it.
+  const [tooth, x, y] = await page.evaluate(() => {
+    const i = window.debug.game.state.teeth.findIndex((t) => t.problem === 'cavity');
+    const box = window.debug.toothBox(i, 1);
+    return [i, box.x, box.y];
+  });
   const drill = layout.slots.find((s) => s.tool === 'drill').rect;
-  await drag(mid(drill), [-31, 571 + 70]);
-  await until('(s) => s.teeth[3].progress > 0.2');
+  await drag(mid(drill), [x, y]);
+  await until(`(s) => s.teeth[${tooth}].progress > 0.2`);
   await touch('touchEnd');
   await until('(s) => !s.tool.working && s.tool.active === "drill"');
   await tap(...mid(drill));

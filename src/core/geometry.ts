@@ -92,6 +92,8 @@ export type Contact =
 
 export const OPEN_ENOUGH = 0.7;
 const TOOTH_REACH = 20;
+/** Sick teeth attract the tip from further away, so a finger right on the tooth works too. */
+const SICK_REACH = 55;
 
 /** What a point in face coordinates touches. `prefer` wins over neighbours when it is within reach. */
 export function contactAt(p: Point, open: number, tongueOut: number, prefer: readonly number[] = []): Contact {
@@ -110,8 +112,9 @@ export function contactAt(p: Point, open: number, tongueOut: number, prefer: rea
       const dx = Math.max(0, Math.abs(p.x - box.x) - box.width / 2);
       const dy = Math.max(0, Math.abs(p.y - box.y) - box.height / 2);
       const outside = Math.hypot(dx, dy);
-      if (outside > TOOTH_REACH) continue;
-      const distance = Math.hypot(p.x - box.x, p.y - box.y) - (prefer.includes(tooth) ? 24 : 0);
+      if (outside > (prefer.includes(tooth) ? SICK_REACH : TOOTH_REACH)) continue;
+      // Being right on a tooth always wins, then the sick ones.
+      const distance = outside === 0 ? -1000 : outside - (prefer.includes(tooth) ? 60 : 0);
       if (distance < bestDistance) {
         best = tooth;
         bestDistance = distance;

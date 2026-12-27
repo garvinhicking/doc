@@ -33,6 +33,7 @@ describe('problems', () => {
     for (const s of SEEDS) {
       const sick = new Game(s).state.teeth.flatMap((t, i) => (t.problem ? [i] : []));
       counts.add(sick.length);
+      expect(new Set(new Game(s).state.teeth.map((t) => t.problem))).toEqual(new Set([null, 'cavity', 'plaque']));
       expect(sick.some(isUpper) && sick.some((i) => !isUpper(i))).toBe(true);
     }
     expect([...counts].sort()).toEqual([3, 4, 5]);
@@ -120,7 +121,8 @@ describe('orders', () => {
     d.wait(30, () => d.s.patient.mouthWanted || d.game.dispatch({ type: 'order', order: 'aah' }));
     expect(d.s.patient.drooling).toBe(true);
     d.do({ type: 'order', order: 'swallow' });
-    expect([d.s.patient.saliva, d.s.patient.drooling]).toEqual([0, false]);
+    expect(d.s.patient.saliva).toBeLessThan(0.55);
+    expect(d.s.patient.drooling).toBe(false);
     d.do({ type: 'order', order: 'aah' }).wait(3).do({ type: 'order', order: 'aah' });
     const saliva = d.s.patient.saliva;
     d.hold('suction', { x: 0, y: 640 }, 0.5);

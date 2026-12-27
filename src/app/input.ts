@@ -4,15 +4,15 @@ import { LAMP_RADIUS, type Layout, contains } from '../render/layout';
 /** Moves the tool tip above the finger so the tooth stays visible. */
 const TOUCH_LIFT = 70;
 const TAP_DISTANCE = 14;
-const AIM_SPEED = 1.35;
 
 type Gesture =
-  | { kind: 'lamp'; lamp: number; startX: number; startY: number; aimX: number; aimY: number; moved: boolean; byBeam: boolean }
+  | { kind: 'lamp'; lamp: number; startX: number; startY: number; offsetX: number; offsetY: number; moved: boolean; byBeam: boolean }
   | { kind: 'tool'; lift: number };
 
 export interface InputHost {
   game: Game;
   layout(): Layout;
+  onPointerType(type: string): void;
   /** Client pixels to scene coordinates with the origin at the top centre. */
   toScene(x: number, y: number): { x: number; y: number };
 }
@@ -24,13 +24,21 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
   let gesture: Gesture | null = null;
 
   const down = (e: PointerEvent): void => {
-    if (pointer !== null) return;
+    // A resting thumb must not block the game; a second finger may always press buttons.
+    const busy = pointer !== null && gesture !== null;
     const { x, y } = host.toScene(e.clientX, e.clientY);
     const layout = host.layout();
     const s = game.state;
+    if (busy) {
+      const extra = s.phase === 'treat' ? layout.orders.find((entry) => contains(entry.rect, x, y)) : undefined;
+      if (extra) game.dispatch({ type: 'order', order: extra.order });
+      else if (contains(layout.help, x, y)) game.dispatch({ type: 'help' });
+      return;
+    }
     pointer = e.pointerId;
     target.setPointerCapture(e.pointerId);
     gesture = null;
+    host.onPointerType(e.pointerType);
 
     if (s.phase === 'party') {
       if (contains(layout.next, x, y)) game.dispatch({ type: 'nextPatient' });
@@ -55,7 +63,7 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     const lamp = lampAt >= 0 ? lampAt : beamAt;
     if (lamp >= 0) {
       const aim = s.lamps[lamp]!.aim;
-      gesture = { kind: 'lamp', lamp, startX: x, startY: y, aimX: aim.x, aimY: aim.y, moved: false, byBeam: lampAt < 0 };
+      gesture = { kind: 'lamp', lamp, startX: x, startY: y, offsetX: lampAt < 0 ? aim.x - x : 0, offsetY: lampAt < 0 ? aim.y - y : 0, moved: false, byBeam: lampAt < 0 };
       return;
     }
     if (s.tool.active) {
@@ -82,9 +90,9 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       } else {
         const [dx, dy] = [x - gesture.startX, y - gesture.startY];
         gesture.moved ||= Math.hypot(dx, dy) > TAP_DISTANCE;
-        const speed = gesture.byBeam ? 1 : AIM_SPEED;
+        // The light spot sits right under the finger.
         if (gesture.moved && !game.state.lamps[gesture.lamp]!.aligned) {
-          game.dispatch({ type: 'aimLamp', lamp: gesture.lamp, x: clamp(gesture.aimX + dx * speed, 700), y: Math.min(900, Math.max(60, gesture.aimY + dy * speed)) });
+          game.dispatch({ type: 'aimLamp', lamp: gesture.lamp, x: clamp(x + gesture.offsetX, 700), y: Math.min(900, Math.max(60, y + gesture.offsetY)) });
         }
       }
     }
