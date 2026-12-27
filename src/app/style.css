@@ -39,14 +39,33 @@ html, body {
 }
 #title h1 span { color: #fff; }
 #title p { margin: 0; font-size: min(4.4vh, 3vw); font-weight: 700; color: #fff; }
-button#start {
+button.big {
   margin-top: 1vh; padding: 0.35em 1.2em; font: 400 min(8vh, 6vw)/1.1 'Bangers', cursive; letter-spacing: 0.04em;
   color: var(--ink); background: var(--mint); border: 0.11em solid var(--ink); border-radius: 0.6em 0.45em 0.7em 0.4em;
   box-shadow: 0.09em 0.13em 0 var(--ink); cursor: pointer; transform: rotate(1.5deg);
 }
-button#start:disabled { background: #b9a6e0; cursor: progress; }
-button#start:active:enabled { transform: rotate(1.5deg) translate(0.07em, 0.1em); box-shadow: 0.02em 0.03em 0 var(--ink); }
-button#start:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
+button.big:disabled { background: #b9a6e0; cursor: progress; }
+button.big:active:enabled { transform: rotate(1.5deg) translate(0.07em, 0.1em); box-shadow: 0.02em 0.03em 0 var(--ink); }
+button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
+#pair { background: var(--hot); color: #fff; }
+#menu { display: flex; flex-wrap: wrap; justify-content: center; gap: 1vh 3vw; }
+#question { flex-basis: 100%; text-align: center; font: 400 min(5.4vh, 4vw)/1.1 'Bangers', cursive; letter-spacing: 0.04em; color: #fff; }
+#names { display: grid; gap: 2vh; justify-items: center; }
+#names > div { display: flex; gap: 3vw; }
+#names label { display: flex; align-items: center; gap: 2vw; font: 400 min(6vh, 4.4vw)/1.1 'Bangers', cursive; color: #fff; }
+#names input {
+  width: 9em; padding: 0.25em 0.6em; font: 700 min(5.4vh, 4vw)/1.2 'Baloo 2', sans-serif; color: var(--ink); background: #fff;
+  border: 0.13em solid var(--ink); border-radius: 0.5em 0.4em 0.6em 0.4em; box-shadow: 0.09em 0.13em 0 var(--ink); user-select: text; -webkit-user-select: text;
+}
+#names .one input { border-left: 0.6em solid #2f9bff; }
+#names .two input { border-left: 0.6em solid var(--hot); }
+#names input:focus { outline: 0.1em solid var(--sun); outline-offset: 0.06em; }
+#names button.big { font-size: min(6vh, 4.4vw); }
+#back { background: #cdb5ff; }
+/* The on-screen keyboard needs the lower half. */
+#title.naming { place-content: start center; padding-top: 3vh; }
+#title.naming #mascot, #title.naming p { display: none; }
+#title.naming h1 { font-size: min(9vh, 8vw); }
 #mute path + path { fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linecap: round; }
 #mute .cross, #mute[aria-pressed='true'] .waves { display: none; }
 #mute[aria-pressed='true'] .cross { display: inline; }
@@ -60,10 +79,5 @@ button#start:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em;
   background: var(--hot); color: #fff; font: 400 11vw/1.1 'Bangers', cursive;
 }
 [hidden] { display: none !important; }
-@media (orientation: portrait) { #fullscreen {
-  position: fixed; right: 2vh; top: 2vh; width: 8.5vh; height: 8.5vh; min-width: 44px; min-height: 44px; padding: 1.6vh;
-  color: var(--ink); background: var(--sun); border: 0.7vh solid var(--ink); border-radius: 2.4vh 2vh 2.6vh 1.8vh; cursor: pointer;
-}
-#rotate svg { width: 44vw; animation: turn 2.4s ease-in-out infinite alternate; }
-#rotate { display: grid; } }
+@media (orientation: portrait) { #rotate { display: grid; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } }

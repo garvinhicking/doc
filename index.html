@@ -32,7 +32,16 @@
       </button>
       <h1><span>Dr.</span> Wackelzahn</h1>
       <p>Die verrückteste Praxis der Stadt</p>
-      <button id="start" type="button" disabled>Bohrer läuft warm …</button>
+      <div id="menu">
+        <span id="question" hidden>Wie viele spielen mit?</span>
+        <button id="start" class="big" type="button" disabled>Bohrer läuft warm …</button>
+        <button id="pair" class="big" type="button" hidden>2 Spieler</button>
+      </div>
+      <form id="names" autocomplete="off" hidden>
+        <label class="one"><span>Name 1</span><input type="text" maxlength="12" placeholder="Dr. Bohrwurm" spellcheck="false" enterkeyhint="next" /></label>
+        <label class="two"><span>Name 2</span><input type="text" maxlength="12" placeholder="Dr. Zahnfee" spellcheck="false" enterkeyhint="go" /></label>
+        <div><button id="back" class="big" type="button">Zurück</button><button id="go" class="big" type="submit">Los geht’s!</button></div>
+      </form>
     </main>
     <button id="fullscreen" type="button" aria-label="Vollbild" hidden>
       <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 15V6h9M25 6h9v9M34 25v9h-9M15 34H6v-9" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" /></svg>

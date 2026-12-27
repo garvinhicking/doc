@@ -8,7 +8,7 @@ const url = server.resolvedUrls.local[0] + '?debug&seed=1';
 const errors = [];
 const check = (ok, text) => ok || errors.push(text);
 
-async function open(name, init, query = '') {
+async function open(name, init, query = '', begin = (page) => page.click('#start')) {
   const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
   const page = await context.newPage();
   page.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`));
@@ -16,7 +16,7 @@ async function open(name, init, query = '') {
   if (init) await page.addInitScript(init);
   await page.goto(url + query);
   await page.waitForSelector('html[data-ready=true]', { timeout: 20000 });
-  await page.click('#start');
+  await begin(page);
   await page.waitForSelector('#title', { state: 'hidden', timeout: 5000 });
   return page;
 }
@@ -81,6 +81,39 @@ async function lollipop() {
   await page.waitForFunction(() => window.debug.game.state.obstacle === null, null, { timeout: 5000 });
 }
 
+/** Two players: names, the call for each turn, photo and wall. */
+async function pair() {
+  const page = await open('pair', undefined, '&problems=stuck', async (p) => {
+    await p.click('#pair');
+    await p.fill('.one input', 'Mia');
+    await p.click('#go');
+  });
+  const tap = async (key) => { const at = await page.evaluate((k) => { const r = window.debug.layout()[k]; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); }, key); await page.touchscreen.tap(at.x, at.y); };
+  const state = (test) => page.waitForFunction(`(${test})(window.debug.game.state)`, null, { timeout: 8000 });
+  await state("(s) => s.announcing && s.players.join() === 'Mia,Dr. Zahnfee'");
+  await page.touchscreen.tap(590, 400);
+  await state('(s) => !s.announcing && s.player === 0');
+  await page.evaluate(() => {
+    const { game, toothBox } = window.debug;
+    const s = game.state;
+    game.dispatch({ type: 'wearBib' });
+    for (const lamp of [0, 1, 2]) { game.dispatch({ type: 'toggleLamp', lamp }); game.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
+    game.dispatch({ type: 'order', order: 'aah' });
+    const i = s.teeth.findIndex((t) => t.problem);
+    for (const tool of ['pick', 'floss']) {
+      game.dispatch({ type: 'takeTool', tool });
+      for (let k = 0; k < 330; k++) { const b = toothBox(i, s.patient.mouthOpen); game.dispatch({ type: 'pointer', x: b.x + s.patient.head.x, y: b.y + s.patient.head.y, down: true }); game.tick(); }
+    }
+  });
+  await state('(s) => s.canContinue && s.photos.length === 1');
+  await tap('wall');
+  await state('(s) => s.wallOpen');
+  await tap('wallClose');
+  await state('(s) => !s.wallOpen');
+  await tap('next');
+  await state('(s) => s.announcing && s.player === 1');
+}
+
 async function main() {
   const page = await open('main');
   await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 5000 });
@@ -102,7 +135,7 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), treatment(), lollipop(), denied(), missing()]);
+const results = await Promise.allSettled([main(), treatment(), lollipop(), pair(), denied(), missing()]);
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();

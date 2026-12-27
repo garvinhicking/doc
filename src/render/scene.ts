@@ -6,6 +6,7 @@ import { BibView } from './bib';
 import { Fx } from './fx';
 import { Germs } from './germs';
 import { Hud } from './hud';
+import { GalleryView, type Snap, TurnCall } from './gallery';
 import { FallingTrinkets } from './trinkets';
 import { XrayView } from './xray';
 import type { GuiseId } from '../core/guises';
@@ -104,6 +105,8 @@ export class Scene {
   private readonly germs = new Germs();
   private readonly xray = new XrayView();
   private readonly trinkets = new FallingTrinkets();
+  readonly gallery: GalleryView;
+  private readonly turnCall = new TurnCall();
   /** A fact is on display; tool names must not wipe it away. */
   private factUntil = 0;
   private leaving: PatientView | null = null;
@@ -120,7 +123,11 @@ export class Scene {
   private spray = 0;
   private tray = 0;
 
-  constructor(width: number) {
+  /** `snap` turns the patient into a texture for the photo wall. */
+  constructor(width: number, snap: Snap) {
+    this.gallery = new GalleryView(snap);
+    this.gallery.view.zIndex = 6;
+    this.turnCall.view.zIndex = 7;
     this.layout = createLayout(width, TRAYS[0]!);
     this.hud = new Hud(this.layout, this.tray);
     this.shaker.addChild(this.party.back, this.patientSlot, this.lamps.light, this.lamps.view, this.xray.view, this.party.front);
@@ -132,17 +139,18 @@ export class Scene {
     this.fx.view.zIndex = 4;
     this.overlaySlot.zIndex = 5;
     this.view.sortableChildren = true;
-    this.view.addChild(this.shaker, this.hudSlot, this.bibSlot, this.trinkets.view, this.hand.view, this.germs.view, this.fx.view, this.overlaySlot);
+    this.view.addChild(this.shaker, this.hudSlot, this.bibSlot, this.trinkets.view, this.hand.view, this.germs.view, this.fx.view, this.overlaySlot, this.gallery.view, this.turnCall.view);
     this.attachHud();
   }
 
-  resize(width: number, compact: boolean): void {
+  resize(width: number, compact: boolean, state?: ReadonlyGameState): void {
     if (Math.abs(width - this.layout.width) < 1 && compact === this.layout.compact) return;
     this.layout = createLayout(width, TRAYS[this.tray]!, compact);
     this.hud.view.destroy({ children: true });
     this.hud.overlay.destroy({ children: true });
     this.hud = new Hud(this.layout, this.tray);
     this.attachHud();
+    if (state) this.gallery.build(state, this.layout);
   }
 
   private showTray(tray: number, direction: 1 | -1): void {
@@ -172,6 +180,9 @@ export class Scene {
 
   handle(event: GameEvent, state: ReadonlyGameState): void {
     switch (event.type) {
+      case 'turnAnnounced': this.turnCall.announce(state.players[event.player]!, event.player); break;
+      case 'photoTaken': this.gallery.take(event.photo, this.patient!.view, state.patient.look.background, state.players.length > 0); this.say(`Klick! Foto von ${event.photo.name}.`, state, 3); break;
+      case 'wallToggled': this.gallery.toggle(event.open, state, this.layout); break;
       case 'patientArrived': {
         this.arrival = 1;
         this.captionUntil = 0;
@@ -282,6 +293,8 @@ export class Scene {
     this.fx.update(dt);
     this.germs.update(dt);
     this.trinkets.update(dt);
+    this.gallery.update(state, dt, this.layout.width);
+    this.turnCall.update(state.announcing, dt, this.layout.width);
 
     const { tool } = state;
     const touched = tool.contact.kind === 'tooth' ? state.teeth[tool.contact.tooth]! : null;

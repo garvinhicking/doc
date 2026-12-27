@@ -6,6 +6,7 @@ import { type Look, createLook, eyeBoxes, leanX } from './look';
 import { GUISE_IDS, GUISES, type GuiseId } from './guises';
 import { type Mess, type Target, type Trinket, createMess, findTarget, isHair } from './mess';
 import { BURST_PULL, OBSTACLES, type Obstacle, type ObstacleId, createObstacle, pickObstacle } from './obstacles';
+import { MAX_PHOTOS, type Photo, cleanNames, patientName } from './round';
 import { BIB_HOME, BIB_STYLES, BIB_WORN, type Bib, type BibStyle, LAMP_MODELS, type LampModel, isAtNeck } from './practice';
 import { Rng } from './rng';
 import { STEP } from './stepper';
@@ -15,7 +16,12 @@ export type Mood = 'calm' | 'scared' | 'relieved' | 'sad' | 'angry' | 'tickled' 
 export type Reaction = 'dodge' | 'wet' | 'tickle';
 
 export type Command =
-  | { type: 'start' }
+  /** Two names start a round for two. */
+  | { type: 'start'; players?: readonly string[] }
+  /** The announced player is ready. */
+  | { type: 'beginTurn' }
+  | { type: 'openWall' }
+  | { type: 'closeWall' }
   | { type: 'toggleLamp'; lamp: number }
   | { type: 'dimLamp'; lamp: number; level: number }
   | { type: 'moveBib'; x: number; y: number }
@@ -52,6 +58,10 @@ export type NextStep =
 export type GameEvent =
   | { type: 'gameStarted' }
   | { type: 'patientArrived' }
+  | { type: 'turnAnnounced'; player: number }
+  | { type: 'turnBegun' }
+  | { type: 'photoTaken'; photo: Photo }
+  | { type: 'wallToggled'; open: boolean }
   | { type: 'lampSwitched'; lamp: number; on: boolean }
   | { type: 'lampAligned'; lamp: number }
   | { type: 'bibWorn' }
@@ -166,6 +176,15 @@ export interface GameState {
   hint: { step: NextStep; until: number };
   partyAt: number;
   canContinue: boolean;
+  /** Empty when playing alone. */
+  players: string[];
+  /** Index of the player whose turn it is. */
+  player: number;
+  /** The next player is being called; everything else waits. */
+  announcing: boolean;
+  /** Healed patients of this round, oldest first. */
+  photos: Photo[];
+  wallOpen: boolean;
 }
 
 export const LAMP_SNAP = 95;
@@ -173,6 +192,7 @@ const LAMP_START: readonly Point[] = [{ x: -430, y: 760 }, { x: 0, y: 140 }, { x
 const HINT_SECONDS = 5;
 const PARTY_DELAY = 0.9;
 const PARTY_MIN = 3;
+const PHOTO_AT = 1.6;
 const ORDER_GRACE = 4;
 const REACTION_GRACE = 2.5;
 const SALIVA_SECONDS = 28;
@@ -283,6 +303,11 @@ export class Game {
       hint: { step: { type: 'none' } as NextStep, until: 0 },
       partyAt: Infinity,
       canContinue: false,
+      players: [] as string[],
+      player: 0,
+      announcing: false,
+      photos: [] as Photo[],
+      wallOpen: false,
     });
   }
 
@@ -298,12 +323,28 @@ export class Game {
 
   dispatch(command: Command): void {
     const s = this.s;
+    if (s.announcing && command.type !== 'beginTurn') return;
+    if (s.wallOpen && command.type !== 'closeWall') return;
     switch (command.type) {
       case 'start':
         if (s.phase !== 'title') return;
         s.phase = 'lights';
+        if (command.players && command.players.length === 2) s.players = cleanNames(command.players);
         this.emit({ type: 'gameStarted' }, { type: 'patientArrived' });
-        return;
+        return this.announce();
+      case 'beginTurn':
+        if (!s.announcing) return;
+        s.announcing = false;
+        return this.emit({ type: 'turnBegun' });
+      case 'openWall':
+      case 'closeWall': {
+        const open = command.type === 'openWall';
+        if (s.phase !== 'party' || s.photos.length === 0 || s.wallOpen === open) return;
+        // The photo of the current patient hangs there first.
+        if (open && !s.canContinue) return;
+        s.wallOpen = open;
+        return this.emit({ type: 'wallToggled', open });
+      }
       case 'toggleLamp':
         return this.toggleLamp(command.lamp);
       case 'dimLamp':
@@ -370,6 +411,7 @@ export class Game {
   tick(): void {
     const s = this.s;
     s.time += STEP;
+    if (s.phase === 'party' && s.time >= s.partyAt + PHOTO_AT && s.photos.at(-1)?.patientNumber !== s.patientNumber) this.takePhoto();
     this.updateBody();
     if (s.phase === 'treat') {
       this.updateSaliva();
@@ -488,6 +530,23 @@ export class Game {
     s.canContinue = false;
     s.phase = 'lights';
     this.emit({ type: 'patientArrived' });
+    if (s.players.length) s.player = 1 - s.player;
+    this.announce();
+  }
+
+  private announce(): void {
+    const { s } = this;
+    if (s.players.length === 0) return;
+    s.announcing = true;
+    this.emit({ type: 'turnAnnounced', player: s.player });
+  }
+
+  private takePhoto(): void {
+    const { s } = this;
+    const photo = { patientNumber: s.patientNumber, player: s.player, name: patientName(s.patient.look, s.patientNumber) };
+    s.photos.push(photo);
+    if (s.photos.length > MAX_PHOTOS) s.photos.shift();
+    this.emit({ type: 'photoTaken', photo });
   }
 
   /** Nobody returns before all characters have been here. */

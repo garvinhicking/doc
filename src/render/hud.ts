@@ -1,8 +1,10 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics, type Text } from 'pixi.js';
 import { type Order, TRAYS, type ToolId } from '../core/content';
 import { type ReadonlyGameState, isAwayFromTray, remainingTeeth } from '../core/game';
+import { button, centre, label } from './controls';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
-import type { Layout, Rect } from './layout';
+import { PLAYER_COLORS } from './gallery';
+import type { Layout } from './layout';
 import { TOOL_NAMES, TRAY_COLORS, TRAY_NAMES, ToolArt } from './tools';
 
 export const ORDER_LABELS: Record<Order, string> = {
@@ -13,11 +15,6 @@ const ORDER_COLORS: Record<Order, number> = {
   aah: 0xffd21f, mouthClose: 0xff9ac4, tongueIn: 0x8be9d6, tongueOut: 0xffb27a, swallow: 0x9fd8ff, eyesClose: 0xcdb5ff, calm: 0xc4f07a,
 };
 
-function label(text: string, size: number, font: 'Bangers' | 'Baloo 2' = 'Baloo 2', fill = INK): Text {
-  return new Text({ text, style: { fontFamily: font, fontSize: size, fontWeight: font === 'Bangers' ? '400' : '700', fill, align: 'center' }, resolution: 2, anchor: 0.5 });
-}
-
-const centre = (r: Rect): Pt => [r.x + r.w / 2, r.y + r.h / 2];
 
 /** Little mouth faces that show the action without reading. */
 function orderIcon(g: Graphics, order: Order): void {
@@ -67,18 +64,6 @@ function orderIcon(g: Graphics, order: Order): void {
   }
 }
 
-function button(rect: Rect, color: number): Container {
-  const c = new Container();
-  const g = new Graphics();
-  const [cx, cy] = centre(rect);
-  c.position.set(cx, cy);
-  g.poly(flat(wonkyBox(-rect.w / 2 + 6, -rect.h / 2 + 8, rect.w - 6, rect.h - 6, 22))).fill(INK);
-  inkShape(g, wonkyBox(-rect.w / 2 + 5, -rect.h / 2 + 4, rect.w - 10, rect.h - 14, 20), { fill: color, line: 5 });
-  inkStroke(g, [[-rect.w / 2 + 18, -rect.h / 2 + 15], [0, -rect.h / 2 + 11], [rect.w / 2 - 22, -rect.h / 2 + 14]], 6, 0xffffff, 0.1);
-  c.addChild(g);
-  return c;
-}
-
 export class Hud {
   readonly view = new Container();
   readonly overlay = new Container();
@@ -98,6 +83,9 @@ export class Hud {
   private readonly captionText = label('', 27);
   private readonly count = label('', 74, 'Bangers', 0xffffff);
   private readonly next = new Container();
+  private readonly wall = new Container();
+  private readonly nameTag = new Container();
+  private nameKey = '';
   private readonly pointer = new Graphics();
   private readonly gauge = new Graphics();
   private readonly percent = label('', 30, 'Bangers');
@@ -115,7 +103,13 @@ export class Hud {
     const next = button(layout.next, 0x19d3b0);
     next.addChild(Object.assign(label('Der Nächste, bitte!', 56, 'Bangers'), { y: -3 }));
     this.next.addChild(next);
-    this.view.addChild(this.side, this.bubble, this.tray, this.next);
+    const wall = button(layout.wall, 0xffd21f);
+    const picture = new Graphics();
+    inkShape(picture, wonkyBox(-108, -36, 58, 66, 5, 3), { fill: 0xffffff, line: 5 });
+    picture.rect(-100, -28, 42, 36).fill(0x57b8ff).circle(-79, -10, 13).fill(0xffc08a).circle(-84, -13, 2.5).circle(-74, -13, 2.5).fill(INK);
+    wall.addChild(picture, Object.assign(label('Praxis-\nWand', 36, 'Bangers'), { x: 40, y: -3 }));
+    this.wall.addChild(wall);
+    this.view.addChild(this.nameTag, this.side, this.bubble, this.tray, this.next, this.wall);
     this.overlay.addChild(this.gauge, this.percent, this.pointer);
   }
 
@@ -263,6 +257,8 @@ export class Hud {
     this.side.visible = state.phase !== 'title';
     this.tray.visible = !party;
     this.next.visible = party && state.canContinue;
+    this.wall.visible = this.next.visible;
+    this.updateName(state);
     if (this.next.visible) this.next.children[0]!.scale.set(1 + Math.sin(time * 5) * 0.035);
 
     const eyes = state.patient.eyesResting ? 'Augen auf' : 'Augen zu';
@@ -304,6 +300,22 @@ export class Hud {
     }
     this.updateGauge(target, progress);
     this.updatePointer(state, time);
+  }
+
+  private updateName(state: ReadonlyGameState): void {
+    this.nameTag.visible = state.players.length > 0 && !state.announcing;
+    const name = state.players[state.player] ?? '';
+    const key = `${state.player}|${name}`;
+    if (key === this.nameKey || !name) return;
+    this.nameKey = key;
+    for (const c of this.nameTag.removeChildren()) c.destroy({ children: true });
+    const { name: rect } = this.layout;
+    const g = new Graphics();
+    inkShape(g, wonkyBox(-rect.w / 2, -rect.h / 2, rect.w, rect.h, 14, 3), { fill: PLAYER_COLORS[state.player]!, line: 6 });
+    const text = label(name, 34, 'Bangers', 0xffffff);
+    text.scale.set(Math.min(1, (rect.w - 24) / text.width));
+    this.nameTag.position.set(...centre(rect));
+    this.nameTag.addChild(g, text);
   }
 
   private updateGauge(target: Pt | null, progress: number | null): void {

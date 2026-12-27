@@ -31,6 +31,13 @@ export interface Layout {
   sign: Rect;
   slots: { tool: ToolId; rect: Rect }[];
   next: Rect;
+  /** Opens the photo wall during the party. */
+  wall: Rect;
+  /** Name of the current player. */
+  name: Rect;
+  wallClose: Rect;
+  wallPrev: Rect;
+  wallNext: Rect;
 }
 
 export const LAMP_RADIUS = 105;
@@ -76,6 +83,11 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     trayPrev: { x: tray.x + 10, y: tray.y + 14, w: arrowW, h: 118 },
     trayNext: { x: tray.x + tray.w - arrowW - 10, y: tray.y + 14, w: arrowW, h: 118 },
     slots: tools.map((tool, i) => ({ tool, rect: { x: inner + 1 + i * slotW, y: tray.y + 4, w: slotW - 2, h: 134 } })),
-    next: { x: -230, y: 868, w: 460, h: 112 },
+    next: { x: -300, y: 868, w: 420, h: 112 },
+    wall: { x: 140, y: 868, w: 270, h: 112 },
+    name: { x: -edge, y: 322, w: 250, h: 50 },
+    wallClose: { x: -170, y: 876, w: 340, h: 104 },
+    wallPrev: { x: -330, y: 876, w: 130, h: 104 },
+    wallNext: { x: 200, y: 876, w: 130, h: 104 },
   };
 }

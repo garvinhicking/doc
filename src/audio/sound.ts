@@ -214,6 +214,8 @@ export class Sound {
     this.note(1100, 700, 0.12, 'triangle', 0.25, 0.16);
   }
   clink(): void { this.note(180, 120, 0.06, 'square', 0.2); [2400, 2100, 2700].forEach((f, i) => this.note(f, f * 0.98, 0.2, 'sine', 0.16, 0.08 + i * 0.11)); }
+  fanfare(): void { [523, 523, 523, 784].forEach((f, i) => this.note(f, f, i === 3 ? 0.5 : 0.1, 'square', 0.14, i * 0.12)); }
+  shutter(): void { this.rumble(3800, 0.06, 0.5, 0); this.rumble(2400, 0.08, 0.5, 0.09); this.note(1300, 2600, 0.7, 'sine', 0.05, 0.16); }
   roar(): void {
     this.voice([95, 150, 135, 120, 70], [Sound.O, Sound.A, Sound.A, Sound.A, Sound.O], 0.26, 1);
     this.rumble(420, 1.3, 0.8, 0);
