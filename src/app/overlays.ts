@@ -1,3 +1,4 @@
+import { formatBuildBadge } from '@core/buildInfo';
 import type { GameEngine } from '@core/engine';
 import { classifyViewportLayout, type ViewportLayoutMode } from '@core/input';
 import type { PrepStepHint, SpeechCommand } from '@core/practiceRoom';
@@ -402,6 +403,18 @@ export class OverlayController {
             <input type="checkbox" data-action="toggle-adult-extras" ${this.allowAdultExtras ? 'checked' : ''} />
             <span>Erwachsenen-Extras (Zigarette &amp; Seifenblasen-Pfeife)</span>
           </label>
+        </div>
+        <div class="startscreen-build-info" aria-label="Build-Information">
+          ${escapeHtml(
+            formatBuildBadge(
+              typeof __APP_BUILD_NUMBER__ !== 'undefined'
+                ? __APP_BUILD_NUMBER__
+                : 'dev',
+              typeof __APP_BUILD_DATE__ !== 'undefined'
+                ? __APP_BUILD_DATE__
+                : '',
+            ),
+          )}
         </div>
       </div>
     `;
