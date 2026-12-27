@@ -1,0 +1,1305 @@
+import { EASY_PROBLEMS, LIP_PROBLEMS, type Order, PROBLEMS, TONGUE_PROBLEMS, SPECIAL_SPOTS, TOOTH_PROBLEMS, type ProblemId, TOOLS, TRAYS, type ToolId, trayDirection } from './content';
+import { FULL_ROUTINE, type Greeting, type GreetingId, type LampChore, PULL_OFF, STROKES, STROKE_LENGTH, TAP_PROGRESS, isPulled, prepare } from './greetings';
+import { FACT_PAUSE, HICCUP_BEAT, SURPRISE_SECONDS, type Surprise, type SurpriseId, createSurprise, drawSurprise, hiccup } from './surprises';
+import { type Helper, type HelperId, HELPER_CALL, HELPER_HOME, HELPER_SECONDS, HELPER_STROKE, TEAM_BONUS, createHelpers, helps } from './assistant';
+import { Motion, STICKY_REACH, pace, techniqueOf } from './techniques';
+import {
+  type Contact, type EyeArea, type HeadPose, LIPS, MOUTH_TARGET, OPEN_ENOUGH, type Point, SPOT_COUNT, TONGUE, TOOTH_COUNT, contactAt, isUpper, spotBox, toFace,
+} from './geometry';
+import { type Look, createLook, eyeBoxes, leanX, isChild, type Kind } from './look';
+import { GUISE_IDS, GUISES, type GuiseId } from './guises';
+import { type Mess, type Target, type Trinket, createMess, findTarget, isHair } from './mess';
+import { BURST_PULL, OBSTACLES, type Obstacle, type ObstacleId, createObstacle, pickObstacle } from './obstacles';
+import { CALL_SECONDS, MAX_PHOTOS, type Photo, cleanNames, patientName } from './round';
+import { BIB_HOME, BIB_STYLES, BIB_WORN, type Bib, type BibStyle, LAMP_MODELS, type LampModel, isAtNeck } from './practice';
+import { Rng } from './rng';
+import { STEP } from './stepper';
+
+export type Phase = 'title' | 'lights' | 'treat' | 'party';
+export type Mood = 'calm' | 'scared' | 'relieved' | 'sad' | 'angry' | 'tickled' | 'jubilant';
+export type Reaction = 'dodge' | 'wet' | 'tickle';
+
+/** `easy` brings the right tray by itself. */
+export type Level = 'easy' | 'tricky';
+
+export type Command =
+  /** Two names start a round for two. */
+  | { type: 'start'; players?: readonly string[]; level?: Level }
+  /** The announced player is ready. */
+  | { type: 'beginTurn' }
+  /** Pulls hat or glasses by this distance, or strokes the head by this much more. */
+  | { type: 'greet'; greeting: GreetingId; dx: number; dy: number }
+  | { type: 'tapGreeting'; greeting: GreetingId }
+  | { type: 'releaseGreeting' }
+  /** The second player holds the teddy or the sucker here. */
+  | { type: 'moveHelper'; helper: HelperId; x: number; y: number }
+  | { type: 'dropHelper'; helper: HelperId }
+  | { type: 'tapGerm'; germ: number }
+  | { type: 'openWall' }
+  | { type: 'closeWall' }
+  | { type: 'toggleLamp'; lamp: number }
+  | { type: 'dimLamp'; lamp: number; level: number }
+  | { type: 'moveBib'; x: number; y: number }
+  | { type: 'dropBib' }
+  /** Shortcut: puts the bib on directly. */
+  | { type: 'wearBib' }
+  | { type: 'aimLamp'; lamp: number; x: number; y: number }
+  | { type: 'releaseLamp'; lamp: number }
+  | { type: 'order'; order: Order }
+  | { type: 'takeTool'; tool: ToolId }
+  | { type: 'returnTool' }
+  | { type: 'turnTray'; direction: 1 | -1 }
+  /** Position of the tool tip in scene coordinates; `down` while pressing, `lift` is the finger's distance below the tip. */
+  | { type: 'pointer'; x: number; y: number; down: boolean; lift?: number }
+  /** Drags the obstacle by this distance from where it was grabbed. */
+  | { type: 'pullObstacle'; dx: number; dy: number }
+  | { type: 'releaseObstacle' }
+  | { type: 'tapObstacle' }
+  | { type: 'help' }
+  | { type: 'nextPatient' };
+
+/** The next sensible action. Used by the help button and by the automatic test player. */
+export type NextStep =
+  | { type: 'lamp'; lamp: number; action: 'switch' | 'aim' }
+  | { type: 'bib' }
+  | { type: 'greet'; greeting: GreetingId }
+  /** A loose germ to catch. */
+  | { type: 'germ'; germ: number }
+  /** Something is in front of the mouth; pull it off or use the tool. */
+  | { type: 'obstacle'; tool: ToolId | null }
+  | { type: 'order'; order: Order }
+  /** The needed tool lies on another tray. */
+  | { type: 'tray'; direction: 1 | -1; tooth: number | null; tool: ToolId }
+  | { type: 'tooth'; tooth: number; tool: ToolId }
+  | { type: 'none' };
+
+export type GameEvent =
+  | { type: 'gameStarted' }
+  | { type: 'patientArrived' }
+  | { type: 'turnAnnounced'; player: number }
+  | { type: 'turnBegun' }
+  | { type: 'photoTaken'; photo: Photo }
+  | { type: 'wallToggled'; open: boolean }
+  | { type: 'lampSwitched'; lamp: number; on: boolean }
+  | { type: 'lampAligned'; lamp: number }
+  | { type: 'greeted'; greeting: GreetingId; style: number; pull: Point }
+  /** The head was stroked a bit further. */
+  | { type: 'stroked'; progress: number }
+  | { type: 'greetingTugged'; greeting: GreetingId }
+  | { type: 'bibWorn' }
+  | { type: 'bibMissed' }
+  | { type: 'lightsReady' }
+  | { type: 'tooDark' }
+  | { type: 'orderGiven'; order: Order }
+  /** The patient cannot obey with something in the mouth. */
+  | { type: 'mumbled'; obstacle: ObstacleId; order: Order }
+  | { type: 'bubbleBurst' }
+  | { type: 'obstacleTugged'; obstacle: ObstacleId }
+  | { type: 'obstacleGone'; obstacle: ObstacleId; pull: Point }
+  | { type: 'fidget'; what: 'mouth' | 'tongue' | 'sleep' }
+  /** A fun character does what it is known for. */
+  | { type: 'quirk'; guise: GuiseId }
+  | { type: 'toolTaken'; tool: ToolId }
+  | { type: 'toolReturned'; tool: ToolId }
+  | { type: 'trayTurned'; tray: number; direction: 1 | -1 }
+  | { type: 'wrongTool'; tooth: number; tool: ToolId; needed: ToolId }
+  | { type: 'reaction'; reaction: Reaction; tool: ToolId }
+  | { type: 'shaved'; what: 'beard' | 'brow'; side: 0 | 1 }
+  | { type: 'clipped'; what: Trinket; side: 0 | 1 }
+  | { type: 'washedOff' }
+  | { type: 'surpriseStarted'; surprise: SurpriseId }
+  /** `solved` is false if it ended by itself. */
+  | { type: 'surpriseOver'; surprise: SurpriseId; solved: boolean }
+  | { type: 'germCaught'; germ: number; left: number }
+  | { type: 'hiccup' }
+  /** Swallowed again before the next hiccup. */
+  | { type: 'swallowedEarly' }
+  /** A tool at a tooth in the dark. */
+  | { type: 'blind' }
+  | { type: 'helperTaken'; helper: HelperId }
+  /** The patient needs the assisting player. */
+  | { type: 'helperWanted'; helper: HelperId }
+  /** Both players help the patient at once; once per patient. */
+  | { type: 'teamwork' }
+  /** The syringe pauses because the hand moves too fast. */
+  | { type: 'shaky' }
+  /** One tug or tap that helped. */
+  | { type: 'toolKnocked'; tooth: number; tool: ToolId }
+  | { type: 'stepDone'; tooth: number; tool: ToolId }
+  | { type: 'toothHealed'; tooth: number }
+  | { type: 'helpShown'; step: NextStep }
+  | { type: 'partyStarted' }
+  | { type: 'canContinue' };
+
+export interface Lamp {
+  /** Brightness 0..1, counts as on from one half. */
+  level: number;
+  on: boolean;
+  aim: Point;
+  aligned: boolean;
+}
+
+export interface Tooth {
+  problem: ProblemId | null;
+  /** Index into the treatment chain. */
+  step: number;
+  /** 0..1 within the current step. */
+  progress: number;
+  healed: boolean;
+}
+
+export interface Patient {
+  look: Look;
+  mess: Mess;
+  fear: number;
+  mood: Mood;
+  moodUntil: number;
+  mouthWanted: boolean;
+  mouthOpen: number;
+  tongueWanted: boolean;
+  tongueOut: number;
+  eyesShutUntil: number;
+  /** Eyes closed on request; the patient does not see the drill. */
+  eyesResting: boolean;
+  restUntil: number;
+  /** Eyes pop out before the patient turns away. */
+  shockUntil: number;
+  /** 0 open, 1 closed. */
+  eyelids: number;
+  blinkAt: number;
+  saliva: number;
+  drooling: boolean;
+  /** The injection takes away the fear for a while. */
+  numbUntil: number;
+  wetUntil: number;
+  swallowUntil: number;
+  turn: number;
+  turnTarget: number;
+  turnUntil: number;
+  head: HeadPose;
+  fidgetAt: number;
+  calmUntil: number;
+  /** Roaring, purring or sniffing right now. */
+  quirkUntil: number;
+  asleep: boolean;
+}
+
+export interface ToolState {
+  active: ToolId | null;
+  tip: Point;
+  lift: number;
+  down: boolean;
+  contact: Contact;
+  /** Seconds the tool has been on the same unpleasant spot. */
+  dwell: number;
+  /** The tool currently advances a treatment step. */
+  working: boolean;
+  /** Beard, brow or trinket the tool is busy with. */
+  target: Target | null;
+}
+
+export interface GameState {
+  phase: Phase;
+  time: number;
+  rngState: number;
+  patientNumber: number;
+  patient: Patient;
+  obstacle: Obstacle | null;
+  lampModel: LampModel;
+  lamps: Lamp[];
+  bib: Bib;
+  greetings: Greeting[];
+  level: Level;
+  /** The 16 teeth, then tongue and lips. */
+  teeth: Tooth[];
+  /** Index of the visible tray. */
+  tray: number;
+  surprise: Surprise | null;
+  /** Only in a round for two. */
+  helpers: Helper[];
+  /** The tooth treated last. */
+  lastTooth: number | null;
+  tool: ToolState;
+  hint: { step: NextStep; until: number };
+  partyAt: number;
+  canContinue: boolean;
+  /** Empty when playing alone. */
+  players: string[];
+  /** Index of the player whose turn it is. */
+  player: number;
+  /** The next player is being called; everything else waits. */
+  announcing: boolean;
+  announcedAt: number;
+  /** Healed patients of this round, oldest first. */
+  photos: Photo[];
+  wallOpen: boolean;
+}
+
+export const LAMP_SNAP = 95;
+/** Beside the head, so the beams do not cover hats and glasses. */
+const LAMP_START: readonly Point[] = [{ x: -430, y: 760 }, { x: -340, y: 290 }, { x: 430, y: 760 }];
+const HINT_SECONDS = 5;
+const PARTY_DELAY = 0.9;
+const PARTY_MIN = 3;
+const PHOTO_AT = 1.6;
+const ORDER_GRACE = 4;
+const REACTION_GRACE = 2.5;
+const SALIVA_SECONDS = 28;
+const NUMB_SECONDS = 25;
+const GUISE_CHANCE = 0.4;
+
+const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
+/** Only children have milk teeth that come loose and grow again. */
+const fitting = (problems: readonly ProblemId[], kind: Kind): ProblemId[] => problems.filter((p) => p !== 'wobbly' || isChild(kind));
+const approach = (value: number, target: number, step: number): number =>
+  value < target ? Math.min(target, value + step) : Math.max(target, value - step);
+
+type DeepReadonly<T> = { readonly [K in keyof T]: DeepReadonly<T[K]> };
+export type ReadonlyGameState = DeepReadonly<GameState>;
+
+export function remainingTeeth(state: ReadonlyGameState): number {
+  return state.teeth.filter((t) => t.problem !== null && !t.healed).length;
+}
+
+export function neededTool(tooth: DeepReadonly<Tooth>): ToolId | null {
+  return tooth.problem === null || tooth.healed ? null : PROBLEMS[tooth.problem][tooth.step]!.tool;
+}
+
+/** The tool in the hand has no place on the visible tray. */
+export function isAwayFromTray(state: ReadonlyGameState): boolean {
+  return state.tool.active !== null && !TRAYS[state.tray]!.includes(state.tool.active);
+}
+
+/** Drool keeps lower teeth wet, which slows drying and filling. */
+export function isSoaked(state: ReadonlyGameState, tooth: number): boolean {
+  const needed = neededTool(state.teeth[tooth]!);
+  return state.patient.drooling && !isUpper(tooth) && (needed === 'dryer' || needed === 'filling');
+}
+
+export function nextStep(state: ReadonlyGameState): NextStep {
+  if (state.phase === 'lights') {
+    const hello = state.greetings.find((g) => !g.done);
+    if (hello) return { type: 'greet', greeting: hello.id };
+    const off = state.lamps.findIndex((l) => !l.on);
+    if (off >= 0) return { type: 'lamp', lamp: off, action: 'switch' };
+    const lamp = state.lamps.findIndex((l) => !l.aligned);
+    if (lamp >= 0) return { type: 'lamp', lamp, action: 'aim' };
+    return state.bib.worn ? { type: 'none' } : { type: 'bib' };
+  }
+  if (state.phase !== 'treat' || remainingTeeth(state) === 0) return { type: 'none' };
+  const dark = state.lamps.findIndex((l) => !l.on);
+  if (dark >= 0) return { type: 'lamp', lamp: dark, action: 'switch' };
+  const trouble = state.surprise?.stage === 'running' ? state.surprise : null;
+  if (trouble?.id === 'germs') return { type: 'germ', germ: trouble.germs.findIndex((g) => !g.caught) };
+  if (trouble?.id === 'hiccups') return { type: 'order', order: 'swallow' };
+  if (state.obstacle) {
+    const tool = OBSTACLES[state.obstacle.id].distance === null ? 'razor' : null;
+    return tool ? (trayStep(state, tool, null) ?? { type: 'obstacle', tool }) : { type: 'obstacle', tool };
+  }
+  const open = state.teeth.map((t, i) => ({ t, i })).filter(({ t }) => t.problem !== null && !t.healed);
+  const begun = open.filter(({ t }) => t.step > 0 || t.progress > 0);
+  // Stay with the tooth the child is working on.
+  const started = begun.find(({ i }) => i === state.lastTooth) ?? begun[0];
+  // Nothing begun: prefer what the open tray can start, so there is less paging.
+  const handy = open.find(({ t }) => TRAYS[state.tray]!.includes(neededTool(t)!));
+  const { t, i } = started ?? handy ?? open[0]!;
+  const { mouthWanted, tongueWanted } = state.patient;
+  if (i === TONGUE && !tongueWanted) return { type: 'order', order: 'tongueOut' };
+  if (i < TOOTH_COUNT && !mouthWanted) return { type: 'order', order: 'aah' };
+  if (i < TOOTH_COUNT && tongueWanted && !isUpper(i)) return { type: 'order', order: 'tongueIn' };
+  if (isSoaked(state, i)) return { type: 'order', order: 'swallow' };
+  const tool = neededTool(t)!;
+  return trayStep(state, tool, i) ?? { type: 'tooth', tooth: i, tool };
+}
+
+/** The way to the tray that holds the tool, if it is not at hand. */
+function trayStep(state: ReadonlyGameState, tool: ToolId, tooth: number | null): NextStep | null {
+  if (state.tool.active === tool || TRAYS[state.tray]!.includes(tool)) return null;
+  return { type: 'tray', direction: trayDirection(state.tray, nearestTray(state.tray, tool)), tooth, tool };
+}
+
+function nearestTray(from: number, tool: ToolId): number {
+  const distance = (tray: number): number => Math.min((tray - from + TRAYS.length) % TRAYS.length, (from - tray + TRAYS.length) % TRAYS.length);
+  return TRAYS.flatMap((tools, tray) => (tools.includes(tool) ? [tray] : [])).sort((a, b) => distance(a) - distance(b))[0]!;
+}
+
+/** Eyes where they are drawn, in face coordinates. */
+export function eyeAreas(look: Look): EyeArea[] {
+  return eyeBoxes(look).map((e) => ({ ...e, x: e.x + leanX(look.shape, e.y) }));
+}
+
+export class Game {
+  private readonly s: GameState;
+  private readonly rng: Rng;
+  private events: GameEvent[] = [];
+  private wrongToolAt = -Infinity;
+  private readonly motion = new Motion();
+  /** On the easy level the next needed tray comes once the tool is lifted. */
+  private trayDue = false;
+  private shakyAt = -Infinity;
+  private healedAt = -Infinity;
+  private blindAt = -Infinity;
+  private lastSurprise: SurpriseId | null = null;
+  /** Teamwork was praised for this patient. */
+  private praised = false;
+  /** Tooth whose step was just finished; no complaints until the tool is lifted or moved on. */
+  private justDone: number | null = null;
+  /** Something was just taken off; the spot is not touchy until the tool is lifted. */
+  private justRemoved = false;
+  private lastObstacle: ObstacleId | null = null;
+  private guises: GuiseId[] = [];
+
+  /** `problems` fixes the diagnosis of the first patient. */
+  constructor(seed: number, options: { problems?: readonly ProblemId[]; obstacle?: ObstacleId; guise?: GuiseId; surprise?: SurpriseId } = {}) {
+    const holder = { rngState: seed >>> 0 };
+    this.rng = new Rng(holder);
+    const patient = this.createPatient(0, undefined, options.guise);
+    const teeth = this.createTeeth(options.problems ?? (options.guise ? this.diagnose(patient.look.kind, options.guise) : undefined) ?? this.rng.shuffle<ProblemId>(['cavity', 'plaque', this.rng.pick(fitting(EASY_PROBLEMS, patient.look.kind))]));
+    this.s = Object.assign(holder, {
+      phase: 'title' as Phase,
+      time: 0,
+      patientNumber: 1,
+      patient,
+      obstacle: options.obstacle ? createObstacle(options.obstacle) : options.guise === 'dino' ? createObstacle('bone') : null,
+      teeth,
+      lampModel: this.rng.pick(LAMP_MODELS),
+      lamps: this.createLamps(FULL_ROUTINE.lamps),
+      bib: this.createBib(),
+      greetings: [...FULL_ROUTINE.greetings],
+      level: 'tricky' as Level,
+      tray: 0,
+      lastTooth: null as number | null,
+      helpers: [] as Helper[],
+      surprise: options.surprise ? { ...createSurprise(this.rng, options.surprise), steps: 1 } : null,
+      tool: this.createTool(),
+      hint: { step: { type: 'none' } as NextStep, until: 0 },
+      partyAt: Infinity,
+      canContinue: false,
+      players: [] as string[],
+      player: 0,
+      announcing: false,
+      announcedAt: 0,
+      photos: [] as Photo[],
+      wallOpen: false,
+    });
+  }
+
+  get state(): ReadonlyGameState {
+    return this.s;
+  }
+
+  drainEvents(): GameEvent[] {
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  dispatch(command: Command): void {
+    const s = this.s;
+    if (s.announcing && command.type !== 'beginTurn') return;
+    if (s.wallOpen && command.type !== 'closeWall') return;
+    switch (command.type) {
+      case 'start':
+        if (s.phase !== 'title') return;
+        s.phase = 'lights';
+        s.level = command.level ?? s.level;
+        if (command.players && command.players.length === 2) {
+          s.players = cleanNames(command.players);
+          s.helpers = createHelpers();
+        }
+        this.emit({ type: 'gameStarted' }, { type: 'patientArrived' });
+        return this.announce();
+      case 'beginTurn':
+        if (!s.announcing || s.time < s.announcedAt + CALL_SECONDS) return;
+        s.announcing = false;
+        return this.emit({ type: 'turnBegun' });
+      case 'moveHelper': {
+        const helper = s.helpers.find((h) => h.id === command.helper);
+        if (!helper || s.phase !== 'treat' || !Number.isFinite(command.x + command.y)) return;
+        if (!helper.held) this.emit({ type: 'helperTaken', helper: helper.id });
+        else helper.energy = clamp01(helper.energy + Math.hypot(command.x - helper.pos.x, command.y - helper.pos.y) / HELPER_STROKE);
+        helper.held = true;
+        helper.wanted = false;
+        helper.pos = { x: command.x, y: command.y };
+        return;
+      }
+      case 'dropHelper':
+        return this.dropHelper(command.helper);
+      case 'tapGerm': {
+        const { surprise } = s;
+        const germ = surprise?.stage === 'running' ? surprise.germs[command.germ] : undefined;
+        if (!surprise || !germ || germ.caught) return;
+        germ.caught = true;
+        const left = surprise.germs.filter((g) => !g.caught).length;
+        this.emit({ type: 'germCaught', germ: command.germ, left });
+        if (left === 0) this.endSurprise(true);
+        return;
+      }
+      case 'openWall':
+      case 'closeWall': {
+        const open = command.type === 'openWall';
+        if (s.phase !== 'party' || s.photos.length === 0 || s.wallOpen === open) return;
+        // The photo of the current patient hangs there first.
+        if (open && !s.canContinue) return;
+        s.wallOpen = open;
+        return this.emit({ type: 'wallToggled', open });
+      }
+      case 'greet':
+        return this.greet(command.greeting, command.dx, command.dy);
+      case 'tapGreeting': {
+        const greeting = this.openGreeting(command.greeting);
+        if (!greeting) return;
+        greeting.progress = clamp01(greeting.progress + TAP_PROGRESS[greeting.id]);
+        this.emit({ type: 'greetingTugged', greeting: greeting.id });
+        return this.finishGreeting(greeting);
+      }
+      case 'releaseGreeting':
+        for (const greeting of s.greetings) if (!greeting.done) greeting.pull = { x: 0, y: 0 };
+        return;
+      case 'toggleLamp':
+        return this.toggleLamp(command.lamp);
+      case 'dimLamp':
+        return this.setLamp(command.lamp, clamp01(command.level));
+      case 'moveBib':
+        if (s.phase === 'lights' && !s.bib.worn) s.bib.pos = { x: command.x, y: command.y };
+        return;
+      case 'dropBib':
+        if (s.phase !== 'lights' || s.bib.worn) return;
+        if (isAtNeck(s.bib.pos)) return this.wearBib();
+        s.bib.pos = { ...BIB_HOME };
+        return this.emit({ type: 'bibMissed' });
+      case 'wearBib':
+        if (s.phase === 'lights' && !s.bib.worn) this.wearBib();
+        return;
+      case 'aimLamp': {
+        const lamp = s.lamps[command.lamp];
+        if (s.phase !== 'lights' || !lamp) return;
+        lamp.aim = { x: command.x, y: command.y };
+        lamp.aligned = false;
+        return this.alignLamp(command.lamp);
+      }
+      case 'releaseLamp':
+        return this.alignLamp(command.lamp);
+      case 'order':
+        if (s.phase === 'treat' && remainingTeeth(s) > 0) this.order(command.order);
+        return;
+      case 'takeTool':
+        return this.takeTool(command.tool);
+      case 'returnTool':
+        return this.returnTool();
+      case 'turnTray':
+        return this.turnTray(command.direction);
+      case 'pointer':
+        if (!Number.isFinite(command.x) || !Number.isFinite(command.y)) return;
+        if (command.down && !s.tool.down) this.motion.press();
+        else if (command.down) this.motion.move(command.x - s.tool.tip.x, command.y - s.tool.tip.y);
+        s.tool.tip = { x: command.x, y: command.y };
+        s.tool.lift = command.lift ?? 0;
+        s.tool.down = command.down;
+        if (!command.down) {
+          this.justDone = null;
+          this.justRemoved = false;
+        }
+        return;
+      case 'pullObstacle':
+        return this.pullObstacle(command.dx, command.dy);
+      case 'releaseObstacle':
+        if (s.obstacle) Object.assign(s.obstacle, { pull: { x: 0, y: 0 }, held: false });
+        return;
+      case 'tapObstacle':
+        return this.tapObstacle();
+      case 'help': {
+        const step = nextStep(s);
+        if (step.type === 'none') return;
+        s.hint = { step, until: s.time + HINT_SECONDS };
+        this.emit({ type: 'helpShown', step });
+        return;
+      }
+      case 'nextPatient':
+        if (s.phase !== 'party' || !s.canContinue) return;
+        return this.nextPatient();
+    }
+  }
+
+  tick(): void {
+    const s = this.s;
+    s.time += STEP;
+    if (s.phase === 'party' && s.time >= s.partyAt + PHOTO_AT && s.photos.at(-1)?.patientNumber !== s.patientNumber) this.takePhoto();
+    this.updateBody();
+    if (s.phase === 'treat') {
+      this.updateSurprise();
+      this.updateHelpers();
+      this.updateSaliva();
+      this.motion.tick(STEP);
+      this.updateTool();
+      // Tugs and taps beside the tooth are not saved up.
+      this.motion.take('hold');
+      this.bringTray();
+      this.updateFidget();
+      if (s.time >= s.partyAt) this.startParty();
+    } else if (s.phase === 'party' && !s.canContinue && s.time >= s.partyAt + PARTY_MIN) {
+      s.canContinue = true;
+      this.emit({ type: 'canContinue' });
+    }
+  }
+
+  // --- setup -------------------------------------------------------------------------------------------------------
+
+  private createPatient(now: number, previous?: Look, guise: GuiseId | null = null): Patient {
+    const look = createLook(this.rng, previous, guise);
+    return {
+      look,
+      mess: createMess(look),
+      fear: this.rng.range(0.25, 0.5),
+      mood: 'calm',
+      moodUntil: now,
+      mouthWanted: false,
+      mouthOpen: 0,
+      tongueWanted: false,
+      tongueOut: 0,
+      eyesShutUntil: now,
+      eyesResting: false,
+      restUntil: now,
+      shockUntil: now,
+      eyelids: 0,
+      blinkAt: now + this.rng.range(1, 4),
+      saliva: 0,
+      drooling: false,
+      numbUntil: now,
+      wetUntil: now,
+      swallowUntil: now,
+      turn: 0,
+      turnTarget: 0,
+      turnUntil: now,
+      head: { x: 0, y: 0, angle: 0 },
+      fidgetAt: Infinity,
+      calmUntil: now,
+      quirkUntil: now,
+      asleep: false,
+    };
+  }
+
+  /** Three to five different problems, at least two of them on teeth. */
+  private diagnose(kind: Kind, guise: GuiseId | null = null): ProblemId[] {
+    const { rng } = this;
+    const common = fitting(TOOTH_PROBLEMS, kind);
+    if (guise) {
+      const own = GUISES[guise].problems;
+      return [...own, ...rng.shuffle([...common]).slice(0, Math.max(2, 4 - own.length))];
+    }
+    const soft: ProblemId[] = [];
+    if (rng.chance(0.3)) soft.push(rng.pick(TONGUE_PROBLEMS));
+    if (rng.chance(0.35)) soft.push(rng.pick(LIP_PROBLEMS));
+    return [...rng.shuffle([...common]).slice(0, Math.max(2, rng.int(3, 5) - soft.length)), ...soft];
+  }
+
+  /** Spreads the problems over both jaws, tongue and lips. */
+  private createTeeth(problems: readonly ProblemId[]): Tooth[] {
+    const teeth: Tooth[] = Array.from({ length: SPOT_COUNT }, () => ({ problem: null, step: 0, progress: 0, healed: false }));
+    const half = TOOTH_COUNT / 2;
+    const upper = this.rng.shuffle(Array.from({ length: half }, (_, i) => i));
+    const lower = this.rng.shuffle(Array.from({ length: half }, (_, i) => i + half));
+    let next = this.rng.int(0, 1);
+    for (const problem of problems) {
+      const special = SPECIAL_SPOTS[problem];
+      if (special) {
+        const free = upper.filter((i) => special.includes(i));
+        const own = free[free.length - 1]!;
+        upper.splice(upper.indexOf(own), 1);
+        teeth[own]!.problem = problem;
+        continue;
+      }
+      const spot = TONGUE_PROBLEMS.includes(problem) ? TONGUE : LIP_PROBLEMS.includes(problem) ? LIPS : (next++ % 2 ? upper : lower).pop()!;
+      teeth[spot]!.problem = problem;
+    }
+    return teeth;
+  }
+
+  private createLamps(chores: readonly LampChore[]): Lamp[] {
+    return LAMP_START.map((p, i) => {
+      const chore = chores[i]!;
+      const on = chore === 'none' || chore === 'aim';
+      const askew = chore === 'both' || chore === 'aim';
+      const start = { x: p.x + this.rng.range(-50, 50), y: p.y + this.rng.range(-50, 50) };
+      return { level: on ? 1 : 0, on, aligned: on && !askew, aim: askew ? start : { ...MOUTH_TARGET } };
+    });
+  }
+
+  private createBib(previous?: BibStyle): Bib {
+    return { style: this.rng.pick(BIB_STYLES.filter((b) => b !== previous)), worn: false, wornAt: 0, pos: { ...BIB_HOME } };
+  }
+
+  private createTool(): ToolState {
+    return { active: null, tip: { x: 0, y: 900 }, lift: 0, down: false, contact: { kind: 'none' }, dwell: 0, working: false, target: null };
+  }
+
+  private nextPatient(): void {
+    const s = this.s;
+    const guise = this.rng.chance(GUISE_CHANCE) ? this.drawGuise() : null;
+    s.patient = this.createPatient(s.time, s.patient.look, guise);
+    s.teeth = this.createTeeth(this.diagnose(s.patient.look.kind, guise));
+    s.obstacle = guise === null ? pickObstacle(this.rng, s.patient.look.kind, this.lastObstacle) : guise === 'dino' ? createObstacle('bone') : null;
+    this.lastObstacle = s.obstacle?.id ?? null;
+    s.lampModel = this.rng.pick(LAMP_MODELS.filter((m) => m !== s.lampModel));
+    const { lamps, greetings } = prepare(this.rng, s.patient.look, s.greetings);
+    s.lamps = this.createLamps(lamps);
+    s.greetings = greetings;
+    // Whoever wants to be patted is really scared.
+    if (greetings.some((g) => g.id === 'pat')) s.patient.fear = 0.85;
+    s.bib = this.createBib(s.bib.style);
+    s.tool = this.createTool();
+    s.tray = 0;
+    s.lastTooth = null;
+    s.helpers = s.players.length === 2 ? createHelpers() : [];
+    this.praised = false;
+    s.surprise = drawSurprise(this.rng, s.patientNumber + 1, this.lastSurprise);
+    this.lastSurprise = s.surprise?.id ?? this.lastSurprise;
+    s.hint = { step: { type: 'none' }, until: 0 };
+    s.patientNumber++;
+    s.partyAt = Infinity;
+    s.canContinue = false;
+    s.phase = 'lights';
+    this.emit({ type: 'patientArrived' });
+    if (s.players.length) s.player = 1 - s.player;
+    this.announce();
+  }
+
+  private announce(): void {
+    const { s } = this;
+    if (s.players.length === 0) return;
+    s.announcing = true;
+    s.announcedAt = s.time;
+    this.emit({ type: 'turnAnnounced', player: s.player });
+  }
+
+  private takePhoto(): void {
+    const { s } = this;
+    const photo = { patientNumber: s.patientNumber, player: s.player, name: patientName(s.patient.look, s.patientNumber), problems: s.teeth.flatMap((t) => (t.problem ? [t.problem] : [])) };
+    s.photos.push(photo);
+    if (s.photos.length > MAX_PHOTOS) s.photos.shift();
+    this.emit({ type: 'photoTaken', photo });
+  }
+
+  /** Nobody returns before all characters have been here. */
+  private drawGuise(): GuiseId {
+    if (this.guises.length === 0) this.guises = this.rng.shuffle([...GUISE_IDS]);
+    return this.guises.pop()!;
+  }
+
+  private quirk(seconds: number): void {
+    const { s } = this;
+    s.patient.quirkUntil = s.time + seconds;
+    this.emit({ type: 'quirk', guise: s.patient.look.guise! });
+  }
+
+  private emit(...events: GameEvent[]): void {
+    this.events.push(...events);
+  }
+
+  private clearHint(): void {
+    this.s.hint.until = 0;
+  }
+
+  // --- lamps -------------------------------------------------------------------------------------------------------
+
+  private toggleLamp(index: number): void {
+    const lamp = this.s.lamps[index];
+    if (lamp) this.setLamp(index, lamp.on ? 0 : 1);
+  }
+
+  private setLamp(index: number, level: number): void {
+    const s = this.s;
+    const lamp = s.lamps[index];
+    if (!lamp || !Number.isFinite(level) || (s.phase !== 'lights' && s.phase !== 'treat')) return;
+    lamp.level = level;
+    const on = level >= 0.5;
+    if (on === lamp.on) return;
+    lamp.on = on;
+    this.clearHint();
+    this.emit({ type: 'lampSwitched', lamp: index, on: lamp.on });
+    if (on && s.patient.look.guise === 'vampire') {
+      this.setMood('scared', 0.9);
+      s.patient.eyesShutUntil = s.time + 0.8;
+      this.quirk(0.8);
+    }
+    if (s.phase === 'lights') this.alignLamp(index);
+  }
+
+  private alignLamp(index: number): void {
+    const s = this.s;
+    const lamp = s.lamps[index];
+    if (!lamp || s.phase !== 'lights') return;
+    const near = Math.hypot(lamp.aim.x - MOUTH_TARGET.x, lamp.aim.y - MOUTH_TARGET.y) <= LAMP_SNAP;
+    lamp.aligned = lamp.on && near;
+    if (!lamp.aligned) return;
+    lamp.aim = { ...MOUTH_TARGET };
+    this.clearHint();
+    this.emit({ type: 'lampAligned', lamp: index });
+    this.checkReady();
+  }
+
+  private openGreeting(id: GreetingId): Greeting | undefined {
+    return this.s.phase === 'lights' ? this.s.greetings.find((g) => g.id === id && !g.done) : undefined;
+  }
+
+  private greet(id: GreetingId, dx: number, dy: number): void {
+    const greeting = this.openGreeting(id);
+    if (!greeting || !Number.isFinite(dx + dy)) return;
+    if (isPulled(id)) {
+      greeting.pull = { x: dx, y: dy };
+      if (Math.hypot(dx, dy) >= PULL_OFF) greeting.progress = 1;
+    } else if (id === 'pat') {
+      const { patient, time } = this.s;
+      const step = Math.hypot(dx, dy) / STROKE_LENGTH;
+      const strokes = Math.floor(greeting.progress * STROKES);
+      greeting.progress = clamp01(greeting.progress + step);
+      patient.fear = clamp01(patient.fear - step * 0.6);
+      patient.eyesShutUntil = time + 0.35;
+      if (greeting.progress < 1 && Math.floor(greeting.progress * STROKES) > strokes) this.emit({ type: 'stroked', progress: greeting.progress });
+    }
+    this.finishGreeting(greeting);
+  }
+
+  private finishGreeting(greeting: Greeting): void {
+    if (greeting.progress < 1) return;
+    const p = this.s.patient;
+    greeting.done = true;
+    this.clearHint();
+    if (greeting.id === 'pat') p.fear = Math.min(p.fear, 0.1);
+    this.setMood(greeting.id === 'highfive' ? 'tickled' : 'relieved', 1.2);
+    this.emit({ type: 'greeted', greeting: greeting.id, style: greeting.style, pull: { ...greeting.pull } });
+    this.checkReady();
+  }
+
+  private wearBib(): void {
+    const { bib, time } = this.s;
+    Object.assign(bib, { worn: true, wornAt: time, pos: { ...BIB_WORN } });
+    this.clearHint();
+    this.emit({ type: 'bibWorn' });
+    this.checkReady();
+  }
+
+  private checkReady(): void {
+    const s = this.s;
+    if (s.phase !== 'lights' || !s.bib.worn || !s.greetings.every((g) => g.done) || !s.lamps.every((l) => l.on && l.aligned)) return;
+    s.phase = 'treat';
+    this.trayDue = true;
+    this.emit({ type: 'lightsReady' });
+    if (s.patient.look.guise === 'pirate') this.quirk(1);
+  }
+
+  // --- patient -----------------------------------------------------------------------------------------------------
+
+  private order(order: Order): void {
+    const { s } = this;
+    const p = s.patient;
+    if (s.obstacle && order !== 'calm' && order !== 'eyesClose') return this.emit({ type: 'mumbled', obstacle: s.obstacle.id, order });
+    this.clearHint();
+    const { guise } = p.look;
+    p.asleep = false;
+    const roar = guise === 'lion' && order === 'aah' && !p.mouthWanted;
+    switch (order) {
+      case 'aah':
+        p.mouthWanted = true;
+        p.tongueWanted = false;
+        break;
+      case 'tongueIn':
+        p.tongueWanted = false;
+        break;
+      case 'tongueOut':
+        p.mouthWanted = true;
+        p.tongueWanted = true;
+        break;
+      case 'mouthClose':
+        p.mouthWanted = false;
+        p.tongueWanted = false;
+        break;
+      case 'swallow':
+        p.saliva = Math.min(p.saliva, 0.15);
+        p.drooling = false;
+        p.swallowUntil = s.time + 0.7;
+        break;
+      case 'eyesClose':
+        p.eyesResting = !p.eyesResting;
+        p.restUntil = s.time + 15;
+        break;
+      case 'calm':
+        p.fear = clamp01(p.fear - (guise === 'cat' ? 0.5 : 0.25));
+        this.setMood('relieved', 1.4);
+        break;
+    }
+    if (order === 'aah') this.scheduleFidget();
+    else p.fidgetAt = Math.max(p.fidgetAt, s.time + ORDER_GRACE);
+    this.emit({ type: 'orderGiven', order });
+    if (order === 'swallow' && s.surprise?.id === 'hiccups' && s.surprise.stage === 'running') this.swallowHiccup(s.surprise);
+    if (roar) this.quirk(1.3);
+    if (guise === 'cat' && order === 'calm') this.quirk(2.6);
+  }
+
+  private pullObstacle(dx: number, dy: number): void {
+    const { obstacle, phase } = this.s;
+    const distance = obstacle && OBSTACLES[obstacle.id].distance;
+    if (phase !== 'treat' || !obstacle || !distance || !Number.isFinite(dx + dy)) return;
+    if (obstacle.held) return;
+    obstacle.pull = { x: dx, y: dy };
+    if (obstacle.id === 'bubblegum' && !obstacle.burst) {
+      if (Math.hypot(dx, dy) < BURST_PULL) return;
+      Object.assign(obstacle, { pull: { x: 0, y: 0 }, held: true });
+      return this.burstBubble();
+    }
+    if (Math.hypot(dx, dy) >= distance) this.freeMouth();
+  }
+
+  /** Three taps do the same as a long pull. */
+  private tapObstacle(): void {
+    const { obstacle, phase } = this.s;
+    if (phase !== 'treat' || !obstacle) return;
+    // A beard cannot be pulled off, but it does not ignore the finger.
+    if (OBSTACLES[obstacle.id].distance === null) return this.emit({ type: 'obstacleTugged', obstacle: obstacle.id });
+    if (obstacle.id === 'bubblegum' && !obstacle.burst) return this.burstBubble();
+    obstacle.progress += 0.34;
+    if (obstacle.progress >= 1) this.freeMouth();
+    else this.emit({ type: 'obstacleTugged', obstacle: obstacle.id });
+  }
+
+  private burstBubble(): void {
+    this.s.obstacle!.burst = true;
+    this.setMood('scared', 1);
+    this.s.patient.shockUntil = this.s.time + 0.5;
+    this.emit({ type: 'bubbleBurst' });
+  }
+
+  private freeMouth(): void {
+    const { s } = this;
+    const { id, pull } = s.obstacle!;
+    s.obstacle = null;
+    this.clearHint();
+    this.setMood(id === 'longBeard' ? 'tickled' : 'relieved', 1.4);
+    this.trayDue = true;
+    this.emit({ type: 'obstacleGone', obstacle: id, pull });
+  }
+
+  private scheduleFidget(): void {
+    const p = this.s.patient;
+    const { guise } = p.look;
+    // The dog cannot keep its tongue in, the sloth not its eyes open.
+    const pause = guise === 'dog' ? this.rng.range(9, 14) : guise === 'sloth' ? this.rng.range(13, 19) : 3 + (1 - p.fear) * 12 + this.rng.range(0, 6);
+    p.fidgetAt = this.s.time + Math.max(ORDER_GRACE, pause);
+  }
+
+  private updateFidget(): void {
+    const { s } = this;
+    const p = s.patient;
+    if (s.time < p.fidgetAt || !p.mouthWanted || p.tongueWanted || remainingTeeth(s) === 0) return;
+    const { guise } = p.look;
+    // The dog waits politely until nobody is working.
+    if (guise === 'dog' && s.tool.down) return;
+    if (guise === 'sloth') {
+      p.asleep = true;
+      p.mouthWanted = false;
+      p.fidgetAt = Infinity;
+      return this.emit({ type: 'fidget', what: 'sleep' });
+    }
+    const mouth = guise !== 'dog' && this.rng.chance(0.55);
+    if (mouth) p.mouthWanted = false;
+    else p.tongueWanted = true;
+    this.scheduleFidget();
+    this.emit({ type: 'fidget', what: mouth ? 'mouth' : 'tongue' });
+  }
+
+  private setMood(mood: Mood, seconds: number): void {
+    this.s.patient.mood = mood;
+    this.s.patient.moodUntil = this.s.time + seconds;
+  }
+
+  private updateBody(): void {
+    const { s } = this;
+    const p = s.patient;
+    const swallowing = s.time < p.swallowUntil;
+    const tongueFree = p.tongueOut < 0.3 || p.tongueWanted;
+    const mouthTarget = swallowing ? 0 : p.mouthWanted || !tongueFree ? 1 : 0;
+    const { guise } = p.look;
+    const pace = STEP * (guise ? GUISES[guise].tempo : 1);
+    p.mouthOpen = approach(p.mouthOpen, mouthTarget, pace * 3.2);
+    p.tongueOut = approach(p.tongueOut, p.tongueWanted && p.mouthOpen > 0.6 ? 1 : 0, pace * 3.5);
+
+    if (s.time > p.blinkAt + 0.16) p.blinkAt = s.time + this.rng.range(1.5, 5);
+    if (s.time >= p.restUntil) p.eyesResting = false;
+    const shocked = s.time < p.shockUntil;
+    const shut = !shocked && (p.eyesResting || p.asleep || s.time < p.eyesShutUntil || s.time >= p.blinkAt);
+    p.eyelids = approach(p.eyelids, shut ? 1 : 0, pace * 14);
+
+    if (s.time >= p.moodUntil) p.mood = s.phase === 'party' ? 'jubilant' : p.fear > 0.55 ? 'scared' : 'calm';
+    if (s.time >= p.turnUntil) p.turnTarget = 0;
+    // The meerkat looks out for eagles, but holds still while it is being treated.
+    const lookout = guise === 'meerkat' && !s.tool.down && s.phase !== 'title' ? Math.round(Math.sin(s.time * 1.7) * 1.4) * 0.32 : 0;
+    p.turn = approach(p.turn, p.turnTarget + lookout, pace * 5);
+
+    // Slow idle sway; the head shakes while the patient is upset.
+    const upset = p.mood === 'angry' || p.mood === 'sad' ? Math.sin(s.time * 17) * 9 : 0;
+    const giggle = p.mood === 'tickled' ? Math.sin(s.time * 38) * 5 : 0;
+    const sway = s.time * (guise ? GUISES[guise].tempo : 1);
+    p.head = {
+      x: Math.sin(sway * 0.7) * 5 + p.turn * 62 + upset,
+      y: Math.sin(sway * 1.1) * 3 + giggle - hiccup(s.surprise, s.time) * 48,
+      angle: Math.sin(sway * 0.5) * 0.012 + p.turn * 0.13,
+    };
+  }
+
+  private updateSurprise(): void {
+    const { s } = this;
+    const { surprise } = s;
+    if (!surprise || surprise.stage === 'over') return;
+    if (surprise.stage === 'waiting') {
+      if (surprise.steps > 0 || s.tool.down || s.time < this.healedAt + FACT_PAUSE || s.obstacle || remainingTeeth(s) === 0 || !s.lamps.every((l) => l.on)) return;
+      Object.assign(surprise, { stage: 'running', startedAt: s.time });
+      this.clearHint();
+      if (surprise.id === 'blackout') for (const lamp of s.lamps) Object.assign(lamp, { level: 0, on: false });
+      s.patient.shockUntil = s.time + 0.7;
+      return this.emit({ type: 'surpriseStarted', surprise: surprise.id });
+    }
+    if (surprise.id === 'blackout') {
+      if (s.lamps.every((l) => l.on)) this.endSurprise(true);
+      return;
+    }
+    const age = s.time - surprise.startedAt;
+    if (surprise.id === 'hiccups' && Math.floor(age / HICCUP_BEAT) > Math.floor((age - STEP) / HICCUP_BEAT)) {
+      s.patient.shockUntil = s.time + 0.35;
+      this.emit({ type: 'hiccup' });
+    }
+    if (age > SURPRISE_SECONDS[surprise.id]) this.endSurprise(false);
+  }
+
+  private swallowHiccup(surprise: Surprise): void {
+    const { time } = this.s;
+    if (time < surprise.nextAt) return this.emit({ type: 'swallowedEarly' });
+    const beats = Math.floor((time - surprise.startedAt) / HICCUP_BEAT);
+    surprise.nextAt = surprise.startedAt + (beats + 1) * HICCUP_BEAT;
+    if (--surprise.left <= 0) this.endSurprise(true);
+  }
+
+  private endSurprise(solved: boolean): void {
+    const surprise = this.s.surprise!;
+    surprise.stage = 'over';
+    this.clearHint();
+    // The tray that was due may come now.
+    this.trayDue = true;
+    if (solved) this.setMood('relieved', 1.4);
+    this.emit({ type: 'surpriseOver', surprise: surprise.id, solved });
+  }
+
+  private dropHelper(id: HelperId): void {
+    const helper = this.s.helpers.find((h) => h.id === id);
+    if (helper) Object.assign(helper, { held: false, energy: 0, wanted: false, working: false, pos: { ...HELPER_HOME[id] } });
+  }
+
+  private updateHelpers(): void {
+    const { s } = this;
+    const p = s.patient;
+    for (const helper of s.helpers) {
+      const need = helper.id === 'teddy' ? p.fear : p.saliva;
+      if (!helper.held && !helper.wanted && need > HELPER_CALL) {
+        helper.wanted = true;
+        this.emit({ type: 'helperWanted', helper: helper.id });
+      } else if (need < HELPER_CALL * 0.6) helper.wanted = false;
+      helper.energy = Math.max(0, helper.energy - STEP / HELPER_SECONDS);
+      helper.working = helper.held && helper.energy > 0 && helps(helper.id, toFace(helper.pos, p.head), p.mouthOpen);
+      if (!helper.working) continue;
+      if (helper.id === 'sucker') p.saliva = clamp01(p.saliva - STEP / 1.8);
+      else {
+        p.fear = clamp01(p.fear - STEP * 0.25);
+        // Whoever cuddles sits still. Dog and sloth keep their habits.
+        if (p.look.guise !== 'dog' && p.look.guise !== 'sloth') p.fidgetAt += STEP;
+      }
+    }
+  }
+
+  private updateSaliva(): void {
+    const { s } = this;
+    const p = s.patient;
+    if (p.mouthOpen >= OPEN_ENOUGH) p.saliva = clamp01(p.saliva + STEP / SALIVA_SECONDS);
+    if (p.saliva >= 0.6) p.drooling = true;
+    if (p.saliva <= 0.05) p.drooling = false;
+  }
+
+  // --- tools -------------------------------------------------------------------------------------------------------
+
+  private takeTool(tool: ToolId): void {
+    const { s } = this;
+    if (s.phase === 'lights') return this.emit({ type: 'tooDark' });
+    if (s.phase !== 'treat' || remainingTeeth(s) === 0 || !TRAYS.flat().includes(tool) || s.tool.active === tool) return;
+    this.returnTool();
+    if (!TRAYS[s.tray]!.includes(tool)) s.tray = nearestTray(s.tray, tool);
+    s.tool.active = tool;
+    this.clearHint();
+    this.emit({ type: 'toolTaken', tool });
+    if (s.patient.look.guise === 'meerkat') this.quirk(1.1);
+  }
+
+  private turnTray(direction: 1 | -1): void {
+    const { s } = this;
+    if (s.phase === 'lights') return this.emit({ type: 'tooDark' });
+    if (s.phase !== 'treat') return;
+    this.trayDue = false;
+    s.tray = (s.tray + direction + TRAYS.length) % TRAYS.length;
+    // A visible hint leads on to the next tray or to the tool itself.
+    if (s.time < s.hint.until) s.hint = { step: nextStep(s), until: s.time + HINT_SECONDS };
+    this.emit({ type: 'trayTurned', tray: s.tray, direction });
+  }
+
+  /** Easy level: only after an occasion, so it never fights a child who turns the trays. */
+  private bringTray(): void {
+    const { s } = this;
+    if (!this.trayDue || s.level !== 'easy' || s.tool.down) return;
+    const step = nextStep(s);
+    if (step.type === 'tooth') this.trayDue = false;
+    if (step.type !== 'tray') return;
+    this.trayDue = false;
+    s.tray = nearestTray(s.tray, step.tool);
+    if (s.time < s.hint.until) s.hint = { step: nextStep(s), until: s.time + HINT_SECONDS };
+    this.emit({ type: 'trayTurned', tray: s.tray, direction: step.direction });
+  }
+
+  private returnTool(): void {
+    const t = this.s.tool;
+    if (!t.active) return;
+    this.emit({ type: 'toolReturned', tool: t.active });
+    Object.assign(t, { active: null, down: false, working: false, target: null, dwell: 0, contact: { kind: 'none' } });
+  }
+
+  private updateTool(): void {
+    const { s } = this;
+    const t = s.tool;
+    const p = s.patient;
+    t.working = false;
+    t.target = null;
+    p.mess.wet = clamp01(p.mess.wet - STEP / 45);
+    if (!t.active || !t.down) {
+      this.justDone = null;
+      this.justRemoved = false;
+      t.contact = { kind: 'none' };
+      t.dwell = 0;
+      return;
+    }
+    const sick = s.teeth.flatMap((tooth, i) => (tooth.problem && !tooth.healed ? [i] : []));
+    const face = toFace(t.tip, p.head);
+    const aimed = contactAt({
+      eyes: eyeAreas(p.look),
+      tip: face,
+      finger: toFace({ x: t.tip.x, y: t.tip.y + t.lift }, p.head),
+      open: p.mouthOpen,
+      tongueOut: p.tongueOut,
+      sick,
+      waiting: sick.filter((i) => neededTool(s.teeth[i]!) === t.active),
+    });
+    const contact = this.stick(aimed, face, t.active);
+    const toothOf = (c: Contact): number => (c.kind === 'tooth' ? c.tooth : -1);
+    const same = contact.kind === t.contact.kind && toothOf(contact) === toothOf(t.contact);
+    if (!same) this.justDone = null;
+    t.dwell = same ? t.dwell + STEP : 0;
+    t.contact = contact;
+
+    if (t.active === 'suction' && (contact.kind === 'mouth' || contact.kind === 'tooth')) {
+      p.saliva = clamp01(p.saliva - STEP / 1.8);
+      return;
+    }
+    const target = findTarget(t.active, p.look, p.mess, face, t.tip, p.mouthOpen, contact.kind === 'tooth' && neededTool(s.teeth[contact.tooth]!) !== null, s.obstacle?.id === 'longBeard');
+    if (target) {
+      t.target = target;
+      return this.remove(target);
+    }
+    if (contact.kind === 'tooth') return this.treatTooth(contact.tooth, t.active);
+    const onFace = contact.kind === 'eye' || contact.kind === 'nose' || contact.kind === 'skin';
+    if ((onFace || (contact.kind === 'none' && isHair(face))) && this.smear(t.active, onFace)) return;
+    if (contact.kind === 'eye' || contact.kind === 'nose' || contact.kind === 'skin') this.irritate(contact.kind, t.active);
+  }
+
+  /** Rubbing and tugging swing past the tooth without leaving it. */
+  private stick(aimed: Contact, face: Point, tool: ToolId): Contact {
+    const { s } = this;
+    const last = s.tool.contact;
+    const technique = techniqueOf(tool);
+    const needs = (c: Contact): boolean => c.kind === 'tooth' && neededTool(s.teeth[c.tooth]!) === tool;
+    if ((technique !== 'rub' && technique !== 'tug') || last.kind !== 'tooth' || !needs(last) || needs(aimed) || s.patient.mouthOpen < OPEN_ENOUGH) return aimed;
+    if (last.tooth === TONGUE && s.patient.tongueOut < 0.5) return aimed;
+    const box = spotBox(last.tooth, s.patient.mouthOpen);
+    const gap = Math.hypot(Math.max(0, Math.abs(face.x - box.x) - box.width / 2), Math.max(0, Math.abs(face.y - box.y) - box.height / 2));
+    return gap <= STICKY_REACH ? last : aimed;
+  }
+
+  private treatTooth(index: number, tool: ToolId): void {
+    const { s } = this;
+    const tooth = s.teeth[index]!;
+    const needed = neededTool(tooth);
+    if (needed === null) {
+      if (index !== this.justDone && !this.justRemoved && TOOLS[tool].nasty && s.tool.dwell > 0.5) this.react('dodge', tool);
+      return;
+    }
+    if (needed !== tool) {
+      // The tongue slipped over a lower tooth that is being treated: not the wrong tool.
+      if (index === TONGUE && s.teeth.some((other, i) => i < TOOTH_COUNT && !isUpper(i) && neededTool(other) === tool)) return;
+      if (index !== this.justDone && s.time - this.wrongToolAt > 2.5 && s.tool.dwell > 0.25) {
+        this.wrongToolAt = s.time;
+        this.emit({ type: 'wrongTool', tooth: index, tool, needed });
+      }
+      return;
+    }
+    const chain = PROBLEMS[tooth.problem!];
+    s.tool.working = true;
+    if (s.surprise?.id === 'blackout' && s.surprise.stage === 'running') {
+      if (s.time - this.blindAt > 2.5) {
+        this.blindAt = s.time;
+        this.setMood('tickled', 0.9);
+        this.emit({ type: 'blind' });
+      }
+      s.tool.working = false;
+      return;
+    }
+    const technique = techniqueOf(tool);
+    s.lastTooth = index;
+    const knock = this.motion.take(technique);
+    if (pace(technique, this.motion.speed, this.motion.drift) === 0) {
+      s.tool.working = false;
+      if (s.time - this.shakyAt > 2.5) {
+        this.shakyAt = s.time;
+        this.emit({ type: 'shaky' });
+      }
+      return;
+    }
+    const team = s.helpers.some((h) => h.working);
+    if (team && !this.praised) {
+      this.praised = true;
+      this.emit({ type: 'teamwork' });
+    }
+    if (knock > 0) this.emit({ type: 'toolKnocked', tooth: index, tool });
+    tooth.progress += ((STEP * pace(technique, this.motion.speed, this.motion.drift) + knock) / chain[tooth.step]!.seconds) * (isSoaked(s, index) ? 0.4 : 1) * (team ? TEAM_BONUS : 1);
+    if (TOOLS[tool].nasty && !s.patient.eyesResting && s.time >= s.patient.numbUntil) s.patient.fear = clamp01(s.patient.fear + STEP * 0.09);
+    if (tooth.progress < 1) return;
+
+    tooth.progress = 0;
+    tooth.step++;
+    if (tool === 'syringe') s.patient.numbUntil = s.time + NUMB_SECONDS;
+    this.justDone = index;
+    this.clearHint();
+    this.trayDue = true;
+    if (s.surprise?.stage === 'waiting') s.surprise.steps--;
+    this.emit({ type: 'stepDone', tooth: index, tool });
+    if (tooth.step < chain.length) return;
+    tooth.healed = true;
+    this.healedAt = s.time;
+    s.patient.fear = clamp01(s.patient.fear - 0.2);
+    this.setMood('relieved', 2);
+    this.emit({ type: 'toothHealed', tooth: index });
+    if (remainingTeeth(s) === 0) {
+      s.partyAt = s.time + PARTY_DELAY;
+      s.patient.tongueWanted = false;
+    }
+  }
+
+  private irritate(where: 'eye' | 'nose' | 'skin', tool: ToolId): void {
+    const { s } = this;
+    const spec = TOOLS[tool];
+    // Passing over the chin on the way to the mouth is fine, eyes are touchy.
+    const patience = where === 'eye' ? 0.15 : 0.45;
+    if (s.tool.dwell < patience || this.justRemoved) return;
+    this.react(spec.wet ? 'wet' : spec.nasty ? 'dodge' : 'tickle', tool);
+    if (where === 'eye') s.patient.eyesShutUntil = Math.max(s.patient.eyesShutUntil, s.time + 1.2);
+  }
+
+  /** Razor and pliers take something off the patient. Funny, never frightening. */
+  private remove(target: Target): void {
+    const { s } = this;
+    const { mess } = s.patient;
+    if (target.kind === 'trinket') {
+      if (s.tool.dwell < 0.3) return;
+      if (target.what === 'earring') mess.earrings[target.side] = false;
+      else mess[target.what] = false;
+      this.justRemoved = true;
+      this.setMood('sad', 1.4);
+      return this.emit({ type: 'clipped', what: target.what, side: target.side });
+    }
+    if (target.kind === 'beard' && s.obstacle?.id === 'longBeard') {
+      s.obstacle.progress += STEP / 2.4;
+      if (s.obstacle.progress < 1) return;
+      this.justRemoved = true;
+      return this.freeMouth();
+    }
+    if (target.kind === 'beard') {
+      mess.beard = clamp01(mess.beard - STEP / 1.6);
+      this.setMood('tickled', 0.8);
+      if (mess.beard > 0) return;
+      this.justRemoved = true;
+      this.emit({ type: 'shaved', what: 'beard', side: 0 });
+      return;
+    }
+    mess.brows[target.side] = clamp01(mess.brows[target.side] - STEP / 0.8);
+    if (mess.brows[target.side] > 0) return;
+    this.justRemoved = true;
+    this.setMood('angry', 1.8);
+    this.emit({ type: 'shaved', what: 'brow', side: target.side });
+  }
+
+  /** Water, air and foam on face and hair. Returns true if the patient does not mind. */
+  private smear(tool: ToolId, onFace: boolean): boolean {
+    const { mess } = this.s.patient;
+    if (TOOLS[tool].wet) {
+      mess.wet = clamp01(mess.wet + STEP / 1.2);
+      mess.fluff = 0;
+      mess.foam = clamp01(mess.foam - STEP / 1.2);
+      if (onFace && mess.makeup > 0) {
+        mess.makeup = clamp01(mess.makeup - STEP / 2.4);
+        if (mess.makeup === 0) this.emit({ type: 'washedOff' });
+      }
+    } else if (tool === 'dryer' && mess.wet > 0) {
+      mess.wet = clamp01(mess.wet - STEP / 1.5);
+      mess.fluff = clamp01(mess.fluff + STEP / 1.5);
+      return true;
+    } else if (tool === 'toothpaste' && onFace) mess.foam = clamp01(mess.foam + STEP / 1.8);
+    return false;
+  }
+
+  private react(reaction: Reaction, tool: ToolId): void {
+    const { s } = this;
+    const p = s.patient;
+    if (s.time < p.calmUntil) return;
+    p.calmUntil = s.time + REACTION_GRACE;
+    if (reaction === 'dodge') {
+      p.fear = clamp01(p.fear + 0.18);
+      p.turnTarget = s.tool.tip.x < p.head.x ? 1 : -1;
+      p.turnUntil = s.time + 1.1;
+      p.shockUntil = s.time + 0.3;
+      p.eyesShutUntil = s.time + 0.9;
+      if (p.fear > 0.6) p.mouthWanted = false;
+      this.setMood(this.rng.pick(['scared', 'sad', 'angry'] as const), 2.6);
+    } else if (reaction === 'wet') {
+      p.fear = clamp01(p.fear + 0.06);
+      p.eyesShutUntil = s.time + 1.8;
+      p.wetUntil = s.time + 7;
+      p.mouthWanted = false;
+      p.tongueWanted = false;
+      this.setMood(this.rng.pick(['sad', 'angry'] as const), 1.8);
+    } else {
+      this.setMood('tickled', 1.6);
+    }
+    this.emit({ type: 'reaction', reaction, tool });
+  }
+
+  // --- party -------------------------------------------------------------------------------------------------------
+
+  private startParty(): void {
+    const { s } = this;
+    const p = s.patient;
+    this.returnTool();
+    for (const { id } of s.helpers) this.dropHelper(id);
+    s.surprise = null;
+    s.phase = 'party';
+    p.fear = 0;
+    p.moodUntil = s.time;
+    p.mouthWanted = false;
+    p.tongueWanted = false;
+    p.eyesResting = false;
+    p.saliva = 0;
+    p.drooling = false;
+    this.emit({ type: 'partyStarted' });
+  }
+}

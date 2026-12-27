@@ -1,0 +1,354 @@
+import '@fontsource/bangers';
+import '@fontsource/baloo-2/700.css';
+import { Application, Container } from 'pixi.js';
+import { SOUND_MODES, Sound, type SoundMode } from '../audio/sound';
+import { Speaker } from '../audio/speaker';
+import { TOOL_SOUNDS } from '../audio/tool-sounds';
+import { Game, type GameEvent, eyeAreas, type Level } from '../core/game';
+import { PROBLEMS, type ProblemId } from '../core/content';
+import { spotBox, toothBox } from '../core/geometry';
+import { GUISES, type GuiseId } from '../core/guises';
+import { OBSTACLES, type ObstacleId } from '../core/obstacles';
+import { FixedStepper } from '../core/stepper';
+import { Scene } from '../render/scene';
+import { fitViewport, toScene } from '../render/viewport';
+import { attachInput } from './input';
+import { Album } from './album';
+import { setupAlbumPage } from './album-page';
+import { SURPRISE_IDS, type SurpriseId, germAt } from '../core/surprises';
+import { Quality } from './quality';
+
+const stage = document.getElementById('stage') as HTMLElement;
+const title = document.getElementById('title') as HTMLElement;
+const startButton = document.getElementById('start') as HTMLButtonElement;
+
+const mascot = document.getElementById('mascot') as HTMLButtonElement;
+const gag = document.getElementById('gag') as HTMLElement;
+const fullscreenButton = document.getElementById('fullscreen') as HTMLButtonElement;
+
+const pairButton = document.getElementById('pair') as HTMLButtonElement;
+const menu = document.getElementById('menu') as HTMLElement;
+const names = document.getElementById('names') as HTMLFormElement;
+const muteButton = document.getElementById('mute') as HTMLButtonElement;
+
+const GAGS = ['Hatschi!', 'Das kitzelt!', 'Ich wackle nur ein bisschen!', 'Hast du heute schon geputzt?', 'Aaaaah!'];
+let gagIndex = 0;
+
+mascot.addEventListener('click', () => {
+  gag.textContent = GAGS[gagIndex++ % GAGS.length]!;
+  mascot.classList.remove('poke');
+  void mascot.offsetWidth; // restarts the animation
+  mascot.classList.add('poke');
+});
+
+function requestFullscreen(): void {
+  document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => undefined);
+}
+
+/** Photo wall or player call are in front of everything. */
+let covered = false;
+function updateFullscreenButton(): void {
+  fullscreenButton.hidden = covered || !title.hidden || !document.fullscreenEnabled || document.fullscreenElement !== null;
+}
+fullscreenButton.addEventListener('click', requestFullscreen);
+document.addEventListener('fullscreenchange', updateFullscreenButton);
+
+const GUISE_VOICES: Partial<Record<GuiseId, number>> = { hero: 150, rabbit: 420, lion: 92, dog: 260, cat: 400, yeti: 80, dino: 100, sloth: 105, meerkat: 450, pirate: 110, vampire: 190 };
+const VOICES = { boy: 290, girl: 330, man: 125, woman: 215 };
+
+function playSound(sound: Sound, game: Game, event: GameEvent): void {
+  const { guise, kind } = game.state.patient.look;
+  const pitch = (guise && GUISE_VOICES[guise]) || VOICES[kind];
+  switch (event.type) {
+    case 'lampSwitched': return game.state.lampModel === 'push' ? sound.squeak() : sound.click(event.on);
+    case 'lampAligned': return sound.snap();
+    case 'lightsReady': return sound.step();
+    case 'bibWorn': return sound.fasten(game.state.bib.style);
+    case 'stroked': return sound.stroke(event.progress);
+    case 'greetingTugged': return sound.pop();
+    case 'greeted':
+      if (event.greeting === 'highfive') return sound.clap();
+      if (event.greeting === 'pat') return guise === 'cat' ? sound.purr() : sound.relief(pitch);
+      sound.plop();
+      return event.greeting === 'hat' ? sound.tweet() : undefined;
+    case 'bibMissed': return sound.put();
+    case 'tooDark': case 'wrongTool': return sound.nope();
+    case 'orderGiven':
+      if (event.order === 'aah') return sound.aah(pitch);
+      if (event.order === 'swallow') return sound.gulp();
+      return event.order === 'calm' ? sound.relief(pitch) : sound.mumble(pitch);
+    case 'turnAnnounced': return sound.fanfare();
+    case 'photoTaken': return sound.shutter();
+    case 'wallToggled': return sound.swish();
+    // With two players the fanfare comes first, the bell rings once the next one is ready.
+    case 'patientArrived': return game.state.announcing ? undefined : sound.arrive(pitch);
+    case 'turnBegun': return sound.arrive(pitch);
+    case 'canContinue': return sound.ready();
+    case 'quirk':
+      switch (event.guise) {
+        case 'lion': return sound.roar();
+        case 'cat': return sound.purr();
+        case 'meerkat': return sound.sniff();
+        case 'pirate': return sound.arr(pitch);
+        case 'vampire': return sound.hiss();
+        default: return undefined;
+      }
+    case 'mumbled': return event.obstacle === 'duck' ? sound.squeak() : sound.mumble(pitch);
+    case 'bubbleBurst': return sound.bang();
+    case 'obstacleTugged': return event.obstacle === 'duck' ? sound.squeak() : sound.pop();
+    case 'obstacleGone': return event.obstacle === 'duck' ? sound.squeak() : event.obstacle === 'spaghetti' ? sound.slurp() : sound.plop();
+    case 'fidget': return event.what === 'sleep' ? sound.snore() : guise === 'dog' ? sound.pant() : sound.mumble(pitch);
+    case 'toolTaken': return sound.pop();
+    case 'toolReturned': return sound.put();
+    case 'reaction': return event.reaction === 'tickle' ? sound.giggle(pitch) : sound.ouch(pitch);
+    case 'shaved': return event.what === 'beard' ? sound.giggle(pitch) : sound.ouch(pitch);
+    case 'clipped': return sound.clink();
+    case 'washedOff': return sound.boing();
+    case 'surpriseStarted': return event.surprise === 'blackout' ? sound.powerCut() : event.surprise === 'germs' ? sound.germ() : sound.hic();
+    case 'surpriseOver': return event.solved ? sound.step() : undefined;
+    case 'germCaught': sound.pop(); return sound.squeak();
+    case 'hiccup': return sound.hic();
+    case 'swallowedEarly': case 'blind': return sound.squeak();
+    case 'helperWanted': case 'helperTaken': return sound.squeak();
+    case 'teamwork': return sound.step();
+    case 'shaky': return sound.nope();
+    case 'toolKnocked': return event.tool === 'pliers' || event.tool === 'pick' ? sound.pop() : sound.plop();
+    case 'stepDone': return event.tool === 'drill' ? sound.germ() : sound.step();
+    case 'toothHealed': return sound.healed();
+    case 'partyStarted': return sound.party();
+    case 'trayTurned': return sound.swish();
+    case 'helpShown': return sound.pop();
+    default: return undefined;
+  }
+}
+
+/** Keeps the screen on; not every device can or wants to. */
+function stayAwake(): void {
+  if (title.hidden && !document.hidden) navigator.wakeLock?.request('screen').catch(() => undefined);
+}
+
+/** The call for the next player, as it is spoken. */
+const callText = (state: Game['state']): string => `Jetzt operiert ${state.players[state.player]}! ${state.players[1 - state.player]} hilft mit Teddy und Sauger.`;
+
+async function boot(): Promise<void> {
+  const app = new Application();
+  const quality = new Quality(window.devicePixelRatio);
+  await Promise.all([
+    app.init({
+      background: '#7b3ff2', antialias: true, autoDensity: true,
+      resolution: quality.resolution, resizeTo: stage, preference: 'webgl',
+    }),
+    document.fonts.load('40px Bangers'),
+    document.fonts.load('700 40px "Baloo 2"'),
+  ]);
+  stage.append(app.canvas);
+
+  const params = new URLSearchParams(location.search);
+  const seed = Number(params.get('seed')) || crypto.getRandomValues(new Uint32Array(1))[0]!;
+  const wish = params.has('debug') ? params : new URLSearchParams();
+  const problems = wish.get('problems')?.split(',').filter((p): p is ProblemId => p in PROBLEMS);
+  const obstacle = wish.get('obstacle');
+  const guise = wish.get('guise');
+  const surprise = wish.get('surprise');
+  const game = new Game(seed, { ...(surprise && SURPRISE_IDS.includes(surprise as SurpriseId) && { surprise: surprise as SurpriseId }), ...(guise && guise in GUISES && { guise: guise as GuiseId }), ...(problems && { problems }), ...(obstacle && obstacle in OBSTACLES && { obstacle: obstacle as ObstacleId }) });
+  const stepper = new FixedStepper();
+  const sound = new Sound();
+
+  let viewport = fitViewport(app.screen.width, app.screen.height);
+  const scene = new Scene(viewport.width, (target, frame) => app.renderer.generateTexture({ target, frame, resolution: 0.45, antialias: true }));
+  const root = new Container();
+  root.addChild(scene.view);
+  app.stage.addChild(root);
+  const layout = (): void => {
+    viewport = fitViewport(app.screen.width, app.screen.height);
+    root.position.set(viewport.offsetX + (viewport.width / 2) * viewport.scale, viewport.offsetY);
+    root.scale.set(viewport.scale);
+    scene.resize(viewport.width, viewport.scale < 0.55, game.state);
+    for (const [button, { x, y, w }] of [[fullscreenButton, scene.layout.fullscreen], [muteButton, scene.layout.mute]] as const) {
+      const size = Math.max(44, w * viewport.scale);
+      Object.assign(button.style, {
+        left: `${viewport.offsetX + (x + viewport.width / 2) * viewport.scale}px`, top: `${viewport.offsetY + y * viewport.scale}px`,
+        width: `${size}px`, height: `${size}px`, padding: `${size * 0.2}px`,
+      });
+    }
+  };
+  app.renderer.on('resize', layout);
+  layout();
+
+  const speaker = new Speaker();
+  speaker.onVoice = () => {
+    scene.readable = speaker.available;
+    muteButton.dataset.voice = String(speaker.available);
+  };
+  speaker.onVoice();
+  const album = new Album();
+  const round = `${Date.now()}-${seed}`;
+  scene.gallery.keeping = album.keeping ? 'on' : 'off';
+  void setupAlbumPage(album);
+  /** Copies pictures of this round into the album; one that fails switches the button to "broken". */
+  const keepPhotos = async (shots: typeof scene.gallery.shots): Promise<void> => {
+    try {
+      const entries = await Promise.all(shots.map(async ({ photo, texture, background }) => {
+        const canvas = app.renderer.extract.canvas(texture) as HTMLCanvasElement;
+        const image = await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('no image'))), 'image/png'));
+        return { id: `${round}-${photo.patientNumber}`, time: Date.now() + photo.patientNumber, name: photo.name, problems: photo.problems, background, image };
+      }));
+      await album.add(entries);
+    } catch (error) {
+      console.warn('Album:', error);
+      scene.gallery.keeping = 'broken';
+      scene.gallery.build(game.state, scene.layout);
+    }
+  };
+
+  attachInput(app.canvas, {
+    game,
+    layout: () => scene.layout,
+    onSwitch: (lamp, drag) => scene.pullSwitch(lamp, drag),
+    onRest: (resting) => { scene.resting = resting; },
+    onWallTurn: (direction) => {
+      if (game.state.photos.length <= 10) return;
+      scene.gallery.turn(direction, game.state, scene.layout);
+      sound.swish();
+    },
+    onNote: () => {
+      if (!speaker.available || speaker.silent) return false;
+      speaker.again(scene.hint, performance.now() / 1000);
+      return true;
+    },
+    onKeep: () => {
+      const { gallery } = scene;
+      const on = gallery.keeping !== 'on';
+      try {
+        album.keeping = on;
+        gallery.keeping = on ? 'on' : 'off';
+        if (on) {
+          void navigator.storage?.persist?.().catch(() => false);
+          void keepPhotos(gallery.shots);
+        }
+      } catch {
+        gallery.keeping = 'broken';
+      }
+      (gallery.keeping === 'broken' ? sound.nope : sound.pop).call(sound);
+      gallery.build(game.state, scene.layout);
+    },
+    onFinish: () => {
+      sound.nope();
+      if (scene.gallery.finish(game.state, scene.layout)) location.reload();
+    },
+    onWallTap: (x, y) => {
+      const used = scene.gallery.tap(x, y, viewport.width);
+      if (used) sound.swish();
+      return used;
+    },
+    isOnPhoto: (x, y) => scene.gallery.isOnFresh(x, y),
+    toScene: (x, y) => {
+      const p = toScene(viewport, x, y);
+      return { x: p.x - viewport.width / 2, y: p.y };
+    },
+  });
+
+  const levels = [...document.querySelectorAll<HTMLButtonElement>('#level button')];
+  let level: Level = 'easy';
+  for (const button of levels) button.addEventListener('click', () => {
+    level = button.dataset.level as Level;
+    for (const other of levels) other.setAttribute('aria-checked', String(other === button));
+  });
+  const start = (players?: string[]): void => {
+    requestFullscreen();
+    sound.unlock();
+    speaker.unlock();
+    game.dispatch({ type: 'start', level, ...(players && { players }) });
+  };
+  startButton.addEventListener('click', () => start());
+  pairButton.addEventListener('click', () => {
+    menu.hidden = true;
+    names.hidden = false;
+    title.classList.add('naming');
+    names.querySelector('input')!.focus();
+  });
+  document.getElementById('back')!.addEventListener('click', () => {
+    names.hidden = true;
+    menu.hidden = false;
+    title.classList.remove('naming');
+  });
+  // "Next" on the keyboard leads to the second name instead of starting the game.
+  const [first, second] = [...names.querySelectorAll('input')] as [HTMLInputElement, HTMLInputElement];
+  first.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    second.focus();
+  });
+  names.addEventListener('submit', (e) => {
+    e.preventDefault();
+    (document.activeElement as HTMLElement | null)?.blur();
+    start([...names.querySelectorAll('input')].map((input) => input.value));
+  });
+  /** Each step takes one layer away; without a voice there is none to take. */
+  type Mode = SoundMode | 'quiet';
+  let mode: Mode = 'all';
+  muteButton.addEventListener('click', () => {
+    const modes: Mode[] = speaker.available ? ['all', 'quiet', 'effects', 'off'] : [...SOUND_MODES];
+    mode = modes[(modes.indexOf(mode) + 1) % modes.length]!;
+    muteButton.dataset.mode = mode;
+    muteButton.setAttribute('aria-label', { all: 'Ton: alles an', quiet: 'Ton: ohne Vorlesen', effects: 'Ton: ohne Musik', off: 'Ton: aus' }[mode]);
+    sound.setMode(mode === 'quiet' ? 'all' : mode);
+    speaker.auto = mode === 'all';
+    speaker.silent = mode === 'off';
+    if (mode !== 'all') speaker.stop();
+  });
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+  document.addEventListener('visibilitychange', () => {
+    sound.suspend(document.hidden);
+    if (document.hidden) speaker.stop();
+    stayAwake();
+  });
+
+  app.ticker.maxFPS = 0;
+  app.ticker.add((t) => {
+    if (quality.frame(t.elapsedMS)) app.renderer.resize(app.screen.width, app.screen.height, quality.resolution);
+    for (let i = stepper.advance(t.elapsedMS / 1000); i > 0; i--) game.tick();
+    for (const event of game.drainEvents()) {
+      if (event.type === 'gameStarted') {
+        title.hidden = true;
+        stayAwake();
+        muteButton.hidden = false;
+        updateFullscreenButton();
+      }
+      scene.handle(event, game.state);
+      if (event.type === 'photoTaken' && scene.gallery.keeping === 'on') void keepPhotos(scene.gallery.shots.slice(-1));
+      playSound(sound, game, event);
+    }
+    const { state } = game;
+    if (covered !== (state.wallOpen || state.announcing)) {
+      covered = !covered;
+      muteButton.hidden = covered;
+      updateFullscreenButton();
+    }
+    app.renderer.background.color = state.patient.look.background;
+    const slurping = state.helpers.some((h) => h.id === 'sucker' && h.working);
+    if (!state.tool.down && slurping) sound.tool('suction', 1);
+    else sound.tool(state.tool.down ? state.tool.active : null, state.tool.working || state.tool.target ? 1 : 0);
+    // The dance follows the flourish of the party.
+    sound.play(state.phase === 'title' || state.announcing ? null : state.phase !== 'party' ? 'sneak' : state.time > state.partyAt + 2.4 ? 'dance' : null);
+    scene.update(state, Math.min(t.elapsedMS / 1000, 0.1));
+    const now = performance.now() / 1000;
+    speaker.update(state.phase === 'title' || state.wallOpen || document.hidden ? '' : state.announcing ? callText(state) : scene.hint, now);
+    sound.duckForVoice(speaker.speaking);
+  });
+  // Read-only access for the browser smoke test.
+  if (params.has('debug')) Object.assign(window, { debug: { game, germAt, Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
+  startButton.textContent = '1 Spieler';
+  startButton.disabled = false;
+  pairButton.hidden = false;
+  document.getElementById('question')!.hidden = false;
+  document.getElementById('level')!.hidden = false;
+  document.documentElement.dataset.ready = 'true';
+}
+
+boot().catch((error: unknown) => {
+  console.error(error);
+  startButton.textContent = 'Ups! Nochmal versuchen';
+  startButton.disabled = false;
+  startButton.addEventListener('click', () => location.reload());
+});

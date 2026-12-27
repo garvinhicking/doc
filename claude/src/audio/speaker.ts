@@ -1,0 +1,84 @@
+import { Reader, speakingTime } from './reader';
+
+/** Reads hints aloud with a German voice that lives on the device. */
+export class Speaker {
+  private readonly reader = new Reader();
+  private readonly synth: SpeechSynthesis | null = typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined' ? null : speechSynthesis;
+  private voice: SpeechSynthesisVoice | null = null;
+  private until = 0;
+  /** Kept so that the browser does not collect it before it ends. */
+  private current: SpeechSynthesisUtterance | null = null;
+  /** Reads new hints by itself. */
+  auto = true;
+  silent = false;
+
+  /** Called when a voice turns up or goes away later. */
+  onVoice: () => void = () => {};
+
+  constructor() {
+    this.findVoice();
+    // Some browsers deliver their voices later.
+    this.synth?.addEventListener?.('voiceschanged', () => this.findVoice());
+  }
+
+  get available(): boolean {
+    return this.voice !== null;
+  }
+
+  get speaking(): boolean {
+    return this.current !== null;
+  }
+
+  private findVoice(): void {
+    // Online voices would send the names of the children to a server.
+    const german = (this.synth?.getVoices() ?? []).filter((v) => v.localService && /^de\b/i.test(v.lang.replace('_', '-')));
+    const voice = german.find((v) => /^de-DE/i.test(v.lang.replace('_', '-'))) ?? german[0] ?? null;
+    if (voice?.voiceURI === this.voice?.voiceURI) return;
+    this.voice = voice;
+    this.onVoice();
+  }
+
+  /** Tablets only allow speech that began with a touch. */
+  unlock(): void {
+    if (!this.synth || !this.voice) return;
+    const quiet = new SpeechSynthesisUtterance(' ');
+    quiet.volume = 0;
+    quiet.voice = this.voice;
+    this.synth.speak(quiet);
+  }
+
+  /** Every frame: `text` is the visible hint, empty while something covers it. */
+  update(text: string, now: number): void {
+    if (this.current && now > this.until) this.stop();
+    if (!this.voice || this.silent || !this.auto || !text) return;
+    const words = this.reader.next(text, now, this.speaking);
+    if (words) this.say(words, now);
+  }
+
+  /** The hint was tapped. */
+  again(text: string, now: number): void {
+    if (!this.voice || this.silent) return;
+    this.stop();
+    const words = this.reader.take(text, now);
+    if (words) this.say(words, now);
+  }
+
+  stop(): void {
+    this.current = null;
+    this.synth?.cancel();
+  }
+
+  private say(words: string, now: number): void {
+    const utterance = new SpeechSynthesisUtterance(words);
+    utterance.voice = this.voice;
+    utterance.lang = this.voice!.lang;
+    utterance.rate = 1.02;
+    utterance.pitch = 1.25;
+    const end = (): void => { if (this.current === utterance) this.current = null; };
+    utterance.onend = end;
+    utterance.onerror = end;
+    this.current = utterance;
+    this.until = now + speakingTime(words);
+    this.synth!.speak(utterance);
+  }
+}

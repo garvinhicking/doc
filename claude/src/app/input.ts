@@ -1,0 +1,255 @@
+import { type Game, isAwayFromTray } from '../core/game';
+import { HELPER_HOME, type HelperId, helperAt } from '../core/assistant';
+import { type Surprise, germUnder } from '../core/surprises';
+import { toFace } from '../core/geometry';
+import { type GreetingId, greetingAt } from '../core/greetings';
+import { isOnObstacle } from '../core/obstacles';
+import { BIB_HOME } from '../core/practice';
+import { LAMP_RADIUS, type Layout, contains } from '../render/layout';
+
+import { type SwitchDrag, dimLevel, togglesOnRelease } from './switches';
+
+/** Moves the tool tip above the finger so the tooth stays visible. */
+const TOUCH_LIFT = 70;
+const TAP_DISTANCE = 14;
+const SLOPPY_TAP = 60;
+const TAP_MS = 350;
+
+/** Below this height a touch on the upper lamp grabs the hat behind it. */
+const HAT_FROM = 95;
+
+type Gesture =
+  | { kind: 'lamp'; lamp: number; startX: number; startY: number; offsetX: number; offsetY: number; moved: boolean; byBeam: boolean }
+  | { kind: 'switch'; lamp: number; startX: number; startY: number; level: number; drag: SwitchDrag }
+  | { kind: 'bib'; startX: number; startY: number; moved: boolean; distance: number }
+  | { kind: 'greeting'; id: GreetingId; startX: number; startY: number; lastX: number; lastY: number; distance: number }
+  | { kind: 'obstacle'; startX: number; startY: number; distance: number }
+  /** `sign` is set when the finger landed on the sign that puts the tool away. */
+  | { kind: 'tool'; lift: number; sign?: { x: number; y: number; at: number } };
+
+export interface InputHost {
+  game: Game;
+  layout(): Layout;
+  /** The hand moves aside once a finger lets go. */
+  onRest(resting: boolean): void;
+  /** Shows a switch being pulled or turned; null when released. */
+  onSwitch(lamp: number, drag: SwitchDrag | null): void;
+  /** Turns the pages of the photo wall. */
+  onWallTurn(direction: 1 | -1): void;
+  onFinish(): void;
+  onKeep(): void;
+  /** The note was tapped; returns whether it can be read aloud. */
+  onNote(): boolean;
+  /** Opens or closes a patient file on the wall; returns whether the tap was used. */
+  onWallTap(x: number, y: number): boolean;
+  /** The fresh photo at the party was tapped. */
+  isOnPhoto(x: number, y: number): boolean;
+  /** Client pixels to scene coordinates with the origin at the top centre. */
+  toScene(x: number, y: number): { x: number; y: number };
+}
+
+/** Translates pointer events into game commands. One finger is active at a time. */
+export function attachInput(target: HTMLElement, host: InputHost): void {
+  const { game } = host;
+  let pointer: number | null = null;
+  let gesture: Gesture | null = null;
+  /** Fingers of the assisting player, apart from the leading one. */
+  const assistants = new Map<number, { helper: HelperId; dx: number; dy: number }>();
+
+  const down = (e: PointerEvent): void => {
+    // A resting thumb must not block the game; a second finger may always press buttons.
+    const busy = pointer !== null && gesture !== null;
+    const { x, y } = host.toScene(e.clientX, e.clientY);
+    const layout = host.layout();
+    const s = game.state;
+    // Loose germs can be caught with any finger.
+    const germ = s.announcing || s.wallOpen ? -1 : germUnder(s.surprise as Surprise | null, toFace({ x, y }, s.patient.head), s.time);
+    if (germ >= 0) return game.dispatch({ type: 'tapGerm', germ });
+    const onButton = y > layout.tray.y || layout.orders.some((entry) => contains(entry.rect, x, y));
+    const helper = s.phase === 'treat' && !s.announcing && !onButton ? helperAt(s.helpers, { x, y }) : null;
+    if (helper) {
+      // It stays where it was grabbed, so nothing jumps.
+      const home = HELPER_HOME[helper];
+      assistants.set(e.pointerId, { helper, dx: home.x - x, dy: home.y - y });
+      target.setPointerCapture(e.pointerId);
+      return game.dispatch({ type: 'moveHelper', helper, ...home });
+    }
+    if (!s.announcing && s.phase !== 'party' && s.phase !== 'title' && contains(layout.caption, x, y) && host.onNote()) return;
+    if (busy) {
+      const extra = s.phase === 'treat' ? layout.orders.find((entry) => contains(entry.rect, x, y)) : undefined;
+      if (extra) game.dispatch({ type: 'order', order: extra.order });
+      const swap = layout.slots.find((entry) => contains(entry.rect, x, y));
+      if (swap) {
+        const { tip, lift: held, down: pressed } = structuredClone(s.tool);
+        game.dispatch(s.tool.active === swap.tool ? { type: 'returnTool' } : { type: 'takeTool', tool: swap.tool });
+        game.dispatch({ type: 'pointer', ...tip, lift: held, down: pressed });
+      } else if (contains(layout.trayPrev, x, y)) game.dispatch({ type: 'turnTray', direction: -1 });
+      else if (contains(layout.trayNext, x, y)) game.dispatch({ type: 'turnTray', direction: 1 });
+      else if (contains(layout.help, x, y)) game.dispatch({ type: 'help' });
+      return;
+    }
+    pointer = e.pointerId;
+    target.setPointerCapture(e.pointerId);
+    gesture = null;
+    host.onRest(false);
+
+    if (s.announcing) return game.dispatch({ type: 'beginTurn' });
+    if (s.wallOpen) {
+      if (host.onWallTap(x, y)) return;
+      if (contains(layout.wallClose, x, y)) return game.dispatch({ type: 'closeWall' });
+      if (contains(layout.finish, x, y)) return host.onFinish();
+      if (contains(layout.keep, x, y)) return host.onKeep();
+      if (contains(layout.wallPrev, x, y)) return host.onWallTurn(-1);
+      if (contains(layout.wallNext, x, y)) return host.onWallTurn(1);
+      return;
+    }
+    if (s.phase === 'party') {
+      if (contains(layout.wall, x, y) || (!contains(layout.next, x, y) && host.isOnPhoto(x, y))) return game.dispatch({ type: 'openWall' });
+      if (contains(layout.next, x, y)) game.dispatch({ type: 'nextPatient' });
+      return;
+    }
+    if (contains(layout.help, x, y)) return game.dispatch({ type: 'help' });
+    const knob = layout.switches.findIndex((r) => contains(r, x, y));
+    if (knob >= 0) {
+      gesture = { kind: 'switch', lamp: knob, startX: x, startY: y, level: s.lamps[knob]!.level, drag: { dx: 0, dy: 0 } };
+      return;
+    }
+    if (s.phase === 'lights' && !s.bib.worn && contains(layout.bib, x, y)) {
+      gesture = { kind: 'bib', startX: x, startY: y, moved: false, distance: 0 };
+      return;
+    }
+    if (contains(layout.trayPrev, x, y)) return game.dispatch({ type: 'turnTray', direction: -1 });
+    if (contains(layout.trayNext, x, y)) return game.dispatch({ type: 'turnTray', direction: 1 });
+    const lift = e.pointerType === 'touch' ? TOUCH_LIFT : 0;
+    const slot = layout.slots.find((entry) => contains(entry.rect, x, y));
+    if (slot) {
+      if (s.tool.active === slot.tool) return game.dispatch({ type: 'returnTool' });
+      game.dispatch({ type: 'takeTool', tool: slot.tool });
+      game.dispatch({ type: 'pointer', x, y: y - lift, down: false });
+      if (s.tool.active === slot.tool) gesture = { kind: 'tool', lift };
+      return;
+    }
+    if (s.phase === 'treat') {
+      const order = layout.orders.find((entry) => contains(entry.rect, x, y));
+      if (order) return game.dispatch({ type: 'order', order: order.order });
+    }
+    if (s.phase === 'treat' && s.obstacle && !(s.obstacle.id === 'longBeard' && s.tool.active) && isOnObstacle(s.obstacle, toFace({ x, y }, s.patient.head))) {
+      gesture = { kind: 'obstacle', startX: x, startY: y, distance: 0 };
+      return;
+    }
+    // With a tool in the hand only the switches work, otherwise reaching for the hair turns off a lamp.
+    const lampAt = s.tool.active ? -1 : layout.lamps.findIndex((l) => Math.hypot(x - l.x, y - l.y) < LAMP_RADIUS);
+    // The upper lamp hangs in front of hats; below its shade the hat wins.
+    const greeting = s.phase === 'lights' && (lampAt < 0 || (lampAt === 1 && y > HAT_FROM)) ? greetingAt(s.greetings, toFace({ x, y }, s.patient.head), { x, y }) : null;
+    if (greeting && (lampAt < 0 || greeting === 'hat')) {
+      gesture = { kind: 'greeting', id: greeting, startX: x, startY: y, lastX: x, lastY: y, distance: 0 };
+      if (greeting === 'highfive') game.dispatch({ type: 'tapGreeting', greeting });
+      return;
+    }
+    const beamAt = s.phase === 'lights' ? s.lamps.findIndex((l) => l.on && !l.aligned && Math.hypot(x - l.aim.x, y - l.aim.y) < 125) : -1;
+    const lamp = lampAt >= 0 ? lampAt : beamAt;
+    if (lamp >= 0) {
+      const aim = s.lamps[lamp]!.aim;
+      gesture = { kind: 'lamp', lamp, startX: x, startY: y, offsetX: lampAt < 0 ? aim.x - x : 0, offsetY: lampAt < 0 ? aim.y - y : 0, moved: false, byBeam: lampAt < 0 };
+      return;
+    }
+    if (s.tool.active) {
+      // The finger may rest on the sign while the tip works on tongue or lips above it; only a tap puts the tool away.
+      const sign = isAwayFromTray(s) && contains(layout.sign, x, y) ? { x, y, at: e.timeStamp } : undefined;
+      gesture = { kind: 'tool', lift, ...(sign && { sign }) };
+      game.dispatch({ type: 'pointer', x, y: y - lift, lift, down: true });
+    }
+  };
+
+  const move = (e: PointerEvent): void => {
+    const assistant = assistants.get(e.pointerId);
+    if (assistant) {
+      const { x, y } = host.toScene(e.clientX, e.clientY);
+      return game.dispatch({ type: 'moveHelper', helper: assistant.helper, x: x + assistant.dx, y: y + assistant.dy });
+    }
+    if (e.pointerId !== pointer) {
+      // A hovering mouse carries the tool without using it.
+      if (pointer === null && e.pointerType === 'mouse' && game.state.tool.active) {
+        game.dispatch({ type: 'pointer', ...host.toScene(e.clientX, e.clientY), down: false });
+      }
+      return;
+    }
+    if (!gesture) return;
+    const batch = e.getCoalescedEvents?.() ?? [];
+    for (const point of batch.length ? batch : [e]) {
+      const { x, y } = host.toScene(point.clientX, point.clientY);
+      if (gesture.kind === 'tool') {
+        const overTray = y > host.layout().tray.y;
+        game.dispatch({ type: 'pointer', x, y: y - gesture.lift, lift: gesture.lift, down: !overTray });
+      } else if (gesture.kind === 'switch') {
+        gesture.drag = { dx: x - gesture.startX, dy: y - gesture.startY };
+        host.onSwitch(gesture.lamp, gesture.drag);
+        if (game.state.lampModel === 'dimmer' && Math.abs(gesture.drag.dx) > TAP_DISTANCE) {
+          game.dispatch({ type: 'dimLamp', lamp: gesture.lamp, level: dimLevel(gesture.level, gesture.drag) });
+        }
+      } else if (gesture.kind === 'obstacle') {
+        const [dx, dy] = [x - gesture.startX, y - gesture.startY];
+        gesture.distance = Math.max(gesture.distance, Math.hypot(dx, dy));
+        if (gesture.distance > TAP_DISTANCE) game.dispatch({ type: 'pullObstacle', dx, dy });
+      } else if (gesture.kind === 'greeting') {
+        const { id, startX, startY, lastX, lastY } = gesture;
+        gesture.distance += Math.hypot(x - lastX, y - lastY);
+        Object.assign(gesture, { lastX: x, lastY: y });
+        if (id === 'pat') game.dispatch({ type: 'greet', greeting: id, dx: x - lastX, dy: y - lastY });
+        else if (gesture.distance > TAP_DISTANCE) game.dispatch({ type: 'greet', greeting: id, dx: x - startX, dy: y - startY });
+      } else if (gesture.kind === 'bib') {
+        const [dx, dy] = [x - gesture.startX, y - gesture.startY];
+        gesture.distance = Math.hypot(dx, dy);
+        gesture.moved ||= gesture.distance > TAP_DISTANCE;
+        if (gesture.moved) game.dispatch({ type: 'moveBib', x: BIB_HOME.x + dx, y: BIB_HOME.y + dy });
+      } else {
+        const [dx, dy] = [x - gesture.startX, y - gesture.startY];
+        gesture.moved ||= Math.hypot(dx, dy) > TAP_DISTANCE;
+        // The light spot sits right under the finger.
+        if (gesture.moved && !game.state.lamps[gesture.lamp]!.aligned) {
+          game.dispatch({ type: 'aimLamp', lamp: gesture.lamp, x: clamp(x + gesture.offsetX, 700), y: Math.min(900, Math.max(60, y + gesture.offsetY)) });
+        }
+      }
+    }
+  };
+
+  const up = (e: PointerEvent): void => {
+    const assistant = assistants.get(e.pointerId);
+    if (assistant) {
+      assistants.delete(e.pointerId);
+      return game.dispatch({ type: 'dropHelper', helper: assistant.helper });
+    }
+    if (e.pointerId !== pointer) return;
+    pointer = null;
+    host.onRest(e.pointerType === 'touch');
+    if (gesture?.kind === 'lamp') {
+      if (gesture.moved) game.dispatch({ type: 'releaseLamp', lamp: gesture.lamp });
+      else if (!gesture.byBeam && e.type === 'pointerup') game.dispatch({ type: 'toggleLamp', lamp: gesture.lamp });
+    } else if (gesture?.kind === 'switch') {
+      host.onSwitch(gesture.lamp, null);
+      if (e.type === 'pointerup' && togglesOnRelease(game.state.lampModel, gesture.drag)) game.dispatch({ type: 'toggleLamp', lamp: gesture.lamp });
+    } else if (gesture?.kind === 'obstacle') {
+      game.dispatch({ type: 'releaseObstacle' });
+      if ((gesture.distance <= SLOPPY_TAP || game.state.obstacle?.id === 'longBeard') && e.type === 'pointerup') game.dispatch({ type: 'tapObstacle' });
+    } else if (gesture?.kind === 'greeting') {
+      game.dispatch({ type: 'releaseGreeting' });
+      if (gesture.distance <= SLOPPY_TAP && e.type === 'pointerup') game.dispatch({ type: 'tapGreeting', greeting: gesture.id });
+    } else if (gesture?.kind === 'bib') {
+      // A tap that slipped a little still counts.
+      game.dispatch(gesture.distance > SLOPPY_TAP || e.type !== 'pointerup' ? { type: 'dropBib' } : { type: 'wearBib' });
+    } else if (gesture?.kind === 'tool') {
+      game.dispatch({ type: 'pointer', ...game.state.tool.tip, down: false });
+      const { sign } = gesture;
+      const { x, y } = host.toScene(e.clientX, e.clientY);
+      if (sign && e.type === 'pointerup' && e.timeStamp - sign.at < TAP_MS && Math.hypot(x - sign.x, y - sign.y) <= TAP_DISTANCE * 2) game.dispatch({ type: 'returnTool' });
+    }
+    gesture = null;
+  };
+
+  target.addEventListener('pointerdown', down);
+  target.addEventListener('pointermove', move);
+  target.addEventListener('pointerup', up);
+  target.addEventListener('pointercancel', up);
+}
+
+const clamp = (v: number, limit: number): number => Math.min(limit, Math.max(-limit, v));
