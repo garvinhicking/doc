@@ -158,7 +158,7 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       const sign = isAwayFromTray(s) && contains(layout.sign, x, y) ? { x, y, at: e.timeStamp } : undefined;
       gesture = { kind: 'tool', lift, ...(sign && { sign }) };
       game.dispatch({ type: 'pointer', x, y: y - lift, lift, down: true });
-    }
+    } else game.dispatch({ type: 'examine', x, y });
   };
 
   const move = (e: PointerEvent): void => {

@@ -179,6 +179,11 @@ async function techniques() {
   const spot = (problem) => page.evaluate((id) => { const s = window.debug.game.state; const i = s.teeth.findIndex((t) => t.problem === id); const b = window.debug.toothBox(i, s.patient.mouthOpen); return { i, ...window.debug.toClient(b.x + s.patient.head.x, b.y + s.patient.head.y) }; }, problem);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const step = (i) => page.evaluate((k) => window.debug.game.state.teeth[k].step, i);
+  // A bare finger asks the patient what hurts.
+  const asked = await spot('broken');
+  await touch('touchStart', asked.x, asked.y);
+  await touch('touchEnd');
+  check(await page.evaluate((i) => window.debug.game.state.examined === i, asked.i), 'tapping a tooth did not examine it');
   await page.evaluate(() => window.debug.game.dispatch({ type: 'takeTool', tool: 'brush' }));
   const plaque = await spot('plaque');
   const at = plaque;

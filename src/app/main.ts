@@ -129,6 +129,8 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'partyStarted': return sound.party();
     case 'trayTurned': return sound.swish();
     case 'helpShown': return sound.pop();
+    case 'examined': return event.tooth === null ? sound.clink() : sound.pop();
+    case 'diagnosed': return sound.stars(3);
     default: return undefined;
   }
 }

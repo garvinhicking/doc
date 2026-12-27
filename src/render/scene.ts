@@ -6,7 +6,7 @@ import { germAt } from '../core/surprises';
 import { GREETING_SPOTS } from '../core/greetings';
 import { Container } from 'pixi.js';
 import { type FineKind, type Order, PROBLEMS, type ProblemId, TRAYS, type ToolId } from '../core/content';
-import { type GameEvent, type ReadonlyGameState, fineAim, nextStep } from '../core/game';
+import { type GameEvent, type ReadonlyGameState, fineAim, isSecret, nextStep } from '../core/game';
 import { TOOTH_COUNT, mouthShape, spotBox, toFace, toScenePoint } from '../core/geometry';
 import { BibView } from './bib';
 import { Fx } from './fx';
@@ -57,6 +57,23 @@ const OBSTACLE_TEXT: Record<ObstacleId, { hint: string; mumble: string; gone: st
   duck: { hint: 'Eine Ente im Mund? Zieh sie raus!', mumble: '„Quiiietsch!“', gone: 'Quietsch! Die gehört in die Badewanne.' },
   bone: { hint: 'Ein Knochen, quer im Maul! Zieh ihn raus!', mumble: '„Grmpf knurps!“', gone: 'Hoffentlich war das kein Verwandter …' },
   spaghetti: { hint: 'Da hängt noch das Mittagessen. Zieh dran!', mumble: '„Schlüüürf!“', gone: 'Puh, die war aber lang!' },
+};
+
+/** What the patient feels or a child sees, without giving the tool away. */
+const COMPLAINTS: Record<ProblemId, string> = {
+  cavity: '„Au, da zieht es bei Süßem!“', plaque: '„Der fühlt sich ganz klebrig an.“', rotten: '„Der tut nur noch weh und müffelt!“', broken: '„Knacks! Ich hab auf einen Stein gebissen.“',
+  missing: '„Da pfeift der Wind durch!“', stuck: '„Da hängt noch was vom Mittagessen.“', wobbly: '„Der wackelt, wenn ich puste!“', gums: '„Rundherum ist es rot und brennt!“',
+  tartar: '„Der ist rau wie ein Felsen.“', root: '„Autsch! Ganz tief drin pocht es.“', crooked: '„Der steht den anderen im Weg.“', microbes: '„Es kribbelt! Siehst du da was?“',
+  coatedTongue: '„Meine Zunge trägt Pelz!“', dryLips: '„Meine Lippen sind trocken wie Wüstensand.“', carrot: '„Ich hab zu gierig geknabbert!“', fishbone: '„Etwas Spitzes piekst mich!“', icicle: '„B-b-brrr, ist der kalt!“',
+  goldTooth: '„Arrr, da nagt der Holzwurm!“', brokenFang: '„Meine schöne Spitze ist weg!“', chappedLips: '„Meine Lippen haben Fetzen!“',
+};
+/** What is still wrong before the later steps. */
+const CLUES: Record<ToolId, string> = {
+  drill: 'Tief drin sitzt noch etwas Faules.', shower: 'Da liegen noch Krümel und Schaum.', dryer: 'Der Zahn ist noch pitschnass.', filling: 'Sauber! Aber da ist noch ein Loch.', sealant: 'Alles sauber, aber noch offen.',
+  suction: 'Hier steht das Wasser.', toothpaste: 'Glatt, aber noch nicht blitzblank.', brush: 'Da klebt noch etwas dran.', floss: 'Im Zwischenraum hängt noch ein Rest.', pick: 'Da steckt noch etwas fest.', scraper: 'Da sitzt noch etwas Hartes.',
+  tongueCleaner: 'Der Pelz ist noch da.', xray: 'Von außen sieht man nichts.', syringe: 'Gefunden! Aber ohne Vorbereitung tut das weh.', spreader: 'Hier ist es viel zu eng.', pliers: 'Jetzt spürt er nichts mehr. Der Zahn muss raus!',
+  spareTooth: 'Da fehlt jetzt ein Stück Zahn.', mouthwash: 'Hier schwimmen noch Keime herum.', loupe: 'Da ist etwas winzig Kleines.', glue: 'Hier würde noch nichts halten.', crown: 'Klebt! Jetzt fehlt der Hut.', bridge: 'Klebt! Aber die Lücke ist noch da.',
+  braces: 'Platz ist da. Aber schief ist er noch.', lipBalm: 'Glatt, aber noch trocken.', razor: 'Da sind Haare im Weg.',
 };
 
 /** Where the general sentence would be wrong. */
@@ -278,7 +295,16 @@ export class Scene {
       // Help wins over whatever is written there.
       case 'helpShown': this.captionUntil = this.factUntil = 0; break;
       case 'trayTurned': this.showTray(event.tray, event.direction); break;
-      case 'wrongTool': this.say(NEEDED_FOR[state.teeth[event.tooth]!.problem!]?.[event.needed] ?? NEEDED[event.needed], state, 3.5, 'urgent'); break;
+      case 'examined': {
+        const { tooth } = event;
+        if (tooth === null) { this.say('Der ist kerngesund!', state, 1.6); break; }
+        this.factUntil = 0;
+        this.say(COMPLAINTS[state.teeth[tooth]!.problem!], state, 3, 'urgent');
+        this.fx.burst('star', 6, ...this.toothPoint(state, tooth), { speed: 300, gravity: 0, life: 0.5, tint: 0xffffff });
+        break;
+      }
+      case 'diagnosed': this.say(`Richtig erkannt! ${PROBLEM_NAMES[state.teeth[event.tooth]!.problem!]}.`, state, 2.4); break;
+      case 'wrongTool': this.say(state.level === 'tricky' && event.tries < 2 ? 'Hm, das hilft hier nicht. Schau genau hin!' : NEEDED_FOR[state.teeth[event.tooth]!.problem!]?.[event.needed] ?? NEEDED[event.needed], state, 3.5, 'urgent'); break;
       case 'reaction':
         this.shake = event.reaction === 'dodge' ? 1 : 0;
         this.say({ dodge: 'Autsch! Doch nicht da!', wet: 'Iiiih, nass!', tickle: 'Hihihi, das kitzelt!' }[event.reaction], state);
@@ -499,6 +525,12 @@ export class Scene {
     if (step.type === 'bib') return 'Jetzt das Lätzchen um den Hals!';
     if (step.type === 'order') return step.order === 'aah' ? 'Sag: „Aaah machen!“' : step.order === 'swallow' ? 'Der Zahn wird wieder nass! Schlucken oder absaugen.' : step.order === 'tongueOut' ? 'Pelzige Zunge! Sag: „Zunge raus!“' : 'Die Zunge muss wieder rein!';
     if (step.type === 'obstacle') return state.obstacle!.burst ? 'Alles klebt! Zieh das Kaugummi ab!' : OBSTACLE_TEXT[state.obstacle!.id].hint;
+    if ((step.type === 'tray' || step.type === 'tooth') && step.tooth !== null && state.closeup === null && isSecret(state, step.tooth)) {
+      const tooth = state.teeth[step.tooth]!;
+      if (tooth.step > 0) return CLUES[step.tool];
+      if (state.examined === step.tooth) return COMPLAINTS[tooth.problem!];
+      return state.tool.active ? 'Wo passt das? Schau dir die Zähne genau an!' : 'Wo tut es weh? Tipp einen Zahn an!';
+    }
     if (step.type === 'tray') return `${step.tooth === null ? 'Wo ist der Mund? Bart ab' : PROBLEM_NAMES[state.teeth[step.tooth]!.problem!]}! ${TOOL_NAMES[step.tool]} suchen: ${step.direction > 0 ? 'weiterblättern' : 'zurückblättern'}.`;
     if (step.type === 'tooth') {
       const { problem, step: at } = state.teeth[step.tooth]!;

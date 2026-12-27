@@ -57,6 +57,8 @@ export type Command =
   | { type: 'releaseObstacle' }
   | { type: 'tapObstacle' }
   | { type: 'help' }
+  /** A bare finger on the face, in scene coordinates. */
+  | { type: 'examine'; x: number; y: number }
   | { type: 'nextPatient' };
 
 /** The next sensible action. Used by the help button and by the automatic test player. */
@@ -103,7 +105,11 @@ export type GameEvent =
   | { type: 'toolTaken'; tool: ToolId }
   | { type: 'toolReturned'; tool: ToolId }
   | { type: 'trayTurned'; tray: number; direction: 1 | -1 }
-  | { type: 'wrongTool'; tooth: number; tool: ToolId; needed: ToolId }
+  | { type: 'wrongTool'; tooth: number; tool: ToolId; needed: ToolId; tries: number }
+  /** `tooth` is null when it is healthy. */
+  | { type: 'examined'; tooth: number | null }
+  /** The first tool was right without any help. */
+  | { type: 'diagnosed'; tooth: number }
   | { type: 'reaction'; reaction: Reaction; tool: ToolId }
   | { type: 'shaved'; what: 'beard' | 'brow'; side: 0 | 1 }
   | { type: 'clipped'; what: Trinket; side: 0 | 1 }
@@ -153,6 +159,10 @@ export interface Tooth {
   healed: boolean;
   /** Unfinished fine work of the current step. */
   fine: Fine | null;
+  /** Wrong tools tried at the current step. */
+  misses: number;
+  /** Nobody helped with this tooth yet and its treatment has not begun. */
+  untold: boolean;
 }
 
 export interface Patient {
@@ -226,6 +236,8 @@ export interface GameState {
   helpers: Helper[];
   /** The tooth treated last. */
   lastTooth: number | null;
+  /** The tooth the child asked about. */
+  examined: number | null;
   tool: ToolState;
   /** Tooth under the loupe. */
   closeup: number | null;
@@ -317,7 +329,8 @@ export function nextStep(state: ReadonlyGameState): NextStep {
   const open = state.teeth.map((t, i) => ({ t, i })).filter(({ t }) => t.problem !== null && !t.healed);
   const begun = open.filter(({ t }) => t.step > 0 || t.progress > 0);
   // Stay with the tooth the child is working on.
-  const started = begun.find(({ i }) => i === state.lastTooth) ?? begun[0];
+  const asked = open.find(({ i }) => i === state.examined);
+  const started = asked ?? begun.find(({ i }) => i === state.lastTooth) ?? begun[0];
   // Nothing begun: prefer what the open tray can start, so there is less paging.
   const handy = open.find(({ t }) => TRAYS[state.tray]!.includes(neededTool(t)!));
   const { t, i } = started ?? handy ?? open[0]!;
@@ -328,6 +341,12 @@ export function nextStep(state: ReadonlyGameState): NextStep {
   if (isSoaked(state, i)) return { type: 'order', order: 'swallow' };
   const tool = neededTool(t)!;
   return trayStep(state, tool, i) ?? { type: 'tooth', tooth: i, tool };
+}
+
+/** On the tricky level the child finds out problem and tool alone, unless it asked for help or failed twice. */
+export function isSecret(state: ReadonlyGameState, index: number): boolean {
+  const tooth = state.teeth[index]!;
+  return state.level === 'tricky' && state.time >= state.hint.until && tooth.misses < 2 && tooth.progress === 0 && state.tool.active !== neededTool(tooth);
 }
 
 /** The way to the tray that holds the tool, if it is not at hand. */
@@ -387,6 +406,7 @@ export class Game {
       level: 'tricky' as Level,
       tray: 0,
       lastTooth: null as number | null,
+      examined: null as number | null,
       helpers: [] as Helper[],
       surprise: options.surprise ? { ...createSurprise(this.rng, options.surprise), steps: 1 } : null,
       tool: this.createTool(),
@@ -531,9 +551,12 @@ export class Game {
         const step = nextStep(s);
         if (step.type === 'none') return;
         s.hint = { step, until: s.time + HINT_SECONDS };
+        if ((step.type === 'tooth' || step.type === 'tray') && step.tooth !== null) s.teeth[step.tooth]!.untold = false;
         this.emit({ type: 'helpShown', step });
         return;
       }
+      case 'examine':
+        return this.examine(command);
       case 'nextPatient':
         if (s.phase !== 'party' || !s.canContinue) return;
         return this.nextPatient();
@@ -614,7 +637,7 @@ export class Game {
 
   /** Spreads the problems over both jaws, tongue and lips. */
   private createTeeth(problems: readonly ProblemId[]): Tooth[] {
-    const teeth: Tooth[] = Array.from({ length: SPOT_COUNT }, () => ({ problem: null, step: 0, progress: 0, healed: false, fine: null }));
+    const teeth: Tooth[] = Array.from({ length: SPOT_COUNT }, () => ({ problem: null, step: 0, progress: 0, healed: false, fine: null, misses: 0, untold: true }));
     const half = TOOTH_COUNT / 2;
     const upper = this.rng.shuffle(Array.from({ length: half }, (_, i) => i));
     const lower = this.rng.shuffle(Array.from({ length: half }, (_, i) => i + half));
@@ -669,6 +692,7 @@ export class Game {
     s.tool = this.createTool();
     s.tray = 0;
     s.lastTooth = null;
+    s.examined = null;
     s.helpers = s.players.length === 2 ? createHelpers() : [];
     this.praised = false;
     s.surprise = drawSurprise(this.rng, s.patientNumber + 1, this.lastSurprise);
@@ -1148,6 +1172,24 @@ export class Game {
     return gap <= STICKY_REACH ? last : aimed;
   }
 
+  /** Looking and asking before treating. */
+  private examine(at: Point): void {
+    const { s } = this;
+    const p = s.patient;
+    if (s.phase !== 'treat' || s.tool.active || s.obstacle || remainingTeeth(s) === 0 || !s.lamps.every((l) => l.on)) return;
+    const face = toFace(at, p.head);
+    const sick = s.teeth.flatMap((tooth, i) => (tooth.problem && !tooth.healed ? [i] : []));
+    const contact = contactAt({ eyes: eyeAreas(p.look), tip: face, finger: face, open: p.mouthOpen, tongueOut: p.tongueOut, sick, waiting: sick });
+    if (contact.kind !== 'tooth') return;
+    const ill = sick.includes(contact.tooth);
+    if (ill) {
+      s.examined = contact.tooth;
+      this.clearHint();
+      this.trayDue = true;
+    }
+    this.emit({ type: 'examined', tooth: ill ? contact.tooth : null });
+  }
+
   private treatTooth(index: number, tool: ToolId): void {
     const { s } = this;
     const tooth = s.teeth[index]!;
@@ -1161,7 +1203,9 @@ export class Game {
       if (index === TONGUE && s.teeth.some((other, i) => i < TOOTH_COUNT && !isUpper(i) && neededTool(other) === tool)) return;
       if (index !== this.justDone && s.time - this.wrongToolAt > 2.5 && s.tool.dwell > 0.25) {
         this.wrongToolAt = s.time;
-        this.emit({ type: 'wrongTool', tooth: index, tool, needed });
+        tooth.misses++;
+        tooth.untold = false;
+        this.emit({ type: 'wrongTool', tooth: index, tool, needed, tries: tooth.misses });
       }
       return;
     }
@@ -1178,6 +1222,11 @@ export class Game {
     }
     const technique = techniqueOf(tool);
     s.lastTooth = index;
+    if (s.examined !== index) s.examined = null;
+    if (tooth.untold && s.tool.dwell > 0.12) {
+      tooth.untold = false;
+      if (s.level === 'tricky') this.emit({ type: 'diagnosed', tooth: index });
+    }
     if (chain[tooth.step]!.fine) {
       s.tool.working = false;
       if (s.tool.dwell > 0.12) this.openFine(index);
@@ -1254,6 +1303,7 @@ export class Game {
     const tooth = s.teeth[index]!;
     const chain = PROBLEMS[tooth.problem!];
     tooth.fine = null;
+    tooth.misses = 0;
     tooth.progress = 0;
     tooth.step++;
     if (tool === 'syringe') s.patient.numbUntil = s.time + NUMB_SECONDS;
