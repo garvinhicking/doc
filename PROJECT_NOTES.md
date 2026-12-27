@@ -31,4 +31,5 @@ Buildnummer und UTC-Builddatum; Zahnzähler, Hinweis, Tablett und die linke
 Aktionsgruppe lassen sich über kontrastreiche Handles per Pointer/Touch bewegen.
 Der Status-Handle bleibt bei Hilfetexten erhalten. 75 Tests, Build,
 Standalone-Export, Smoke-Test und OpenSpec bestanden. Der Release-Trigger folgt
-nach dem Commit und wird mit seinem Ergebnis ergänzt.
+nach dem Commit. Ergebnis des Triggers nach Commit `d4468da` und der
+nachfolgenden Testhärtung `b897b42`: `exit 0`.
