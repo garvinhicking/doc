@@ -1,5 +1,8 @@
 import { directions, intensity } from './switches'
+export const species = ['lion', 'dog', 'cat', 'sloth', 'meerkat'] as const
+export type Animal = (typeof species)[number]
 export type Patient = {
+  animal?: Animal
   name: string
   bunny: boolean
   color: string
@@ -27,16 +30,21 @@ export function candidates(seed: number) {
   const pick = (a: string[]) => a[Math.floor(rng() * a.length)]
   const animal = Math.floor(rng() * 3)
   return [0, 1, 2].map((i): Patient => {
-    const bunny = i === animal || (i === (animal + 1) % 3 && rng() < 0.5)
+    const bunny = i === animal
+    const guest = i === (animal + 1) % 3
+    const type = Math.floor(rng() * species.length)
     return {
       bunny,
-      name: (bunny ? ['Flocke', 'Möhri', 'Hops'] : ['Mika', 'Lotti', 'Juri'])[
-        i
-      ],
+      animal: guest ? species[type] : undefined,
+      name: guest
+        ? ['Leo', 'Wuffel', 'Miezi', 'Snoo', 'Pico'][type]
+        : (bunny ? ['Flocke', 'Möhri', 'Hops'] : ['Mika', 'Lotti', 'Juri'])[i],
       color: ['#ff9256', '#67ded2', '#cda4ff'][i],
-      skin: bunny
-        ? pick(['#fff9e9', '#ffdcaa', '#e3e1ff'])
-        : pick(['#ffb17a', '#c37147', '#ffca90']),
+      skin: guest
+        ? ['#ffb742', '#ffcd88', '#ff9747', '#b87959', '#e2a260'][type]
+        : bunny
+          ? pick(['#fff9e9', '#ffdcaa', '#e3e1ff'])
+          : pick(['#ffb17a', '#c37147', '#ffca90']),
       hair: pick(['#863a38', '#482743', '#e85627']),
       bib: Math.floor(rng() * 4),
     }
@@ -160,7 +168,10 @@ export class Game {
   }
   command(i: number) {
     if (!this.bib || this.won) return
-    if (i === 0 && !this.upset) this.open = true
+    if (i === 0 && !this.upset) {
+      if (!this.open && this.patient.animal === 'dog') this.tongue = true
+      this.open = true
+    }
     if (i === 1 || i === 3) this.tongue = false
     if (i === 2 && this.open) this.tongue = true
     if (i === 4) this.open = false

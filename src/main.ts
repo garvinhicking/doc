@@ -56,6 +56,7 @@ function page(name: string, content: string) {
 }
 const boy = {
   ...candidates(1)[0],
+  animal: undefined,
   skin: '#ffba78',
   hair: '#af4129',
   color: '#ff6e51',
@@ -144,7 +145,7 @@ function chair() {
  <div id="hand"></div><div id="progress"></div>`,
   )
   directLights(g)
-  if (!g.ready && !g.won) showHint()
+  if ((!g.ready || g.tongue) && !g.won) showHint()
   if (g.won) celebrate()
 }
 new ResizeObserver(() => {
@@ -191,6 +192,12 @@ function lampFeedback(index: number) {
     'triangle',
   )
 }
+function sniff() {
+  if (game.tool >= 0 && game.patient.animal === 'meerkat') {
+    flash('sniff')
+    fx(390, 900, 0.12)
+  }
+}
 function act(id: string) {
   const n = Number(id.at(-1))
   if (id === 'sound') {
@@ -233,6 +240,18 @@ function act(id: string) {
     game.command(n)
     chair()
     if (zoom) get('patient').classList.add('opening')
+    if (n === 0 && game.open && game.patient.animal === 'lion') {
+      app
+        .querySelectorAll('.lamp')
+        .forEach((lamp) => lamp.classList.add('roar'))
+      fx(143, 43, 0.86, 'sawtooth')
+      fx(213, 62, 0.64, 'triangle')
+    }
+    if (n === 6 && game.patient.animal === 'cat') {
+      flash('purr', 1200)
+      fx(82, 56, 1.3, 'triangle')
+      fx(102, 79, 1.3, 'triangle')
+    }
     flash(
       ['ah', 'nod', 'nod', 'gulp', 'nod', 'shut', 'happy'][n],
       n === 5 ? 2000 : 550,
@@ -245,6 +264,7 @@ function act(id: string) {
     )
   } else if (id.startsWith('tool')) {
     game.tool = game.tool === n ? -1 : n
+    sniff()
     app
       .querySelectorAll('.tool')
       .forEach((el, i) => el.classList.toggle('active', i === game.tool))
@@ -388,6 +408,7 @@ function tick(now: number) {
   } else if (moved || !d.source) {
     if (d.source.startsWith('tool')) {
       game.tool = Number(d.source.at(-1))
+      if (!get('hand').innerHTML) sniff()
       app
         .querySelectorAll('.tool')
         .forEach((el) => el.classList.toggle('active', el.id === d.source))

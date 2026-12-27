@@ -18,8 +18,8 @@ const rabbit: Patient = {
   bib: 1,
 }
 
-function prepared() {
-  const game = new Game(rabbit, 2, 42)
+function prepared(patient: Patient = rabbit) {
+  const game = new Game(patient, 2, 42)
   for (let i = 0; i < 3; i++) {
     game.lamp(i)
     game.lamp(i, true)
@@ -83,15 +83,16 @@ describe('foundation', () => {
 })
 
 describe('session', () => {
-  it('offers three distinct choices including both species', () => {
+  it('offers exactly one rabbit, one human and one guest animal', () => {
     fc.assert(
       fc.property(fc.integer(), (seed) => {
         const options = candidates(seed)
         return (
           options.length === 3 &&
           new Set(options.map((p) => p.name)).size === 3 &&
-          options.some((p) => p.bunny) &&
-          options.some((p) => !p.bunny)
+          options.filter((p) => p.bunny && !p.animal).length === 1 &&
+          options.filter((p) => !p.bunny && !p.animal).length === 1 &&
+          options.filter((p) => p.animal && !p.bunny).length === 1
         )
       }),
       { seed: 71 },
@@ -232,5 +233,44 @@ describe('treatment', () => {
     expect(game.open).toBe(false)
     expect(game.upset).toBe(true)
     expect(followHints(game)).toBe(1)
+  })
+})
+
+describe('animal visits', () => {
+  const guests = Array.from({ length: 128 }, (_, i) =>
+    candidates(Math.imul(0x9e3779b9, i)).find((p) => p.animal)!,
+  )
+
+  it.each(['lion', 'dog', 'cat', 'sloth', 'meerkat'])(
+    'keeps the selected %s from waiting room to photo',
+    (species) => {
+      const patient = guests.find((p) => p.animal === species)!
+      expect(patient).toBeDefined()
+      const original = structuredClone(patient)
+      const session = new Session(['Kim', 'Jona'], 2)
+      const game = session.admit(patient, 123)
+      expect(game.patient).toEqual(original)
+      expect(followHints(game)).toBe(1)
+      session.complete(game)
+      expect(session.photos).toEqual([{ patient: original, owner: 0 }])
+    },
+  )
+
+  it('pauses the dog until the tongue is withdrawn on each real reopening', () => {
+    const game = prepared(guests.find((p) => p.animal === 'dog')!)
+    game.tool = 4
+    expect(game.hint().key).toBe('cmd1')
+    expect(game.use(2, durations[4])).toBe('paused')
+    game.command(1)
+    game.command(0)
+    expect(game.tongue).toBe(false)
+    expect(game.use(2, 100)).toBe('working')
+    game.command(4)
+    expect(game.hint().key).toBe('cmd0')
+    game.command(0)
+    expect(game.hint().key).toBe('cmd1')
+    expect(game.use(2, durations[4])).toBe('paused')
+    game.command(1)
+    expect(game.use(2, durations[4] - 100)).toBe('happy')
   })
 })

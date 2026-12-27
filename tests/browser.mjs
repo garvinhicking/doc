@@ -126,6 +126,7 @@ try {
         await tap('help')
         return p.locator('button.hint').getAttribute('id')
       }
+      let firstTool = true
       for (let i = 0; i < 16 && !(await p.locator('#next').count()); i++) {
         const key = await hint()
 
@@ -139,7 +140,7 @@ try {
         const x = box.x + box.width * 0.5,
           y = box.y + box.height * 0.52
         const before = await p.locator('#patient').elementHandle()
-        if (i === 0 && width === 1200) {
+        if (firstTool && width === 1200) {
           const count = Number(await p.locator('#count strong').innerText())
           const b = await p.locator('#' + key).boundingBox()
           await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
@@ -156,6 +157,7 @@ try {
           await p.touchscreen.tap(x, y)
           await before.waitForElementState('hidden')
         }
+        firstTool = false
         await p.waitForFunction(() => !document.querySelector('#hand svg'))
       }
       await tap('next')

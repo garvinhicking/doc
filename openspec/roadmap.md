@@ -9,7 +9,7 @@ Dieses Verzeichnis ist der Einstieg für künftige OpenSpec-Changes. Die folgend
 ## Patienten
 
 - Junge, Mädchen, Mann und Frau mit variablen Frisuren, Hauttönen, Schminke, Augen, Brauenformen und -farben, Ohrringen, Bart, Kette, Piercing und Zähnen.
-- Superheld mit Maske, Hase mit Möhren, Löwe mit lampenerschütterndem Brüllen, hechelnder Hund, schnurrende Katze mit Fischgräte, Yeti mit schmelzenden Eiszapfen, Dino mit spitzen Zähnen und Knochen, schläfriges Faultier, schnüffelndes Erdmännchen, Pirat mit Goldzahnwunsch und Vampir mit gebrochenem Eckzahn.
+- Superheld mit Maske, Yeti mit schmelzenden Eiszapfen, Dino mit spitzen Zähnen und Knochen, Pirat mit Goldzahnwunsch und Vampir mit gebrochenem Eckzahn.
 - Angstperlen, weit aufgerissene Augen, Erleichterung, Tränen, Lachen und Kitzeln, Sabber und spontane Zungenbewegungen. Bei Fehlbedienung wegdrehen, Augen schützen, Kopf schütteln, Mund schließen und bei Bedarf beruhigen. Wasser macht Haare nass, tropft nach und wäscht Schminke und Lipgloss ab. Schmuck abclipsen, Bart und Augenbrauen rasieren. Keine realistischen Verletzungen.
 
 ## Behandlung

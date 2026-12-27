@@ -1,4 +1,4 @@
-import type { Patient, Game } from './game'
+import type { Animal, Patient, Game } from './game'
 const ink = '#241c40'
 export const path = (d: string, c = 'none', w = 5) =>
   `<path d="${d}" fill="${c}" stroke-width="${w}"/>`
@@ -43,7 +43,7 @@ function teeth(g: Game, bunny: boolean) {
  <path d="M-23 39 Q9 59 19 24L24 9L24 40Q20 57 -13 51Z" fill="#594790" opacity=".2" stroke="none"/>
  <path d="M-19 29L-19 16Q-15 11 1 14L-12 18Z" fill="white" opacity=".8" stroke="none"/>
  ${step === 0 ? ellipse(-5, 26, 13, 10, '#ad8b30') + ellipse(12, 39, 6, 6, '#ad8b30') : step === 1 ? path('M-22 35 Q-35 19 -13 21 Q-10 2 6 18 Q33 12 20 34Z', '#73eeee', 2) : step === 3 ? path('M0 6 Q-25 34 0 46 Q25 34 0 6', '#40c3ff', 2) + ellipse(-4, 30, 4, 5, 'white') : step === 2 ? ellipse(-8, 23, 11, 11, 'white', 2) + ellipse(10, 36, 9, 9, 'white', 2) : ''}
- ${step === 4 ? `<g transform="translate(20 23) rotate(-15)">${bunny ? path('M-13 0 Q0 -12 13 0 L2 31 Q0 38 -3 32Z', '#ff8027', 3) + path('M-3 -4 Q-23 -29 -4 -17 Q3 -39 7 -17 Q25 -24 4 -4', '#83db39', 3) + path('M-10 7h8 M6 16h-5', 'none', 2) : path('M0 26 Q-32 -2 -5 -20 Q25 -18 13 9Z', '#7adb3d', 3) + path('M0 23L2 -6M2 7L-5 0', 'none', 2)}</g>` : ''}
+ ${step === 4 ? `<g transform="translate(20 23) rotate(-15)">${g.patient.animal === 'cat' ? path('M0 -12V21M-8 -7L0 0L8 -7M-9 4L0 10L9 4', 'none', 4) + ellipse(0, -17, 9, 7, 'white', 3) + ellipse(2, -18, 2, 2, ink) + path('M0 17L-8 26H8Z', 'white', 3) : bunny ? path('M-13 0 Q0 -12 13 0 L2 31 Q0 38 -3 32Z', '#ff8027', 3) + path('M-3 -4 Q-23 -29 -4 -17 Q3 -39 7 -17 Q25 -24 4 -4', '#83db39', 3) + path('M-10 7h8 M6 16h-5', 'none', 2) : path('M0 26 Q-32 -2 -5 -20 Q25 -18 13 9Z', '#7adb3d', 3) + path('M0 23L2 -6M2 7L-5 0', 'none', 2)}</g>` : ''}
  <rect x="-28" width="56" height="62" fill="transparent" stroke="none"/></g>`
         })
         .join(''),
@@ -67,11 +67,14 @@ function mouth(g: Game | undefined, bunny: boolean) {
       ) +
       teeth(g, bunny) +
       (g.tongue
-        ? path(
+        ? '<g class="pant">' +
+          path(
             'M171 394 Q190 363 250 383 Q326 362 326 404 Q329 491 250 491 Q173 491 171 394',
             '#fb6286',
             6,
-          ) + path('M250 383v35')
+          ) +
+          path('M250 383v35') +
+          '</g>'
         : '')
     )
   if (g?.upset)
@@ -105,6 +108,7 @@ function mouth(g: Game | undefined, bunny: boolean) {
 }
 export function face(p: Patient, g?: Game) {
   const { skin: s, hair: h, bunny: b } = p
+  const animal = p.animal ? animalArt(p.animal, s) : undefined
   const shadow = b ? '#c4b8dc' : '#ce5941'
   const ears = b
     ? pair(
@@ -183,9 +187,9 @@ export function face(p: Patient, g?: Game) {
     (g?.draped ? cloth(g) : '')
   return svg(
     body +
-      `<g class="head">${ears + head + hair + pair(cheek) + expression + mouth(g, b)}
+      `<g class="head ${p.animal ?? ''}">${(animal?.back ?? ears) + head + (animal?.front ?? hair) + pair(cheek) + expression + mouth(g, b)}
  ${ellipse(258, 286, 30, 10, ink).replace('<ellipse', '<ellipse opacity=".25"')}
- ${b ? path('M220 261Q251 247 279 261Q281 278 250 287Q222 278 220 261', '#ff7996', 5) + pair(path('M70 300L13 286 M68 312L6 320', 'none', 4)) : path('M232 257Q210 287 245 290Q291 291 274 265', '#ff8962', 5)}
+ ${animal ? animal.snout : b ? path('M220 261Q251 247 279 261Q281 278 250 287Q222 278 220 261', '#ff7996', 5) + pair(path('M70 300L13 286 M68 312L6 320', 'none', 4)) : path('M232 257Q210 287 245 290Q291 291 274 265', '#ff8962', 5)}
  ${ellipse(241, 266, 8, 4, '#ffe7ce')}
  ${g?.upset ? pair(path('M156 264 Q125 311 152 310 Q180 309 156 264', '#92f4ff', 3)) : ''}</g>`,
     '0 -70 500 620',
@@ -326,4 +330,116 @@ export function cloth(game: Game, suffix = '') {
  ${path('M329 477Q316 533 257 559L367 548Z', ink, 0).replace('<path', '<path opacity=".2"')}</g>
  ${path(shape, 'none', 5)}<g transform="translate(219 500) scale(.52)">${tooth}</g>
  ${game.bib ? pair(`<g transform="translate(155 470) scale(.38)">${claspArt(game.fastening)}</g>`) : ''}`
+}
+function animalArt(species: Animal, s: string) {
+  const gold = '#f58631',
+    chocolate = '#683a43',
+    cream = '#fff0c2'
+  const tufts = path(
+    'M196 103Q144 45 228 79Q224 24 263 76Q338 33 303 104',
+    s,
+    6,
+  )
+  const whiskers = pair(
+    path('M72 304L17 272M68 316L6 322M69 325L26 349', 'none', 4),
+  )
+  const muzzle = pair(
+    ellipse(197, 281, 61, 34, cream) +
+      ellipse(179, 284, 4, 4, chocolate) +
+      ellipse(197, 296, 4, 4, chocolate),
+  )
+  const nose = path(
+    'M218 255Q250 243 282 255Q298 277 250 294Q207 281 218 255Z',
+    species === 'cat' ? '#ff648b' : ink,
+    5,
+  )
+  const roundEar = pair(
+    ellipse(92, 137, 53, 52, s, 7) + ellipse(92, 137, 35, 34, chocolate, 4),
+  )
+  const mask = pair(
+    path(
+      'M230 242 Q180 321 79 233 Q90 137 167 131 Q238 120 230 242Z',
+      chocolate,
+      4,
+    ),
+  )
+  const striped = pair(
+    path(
+      'M72 225L116 231L77 195Z M74 247L115 251L72 270Z M97 169L134 180L112 145Z',
+      chocolate,
+      0,
+    ),
+  )
+  const mane =
+    path(
+      'M250 28L304 -24L322 17L411 -7L394 51L465 52L441 102L495 142L462 198L507 258L469 291L502 356L450 364L453 429L393 421L370 486L328 449L257 491L200 464L132 487L134 440L51 439L67 383L-2 348L32 297L-8 225L32 190L1 125L65 107L39 49L124 55L108 -3L202 25L233 -19Z',
+      '#ba3731',
+      8,
+    ) +
+    pair(
+      path(
+        'M40 143L145 88L72 81L104 123L56 185L90 205L41 249L81 273L33 340L124 302L180 56Z',
+        gold,
+        0,
+      ),
+    )
+  switch (species) {
+    case 'lion':
+      return {
+        back: mane + roundEar,
+        front: tufts + striped + muzzle,
+        snout: nose + whiskers,
+      }
+    case 'dog':
+      return {
+        back: pair(
+          path(
+            'M192 116Q141 -14 59 65Q-23 120 28 273Q48 325 104 239Z',
+            chocolate,
+            8,
+          ) + path('M107 67Q35 118 46 226Q22 90 107 67', '#b86549', 0),
+        ),
+        front:
+          path(
+            'M100 164 Q149 51 228 111 Q286 211 206 272 Q116 292 100 164',
+            chocolate,
+            0,
+          ) +
+          tufts +
+          muzzle,
+        snout: nose,
+      }
+    case 'cat':
+      return {
+        back: pair(
+          path('M81 226Q26 113 55 -5L210 103Z', s, 8) +
+            path('M88 175L72 36L172 108Z', '#ff8dab', 5),
+        ),
+        front:
+          striped +
+          path(
+            'M197 96L222 125L228 92L252 139L264 90L284 127L304 92Q248 78 197 96',
+            chocolate,
+            0,
+          ) +
+          muzzle,
+        snout: nose + whiskers,
+      }
+    case 'sloth':
+      return {
+        back: pair(ellipse(93, 200, 30, 39, s, 7)),
+        front:
+          ellipse(250, 248, 168, 155, cream) +
+          mask +
+          pair(path('M90 207Q62 295 155 333L176 272Z', chocolate, 0)) +
+          tufts,
+        snout: nose,
+      }
+    case 'meerkat':
+      return {
+        back: roundEar,
+        front: mask + muzzle + tufts,
+        snout: '<g class="snout">' + nose + whiskers + '</g>',
+      }
+  }
 }
