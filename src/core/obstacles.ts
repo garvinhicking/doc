@@ -45,6 +45,8 @@ const CHANCE = 0.45;
 export function pickObstacle(rng: Rng, kind: Kind, previous: ObstacleId | null): Obstacle | null {
   if (!rng.chance(CHANCE)) return null;
   const ids = (Object.keys(OBSTACLES) as ObstacleId[]).filter((id) => OBSTACLES[id].fits(kind) && id !== previous);
+  // Only men can have it, so they get it more often.
+  if (ids.includes('longBeard')) ids.push('longBeard', 'longBeard');
   return createObstacle(rng.pick(ids));
 }
 
