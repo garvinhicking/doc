@@ -1,7 +1,7 @@
 import { Container, Graphics, GraphicsContext } from 'pixi.js';
 import { INK, flat, smooth, starPoly } from './ink';
 
-export type ParticleKind = 'water' | 'dust' | 'star' | 'confetti' | 'foam' | 'puff';
+export type ParticleKind = 'water' | 'dust' | 'star' | 'confetti' | 'foam' | 'puff' | 'hair';
 
 interface Particle {
   g: Graphics;
@@ -20,6 +20,7 @@ const contexts: Record<ParticleKind, GraphicsContext[]> = {
   star: [0xffffff, 0xffd21f, 0xff8ac6].map((c) => new GraphicsContext().poly(flat(starPoly(0, 0, 4, 22, 7))).fill(c).stroke({ color: INK, width: 3.5 })),
   confetti: [0xff3d8b, 0xffd21f, 0x19d3b0, 0x3a7bff, 0xa5e52d, 0xffffff].map((c, i) =>
     (i % 3 === 2 ? new GraphicsContext().circle(0, 0, 11) : new GraphicsContext().poly([-13, -7, 12, -9, 14, 7, -11, 8])).fill(c).stroke({ color: INK, width: 3 })),
+  hair: [new GraphicsContext().poly([-3, -14, 3, -13, 5, 0, 2, 13, -4, 12, -1, 0]).fill(0xffffff).stroke({ color: INK, width: 2 })],
   foam: [new GraphicsContext().circle(0, 0, 9).fill(0xffffff).stroke({ color: INK, width: 2.5 })],
   puff: [new GraphicsContext().circle(0, 0, 12).fill({ color: 0xffe9d0, alpha: 0.75 })],
 };
@@ -31,13 +32,14 @@ export class Fx {
   private readonly items: Particle[] = [];
   private readonly pool: Graphics[] = [];
 
-  spawn(kind: ParticleKind, x: number, y: number, options: { angle?: number; spread?: number; speed?: number; life?: number; gravity?: number; scale?: number } = {}): void {
+  spawn(kind: ParticleKind, x: number, y: number, options: { angle?: number; spread?: number; speed?: number; life?: number; gravity?: number; scale?: number; tint?: number } = {}): void {
     if (this.items.length >= LIMIT) return;
-    const { angle = -Math.PI / 2, spread = Math.PI * 2, speed = 300, life = 0.8, gravity = 900, scale = 1 } = options;
+    const { angle = -Math.PI / 2, spread = Math.PI * 2, speed = 300, life = 0.8, gravity = 900, scale = 1, tint = 0xffffff } = options;
     const variants = contexts[kind];
     const g = this.pool.pop() ?? this.view.addChild(new Graphics());
     g.context = variants[Math.floor(Math.random() * variants.length)]!;
     g.visible = true;
+    g.tint = tint;
     g.position.set(x, y);
     g.alpha = 1;
     g.scale.set(scale * (0.7 + Math.random() * 0.6));

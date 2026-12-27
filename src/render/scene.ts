@@ -151,6 +151,15 @@ export class Scene {
         this.shake = event.reaction === 'dodge' ? 1 : 0;
         this.say({ dodge: 'Autsch! Doch nicht da!', wet: 'Iiiih, nass!', tickle: 'Hihihi, das kitzelt!' }[event.reaction], state);
         break;
+      case 'shaved':
+        this.fx.burst('hair', 14, state.tool.tip.x, state.tool.tip.y, { speed: 420, life: 1.1, tint: event.what === 'beard' ? state.patient.look.beardColor : state.patient.look.browColor });
+        this.say(event.what === 'beard' ? 'Glatt wie ein Babypopo!' : 'He! Meine Augenbraue!', state, 2.6);
+        break;
+      case 'clipped':
+        this.fx.burst('star', 4, state.tool.tip.x, state.tool.tip.y, { speed: 380, gravity: 900, life: 0.9, scale: 0.8 });
+        this.say({ earring: 'Klips! Der Ohrring ist ab.', necklace: 'Klips! Tschüss, Kette!', piercing: 'Klips! Das Piercing ist ab.' }[event.what], state);
+        break;
+      case 'washedOff': this.say('Die ganze Schminke ist futsch!', state); break;
       case 'stepDone': {
         const [x, y] = this.toothPoint(state, event.tooth);
         this.fx.burst('star', 5, x, y, { speed: 320, gravity: 200, life: 0.6, scale: 0.8 });
@@ -282,6 +291,7 @@ export class Scene {
       if (tool.down && tool.active === 'mouthwash') this.fx.spawn('water', x, y - 4, { angle: -Math.PI / 2 - 0.35, spread: 0.7, speed: 520, gravity: 1300, life: 0.5, scale: 1.1 });
       if (tool.down && tool.active === 'toothpaste' && i % 2 === 0) this.fx.spawn('foam', x, y, { speed: 210, gravity: 180, life: 0.9 });
       if (tool.working && tool.active === 'scraper' && i % 2 === 0) this.fx.spawn('dust', x, y, { speed: 300, life: 0.5, scale: 0.8 });
+      if (tool.target && tool.active === 'razor' && i % 2 === 0) this.fx.spawn('hair', x, y, { speed: 300, life: 0.8, tint: tool.target.kind === 'beard' ? state.patient.look.beardColor : state.patient.look.browColor });
       if (tool.working && tool.active === 'drill') this.fx.spawn('dust', x, y, { speed: 360, life: 0.5, scale: 0.9 });
       if (tool.active === 'brush' && (tool.contact.kind === 'tooth' || tool.contact.kind === 'mouth') && i % 2 === 0) this.fx.spawn('foam', x, y, { speed: 170, gravity: 260, life: 0.7 });
       if (state.phase === 'party') {

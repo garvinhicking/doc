@@ -59,6 +59,9 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'toolTaken': return sound.pop();
     case 'toolReturned': return sound.put();
     case 'reaction': return event.reaction === 'tickle' ? sound.giggle(pitch) : sound.ouch(pitch);
+    case 'shaved': return event.what === 'beard' ? sound.giggle(pitch) : sound.ouch(pitch);
+    case 'clipped': return sound.clink();
+    case 'washedOff': return sound.boing();
     case 'stepDone': return event.tool === 'drill' ? sound.germ() : sound.step();
     case 'toothHealed': return sound.healed();
     case 'partyStarted': return sound.party();
@@ -146,7 +149,7 @@ async function boot(): Promise<void> {
     }
     const { state } = game;
     app.renderer.background.color = state.patient.look.background;
-    sound.tool(state.tool.down ? state.tool.active : null, state.tool.working ? 1 : 0);
+    sound.tool(state.tool.down ? state.tool.active : null, state.tool.working || state.tool.target ? 1 : 0);
     scene.update(state, Math.min(t.elapsedMS / 1000, 0.1));
   });
   // Read-only access for the browser smoke test.

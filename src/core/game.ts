@@ -3,6 +3,7 @@ import {
   type Contact, type EyeArea, type HeadPose, LIPS, MOUTH_TARGET, OPEN_ENOUGH, type Point, SPOT_COUNT, TONGUE, TOOTH_COUNT, contactAt, isUpper, toFace,
 } from './geometry';
 import { type Look, createLook, eyeBoxes, leanX } from './look';
+import { type Mess, type Target, type Trinket, createMess, findTarget, isHair } from './mess';
 import { BIB_HOME, BIB_STYLES, BIB_WORN, type Bib, type BibStyle, LAMP_MODELS, type LampModel, isAtNeck } from './practice';
 import { Rng } from './rng';
 import { STEP } from './stepper';
@@ -56,6 +57,9 @@ export type GameEvent =
   | { type: 'trayTurned'; tray: number; direction: 1 | -1 }
   | { type: 'wrongTool'; tooth: number; tool: ToolId; needed: ToolId }
   | { type: 'reaction'; reaction: Reaction; tool: ToolId }
+  | { type: 'shaved'; what: 'beard' | 'brow'; side: 0 | 1 }
+  | { type: 'clipped'; what: Trinket; side: 0 | 1 }
+  | { type: 'washedOff' }
   | { type: 'stepDone'; tooth: number; tool: ToolId }
   | { type: 'toothHealed'; tooth: number }
   | { type: 'helpShown'; step: NextStep }
@@ -81,6 +85,7 @@ export interface Tooth {
 
 export interface Patient {
   look: Look;
+  mess: Mess;
   fear: number;
   mood: Mood;
   moodUntil: number;
@@ -121,6 +126,8 @@ export interface ToolState {
   dwell: number;
   /** The tool currently advances a treatment step. */
   working: boolean;
+  /** Beard, brow or trinket the tool is busy with. */
+  target: Target | null;
 }
 
 export interface GameState {
@@ -219,6 +226,8 @@ export class Game {
   private wrongToolAt = -Infinity;
   /** Tooth whose step was just finished; no complaints until the tool is lifted or moved on. */
   private justDone: number | null = null;
+  /** Something was just taken off; the spot is not touchy until the tool is lifted. */
+  private justRemoved = false;
 
   /** `problems` fixes the diagnosis of the first patient. */
   constructor(seed: number, options: { problems?: readonly ProblemId[] } = {}) {
@@ -299,7 +308,10 @@ export class Game {
         s.tool.tip = { x: command.x, y: command.y };
         s.tool.lift = command.lift ?? 0;
         s.tool.down = command.down;
-        if (!command.down) this.justDone = null;
+        if (!command.down) {
+          this.justDone = null;
+          this.justRemoved = false;
+        }
         return;
       case 'help': {
         const step = nextStep(s);
@@ -332,8 +344,10 @@ export class Game {
   // --- setup -------------------------------------------------------------------------------------------------------
 
   private createPatient(now: number, previous?: Look): Patient {
+    const look = createLook(this.rng, previous);
     return {
-      look: createLook(this.rng, previous),
+      look,
+      mess: createMess(look),
       fear: this.rng.range(0.25, 0.5),
       mood: 'calm',
       moodUntil: now,
@@ -398,7 +412,7 @@ export class Game {
   }
 
   private createTool(): ToolState {
-    return { active: null, tip: { x: 0, y: 900 }, lift: 0, down: false, contact: { kind: 'none' }, dwell: 0, working: false };
+    return { active: null, tip: { x: 0, y: 900 }, lift: 0, down: false, contact: { kind: 'none' }, dwell: 0, working: false, target: null };
   }
 
   private nextPatient(): void {
@@ -601,7 +615,7 @@ export class Game {
     const t = this.s.tool;
     if (!t.active) return;
     this.emit({ type: 'toolReturned', tool: t.active });
-    Object.assign(t, { active: null, down: false, working: false, dwell: 0, contact: { kind: 'none' } });
+    Object.assign(t, { active: null, down: false, working: false, target: null, dwell: 0, contact: { kind: 'none' } });
   }
 
   private updateTool(): void {
@@ -609,16 +623,20 @@ export class Game {
     const t = s.tool;
     const p = s.patient;
     t.working = false;
+    t.target = null;
+    p.mess.wet = clamp01(p.mess.wet - STEP / 45);
     if (!t.active || !t.down) {
       this.justDone = null;
+      this.justRemoved = false;
       t.contact = { kind: 'none' };
       t.dwell = 0;
       return;
     }
     const sick = s.teeth.flatMap((tooth, i) => (tooth.problem && !tooth.healed ? [i] : []));
+    const face = toFace(t.tip, p.head);
     const contact = contactAt({
       eyes: eyeAreas(p.look),
-      tip: toFace(t.tip, p.head),
+      tip: face,
       finger: toFace({ x: t.tip.x, y: t.tip.y + t.lift }, p.head),
       open: p.mouthOpen,
       tongueOut: p.tongueOut,
@@ -635,7 +653,14 @@ export class Game {
       p.saliva = clamp01(p.saliva - STEP / 1.8);
       return;
     }
+    const target = findTarget(t.active, p.look, p.mess, face, t.tip, p.mouthOpen, contact);
+    if (target) {
+      t.target = target;
+      return this.remove(target);
+    }
     if (contact.kind === 'tooth') return this.treatTooth(contact.tooth, t.active);
+    const onFace = contact.kind === 'eye' || contact.kind === 'nose' || contact.kind === 'skin';
+    if ((onFace || (contact.kind === 'none' && isHair(face))) && this.smear(t.active, onFace)) return;
     if (contact.kind === 'eye' || contact.kind === 'nose' || contact.kind === 'skin') this.irritate(contact.kind, t.active);
   }
 
@@ -682,9 +707,55 @@ export class Game {
     const spec = TOOLS[tool];
     // Passing over the chin on the way to the mouth is fine, eyes are touchy.
     const patience = where === 'eye' ? 0.15 : 0.45;
-    if (s.tool.dwell < patience) return;
+    if (s.tool.dwell < patience || this.justRemoved) return;
     this.react(spec.wet ? 'wet' : spec.nasty ? 'dodge' : 'tickle', tool);
     if (where === 'eye') s.patient.eyesShutUntil = Math.max(s.patient.eyesShutUntil, s.time + 1.2);
+  }
+
+  /** Razor and pliers take something off the patient. Funny, never frightening. */
+  private remove(target: Target): void {
+    const { s } = this;
+    const { mess } = s.patient;
+    if (target.kind === 'trinket') {
+      if (s.tool.dwell < 0.3) return;
+      if (target.what === 'earring') mess.earrings[target.side] = false;
+      else mess[target.what] = false;
+      this.justRemoved = true;
+      this.setMood('sad', 1.4);
+      return this.emit({ type: 'clipped', what: target.what, side: target.side });
+    }
+    if (target.kind === 'beard') {
+      mess.beard = clamp01(mess.beard - STEP / 1.6);
+      this.setMood('tickled', 0.8);
+      if (mess.beard > 0) return;
+      this.justRemoved = true;
+      this.emit({ type: 'shaved', what: 'beard', side: 0 });
+      return;
+    }
+    mess.brows[target.side] = clamp01(mess.brows[target.side] - STEP / 0.8);
+    if (mess.brows[target.side] > 0) return;
+    this.justRemoved = true;
+    this.setMood('angry', 1.8);
+    this.emit({ type: 'shaved', what: 'brow', side: target.side });
+  }
+
+  /** Water, air and foam on face and hair. Returns true if the patient does not mind. */
+  private smear(tool: ToolId, onFace: boolean): boolean {
+    const { mess } = this.s.patient;
+    if (TOOLS[tool].wet) {
+      mess.wet = clamp01(mess.wet + STEP / 1.2);
+      mess.fluff = 0;
+      mess.foam = clamp01(mess.foam - STEP / 1.2);
+      if (onFace && mess.makeup > 0) {
+        mess.makeup = clamp01(mess.makeup - STEP / 2.4);
+        if (mess.makeup === 0) this.emit({ type: 'washedOff' });
+      }
+    } else if (tool === 'dryer' && mess.wet > 0) {
+      mess.wet = clamp01(mess.wet - STEP / 1.5);
+      mess.fluff = clamp01(mess.fluff + STEP / 1.5);
+      return true;
+    } else if (tool === 'toothpaste' && onFace) mess.foam = clamp01(mess.foam + STEP / 1.8);
+    return false;
   }
 
   private react(reaction: Reaction, tool: ToolId): void {

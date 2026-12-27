@@ -44,7 +44,7 @@ export class MouthView {
   private shapeKey = '';
   private soreKey = '';
 
-  constructor(private readonly lipColor: number, toothShape: Look['teeth'], tilt: number) {
+  constructor(private lipColor: number, toothShape: Look['teeth'], tilt: number) {
     this.teeth = Array.from({ length: TOOTH_COUNT }, (_, i) => new ToothView(i, toothShape));
     this.line.pivot.set(0, 556);
     this.line.position.set(0, 556);
@@ -54,6 +54,12 @@ export class MouthView {
     this.inside.addChild(this.cavity, this.tongue, this.gumsLower, ...lower, this.pool, this.gumsUpper, ...upper);
     this.inside.mask = this.mask;
     this.view.addChild(this.lips, this.inside, this.mask, this.line, this.sore, this.tongueFront, this.drool);
+  }
+
+  tintLips(color: number): void {
+    if (color === this.lipColor) return;
+    this.lipColor = color;
+    this.shapeKey = '';
   }
 
   update(state: ReadonlyGameState, time: number): void {

@@ -213,6 +213,7 @@ export class Sound {
     this.note(400, 1100, 0.14, 'triangle', 0.25);
     this.note(1100, 700, 0.12, 'triangle', 0.25, 0.16);
   }
+  clink(): void { this.note(180, 120, 0.06, 'square', 0.2); [2400, 2100, 2700].forEach((f, i) => this.note(f, f * 0.98, 0.2, 'sine', 0.16, 0.08 + i * 0.11)); }
   germ(): void { this.note(900, 2600, 0.22, 'sawtooth', 0.08); this.note(2600, 700, 0.5, 'sawtooth', 0.08, 0.22); }
   gulp(): void { this.note(320, 90, 0.16, 'sine', 0.6); this.note(130, 420, 0.12, 'sine', 0.45, 0.17); }
   click(on: boolean): void { this.note(on ? 900 : 600, on ? 1500 : 300, 0.05, 'square', 0.14); }
