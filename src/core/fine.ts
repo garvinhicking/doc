@@ -37,14 +37,21 @@ export interface Fine {
   dirt: number[];
   /** Cells that belonged to the job from the start. */
   job: boolean[];
+  /** The tip has been where the work is; before that nothing counts as a slip. */
+  begun: boolean;
   /** Paste put on top of a full cell. */
   over: number[];
   total: number;
   critters: Critter[];
   target: Point;
+  /** Further places to find with the x-ray, and how many there were. */
+  more: Point[];
+  places: number;
   /** Seconds since it was opened first, and seconds with the tool pressed. */
   clock: number;
   worked: number;
+  /** Seconds the tool was only held on instead of moved. */
+  idle: number;
   heat: number;
   hot: boolean;
   /** How long the tip has been where it should not be, or on the x-ray target. */
@@ -59,16 +66,18 @@ export interface Fine {
   progress: number;
 }
 
-export type FineNote = 'slip' | 'spill' | 'friend' | 'hot' | 'cool' | 'caught' | 'ping' | 'astray' | 'done';
+export type FineNote = 'slip' | 'spill' | 'friend' | 'hot' | 'cool' | 'caught' | 'ping' | 'found' | 'astray' | 'done';
 
 /** Work seconds after which the tip starts to grow, so nobody gets stuck. */
 export const PATIENCE = 16;
-const SIZES: Record<FineKind, readonly [easy: number, tricky: number]> = { drill: [36, 26], fill: [40, 30], scrub: [54, 42], hunt: [38, 28], scan: [44, 30], steady: [62, 46] };
-const HOLD = 1;
+const SIZES: Record<FineKind, readonly [easy: number, tricky: number]> = { drill: [30, 23], fill: [34, 26], scrub: [54, 42], hunt: [38, 28], scan: [44, 30], steady: [54, 42] };
+const HOLD = 1.2;
+const LAZY = 14;
 export const FINE_START = 0.45;
 
 export const reachOf = (f: { readonly size: number; readonly worked: number }): number => f.size * (1 + Math.max(0, f.worked - PATIENCE) * 0.16);
-export const starsOf = (slips: number): 1 | 2 | 3 => (slips === 0 ? 3 : slips < 3 ? 2 : 1);
+/** Whoever only holds the tool on gets there too, but not with all stars. */
+export const starsOf = (f: { readonly slips: number; readonly idle: number }): 1 | 2 | 3 => (f.slips > 2 ? 1 : f.slips > 0 || f.idle > LAZY ? 2 : 3);
 
 /** `f` is 1 for upper teeth, whose gum is at the top. The same seed always gives the same hole. */
 export function createFine(kind: FineKind, tool: ToolId, seed: number, f: 1 | -1, hard: boolean): Fine {
@@ -99,16 +108,20 @@ export function createFine(kind: FineKind, tool: ToolId, seed: number, f: 1 | -1
     const spots = rng.shuffle(Array.from({ length: 12 }, (_, i): Point => ({ x: ((i % 3) - 1) * 88, y: (Math.floor(i / 3) - 1.5) * 96 })));
     for (let i = 0; i < bad + 2; i++) critters.push({ x: spots[i]!.x + rng.range(-16, 16), y: spots[i]!.y + rng.range(-16, 16), life: 1, good: i >= bad, gone: false });
   }
+  // Inflamed spots sit along both root canals and in the pulp.
+  const spots = rng.shuffle([[-58, 170], [58, 170], [-56, 70], [56, 70], [0, -40], [-70, -110], [70, -110]].map(([x, y]): Point => ({ x: x! + rng.range(-16, 16), y: -f * (y! + rng.range(-20, 20)) })));
+  const target = kind === 'steady' ? { x: rng.range(-70, 70), y: -f * rng.range(150, 220) } : spots[0]!;
+  const more = kind === 'scan' ? spots.slice(1, hard ? 4 : 3) : [];
   return {
     kind, hard, size: SIZES[kind][hard ? 1 : 0] * (tool === 'scraper' ? 0.74 : 1), dirt, job, over: dirt.map(() => 0),
-    total: own.length, critters, target: { x: rng.pick([-46, 46]) + rng.range(-24, 24), y: -f * rng.range(70, 170) },
-    clock: 0, worked: 0, heat: 0, hot: false, astray: 0, held: 0, pingIn: 0, near: 0, slips: 0, marks: [], progress: 0,
+    total: own.length, critters, target, more, places: more.length + 1, begun: false,
+    clock: 0, worked: 0, idle: 0, heat: 0, hot: false, astray: 0, held: 0, pingIn: 0, near: 0, slips: 0, marks: [], progress: 0,
   };
 }
 
 /** The circle to stay in while injecting wanders slowly. */
 export const steadyAt = (f: { readonly target: Point; readonly clock: number; readonly hard: boolean }): Point => {
-  const swing = f.hard ? 1 : 0.6;
+  const swing = f.hard ? 1 : 0.8;
   return { x: f.target.x * 0.5 + Math.sin(f.clock * 0.9) * 78 * swing, y: f.target.y * 0.7 + Math.sin(f.clock * 1.37 + 1) * 46 * swing };
 };
 
@@ -148,11 +161,11 @@ export function workFine(f: Fine, tip: Point | null, speed: number, pace: number
   const notes: FineNote[] = [];
   f.clock += dt;
   if (tip) f.worked += dt;
+  if (tip && speed < 12 && f.kind !== 'steady' && f.kind !== 'hunt') f.idle += dt;
   const reach = reachOf(f);
-  const inside = tip !== null && toothEdge(tip.x, tip.y) < 1.1;
 
   if (f.kind === 'drill') {
-    if (tip && !f.hot) f.heat = Math.min(1, f.heat + dt / (f.hard ? 3.4 : 7));
+    if (tip && !f.hot) f.heat = Math.min(1, f.heat + dt / (f.hard ? 3 : 4.2));
     else f.heat = Math.max(0, f.heat - dt / (f.hot ? 1.5 : 1));
     if (!f.hot && f.heat >= 1) {
       f.hot = true;
@@ -166,7 +179,7 @@ export function workFine(f: Fine, tip: Point | null, speed: number, pace: number
   if (f.kind === 'steady') return steady(f, tip, reach, dt * gain, notes);
 
   let left = 0;
-  const rate = { drill: 5.5, fill: 4.2, scrub: 3 * pace, hunt: 3 }[f.kind] * dt * gain;
+  const rate = { drill: 4, fill: 3.4, scrub: 3 * pace, hunt: 3 }[f.kind] * dt * gain;
   for (let i = 0; i < f.dirt.length; i++) {
     if (f.dirt[i] === 0) continue;
     if (tip && !f.hot) {
@@ -175,7 +188,7 @@ export function workFine(f: Fine, tip: Point | null, speed: number, pace: number
     }
     left += f.dirt[i]!;
   }
-  if (f.kind === 'drill' || f.kind === 'fill') precise(f, tip, inside, dt, notes);
+  if (f.kind === 'drill' || f.kind === 'fill') precise(f, tip, dt, notes);
   if (f.kind === 'drill') flee(f, tip, left, dt, notes);
   if (f.kind === 'hunt') hunt(f, tip, speed, reach, dt * gain, notes);
 
@@ -191,7 +204,7 @@ export function workFine(f: Fine, tip: Point | null, speed: number, pace: number
 }
 
 /** Drill and paste belong into the hole and nowhere else. */
-function precise(f: Fine, tip: Point | null, inside: boolean, dt: number, notes: FineNote[]): void {
+function precise(f: Fine, tip: Point | null, dt: number, notes: FineNote[]): void {
   if (!tip || f.hot) {
     f.astray = 0;
     return;
@@ -199,7 +212,8 @@ function precise(f: Fine, tip: Point | null, inside: boolean, dt: number, notes:
   const cell = cellAt(tip.x, tip.y);
   // The rim of the hole is still fine.
   const close = [-1, 0, 1].some((x) => [-1, 0, 1].some((y) => f.job[cellAt(tip.x + x * CELL, tip.y + y * CELL)]));
-  f.astray = close || (!inside && f.worked < 1.2) ? 0 : f.astray + dt;
+  f.begun ||= close;
+  f.astray = close || !f.begun ? 0 : f.astray + dt;
   if (f.astray > 0.4) {
     f.astray = -0.8;
     slip(f, tip, 'slip', notes);
@@ -207,7 +221,8 @@ function precise(f: Fine, tip: Point | null, inside: boolean, dt: number, notes:
   if (f.kind !== 'fill' || cell < 0 || !f.job[cell] || f.dirt[cell]! > 0) return;
   f.over[cell] = f.over[cell]! + dt * 1.1;
   if (f.over[cell]! < 1) return;
-  f.over[cell] = 0.2;
+  // One mess per place is enough.
+  f.over[cell] = -Infinity;
   slip(f, tip, 'spill', notes);
 }
 
@@ -273,8 +288,16 @@ function scan(f: Fine, tip: Point | null, speed: number, reach: number, dt: numb
   }
   const found = gap < reach && speed < 260;
   f.held = Math.max(0, Math.min(HOLD, f.held + (found ? dt : -dt * 0.7)));
-  f.progress = Math.min(0.99, f.held / HOLD);
+  f.progress = Math.min(0.99, (f.places - 1 - f.more.length + f.held / HOLD) / f.places);
   if (f.held < HOLD) return notes;
+  const next = f.more.pop();
+  if (next) {
+    f.marks.push(f.target);
+    f.target = next;
+    f.held = 0;
+    notes.push('found');
+    return notes;
+  }
   f.progress = 1;
   notes.push('done');
   return notes;
@@ -284,7 +307,7 @@ function steady(f: Fine, tip: Point | null, reach: number, dt: number, notes: Fi
   const goal = steadyAt(f);
   const gap = tip ? Math.hypot(tip.x - goal.x, tip.y - goal.y) : Infinity;
   if (gap < reach) {
-    f.held += dt / (f.hard ? 3.4 : 2.4);
+    f.held += dt / (f.hard ? 6.5 : 5);
     f.astray = 0;
   } else if (tip && f.held > 0) {
     f.astray += dt;

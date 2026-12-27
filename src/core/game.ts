@@ -241,6 +241,8 @@ export interface GameState {
   tool: ToolState;
   /** Tooth under the loupe. */
   closeup: number | null;
+  /** Stars of all fine work on this patient. */
+  stars: number[];
   hint: { step: NextStep; until: number };
   partyAt: number;
   canContinue: boolean;
@@ -374,6 +376,8 @@ export class Game {
   /** On the easy level the next needed tray comes once the tool is lifted. */
   private trayDue = false;
   private openedAt = -Infinity;
+  /** The tool rests until the finger was lifted. */
+  private spent = false;
   private healedAt = -Infinity;
   private blindAt = -Infinity;
   private lastSurprise: SurpriseId | null = null;
@@ -411,6 +415,7 @@ export class Game {
       surprise: options.surprise ? { ...createSurprise(this.rng, options.surprise), steps: 1 } : null,
       tool: this.createTool(),
       closeup: null as number | null,
+      stars: [] as number[],
       hint: { step: { type: 'none' } as NextStep, until: 0 },
       partyAt: Infinity,
       canContinue: false,
@@ -529,6 +534,7 @@ export class Game {
       case 'turnTray':
         return this.turnTray(command.direction);
       case 'pointer':
+        if (!command.down) this.spent = false;
         if (!Number.isFinite(command.x) || !Number.isFinite(command.y)) return;
         if (command.down && !s.tool.down) this.motion.press();
         else if (command.down) this.motion.move(command.x - s.tool.tip.x, command.y - s.tool.tip.y);
@@ -693,6 +699,7 @@ export class Game {
     s.tray = 0;
     s.lastTooth = null;
     s.examined = null;
+    s.stars = [];
     s.helpers = s.players.length === 2 ? createHelpers() : [];
     this.praised = false;
     s.surprise = drawSurprise(this.rng, s.patientNumber + 1, this.lastSurprise);
@@ -717,7 +724,7 @@ export class Game {
 
   private takePhoto(): void {
     const { s } = this;
-    const photo = { patientNumber: s.patientNumber, player: s.player, name: patientName(s.patient.look, s.patientNumber), problems: s.teeth.flatMap((t) => (t.problem ? [t.problem] : [])) };
+    const photo = { patientNumber: s.patientNumber, player: s.player, name: patientName(s.patient.look, s.patientNumber), problems: s.teeth.flatMap((t) => (t.problem ? [t.problem] : [])), stars: s.stars.length ? Math.round(s.stars.reduce((a, b) => a + b, 0) / s.stars.length) : 0 };
     s.photos.push(photo);
     if (s.photos.length > MAX_PHOTOS) s.photos.shift();
     this.emit({ type: 'photoTaken', photo });
@@ -1074,6 +1081,7 @@ export class Game {
     this.returnTool();
     if (!atHand(s.tray, tool)) s.tray = nearestTray(s.tray, tool);
     s.tool.active = tool;
+    this.spent = false;
     this.clearHint();
     this.emit({ type: 'toolTaken', tool });
     if (s.patient.look.guise === 'meerkat') this.quirk(1.1);
@@ -1119,7 +1127,7 @@ export class Game {
     t.target = null;
     p.mess.wet = clamp01(p.mess.wet - STEP / 45);
     if (s.closeup !== null) return this.updateFine(s.closeup);
-    if (!t.active || !t.down) {
+    if (!t.active || !t.down || this.spent) {
       this.justDone = null;
       this.justRemoved = false;
       t.contact = { kind: 'none' };
@@ -1261,6 +1269,7 @@ export class Game {
     const { fine: kind, tool } = PROBLEMS[tooth.problem!][tooth.step]!;
     // Drilling and filling share the seed, so the paste fits the hole.
     tooth.fine ??= createFine(kind!, tool, s.patientNumber * 20 + index, isUpper(index) ? 1 : -1, s.level === 'tricky');
+    tooth.fine.begun = false;
     s.closeup = index;
     this.openedAt = s.time;
     this.emit({ type: 'fineOpened', tooth: index });
@@ -1270,6 +1279,8 @@ export class Game {
     const { closeup } = this.s;
     if (closeup === null) return;
     this.s.closeup = null;
+    // The finger still rests where the loupe was, somewhere on the face.
+    this.spent = true;
     this.emit({ type: 'fineClosed', tooth: closeup });
   }
 
@@ -1293,7 +1304,9 @@ export class Game {
     if (tool.working) this.frighten(tool.active!);
     for (const note of notes) if (note !== 'done') this.emit({ type: 'fineNote', note, at: { ...tool.tip } });
     if (!notes.includes('done')) return;
-    this.emit({ type: 'fineDone', tooth: index, tool: tool.active!, stars: starsOf(fine.slips) });
+    const stars = starsOf(fine);
+    this.emit({ type: 'fineDone', tooth: index, tool: tool.active!, stars: stars });
+    s.stars.push(stars);
     this.closeFine();
     this.finishStep(index, tool.active!);
   }

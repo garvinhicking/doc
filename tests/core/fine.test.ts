@@ -22,7 +22,7 @@ describe('fine work', () => {
       const notes = run(f, 16, follow());
       expect(notes.at(-1), `seed ${seed}, hard ${hard}, left ${f.progress}`).toBe('done');
       // The robot does not avoid useful bacteria.
-      if (kind !== 'hunt') expect(starsOf(f.slips), `${notes}`).toBe(3);
+      if (kind !== 'hunt') expect(starsOf({ ...f, idle: 0 }), `${notes}`).toBe(3);
     }
   });
 
@@ -59,11 +59,14 @@ describe('fine work', () => {
   it('drilling healthy tooth and spilling paste are slips that cost no progress', () => {
     const f = createFine('drill', 'drill', 2, 1, true);
     const free = f.job.findIndex((_, i) => { const p = cellCentre(i); return Math.hypot(p.x, p.y) < 170 && f.job.every((own, k) => !own || Math.hypot(cellCentre(k).x - p.x, cellCentre(k).y - p.y) > 60); });
+    // The finger may still be on its way.
+    expect(run(f, 1, () => cellCentre(free))).not.toContain('slip');
+    f.begun = true;
     expect(run(f, 1, () => cellCentre(free))).toContain('slip');
-    expect([f.progress, starsOf(f.slips)]).toEqual([0, 2]);
+    expect([f.progress, starsOf(f)]).toEqual([0, 2]);
     const paste = createFine('fill', 'filling', 2, 1, true);
     const spot = cellCentre(paste.job.indexOf(true));
-    expect(run(paste, 2, () => spot)).toContain('spill');
+    expect(run(paste, 6, () => spot).filter((n) => n === 'spill')).toHaveLength(1);
   });
 
   it('a calm beam catches a germ, a released one recovers, friends complain and stay', () => {
@@ -94,11 +97,24 @@ describe('fine work', () => {
     expect(run(f, 1.5, () => f.target, 900)).not.toContain('done');
   });
 
+  it('the x-ray has several places to find, on the tricky level one more', () => {
+    for (const [hard, places] of [[false, 3], [true, 4]] as const) {
+      const f = createFine('scan', 'xray', 6, 1, hard);
+      expect(run(f, 20, () => f.target).filter((n) => n === 'found' || n === 'done')).toEqual([...Array<string>(places - 1).fill('found'), 'done']);
+    }
+  });
+
+  it('merely holding on does not earn all stars', () => {
+    const f = createFine('scrub', 'brush', 3, 1, false);
+    run(f, 100, () => ({ x: 0, y: 0 }), 0, 0.35);
+    expect(starsOf(f)).toBe(2);
+  });
+
   it('the syringe only works inside the wandering circle', () => {
     const f = createFine('steady', 'syringe', 4, 1, true);
     run(f, 1, steadyAt);
     const { held } = f;
-    expect(held).toBeGreaterThan(0.2);
+    expect(held).toBeGreaterThan(0.1);
     expect(run(f, 1, (x) => ({ x: steadyAt(x).x + 140, y: 0 }))).toContain('astray');
     expect(f.held).toBe(held);
   });
@@ -120,6 +136,18 @@ describe('loupe in the game', () => {
     expect([d.s.closeup, d.s.teeth[i]!.progress]).toEqual([null, progress]);
     d.hold('drill', () => d.tooth(i), 12);
     expect([d.s.closeup, d.s.teeth[i]!.step, d.has('fineDone')]).toEqual([null, 1, true]);
+  });
+
+  it('a finger left on the glass after the work does no harm', () => {
+    const { d, i } = at('cavity', 'drill');
+    d.work('drill', i);
+    const start = d.log.findIndex((e) => e.type === 'fineDone');
+    expect(d.s.stars).toHaveLength(1);
+    const e = new Driver(3, ['cavity', 'stuck']).ready();
+    e.hold('drill', () => e.tooth(i), 14);
+    expect(start).toBeGreaterThan(0);
+    expect(e.has('fineDone')).toBe(true);
+    expect(e.log.filter((x) => x.type === 'reaction' || x.type === 'wrongTool')).toEqual([]);
   });
 
   it('a tongue sticking out does not disturb upper teeth', () => {

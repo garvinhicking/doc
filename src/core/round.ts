@@ -13,6 +13,8 @@ export interface Photo {
   name: string;
   /** Everything that was healed. */
   problems: readonly ProblemId[];
+  /** Average stars of the work under the loupe, 0 if there was none. */
+  stars: number;
 }
 
 /** A double tap must not skip the call for the next player. */

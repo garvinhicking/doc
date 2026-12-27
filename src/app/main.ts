@@ -117,6 +117,7 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
         case 'ping': return sound.ping(game.state.closeup === null ? 0 : game.state.teeth[game.state.closeup]!.fine?.near ?? 0);
         case 'hot': return sound.hot();
         case 'cool': return sound.pop();
+        case 'found': return sound.step();
         case 'caught': sound.pop(); return sound.squeak();
         case 'friend': return sound.boing();
         case 'spill': return sound.splat();
@@ -255,6 +256,7 @@ async function boot(): Promise<void> {
 
   attachInput(app.canvas, {
     game,
+    scale: () => viewport.scale,
     layout: () => scene.layout,
     onSwitch: (lamp, drag) => scene.pullSwitch(lamp, drag),
     onRest: (resting) => { scene.resting = resting; },

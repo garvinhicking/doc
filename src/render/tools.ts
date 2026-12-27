@@ -234,6 +234,11 @@ export class HandView {
     if (this.art) this.slot.addChild(this.art.view);
   }
 
+  /** Under the loupe the glove turns to glass, so nothing hides the work. */
+  set ghost(on: boolean) {
+    this.behind.alpha = this.front.alpha += ((on ? 0.28 : 1) - this.front.alpha) * 0.15;
+  }
+
   update(x: number, y: number, time: number, working: boolean, progress: number): void {
     const shake = working && this.art?.id === 'drill' ? Math.sin(time * 85) * 2.2 : 0;
     this.view.position.set(x + shake, y);

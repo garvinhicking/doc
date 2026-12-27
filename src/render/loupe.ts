@@ -99,15 +99,21 @@ export class LoupeView {
       for (let i = 0; i < 16; i++) this.back.ellipse(-290 + ((i * 97) % 580), -f * (225 + ((i * 53) % 80)), 8, 5).fill(0xff9db6);
     }
     const g = this.tooth.clear();
-    if (film) g.poly(flat(TOOTH)).fill(0x2a4a7c).poly(flat(TOOTH)).stroke({ color: 0x5b8ac9, width: 6 });
+    if (film) g.poly(flat(TOOTH)).fill(0x203a63);
     else {
       inkShape(g, TOOTH, { fill: kind === 'drill' ? 0xfff3c9 : 0xfffdf2, line: 11, shade: 0xc9d3f7, lit: 0.93, anchor: [0.3, 0.3] });
       inkStroke(g, [[-122, -130], [-132, 0], [-118, 120]], 18, 0xffffff);
     }
+    if (film) {
+      // A molar with two roots and its canals.
+      const shape = (points: number[][], fill: number): void => { g.poly(flat(smooth(points.map(([x, y]): Pt => [x!, -y! * f]), true, 6))).fill(fill).stroke({ color: 0x6f9bd6, width: 5 }); };
+      shape([[-140, -30], [-120, -150], [-60, -186], [0, -168], [60, -186], [120, -150], [140, -30], [118, 60], [92, 160], [66, 222], [36, 190], [26, 90], [0, 46], [-26, 90], [-36, 190], [-66, 222], [-92, 160], [-118, 60]], 0x3a5f98);
+      shape([[-70, -90], [0, -70], [70, -90], [78, 0], [66, 110], [62, 190], [50, 110], [30, 20], [0, 0], [-30, 20], [-50, 110], [-62, 190], [-66, 110], [-78, 0]], 0x18294a);
+    }
     if (kind === 'steady') {
       // The needle goes into the gum, so that is what we look at.
-      g.poly(flat(smooth([[-360, -360], [360, -360], [360, 60], [180, 120], [0, 96], [-180, 120], [-360, 60]].map(([x, y]): Pt => [x!, y! * f]), true, 6))).fill(0xff8aa8).stroke({ color: INK, width: 9 });
-      for (let i = 0; i < 26; i++) g.ellipse(-290 + ((i * 131) % 580), -f * (-40 + ((i * 47) % 300)), 9, 6).fill(0xffa6bd);
+      g.poly(flat(smooth([[-360, -360], [360, -360], [360, 80], [205, 128], [150, 34], [0, -14], [-150, 34], [-205, 128], [-360, 80]].map(([x, y]): Pt => [x!, y! * f]), true, 6))).fill(0xff8aa8).stroke({ color: INK, width: 9 });
+      for (let i = 0; i < 26; i++) g.ellipse(-290 + ((i * 131) % 580), -f * (60 + ((i * 47) % 240)), 9, 6).fill(0xffa6bd);
     }
     for (const c of [this.holeInk, this.hole, this.dirtInk, this.dirt, this.germLayer]) for (const x of c.removeChildren()) x.destroy({ children: true });
     const palette = PALETTES[kind === 'drill' || kind === 'fill' || kind === 'hunt' ? kind : tool === 'scraper' ? 'scraper' : 'brush'];
@@ -191,7 +197,7 @@ export class LoupeView {
       cell.ink.scale.set(wanted + (kind === 'hunt' ? 0.14 : 0.34));
     }
     this.drawCritters(state, fine);
-    this.drawFront(state, fine, isUpper(closeup) ? 1 : -1, late);
+    this.drawFront(state, fine, late);
   }
 
   private drawCritters(state: ReadonlyGameState, fine: NonNullable<ReadonlyGameState['teeth'][number]['fine']>): void {
@@ -219,19 +225,20 @@ export class LoupeView {
     });
   }
 
-  private drawFront(state: ReadonlyGameState, fine: NonNullable<ReadonlyGameState['teeth'][number]['fine']>, f: 1 | -1, late: boolean): void {
+  private drawFront(state: ReadonlyGameState, fine: NonNullable<ReadonlyGameState['teeth'][number]['fine']>, late: boolean): void {
     const { time, tool } = state;
     const [x, y] = [tool.tip.x - LOUPE.x, tool.tip.y - LOUPE.y];
     const reach = reachOf(fine);
     const g = this.front.clear();
     for (const m of fine.marks) {
       if (fine.kind === 'fill') inkShape(g, smooth([[-20, -10], [4, -20], [22, -4], [12, 18], [-12, 16]].map(([a, b]): Pt => [m.x + a!, m.y + b!]), true, 5), { fill: 0x7fe3d4, line: 5, shade: true, lit: 0.8 });
+      else if (fine.kind === 'scan') inkShape(g, starPoly(m.x, m.y, 8, 30, 18, time * 0.4), { fill: 0xff6a4a, line: 5 });
       else if (fine.kind !== 'hunt') {
         inkShape(g, wonkyBox(m.x - 30, m.y - 11, 60, 22, 10, 3), { fill: 0xffb98a, line: 4 });
         g.circle(m.x - 5, m.y - 3, 2.5).circle(m.x + 5, m.y - 3, 2.5).circle(m.x - 5, m.y + 4, 2.5).circle(m.x + 5, m.y + 4, 2.5).fill(0xa8643c);
       }
     }
-    if (fine.kind === 'scan') this.drawFilm(g, fine, x, y, f, tool.down, time);
+    if (fine.kind === 'scan') this.drawFilm(g, fine, x, y, tool.down, time);
     if (fine.kind === 'steady') {
       const p = steadyAt(fine);
       const inside = tool.down && Math.hypot(x - p.x, y - p.y) < reach;
@@ -269,7 +276,7 @@ export class LoupeView {
   }
 
   /** Only a round patch of the film lights up around the device. */
-  private drawFilm(g: Graphics, fine: { readonly target: { readonly x: number; readonly y: number }; readonly near: number; readonly held: number }, x: number, y: number, f: 1 | -1, down: boolean, time: number): void {
+  private drawFilm(g: Graphics, fine: { readonly target: { readonly x: number; readonly y: number }; readonly near: number; readonly held: number }, x: number, y: number, down: boolean, time: number): void {
     const { target } = fine;
     const beam = 122;
     const near = (px: number, py: number): number => (down ? Math.max(0, 1 - Math.hypot(px - x, py - y) / beam) : 0);
@@ -278,8 +285,7 @@ export class LoupeView {
       const [px, py] = [-165 + (i % 20) * 17.4, -216 + Math.floor(i / 20) * 27];
       const k = near(px, py);
       if (k <= 0 || toothEdge(px, py) > 1) continue;
-      const root = py * f < -20 && Math.abs(Math.abs(px) - 58) > 48 && Math.abs(px) < 130 ? 0.35 : 1;
-      g.circle(px, py, 13).fill({ color: 0xc9f5ff, alpha: k * 0.75 * root });
+      g.circle(px, py, 13).fill({ color: 0xc9f5ff, alpha: k * 0.5 });
     }
     const k = near(target.x, target.y);
     if (k > 0.12 || fine.held > 0) {

@@ -2,7 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import type { ProblemId } from '../core/content';
 import type { Photo } from '../core/round';
 import { label } from './controls';
-import { INK, type Pt, ellipse, inkShape, inkStroke, smooth, wonkyBox } from './ink';
+import { INK, type Pt, ellipse, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
 
 /** What the practice did, one and many. */
 const DONE: Record<ProblemId, readonly [one: string, many: string]> = {
@@ -55,6 +55,12 @@ export function patientFile(photo: Photo, picture: Container): Container {
     line.position.set(58, y);
     c.addChild(tick, line);
   });
+  // How careful the work under the loupe was.
+  if (photo.stars > 0) for (let i = 0; i < 3; i++) {
+    const star = new Graphics();
+    inkShape(star, starPoly(-330 + i * 76, 262 + (i === 1 ? 8 : 0), 5, 36, 17, (i - 1) * 0.15), { fill: i < photo.stars ? 0xffd21f : 0xd9d2c0, line: 6, shade: true, lit: 0.8 });
+    c.addChild(star);
+  }
   const thanks = label(THANKS[(photo.patientNumber * 3) % THANKS.length]!, 27);
   thanks.scale.set(Math.min(1, 460 / thanks.width));
   thanks.position.set(205, 284);

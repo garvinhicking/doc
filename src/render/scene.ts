@@ -84,11 +84,11 @@ const NEEDED_FOR: Partial<Record<ProblemId, Partial<Record<ToolId, string>>>> = 
 const TECHNIQUE_TEXT = { hold: 'dranhalten.', rub: 'hin und her reiben!', tug: 'dranhalten und ruckeln!', tap: 'mehrmals festklopfen!', steady: 'ganz ruhig halten.' } as const;
 const FINE_TEXT: Record<FineKind, string> = {
   drill: 'Alles Braune wegbohren! Mach Pausen, sonst wird er heiß.', fill: 'Fülle das ganze Loch. Nicht kleckern!', scrub: 'Erwischst du jede Stelle? Auch am Rand!',
-  hunt: 'Leuchte die Keime ruhig an! Die mit Herz sind nett.', scan: 'Such die wunde Stelle! Je näher, desto schneller piept es.', steady: 'Bleib ganz ruhig im Kreis!',
+  hunt: 'Leuchte die Keime ruhig an! Die mit Herz sind nett.', scan: 'Such die wunden Stellen! Je näher, desto schneller piept es.', steady: 'Bleib ganz ruhig im Kreis!',
 };
 const NOTE_TEXT = {
   slip: 'Ups! Da ist der Zahn gesund.', spill: 'Platsch! Da ist schon genug.', friend: 'He, der ist nett! Lass ihn leben.', hot: 'Puh, heiß! Kurz warten, bis er abkühlt.',
-  cool: 'Abgekühlt! Weiter geht es.', astray: 'Huch! Zurück in den Kreis.',
+  cool: 'Abgekühlt! Weiter geht es.', found: 'Gefunden! Da ist noch eine Stelle.', astray: 'Huch! Zurück in den Kreis.',
 } as const;
 const HAT_TEXT = ['Mütze ab, bitte! Zieh dran.', 'Ein Kochtopf? Runter damit!', 'Ein Verkehrskegel? Zieh ihn ab!'] as const;
 const GREETING_TEXT = { shades: 'Sonnenbrille ab! Zieh dran.', pat: 'Da hat jemand Angst. Streichle den Kopf!', highfive: 'Hallo! Schlag ein!' } as const;
@@ -265,7 +265,7 @@ export class Scene {
     switch (event.type) {
       case 'turnAnnounced': this.turnCall.announce(state.players[event.player]!, event.player, state.players[1 - event.player]!); break;
       case 'turnBegun': this.introduce(state); break;
-      case 'photoTaken': this.gallery.take(event.photo, this.patient!.view, state.patient.look.background, state.players.length > 0); this.say(`Klick! Foto von ${event.photo.name}.`, state, 3); break;
+      case 'photoTaken': this.gallery.take(event.photo, this.patient!.view, state.patient.look.background, state.players.length > 0); this.say(`Klick! Foto von ${event.photo.name}.${event.photo.stars === 3 ? ' Du hast Zauberhände!' : ''}`, state, 3); break;
       case 'wallToggled': this.gallery.toggle(event.open, state, this.layout); break;
       case 'patientArrived': {
         this.arrival = 1;
@@ -377,7 +377,7 @@ export class Scene {
           this.fx.burst('star', 4, at.x, at.y, { speed: 380, gravity: 0, life: 0.5 });
           break;
         }
-        if (note !== 'cool') this.loupe.bump();
+        if (note !== 'cool' && note !== 'found') this.loupe.bump();
         this.say(NOTE_TEXT[note], state, 1.9, 'urgent');
         break;
       }
@@ -471,6 +471,7 @@ export class Scene {
     const touched = tool.contact.kind === 'tooth' ? state.teeth[tool.contact.tooth]! : null;
     const progress = (tool.working || state.closeup !== null) && touched ? touched.progress : null;
     this.hand.setTool(tool.active);
+    this.hand.ghost = state.closeup !== null;
     this.rest += ((this.resting ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
     const tip = this.visibleTip(state);
     const home: Pt = tool.tip.y > 780 ? [272, 690] : [tip[0] + 150, tip[1] + 70];

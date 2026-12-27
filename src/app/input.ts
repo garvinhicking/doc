@@ -30,6 +30,8 @@ type Gesture =
 export interface InputHost {
   game: Game;
   layout(): Layout;
+  /** Pixels per scene unit. */
+  scale(): number;
   /** The hand moves aside once a finger lets go. */
   onRest(resting: boolean): void;
   /** Shows a switch being pulled or turned; null when released. */
@@ -177,10 +179,12 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     }
     if (!gesture) return;
     const batch = e.getCoalescedEvents?.() ?? [];
+    // Precise work needs a clear view of the tip, on small screens above all.
+    if (gesture.kind === 'tool' && gesture.lift) gesture.lift = game.state.closeup === null ? TOUCH_LIFT : Math.min(140, Math.max(TOUCH_LIFT, 52 / host.scale()));
     for (const point of batch.length ? batch : [e]) {
       const { x, y } = host.toScene(point.clientX, point.clientY);
       if (gesture.kind === 'tool') {
-        const overTray = y > host.layout().tray.y;
+        const overTray = y > host.layout().tray.y && game.state.closeup === null;
         game.dispatch({ type: 'pointer', x, y: y - gesture.lift, lift: gesture.lift, down: !overTray });
       } else if (gesture.kind === 'switch') {
         gesture.drag = { dx: x - gesture.startX, dy: y - gesture.startY };
