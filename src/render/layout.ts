@@ -107,7 +107,8 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
       { x: 128, y: 6, w: 104, h: 124 },
       { x: edge - 354, y: 6, w: 104, h: 124 },
     ],
-    bib: { x: -170, y: 866, w: 340, h: 134 },
+    // On phones nothing may be dragged up from the bottom, that is a gesture of the system.
+    bib: shelf ? { x: -outer + (column - 340) / 2, y: 530, w: 340, h: 134 } : { x: -170, y: 866, w: 340, h: 134 },
     bubble,
     orders,
     counter: { x: -outer, y: row, w: icon * 1.5, h: icon },

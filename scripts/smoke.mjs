@@ -183,6 +183,13 @@ async function shelf() {
   await page.waitForTimeout(300);
   const sign = await page.evaluate(() => { const r = window.debug.layout().sign; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
   if (!(await place('brush'))) { await page.touchscreen.tap(sign.x, sign.y); check((await active()) === null, 'the sign does not take the tool back'); }
+  // A bent swipe of the thumb scrolls and takes nothing.
+  const held = await active();
+  await swipe({ x: drill.x, y: 200 }, -50, -100);
+  await page.waitForTimeout(400);
+  check((await active()) === held, 'a bent swipe takes a tool');
+  await swipe({ x: drill.x, y: 100 }, 0, 200);
+  await page.waitForTimeout(400);
   await swipe(await place('drill'), -300, 10);
   check((await active()) === 'drill', 'pulling a tool off the shelf fails');
 }

@@ -57,7 +57,7 @@ export class RailScroll {
 
   /** Stops the shelf; returns whether it was moving. */
   grab(): boolean {
-    const moving = Math.abs(this.speed) > 60 || this.target !== null;
+    const moving = Math.abs(this.speed) > 250 || (this.target !== null && Math.abs(this.target - this.position) > 60);
     Object.assign(this, { held: true, speed: 0, target: null });
     return moving;
   }
@@ -80,10 +80,13 @@ export class RailScroll {
     this.position += distance;
   }
 
-  follow(rail: Rail, tray: number): void {
+  /** Drives to a tray, and on until `tool` is in view. A finger on the shelf wins. */
+  follow(rail: Rail, tray: number, tool?: ToolId): void {
+    if (this.held) return;
     this.byHand = false;
     this.speed = 0;
-    this.target = Math.min(rail.max, rail.heads[tray]!.rect.y - 8);
+    const item = rail.items.find((i) => i.tray === tray && i.tool === tool);
+    this.target = Math.min(rail.max, Math.max(rail.heads[tray]!.rect.y - 8, item ? item.rect.y + item.rect.h + 12 - rail.view.h : 0));
   }
 
   update(rail: Rail, dt: number): void {

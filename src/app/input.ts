@@ -4,7 +4,6 @@ import { type Surprise, germUnder } from '../core/surprises';
 import { toFace } from '../core/geometry';
 import { type GreetingId, greetingAt } from '../core/greetings';
 import { isOnObstacle } from '../core/obstacles';
-import { BIB_HOME } from '../core/practice';
 import type { ToolId } from '../core/content';
 import { LAMP_RADIUS, type Layout, contains, onTray } from '../render/layout';
 import type { RailScroll } from '../render/rail';
@@ -17,7 +16,11 @@ const TAP_DISTANCE = 14;
 const SLOPPY_TAP = 60;
 const TAP_MS = 350;
 /** So far a finger on the shelf may slip before it scrolls. */
-const SCROLL_PIXELS = 8;
+const SCROLL_PIXELS = 14;
+/** So far sideways it has to go to pull a tool off the shelf. */
+const PULL_PIXELS = 20;
+/** Whoever has scrolled already must leave the shelf clearly. */
+const LEAVE_PIXELS = 44;
 
 /** Below this height a touch on the upper lamp grabs the hat behind it. */
 const HAT_FROM = 95;
@@ -29,7 +32,7 @@ type Gesture =
   | { kind: 'greeting'; id: GreetingId; startX: number; startY: number; lastX: number; lastY: number; distance: number }
   | { kind: 'obstacle'; startX: number; startY: number; distance: number }
   /** Finger on the shelf: up and down scrolls, sideways or a tap takes the tool. */
-  | { kind: 'rail'; tool: ToolId | null; startX: number; startY: number; lastY: number; lastAt: number; scrolling: boolean; lift: number }
+  | { kind: 'rail'; tool: ToolId | null; sign: boolean; startX: number; startY: number; lastY: number; lastAt: number; scrolling: boolean; lift: number }
   /** `sign` is set when the finger landed on the sign that puts the tool away. */
   | { kind: 'tool'; lift: number; sign?: { x: number; y: number; at: number } };
 
@@ -65,6 +68,25 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
   /** Fingers of the assisting player, apart from the leading one. */
   const assistants = new Map<number, { helper: HelperId; dx: number; dy: number }>();
 
+  /** A second finger on the shelf, while the first one works. */
+  let second: (Extract<Gesture, { kind: 'rail' }> & { id: number }) | null = null;
+
+  const grabRail = (e: PointerEvent, x: number, y: number): Extract<Gesture, { kind: 'rail' }> => {
+    const layout = host.layout();
+    const { active } = game.state.tool;
+    const sign = active !== null && ![...layout.slots, ...layout.pins].some((entry) => entry.tool === active) && contains(layout.sign, x, y);
+    // A tap on the gliding shelf only stops it.
+    const moving = host.rail.grab();
+    const tool = moving || sign ? null : layout.slots.find((entry) => contains(entry.rect, x, y))?.tool ?? null;
+    return { kind: 'rail', tool, sign, startX: x, startY: y, lastY: y, lastAt: e.timeStamp, scrolling: false, lift: e.pointerType === 'touch' ? TOUCH_LIFT : 0 };
+  };
+
+  const swapTool = (tool: ToolId): void => {
+    const { tip, lift, down: pressed } = structuredClone(game.state.tool);
+    game.dispatch(game.state.tool.active === tool ? { type: 'returnTool' } : { type: 'takeTool', tool });
+    game.dispatch({ type: 'pointer', ...tip, lift, down: pressed });
+  };
+
   /** Precise work needs a clear view of the tip, on small screens above all. */
   const liftOf = (): number => (game.state.closeup === null ? TOUCH_LIFT : Math.min(140, Math.max(TOUCH_LIFT, 52 / host.scale())));
 
@@ -89,13 +111,17 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     }
     if (!s.announcing && !s.wallOpen && s.phase !== 'title' && contains(layout.caption, x, y) && host.onNote()) return;
     if (busy) {
+      if (layout.rail && s.phase === 'treat' && onTray(layout, x, y)) {
+        if (second || gesture?.kind === 'rail') return;
+        second = { ...grabRail(e, x, y), id: e.pointerId };
+        target.setPointerCapture(e.pointerId);
+        return;
+      }
       const extra = s.phase === 'treat' && layout.lit ? layout.orders.find((entry) => contains(entry.rect, x, y)) : undefined;
       if (extra) game.dispatch({ type: 'order', order: extra.order });
       const swap = tools.find((entry) => contains(entry.rect, x, y));
       if (swap) {
-        const { tip, lift: held, down: pressed } = structuredClone(s.tool);
-        game.dispatch(s.tool.active === swap.tool ? { type: 'returnTool' } : { type: 'takeTool', tool: swap.tool });
-        game.dispatch({ type: 'pointer', ...tip, lift: held, down: pressed });
+        swapTool(swap.tool);
       } else if (!layout.rail && contains(layout.trayPrev, x, y)) game.dispatch({ type: 'turnTray', direction: -1 });
       else if (!layout.rail && contains(layout.trayNext, x, y)) game.dispatch({ type: 'turnTray', direction: 1 });
       else if (contains(layout.help, x, y)) game.dispatch({ type: 'help' });
@@ -125,12 +151,7 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
     // Easier to hit than it looks.
     if (contains({ x: help.x - 4, y: help.y - 16, w: help.w + 8, h: help.h + 32 }, x, y)) return game.dispatch({ type: 'help' });
     if (layout.rail && onTray(layout, x, y)) {
-      const { active } = s.tool;
-      if (active && !tools.some((entry) => entry.tool === active) && contains(layout.sign, x, y)) return game.dispatch({ type: 'returnTool' });
-      // A tap on the gliding shelf only stops it.
-      const moving = host.rail.grab();
-      const tool = moving ? null : layout.slots.find((entry) => contains(entry.rect, x, y))?.tool ?? null;
-      gesture = { kind: 'rail', tool, startX: x, startY: y, lastY: y, lastAt: e.timeStamp, scrolling: false, lift: e.pointerType === 'touch' ? TOUCH_LIFT : 0 };
+      gesture = grabRail(e, x, y);
       return;
     }
     const knob = layout.lit ? -1 : layout.switches.findIndex((r) => contains(r, x, y));
@@ -189,9 +210,15 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
   const moveRail = (g: Extract<Gesture, { kind: 'rail' }>, e: PointerEvent): void => {
     const { x, y } = host.toScene(e.clientX, e.clientY);
     const [dx, dy] = [x - g.startX, y - g.startY];
-    const slack = SCROLL_PIXELS / host.scale();
-    if (!g.scrolling && Math.hypot(dx, dy) < slack) return;
-    const pulled = g.scrolling ? x < host.layout().tray.x - slack * 2 : -dx > Math.abs(dy) * 0.8;
+    const pixels = host.scale();
+    let pulled = g.scrolling && g !== second && x < host.layout().tray.x - LEAVE_PIXELS / pixels;
+    if (!g.scrolling) {
+      if (Math.hypot(dx, dy) < SCROLL_PIXELS / pixels) return;
+      if (g.tool && g !== second && -dx > Math.abs(dy) * 1.2) {
+        if (-dx < PULL_PIXELS / pixels) return;
+        pulled = true;
+      } else Object.assign(g, { scrolling: true, lastY: y, lastAt: e.timeStamp });
+    }
     if (g.tool && pulled) {
       host.rail.release();
       if (game.state.tool.active !== g.tool) game.dispatch({ type: 'takeTool', tool: g.tool });
@@ -199,7 +226,6 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       if (gesture) game.dispatch({ type: 'pointer', x, y: y - g.lift, lift: g.lift, down: false });
       return;
     }
-    g.scrolling = true;
     host.rail.drag(g.lastY - y, (e.timeStamp - g.lastAt) / 1000);
     Object.assign(g, { lastY: y, lastAt: e.timeStamp });
   };
@@ -210,6 +236,7 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       const { x, y } = host.toScene(e.clientX, e.clientY);
       return game.dispatch({ type: 'moveHelper', helper: assistant.helper, x: x + assistant.dx, y: y + assistant.dy });
     }
+    if (second?.id === e.pointerId) return moveRail(second, e);
     if (e.pointerId !== pointer) {
       // A hovering mouse carries the tool without using it.
       if (pointer === null && e.pointerType === 'mouse' && game.state.tool.active) {
@@ -243,10 +270,11 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
         if (id === 'pat') game.dispatch({ type: 'greet', greeting: id, dx: x - lastX, dy: y - lastY });
         else if (gesture.distance > TAP_DISTANCE) game.dispatch({ type: 'greet', greeting: id, dx: x - startX, dy: y - startY });
       } else if (gesture.kind === 'bib') {
+        const { bib } = host.layout();
         const [dx, dy] = [x - gesture.startX, y - gesture.startY];
         gesture.distance = Math.hypot(dx, dy);
         gesture.moved ||= gesture.distance > TAP_DISTANCE;
-        if (gesture.moved) game.dispatch({ type: 'moveBib', x: BIB_HOME.x + dx, y: BIB_HOME.y + dy });
+        if (gesture.moved) game.dispatch({ type: 'moveBib', x: bib.x + bib.w / 2 + dx, y: bib.y + bib.h / 2 + dy });
       } else {
         const [dx, dy] = [x - gesture.startX, y - gesture.startY];
         gesture.moved ||= Math.hypot(dx, dy) > TAP_DISTANCE;
@@ -264,12 +292,22 @@ export function attachInput(target: HTMLElement, host: InputHost): void {
       assistants.delete(e.pointerId);
       return game.dispatch({ type: 'dropHelper', helper: assistant.helper });
     }
+    if (second?.id === e.pointerId) {
+      const { tool, sign, scrolling } = second;
+      second = null;
+      host.rail.release();
+      if (scrolling || e.type !== 'pointerup') return;
+      if (tool) swapTool(tool);
+      else if (sign) game.dispatch({ type: 'returnTool' });
+      return;
+    }
     if (e.pointerId !== pointer) return;
     pointer = null;
     host.onRest(e.pointerType === 'touch');
     if (gesture?.kind === 'rail') {
       host.rail.release();
-      const { tool, scrolling, startX: x, startY, lift } = gesture;
+      const { tool, sign, scrolling, startX: x, startY, lift } = gesture;
+      if (sign && !scrolling && e.type === 'pointerup') game.dispatch({ type: 'returnTool' });
       if (tool && !scrolling && e.type === 'pointerup') {
         if (game.state.tool.active === tool) game.dispatch({ type: 'returnTool' });
         else {

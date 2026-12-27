@@ -32,6 +32,30 @@ describe.each([1700, 2015, 2400, 2600])('shelf on a phone, width %i', (width) =>
   });
 });
 
+describe('driving to a tool', () => {
+  it('shows even the last tool of every tray, also while the lamps hang above', () => {
+    for (const lit of [true, false]) TRAYS.forEach((tools, tray) => tools.forEach((tool) => {
+      const rail = createLayout(2400, tools, true, lit).rail!;
+      const scroll = new RailScroll();
+      scroll.follow(rail, tray, tool);
+      settle(scroll, rail);
+      expect(visibleSlots(rail).find((s) => s.tool === tool)?.rect.h).toBeGreaterThan(150);
+    }));
+  });
+
+  it('does not take the shelf out of the hand', () => {
+    const rail = shelf();
+    const scroll = new RailScroll();
+    scroll.grab();
+    scroll.drag(50, 0.2);
+    scroll.follow(rail, 3);
+    settle(scroll, rail);
+    scroll.release();
+    settle(scroll, rail);
+    expect(rail.scroll).toBeLessThan(60);
+  });
+});
+
 describe('scrolling', () => {
   it('follows the finger, glides on and stops at the ends', () => {
     const rail = shelf();

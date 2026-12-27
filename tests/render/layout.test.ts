@@ -27,6 +27,12 @@ describe.each(cases)('layout at width $width, tray $tray, compact $compact, lit 
     expect(l.tray.x + l.tray.w).toBeCloseTo(width / 2 - 18);
   });
 
+  it('lays the bib where nothing else is', () => {
+    if (lit) return;
+    for (const r of [...small, ...l.switches, l.caption, ...(l.rail ? [l.tray] : [])]) expect(overlap(l.bib, r)).toBe(false);
+    if (l.rail) expect(l.bib.y + l.bib.h).toBeLessThan(800);
+  });
+
   it('keeps switches clear of the lamp heads', () => {
     for (const lamp of l.lamps) for (const r of l.switches) {
       const dx = Math.max(r.x - lamp.x, 0, lamp.x - r.x - r.w);

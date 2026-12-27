@@ -231,8 +231,8 @@ export class Hud {
 
   /** Where the tool is on the shelf: -1 further down, 1 further up, 0 in view. */
   wayTo(tool: ToolId): -1 | 0 | 1 {
-    const { rail, slots } = this.layout;
-    if (!rail || slots.some((s) => s.tool === tool)) return 0;
+    const { rail, slots, pins } = this.layout;
+    if (!rail || [...slots, ...pins].some((s) => s.tool === tool)) return 0;
     const middle = rail.scroll + rail.view.h / 2;
     const away = rail.items.filter((i) => i.tool === tool).map((i) => i.rect.y + i.rect.h / 2 - middle).sort((a, b) => Math.abs(a) - Math.abs(b));
     return (away[0] ?? 0) > 0 ? -1 : 1;
@@ -482,14 +482,22 @@ export class Hud {
       if (this.hintTooth) spots.push([this.hintTooth, 50]);
       const { rail, slots, trayNext, trayPrev } = this.layout;
       const seen = rail && slots.find((s) => s.tool === step.tool);
-      const ahead = rail ? this.wayTo(step.tool) < 0 : step.direction > 0;
-      spots.push([centre(seen ? seen.rect : ahead ? trayNext : trayPrev), seen ? 74 : 62]);
+      if (seen) spots.push([centre(seen.rect), 74]);
+      else if (!rail) spots.push([centre(step.direction > 0 ? trayNext : trayPrev), 62]);
     } else if (step.type === 'tooth') {
       if (this.hintTooth) spots.push([this.hintTooth, 50]);
       const slot = [...this.layout.slots, ...this.layout.pins].find((s) => s.tool === step.tool);
       if (slot && state.tool.active !== step.tool) spots.push([centre(slot.rect), 74]);
     }
     const pulse = 0.5 + 0.5 * Math.sin(time * 9);
+    const way = 'tool' in step && step.tool && state.tool.active !== step.tool ? this.wayTo(step.tool) : 0;
+    if (way) {
+      // The tool is out of view: a flag at that end of the shelf, clearly not a mark on a tool.
+      const { tray } = this.layout;
+      const [x, y, d] = [tray.x + tray.w / 2 - 6, way < 0 ? tray.y + tray.h - 58 : tray.y + 58, way < 0 ? 1 : -1];
+      inkShape(g, wonkyBox(tray.x + 4, y - 50, tray.w - 20, 100, 18, 3), { fill: 0xff3d8b, line: 8 });
+      for (const row of [-1, 1]) inkStroke(g, [[x - 46, y + (row * 17 - 13) * d + pulse * 8 * d], [x, y + (row * 17 + 13) * d + pulse * 8 * d], [x + 46, y + (row * 17 - 13) * d + pulse * 8 * d]], 13, 0xffffff, 0.2);
+    }
     for (const [[x, y], r] of spots) {
       const size = r + pulse * 14;
       g.poly(flat(starPoly(x, y, 14, size + 20, size + 4, time * 0.8))).stroke({ color: INK, width: 15 });

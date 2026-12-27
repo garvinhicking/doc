@@ -1,3 +1,4 @@
+import { BIB_HOME } from '../core/practice';
 import { HELPER_HOME } from '../core/assistant';
 import { techniqueOf } from '../core/techniques';
 import { SurpriseView } from './surprises';
@@ -174,6 +175,8 @@ export class Scene {
   private confetti = 0;
   private spray = 0;
   private tray = 0;
+  /** Tool the shelf was last driven to on the easy level. */
+  private wanted: ToolId | null = null;
   /** Moves the shelf of tools on phones. */
   readonly rail = new RailScroll();
 
@@ -224,6 +227,16 @@ export class Scene {
     if (rail) return trayAt(rail) === tray ? undefined : this.rail.follow(rail, tray);
     this.layout = createLayout(this.layout.width, TRAYS[tray]!, this.layout.compact, this.layout.lit);
     this.hud.showTray(this.layout, tray, direction);
+  }
+
+  /** Easy level: the shelf shows every new tool once, afterwards it stays where the child leaves it. */
+  private bringTool(state: ReadonlyGameState): void {
+    const { rail } = this.layout;
+    const step = nextStep(state);
+    const tool = step.type === 'tooth' || step.type === 'obstacle' ? step.tool : null;
+    if (tool === this.wanted) return;
+    this.wanted = tool;
+    if (rail && tool && state.level === 'easy' && state.tool.active !== tool && this.hud.wayTo(tool)) this.rail.follow(rail, state.tray, tool);
   }
 
   private moveRail(dt: number): void {
@@ -479,6 +492,7 @@ export class Scene {
       if (this.layout.rail && state.tool.active) this.tray = state.tray;
       else this.showTray(state.tray, 1);
     }
+    this.bringTool(state);
     this.moveRail(dt);
     this.patient!.view.position.y = this.arrival * 900;
     this.patient!.update(state, time, dt);
@@ -551,8 +565,11 @@ export class Scene {
     const view = this.bib!.view;
     if (bib.worn && view.parent === this.bibSlot) this.patient!.bibSlot.addChild(view);
     const ease = 1 - Math.exp(-dt * (bib.worn ? 16 : 22));
-    this.bibAt.x += (bib.pos.x - this.bibAt.x) * ease;
-    this.bibAt.y += (bib.pos.y - this.bibAt.y) * ease;
+    const { bib: place } = this.layout;
+    const resting = !bib.worn && bib.pos.x === BIB_HOME.x && bib.pos.y === BIB_HOME.y;
+    const to = resting ? { x: place.x + place.w / 2, y: place.y + place.h / 2 } : bib.pos;
+    this.bibAt.x += (to.x - this.bibAt.x) * ease;
+    this.bibAt.y += (to.y - this.bibAt.y) * ease;
     // On the tray the folded cloth is centred on the finger, worn it hangs from the neckline.
     view.position.set(this.bibAt.x, this.bibAt.y - (bib.worn ? 0 : 28));
     this.bib!.update(bib, state.time);
@@ -583,14 +600,14 @@ export class Scene {
     if (step.type === 'tray' && this.layout.rail) {
       const what = step.tooth === null ? 'Wo ist der Mund? Bart ab' : PROBLEM_NAMES[state.teeth[step.tooth]!.problem!];
       const way = this.hud.wayTo(step.tool);
-      return `${what}! ${way ? `${TOOL_NAMES[step.tool]} suchen: Regal nach ${way < 0 ? 'unten' : 'oben'} schieben.` : `Nimm: ${TOOL_NAMES[step.tool]}.`}`;
+      return `${what}! ${way ? `${TOOL_NAMES[step.tool]}: weiter ${way < 0 ? 'unten' : 'oben'} im Regal!` : `Nimm: ${TOOL_NAMES[step.tool]}.`}`;
     }
     if (step.type === 'tray') return `${step.tooth === null ? 'Wo ist der Mund? Bart ab' : PROBLEM_NAMES[state.teeth[step.tooth]!.problem!]}! ${TOOL_NAMES[step.tool]} suchen: ${step.direction > 0 ? 'weiterblättern' : 'zurückblättern'}.`;
     if (step.type === 'tooth') {
       const { problem, step: at } = state.teeth[step.tooth]!;
       if (state.closeup !== null) return FINE_TEXT[PROBLEMS[problem!][at]!.fine!];
       const name = PROBLEM_NAMES[problem!];
-      return state.tool.active === step.tool ? `${name}! ${TOOL_NAMES[step.tool]}: ${PROBLEMS[problem!][at]!.fine ? 'an den Zahn halten.' : TECHNIQUE_TEXT[techniqueOf(step.tool)]}` : `${name}! Nimm: ${TOOL_NAMES[step.tool]}.`;
+      return state.tool.active === step.tool ? `${name}! ${TOOL_NAMES[step.tool]}: ${PROBLEMS[problem!][at]!.fine ? 'an den Zahn halten.' : TECHNIQUE_TEXT[techniqueOf(step.tool)]}` : this.hud.wayTo(step.tool) ? `${name}! ${TOOL_NAMES[step.tool]}: weiter ${this.hud.wayTo(step.tool) < 0 ? 'unten' : 'oben'} im Regal!` : `${name}! Nimm: ${TOOL_NAMES[step.tool]}.`;
     }
     return '';
   }
