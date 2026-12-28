@@ -8,7 +8,7 @@ Reihenfolge der Berufe. Vorschläge liegen in `openspec/changes/`.
 4. HNO mit „Popel-Bergwerk“: fertig
 5. Hautarzt mit „Plopp-Parade“: fertig
 6. Augen-Werkstatt mit „Brillen-Alarm“: fertig
-7. Schönheitschirurg mit „Falten-Flucht“: spielbar, Ausbau in den Changes `koerperpumpe`, `knautsch-minispiele`
+7. Schönheitschirurg mit „Falten-Flucht“, „Körperpumpe“ und vier Knautsch-Minispielen: fertig
 
 ## Später
 
