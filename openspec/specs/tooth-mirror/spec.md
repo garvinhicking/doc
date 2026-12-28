@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change zahnspiegel. Update Purpose after archive.
+Lässt Kinder den Mund jederzeit in Ruhe ansehen, von vorn und auf die Kauflächen, wie mit dem Spiegel beim Zahnarzt.
 
 ## Requirements
 
