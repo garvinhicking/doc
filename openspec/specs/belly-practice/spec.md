@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Beschreibt die Praxis des Gastroenterologen: welche Bauchprobleme es gibt, wie sie untersucht und behandelt werden und wie es danach ins Rennen geht.
+Beschreibt die Praxis des Bauchdoktors: welche Bauchprobleme es gibt, wie sie untersucht und behandelt werden und wie es danach ins Rennen geht.
 
 ## Requirements
 

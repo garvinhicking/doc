@@ -3,7 +3,7 @@
 Reihenfolge der Berufe. Vorschläge liegen in `openspec/changes/`.
 
 1. Frisör: fertig
-2. Gastroenterologe mit „Ass Zero“: fertig
+2. Bauchdoktor mit „Ass Zero“: fertig
 3. Unfallchirurg: fertig
 4. HNO mit „Popel-Bergwerk“: fertig
 5. Hautarzt mit „Plopp-Parade“: fertig
@@ -13,6 +13,12 @@ Reihenfolge der Berufe. Vorschläge liegen in `openspec/changes/`.
 
 - Tierarzt: Die Anatomie der Tiere unterscheidet sich zu stark, dafür braucht es ein eigenes Körpermodell.
 
+## Entschieden: bleibt erst mal so
+
+- Wiederbelebung mit 30 Mal Drücken
+- Popel-Bergwerk, Plopp-Parade und Brillen-Alarm nach jedem Besuch
+- Sammelheft und Album nur beim Zahnarzt
+
 ## Verworfen
 
 - Monsterdoktor
@@ -21,10 +27,6 @@ Reihenfolge der Berufe. Vorschläge liegen in `openspec/changes/`.
 
 Entscheidungen, die ich selbst getroffen habe, stehen mit meiner Annahme dabei.
 
-1. **Name im Menü:** Dort steht „Gastroenterologe“, auf dem Titel „Ass Zero“. Angenommen: bleibt so. Alternative für Jüngere: „Bauchdoktor“.
-2. **Bildrate auf echten Tablets:** Hier läuft der Testbrowser ohne Grafikkarte. Läuft das Rennen auf euren Geräten flüssig?
-3. **Schwierigkeit des Rennens:** Ankommen klappt immer, drei Sterne gibt es nur mit Lenken. Passt das für Siebenjährige?
-4. **Sammelheft und Album** auch für Frisör und Gastroenterologe? Angenommen: später, eigener Change.
-5. **Wiederbelebung:** 30 Mal drücken dauert gut 16 Sekunden. Angenommen: bleibt, weil die Zahl stimmt.
-6. **Minispiele:** Popel-Bergwerk, Plopp-Parade und Brillen-Alarm kommen nach jedem Besuch. Angenommen: gut so. Alternative: nur nach jedem zweiten. Der Unfallchirurg hat stattdessen den Notfall.
-7. **Klänge:** Tierstimmen, Nieser und neue Werkzeuge sind nur gemessen, nicht angehört. Klingt etwas daneben?
+1. **Bildrate auf echten Tablets:** Hier läuft der Testbrowser ohne Grafikkarte. Läuft das Rennen auf euren Geräten flüssig?
+2. **Schwierigkeit des Rennens:** Ankommen klappt immer, drei Sterne gibt es nur mit Lenken. Passt das für Siebenjährige?
+3. **Klänge:** Tierstimmen, Nieser und neue Werkzeuge sind nur gemessen, nicht angehört. Klingt etwas daneben?

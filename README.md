@@ -1,6 +1,6 @@
 # Dr. Wackelzahn
 
-Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt, Frisör, Gastroenterologe, Unfallchirurg, HNO, Hautarzt oder in der Augen-Werkstatt seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
+Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt oder in der Augen-Werkstatt seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
 
 ## Starten
 
@@ -35,7 +35,7 @@ Der Ordner `dist/` lässt sich auf jeden Webserver kopieren.
 4. Verschnitten? Das Haarwuchsmittel lässt alles nachwachsen, der Kamm löst jede Frisur, das Wattepad wischt Schminke ab.
 5. „Fertig!“ geht jederzeit. Beim Fest hängen Vorher- und Nachher-Bild nebeneinander.
 
-## So wird gespielt: Gastroenterologe mit „Ass Zero“
+## So wird gespielt: Bauchdoktor mit „Ass Zero“
 
 1. Rechts steht, was dem Patienten wehtut. Abhorchen oder röntgen zeigt, was dahintersteckt, dann hilft das passende Werkzeug.
 2. Ist der Bauch wieder froh, wird die Kamera vorbereitet: Backen auseinander, Gleitgel, Licht an.
