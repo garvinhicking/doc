@@ -1,7 +1,6 @@
-import type { ToolId } from '../core/content';
 import type { BibStyle } from '../core/practice';
 import { BARS, EIGHTHS, type Mood, TEMPO, barNotes } from './music';
-import { TOOL_SOUNDS, isNoise } from './tool-sounds';
+import { type LoopTool, TOOL_SOUNDS, isNoise } from './tool-sounds';
 
 /** What the sound button cycles through. */
 export const SOUND_MODES = ['all', 'effects', 'off'] as const;
@@ -32,7 +31,7 @@ export class Sound {
   private mode: SoundMode = 'all';
   private voiced = false;
   private noise!: AudioBuffer;
-  private readonly loops = new Map<ToolId, Loop>();
+  private readonly loops = new Map<LoopTool, Loop>();
 
   /** Must be called from a user gesture. Tests pass an offline context. */
   unlock(offline?: BaseAudioContext): void {
@@ -79,7 +78,7 @@ export class Sound {
   }
 
   /** Runs the sound of the active tool; `load` rises when it touches something. */
-  tool(active: ToolId | null, load: number): void {
+  tool(active: LoopTool | null, load: number): void {
     const { ctx } = this;
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -122,6 +121,14 @@ export class Sound {
     }
   }
 
+  /** Where the music is between two beats, 0 to 1; `null` while nobody can hear it. */
+  phase(): number | null {
+    const { ctx, mood } = this;
+    if (!ctx || !mood || ctx.state !== 'running' || this.mode !== 'all') return null;
+    const beat = 2 * TEMPO[mood];
+    return ((((ctx.currentTime - this.barAt) / beat) % 1) + 1) % 1;
+  }
+
   private planBar(mood: Mood, bar: number, start: number): void {
     const delay = start - this.ctx!.currentTime;
     const into = this.tune!;
@@ -144,7 +151,7 @@ export class Sound {
     }
   }
 
-  private buildLoop(ctx: BaseAudioContext, id: ToolId): Loop {
+  private buildLoop(ctx: BaseAudioContext, id: LoopTool): Loop {
     const sources: AudioScheduledSourceNode[] = [];
     const gain = ctx.createGain();
     gain.gain.value = 0;
@@ -265,6 +272,8 @@ export class Sound {
   giggle(pitch: number): void { this.voice([1.5, 1.75, 1.5, 1.8, 1.55, 1.9].map((f) => pitch * f), [Sound.I, Sound.E], 0.09); }
   relief(pitch: number): void { this.voice([pitch * 1.5, pitch * 1.2, pitch * 0.85], [Sound.A, Sound.O], 0.17, 0.45); }
   boing(): void { [180, 420, 240, 360, 280].forEach((f, i, a) => this.note(f, a[i + 1] ?? 300, 0.09, 'triangle', 0.4 - i * 0.06, i * 0.08)); }
+  /** A party blower, on its last breath when it is pulled out. */
+  toot(last = false): void { this.note(330, last ? 620 : 470, last ? 0.5 : 0.24, 'sawtooth', 0.12); this.note(336, last ? 632 : 478, last ? 0.5 : 0.24, 'square', 0.07); if (last) this.note(600, 150, 0.4, 'sawtooth', 0.1, 0.5); }
   squeak(): void { this.note(700, 1500, 0.08, 'triangle', 0.3); this.note(1500, 620, 0.16, 'triangle', 0.3, 0.09); }
   fasten(style: BibStyle): void {
     if (style === 'elastic') return this.boing();
@@ -321,6 +330,8 @@ export class Sound {
     src.stop(t + seconds + 0.02);
   }
   plop(): void { this.note(140, 620, 0.09, 'sine', 0.6); this.note(900, 300, 0.12, 'triangle', 0.25, 0.09); }
+  /** Higher and higher in a row. */
+  plopAt(streak: number): void { const k = 2 ** ((Math.min(streak - 1, 12) * 2) / 12); this.note(140 * k, 620 * k, 0.09, 'sine', 0.6); this.note(900 * k, 300 * k, 0.12, 'triangle', 0.2, 0.09); }
   slurp(): void { this.note(240, 1500, 0.55, 'sawtooth', 0.09); this.note(1500, 700, 0.1, 'sine', 0.35, 0.56); }
   bang(): void {
     const ctx = this.ctx;
@@ -341,6 +352,9 @@ export class Sound {
   snap(): void { this.note(660, 660, 0.12, 'triangle', 0.35); this.note(990, 990, 0.22, 'triangle', 0.35, 0.08); }
   swish(): void { this.rumble(1700, 0.16, 0.8, 0); this.note(300, 900, 0.12, 'triangle', 0.5); this.note(1500, 1300, 0.12, 'sine', 0.12, 0.08); }
   pop(): void { this.note(260, 780, 0.1, 'sine', 0.75); }
+  /** What drives the turbo. */
+  fart(): void { [0, 0.09, 0.17, 0.27, 0.4].forEach((t, i) => this.note(150 - i * 14, 78 - i * 5, 0.13 + i * 0.02, 'sawtooth', 0.34, t)); this.rumble(300, 0.5, 0.6, 0); }
+  snip(): void { this.rumble(5200, 0.05, 0.6, 0); this.note(2600, 1500, 0.05, 'triangle', 0.3); this.rumble(6400, 0.05, 0.5, 0.07); this.note(1900, 2900, 0.04, 'triangle', 0.2, 0.07); }
   put(): void { this.note(520, 180, 0.11, 'triangle', 0.75); this.note(2100, 1900, 0.18, 'sine', 0.16, 0.02); }
   /** Closer is higher. */
   ping(near: number): void { this.note(620 + near * 900, 620 + near * 900, 0.07, 'sine', 0.3); }
@@ -349,6 +363,29 @@ export class Sound {
   stars(count: number): void { for (let i = 0; i < count; i++) this.note([1047, 1319, 1568][i]!, [1047, 1319, 1568][i]!, i === 2 ? 0.4 : 0.16, 'triangle', 0.32, 0.12 + i * 0.14); }
   nope(): void { this.note(240, 200, 0.12, 'square', 0.2); this.note(190, 150, 0.18, 'square', 0.2, 0.13); }
   step(): void { [784, 1047].forEach((f, i) => this.note(f, f, 0.16, 'triangle', 0.35, i * 0.08)); }
+  sneeze(pitch: number): void { this.voice([pitch * 1.3, pitch * 1.9, pitch * 0.8], [Sound.A, Sound.I, Sound.O], 0.1, 0.9); this.rumble(2400, 0.5, 1, 0.12); this.rumble(700, 0.7, 0.9, 0.16); }
+  /** A skin that is tuned well */
+  drum(): void { this.note(196, 98, 0.3, 'sine', 0.8); this.note(392, 330, 0.12, 'triangle', 0.25); }
+  /** Cow, cat, owl and frog. */
+  animal(which: number): void {
+    if (which === 0) return this.voice([110, 128, 120, 92], [Sound.O, Sound.O, Sound.A, Sound.O], 0.24, 0.9);
+    if (which === 1) return this.voice([420, 620, 560, 380], [Sound.I, Sound.A, Sound.A, Sound.O], 0.15, 0.6);
+    if (which === 2) { for (const [t, long] of [[0, 0.22], [0.36, 0.55]] as const) this.note(430, 390, long, 'sine', 0.5, t); return undefined; }
+    for (const t of [0, 0.3, 0.6]) for (let i = 0; i < 5; i++) this.note(170 + i * 22, 130 + i * 18, 0.035, 'square', 0.3, t + i * 0.034);
+    return undefined;
+  }
+  /** What a throat sounds like as a mouse, a bear, a robot or an opera singer. */
+  funnyVoice(which: number, pitch: number): void {
+    if (which === 2) return [220, 220, 330, 165].forEach((f, i) => this.note(f, f, 0.12, 'square', 0.25, i * 0.14));
+    const k = [3.2, 0.42, 1, 1.9][which] ?? 1;
+    this.voice([1, 1.25, 1.5, 1.25, 1].map((f) => pitch * f * k), [Sound.A, Sound.E, Sound.I, Sound.O, Sound.A], which === 3 ? 0.24 : 0.13, 0.7);
+  }
+  /** Tatütata. */
+  siren(): void { for (let i = 0; i < 6; i++) this.note(i % 2 ? 587 : 440, i % 2 ? 587 : 440, 0.3, 'square', 0.13, i * 0.32); }
+  /** Two thumps, brighter when in time. */
+  heart(good: boolean): void { this.note(170, 55, 0.13, 'sine', 0.8); this.note(130, 50, 0.13, 'sine', 0.55, 0.14); if (good) this.note(1047, 1047, 0.12, 'triangle', 0.22); }
+  /** A key of the telephone, different from place to place. */
+  key(x: number): void { this.note(770, 770, 0.14, 'sine', 0.22); this.note(1270 + x * 0.9, 1270 + x * 0.9, 0.14, 'sine', 0.22); }
   healed(): void { [784, 988, 1175, 1568].forEach((f, i) => this.note(f, f * 1.005, 0.3, 'triangle', 0.32, i * 0.075)); }
 
   party(): void {

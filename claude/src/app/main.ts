@@ -1,7 +1,7 @@
 import '@fontsource/bangers';
 import '@fontsource/baloo-2/700.css';
 import { Application, Container, type Texture } from 'pixi.js';
-import { SOUND_MODES, Sound, type SoundMode } from '../audio/sound';
+import { Sound } from '../audio/sound';
 import { Speaker } from '../audio/speaker';
 import { TOOL_SOUNDS } from '../audio/tool-sounds';
 import { fineAim, Game, type GameEvent, eyeAreas, type Level } from '../core/game';
@@ -16,34 +16,66 @@ import { attachInput } from './input';
 import { Album } from './album';
 import type { Snap } from '../render/gallery';
 import { setupAlbumPage } from './album-page';
+import { loadArrangement, saveArrangement } from './arrangement';
+import { type Aim, aimFor, loadOptions, saveOptions } from './options';
+import { type OptionsPage, setupOptionsPage } from './options-page';
 import { Book } from './book';
 import { setupBookPage } from './book-page';
 import { guisePicture, problemPicture } from '../render/book-art';
 import { SURPRISE_IDS, type SurpriseId, germAt } from '../core/surprises';
 import { Quality } from './quality';
+import { type Profession, setupProfessions } from './professions';
+import type { Mode, ModeHost } from './mode';
+import { PuzzleBook } from './puzzle-book';
+import { type PuzzlePage, setupPuzzlePage } from './puzzle-page';
+import type { Puzzle } from '../core/puzzles';
+import { createHead } from '../core/salon-head';
+import { Rng } from '../core/rng';
+import { RaceMode } from './race-mode';
+import { ClinicMode } from './clinic-mode';
+import { EntMode } from './ent-mode';
+import { SkinMode } from './skin-mode';
+import { OpticsMode } from './optics-mode';
+import { TRAUMA } from '../core/trauma';
+import { TRAUMA_ART } from '../render/trauma-art';
+import { GastroMode } from './gastro-mode';
+import { SalonMode } from './salon-mode';
 
 const stage = document.getElementById('stage') as HTMLElement;
 const title = document.getElementById('title') as HTMLElement;
 const startButton = document.getElementById('start') as HTMLButtonElement;
 
-const mascot = document.getElementById('mascot') as HTMLButtonElement;
-const gag = document.getElementById('gag') as HTMLElement;
-const fullscreenButton = document.getElementById('fullscreen') as HTMLButtonElement;
+const gearButton = document.getElementById('gear') as HTMLButtonElement;
 
 const pairButton = document.getElementById('pair') as HTMLButtonElement;
 const menu = document.getElementById('menu') as HTMLElement;
 const names = document.getElementById('names') as HTMLFormElement;
-const muteButton = document.getElementById('mute') as HTMLButtonElement;
 
-const GAGS = ['Hatschi!', 'Das kitzelt!', 'Ich wackle nur ein bisschen!', 'Hast du heute schon geputzt?', 'Aaaaah!'];
-let gagIndex = 0;
+/** Everybody but the dentist. */
+const MODES: Record<Exclude<Profession, 'dentist'>, (host: ModeHost) => Mode> = {
+  salon: (host) => new SalonMode(host),
+  race: (host) => new GastroMode(host),
+  ent: (host) => new EntMode(host),
+  skin: (host) => new SkinMode(host),
+  optics: (host) => new OpticsMode(host),
+  trauma: (host) => new ClinicMode(host, TRAUMA, TRAUMA_ART),
+};
 
-mascot.addEventListener('click', () => {
-  gag.textContent = GAGS[gagIndex++ % GAGS.length]!;
-  mascot.classList.remove('poke');
-  void mascot.offsetWidth; // restarts the animation
-  mascot.classList.add('poke');
-});
+/** What the children want to be today. */
+let profession: Profession = 'dentist';
+setupProfessions((chosen) => { profession = chosen; });
+
+/** Where the start page goes on after leaving a visit; without storage it starts afresh. */
+const RETURN_KEY = 'wackelzahn.return';
+function remembered(): { profession?: string; level?: string } {
+  try {
+    const found = sessionStorage.getItem(RETURN_KEY);
+    sessionStorage.removeItem(RETURN_KEY);
+    return (JSON.parse(found ?? '{}') as { profession?: string; level?: string } | null) ?? {};
+  } catch {
+    return {};
+  }
+}
 
 function requestFullscreen(): void {
   document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => undefined);
@@ -51,11 +83,6 @@ function requestFullscreen(): void {
 
 /** Photo wall or player call are in front of everything. */
 let covered = false;
-function updateFullscreenButton(): void {
-  fullscreenButton.hidden = covered || !title.hidden || !document.fullscreenEnabled || document.fullscreenElement !== null;
-}
-fullscreenButton.addEventListener('click', requestFullscreen);
-document.addEventListener('fullscreenchange', updateFullscreenButton);
 
 const GUISE_VOICES: Partial<Record<GuiseId, number>> = { hero: 150, rabbit: 420, lion: 92, dog: 260, cat: 400, yeti: 80, dino: 100, sloth: 105, meerkat: 450, pirate: 110, vampire: 190 };
 const VOICES = { boy: 290, girl: 330, man: 125, woman: 215 };
@@ -97,10 +124,10 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
         case 'vampire': return sound.hiss();
         default: return undefined;
       }
-    case 'mumbled': return event.obstacle === 'duck' ? sound.squeak() : sound.mumble(pitch);
+    case 'mumbled': return event.obstacle === 'horn' ? sound.toot() : event.obstacle === 'snorkel' ? sound.gulp() : event.obstacle === 'duck' ? sound.squeak() : sound.mumble(pitch);
     case 'bubbleBurst': return sound.bang();
-    case 'obstacleTugged': return event.obstacle === 'duck' ? sound.squeak() : sound.pop();
-    case 'obstacleGone': return event.obstacle === 'duck' ? sound.squeak() : event.obstacle === 'spaghetti' ? sound.slurp() : sound.plop();
+    case 'obstacleTugged': return event.obstacle === 'horn' ? sound.toot() : event.obstacle === 'duck' ? sound.squeak() : sound.pop();
+    case 'obstacleGone': return event.obstacle === 'horn' ? sound.toot(true) : event.obstacle === 'candyfloss' ? sound.stars(2) : event.obstacle === 'duck' ? sound.squeak() : event.obstacle === 'spaghetti' ? sound.slurp() : sound.plop();
     case 'fidget': return event.what === 'sleep' ? sound.snore() : guise === 'dog' ? sound.pant() : sound.mumble(pitch);
     case 'toolTaken': return sound.pop();
     case 'toolReturned': return sound.put();
@@ -181,31 +208,37 @@ async function boot(): Promise<void> {
     const found = { left: left ?? parseFloat(css.paddingLeft), right: right ?? parseFloat(css.paddingRight), bottom: bottom ?? parseFloat(css.paddingBottom) };
     // Swiping up from the home bar switches apps, so the tools keep a little more distance.
     if (found.bottom > 0) found.bottom += 8;
+    // The bar with the puzzles lies below the picture.
+    if (!bar.hidden) found.bottom = bar.offsetHeight;
     return freeSide(found, Number(wish.get('angle') ?? screen.orientation?.angle ?? 0));
   };
+  const bar = document.getElementById('puzzlebar')!;
   let insets = measure();
   let viewport = fitViewport(app.screen.width, app.screen.height, insets);
   const scene = new Scene(viewport.width, (target, frame) => app.renderer.generateTexture({ target, frame, resolution: 0.45, antialias: true }));
+  scene.arrangement = loadArrangement(() => localStorage);
   const root = new Container();
   root.addChild(scene.view);
   app.stage.addChild(root);
+  /** Another profession than the dentist, once it has begun. */
+  let mode: Mode | null = null;
   const layout = (): void => {
     viewport = fitViewport(app.screen.width, app.screen.height, insets);
     root.position.set(viewport.offsetX + (viewport.width / 2) * viewport.scale, viewport.offsetY);
     root.scale.set(viewport.scale);
-    scene.resize(viewport.width, viewport.scale < 0.55, game.state);
+    if (mode) mode.resize(viewport.width, viewport.scale < 0.55);
+    else scene.resize(viewport.width, viewport.scale < 0.55, game.state);
     placeButtons();
   };
   let placed: unknown = null;
   const placeButtons = (): void => {
-    placed = scene.layout;
-    for (const [button, { x, y, w }] of [[fullscreenButton, scene.layout.fullscreen], [muteButton, scene.layout.mute]] as const) {
-      const size = w * viewport.scale;
-      Object.assign(button.style, {
-        left: `${viewport.offsetX + (x + viewport.width / 2) * viewport.scale}px`, top: `${viewport.offsetY + y * viewport.scale}px`,
-        width: `${size}px`, height: `${size}px`, padding: `${size * 0.2}px`,
-      });
-    }
+    placed = (mode ?? scene).layout;
+    const { x, y, w } = (mode ?? scene).layout.options;
+    const size = w * viewport.scale;
+    Object.assign(gearButton.style, {
+      left: `${viewport.offsetX + (x + viewport.width / 2) * viewport.scale}px`, top: `${viewport.offsetY + y * viewport.scale}px`,
+      width: `${size}px`, height: `${size}px`, padding: `${size * 0.2}px`,
+    });
   };
   app.renderer.on('resize', layout);
   /** Phones correct their size late and silently after turning, so the visible area is measured again and again. */
@@ -224,10 +257,16 @@ async function boot(): Promise<void> {
   window.setInterval(fit, 300);
   layout();
 
+  let level: Level = 'easy';
+  let backdrop = -1;
+  const options = loadOptions(() => localStorage, matchMedia('(prefers-reduced-motion: reduce)').matches);
   const speaker = new Speaker();
+  let optionsPage: OptionsPage | null = null;
+  const settle = (): void => mode?.apply({ readable: speaker.available && !speaker.silent, handSide: scene.handSide, calm: options.calm });
   speaker.onVoice = () => {
     scene.readable = speaker.available && !speaker.silent;
-    muteButton.dataset.voice = String(speaker.available);
+    settle();
+    optionsPage?.refresh();
   };
   speaker.onVoice();
   const album = new Album();
@@ -268,12 +307,69 @@ async function boot(): Promise<void> {
     });
   };
 
+  const applyOptions = (): void => {
+    const { handOffset, tone } = options;
+    scene.handSide = handOffset === 'right' ? -1 : 1;
+
+    sound.setMode(tone === 'quiet' ? 'all' : tone);
+    speaker.auto = tone === 'all';
+    speaker.silent = tone === 'off';
+    if (tone !== 'all') speaker.stop();
+    speaker.onVoice();
+  };
+  applyOptions();
+  optionsPage = setupOptionsPage(options, [gearButton, document.getElementById('open-options')!], {
+    changed: () => {
+      // The first touch may be the one that chooses the sound.
+      sound.unlock();
+      applyOptions();
+      sound.pop();
+      saveOptions(() => localStorage, options);
+    },
+    get voice() { return speaker.available; },
+    get playing() { return Boolean(title.hidden); },
+    setFullscreen: (on) => {
+      if (on) requestFullscreen();
+      else if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    },
+    get losing() { return !mode && scene.gallery.losing; },
+    leave: () => {
+      const lossAccepted = scene.gallery.losing;
+      try { sessionStorage.setItem(RETURN_KEY, JSON.stringify({ profession, level })); } catch { /* the start page begins afresh */ }
+      // Photos on their way into the album arrive first; if one fails, the button asks again.
+      void saving.then(() => { if (mode || lossAccepted || scene.gallery.keeping !== 'broken') location.reload(); else optionsPage?.again(); });
+    },
+  });
+  const aim = (fingerY: number): Aim => aimFor(options.handOffset, viewport.scale, game.state.closeup !== null, fingerY);
+  const readNote = (): boolean => {
+    if (!speaker.available || speaker.silent) return false;
+    speaker.again((mode ?? scene).hint, performance.now() / 1000);
+    return true;
+  };
+  const place = (x: number, y: number): { x: number; y: number } => {
+    const p = toScene(viewport, x, y);
+    return { x: p.x - viewport.width / 2, y: p.y };
+  };
+  const dentist = new AbortController();
   const input = attachInput(app.canvas, {
     game,
     scale: () => viewport.scale,
     layout: () => scene.layout,
     rail: scene.rail,
+    aim,
     camera: scene.camera,
+    carryPanel: (panel, dx, dy) => scene.carryPanel(panel, dx, dy),
+    dropPanel: () => {
+      scene.dropPanel();
+      sound.pop();
+      saveArrangement(() => localStorage, scene.arrangement);
+    },
+    cancelPanel: () => scene.cancelPanel(),
+    resetPanel: (panel) => {
+      scene.resetPanel(panel);
+      sound.swish();
+      saveArrangement(() => localStorage, scene.arrangement);
+    },
     onSwitch: (lamp, drag) => scene.pullSwitch(lamp, drag),
     onRest: (resting) => { scene.resting = resting; },
     onWallTurn: (direction) => {
@@ -281,11 +377,7 @@ async function boot(): Promise<void> {
       scene.gallery.turn(direction, game.state, scene.layout);
       sound.swish();
     },
-    onNote: () => {
-      if (!speaker.available || speaker.silent) return false;
-      speaker.again(scene.hint, performance.now() / 1000);
-      return true;
-    },
+    onNote: readNote,
     onKeep: () => {
       const { gallery } = scene;
       const on = gallery.keeping === 'off' || gallery.keeping === 'broken';
@@ -302,6 +394,7 @@ async function boot(): Promise<void> {
       (gallery.keeping === 'broken' ? sound.nope : sound.pop).call(sound);
       gallery.build(game.state, scene.layout);
     },
+    onNext: () => { if (puzzles.current) puzzles.next(); else game.dispatch({ type: 'nextPatient' }); },
     onFinish: () => {
       sound.nope();
       if (!scene.gallery.finish(game.state, scene.layout)) return;
@@ -315,22 +408,90 @@ async function boot(): Promise<void> {
       return used;
     },
     isOnPhoto: (x, y) => scene.gallery.isOnFresh(x, y),
-    toScene: (x, y) => {
-      const p = toScene(viewport, x, y);
-      return { x: p.x - viewport.width / 2, y: p.y };
-    },
-  });
+    toScene: place,
+  }, dentist.signal);
 
   const levels = [...document.querySelectorAll<HTMLButtonElement>('#level button')];
-  let level: Level = 'easy';
   for (const button of levels) button.addEventListener('click', () => {
     level = button.dataset.level as Level;
     for (const other of levels) other.setAttribute('aria-checked', String(other === button));
   });
-  const start = (players?: string[]): void => {
-    requestFullscreen();
+  const last = remembered();
+  for (const button of document.querySelectorAll<HTMLButtonElement>('#profession button, #level button')) {
+    const { profession: p, level: l } = button.dataset;
+    if ((p && p === last.profession) || (l && l === last.level)) button.click();
+  }
+  /** The practice closes, its place on the screen belongs to the other profession. */
+  const open = (create: (host: ModeHost) => Mode, players?: string[], extra: Pick<ModeHost, 'wanted' | 'practice'> = {}): void => {
+    close();
+    root.removeChildren();
+    // Every visit has a glass pane of its own, so nothing of the one before reacts to fingers.
+    pane = Object.assign(document.createElement('div'), { className: 'pad' });
+    stage.append(pane);
+    room = new AbortController();
+    const wanted = wish.get('cases')?.split(',');
+    mode = create({ ...(wanted && { wanted }), ...extra, canvas: pane, signal: room.signal, width: viewport.width, compact: viewport.scale < 0.55, seed: extra.practice ? crypto.getRandomValues(new Uint32Array(1))[0]! : seed, sound, aim, onNote: readNote, toScene: place, snap: snap(0.6) });
+    root.addChild(mode.view);
+    settle();
+    mode.start(level, players);
+    begun();
+  };
+  let pane: HTMLElement | null = null;
+  let room: AbortController | null = null;
+  const close = (): void => {
+    room?.abort();
+    pane?.remove();
+    sound.tool(null, 0);
+    speaker.stop();
+    const old = mode;
+    mode = null;
+    root.removeChildren();
+    old?.view.destroy({ children: true });
+  };
+  const begun = (): void => {
+    title.hidden = true;
+    gearButton.hidden = false;
+    backdrop = -1;
+    placeButtons();
+    stayAwake();
+    if (params.has('debug')) Object.assign(window, { debug: { ...basics, ...mode?.debug } });
+  };
+  const show = (puzzle: Puzzle): void => {
+    if (!title.hidden) wake();
+    const { profession: who, task } = puzzle;
+    fit();
+    if (who === 'dentist') {
+      close();
+      root.addChild(scene.view);
+      if (task.kind === 'problem') game.dispatch({ type: 'practice', level, problem: task.problem });
+      if (task.kind === 'obstacle') game.dispatch({ type: 'practice', level, obstacle: task.obstacle });
+      layout();
+      return begun();
+    }
+    const practice = { finale: task.kind === 'finale', next: () => puzzles.next() };
+    const wanted = task.kind === 'case' ? { wanted: [task.case] } : {};
+    open((host) => {
+      if (task.kind === 'wish') return new SalonMode(host, task.wish);
+      if (who !== 'race' || !practice.finale) return MODES[who](host);
+      const race = new RaceMode(host, { active: () => true, onAgain: practice.next });
+      race.seat(createHead(new Rng({ rngState: host.seed })));
+      return race;
+    }, undefined, { ...wanted, practice });
+  };
+  const puzzles: PuzzlePage = setupPuzzlePage(new PuzzleBook(() => localStorage), { show, sound });
+  const puzzleDone = (): boolean => {
+    const { task } = puzzles.current!;
+    if (mode) return mode.solved;
+    return task.kind === 'obstacle' ? game.state.obstacle === null : game.state.teeth.every((t) => t.problem === null || t.healed);
+  };
+  const wake = (): void => {
+    if (options.fullscreen) requestFullscreen();
     sound.unlock();
     speaker.unlock();
+  };
+  const start = (players?: string[]): void => {
+    wake();
+    if (profession !== 'dentist') return open(MODES[profession], players);
     game.dispatch({ type: 'start', level, ...(players && { players }) });
   };
   startButton.addEventListener('click', () => start());
@@ -357,21 +518,7 @@ async function boot(): Promise<void> {
     (document.activeElement as HTMLElement | null)?.blur();
     start([...names.querySelectorAll('input')].map((input) => input.value));
   });
-  /** Each step takes one layer away; without a voice there is none to take. */
-  type Mode = SoundMode | 'quiet';
-  let mode: Mode = 'all';
-  muteButton.addEventListener('click', () => {
-    const modes: Mode[] = speaker.available ? ['all', 'quiet', 'effects', 'off'] : [...SOUND_MODES];
-    mode = modes[(modes.indexOf(mode) + 1) % modes.length]!;
-    muteButton.dataset.mode = mode;
-    muteButton.setAttribute('aria-label', { all: 'Ton: alles an', quiet: 'Ton: ohne Vorlesen', effects: 'Ton: ohne Musik', off: 'Ton: aus' }[mode]);
-    sound.setMode(mode === 'quiet' ? 'all' : mode);
-    speaker.auto = mode === 'all';
-    speaker.silent = mode === 'off';
-    if (mode !== 'all') speaker.stop();
-    speaker.onVoice();
-  });
-  document.addEventListener('pointerup', () => { if (game.state.phase !== 'title') speaker.touched(); });
+  document.addEventListener('pointerup', () => { if (title.hidden) speaker.touched(); });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('visibilitychange', () => {
     sound.suspend(document.hidden);
@@ -379,38 +526,52 @@ async function boot(): Promise<void> {
     stayAwake();
   });
 
-  let backdrop = -1;
+  const portrait = matchMedia('(orientation: portrait)');
   let zoomed = 1;
   app.ticker.maxFPS = 0;
   app.ticker.add((t) => {
     if (quality.frame(t.elapsedMS)) app.renderer.resize(app.screen.width, app.screen.height, quality.resolution);
-    for (let i = stepper.advance(t.elapsedMS / 1000); i > 0; i--) game.tick();
+    const steps = stepper.advance(t.elapsedMS / 1000);
+    const paused = Boolean(optionsPage?.open) || puzzles.open;
+    if (puzzles.current) puzzles.solved(puzzleDone());
+    if (mode) {
+      // Nothing goes on behind the options or behind "please turn your device".
+      if (options.help && !paused && !portrait.matches) mode.help();
+      mode.frame(steps, Math.min(t.elapsedMS / 1000, 0.1), paused || portrait.matches);
+      if (gearButton.hidden !== mode.calling) gearButton.hidden = mode.calling;
+      if (placed !== mode.layout) placeButtons();
+      if (backdrop !== mode.background) app.renderer.background.color = backdrop = mode.background;
+      speaker.update(document.hidden || paused ? '' : mode.spoken, performance.now() / 1000, mode.calling || Boolean(mode.urgent));
+      sound.duckForVoice(speaker.speaking);
+      return;
+    }
+    if (options.help && !paused && game.state.phase !== 'title') game.dispatch({ type: 'help', steady: true });
+    for (let i = steps; i > 0; i--) if (!paused) game.tick();
     for (const event of game.drainEvents()) {
       if (event.type === 'gameStarted') {
         title.hidden = true;
         stayAwake();
-        muteButton.hidden = false;
-        updateFullscreenButton();
+        gearButton.hidden = false;
       }
       scene.handle(event, game.state);
       if (event.type === 'fineDone') book.rate(game.state.teeth[event.tooth]!.problem!, event.stars);
-      if (event.type === 'photoTaken') {
+      if (event.type === 'photoTaken' && !puzzles.current) {
         const fresh = book.add(game.state.patient.look.guise, event.photo.problems);
         if (fresh.guise || fresh.problems.length) scene.discover(fresh.guise, fresh.problems, event.photo.stars, game.state);
       }
-      if (event.type === 'photoTaken' && scene.gallery.keeping === 'on') keepPhotos();
+      if (event.type === 'photoTaken' && !puzzles.current && scene.gallery.keeping === 'on') keepPhotos();
       playSound(sound, game, event);
     }
     const { state } = game;
     if (covered !== (state.wallOpen || state.announcing)) {
       covered = !covered;
-      muteButton.hidden = covered;
-      updateFullscreenButton();
+      gearButton.hidden = covered;
     }
     if (scene.camera.zoom !== zoomed) {
       zoomed = scene.camera.zoom;
       input.follow();
     }
+    input.tick(performance.now());
     if (placed !== scene.layout) placeButtons();
     // Whoever scrolls the shelf turns the trays on the way.
     const chosen = scene.chosenTray;
@@ -420,7 +581,9 @@ async function boot(): Promise<void> {
       app.renderer.background.color = backdrop;
     }
     const slurping = state.helpers.some((h) => h.id === 'sucker' && h.working);
-    if (!state.tool.down && slurping) sound.tool('suction', 1);
+    // Tools fall silent while the options are open.
+    if (paused) sound.tool(null, 0);
+    else if (!state.tool.down && slurping) sound.tool('suction', 1);
     else sound.tool(state.tool.down ? state.tool.active : null, state.tool.working || state.tool.target ? 1 : 0);
     // The dance follows the flourish of the party.
     sound.play(state.phase === 'title' || state.announcing ? null : state.phase !== 'party' ? 'sneak' : state.time > state.partyAt + 2.4 ? 'dance' : null);
@@ -430,12 +593,16 @@ async function boot(): Promise<void> {
     sound.duckForVoice(speaker.speaking);
   });
   // Read-only access for the browser smoke test.
-  if (params.has('debug')) Object.assign(window, { debug: { game, germAt, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
+  const basics = { game, germAt, aim, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current };
+  if (params.has('debug')) Object.assign(window, { debug: basics });
+  document.getElementById('build')!.textContent = __BUILD__;
   startButton.textContent = '1 Spieler';
   startButton.disabled = false;
   pairButton.hidden = false;
+  document.getElementById('open-puzzles')!.hidden = false;
   document.getElementById('question')!.hidden = false;
   document.getElementById('level')!.hidden = false;
+  document.getElementById('profession')!.hidden = false;
   document.documentElement.dataset.ready = 'true';
 }
 

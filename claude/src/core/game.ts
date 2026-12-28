@@ -10,11 +10,11 @@ import {
 import { type Look, createLook, eyeBoxes, leanX, isChild, type Kind } from './look';
 import { GUISE_IDS, GUISES, type GuiseId } from './guises';
 import { type Mess, type Target, type Trinket, createMess, findTarget, isHair } from './mess';
-import { BURST_PULL, OBSTACLES, type Obstacle, type ObstacleId, createObstacle, pickObstacle } from './obstacles';
+import { BURST_PULL, OBSTACLES, type Obstacle, type ObstacleId, createObstacle, isOnObstacle, pickObstacle } from './obstacles';
 import { CALL_SECONDS, MAX_PHOTOS, type Photo, cleanNames, patientName } from './round';
 import { BIB_HOME, BIB_STYLES, BIB_WORN, type Bib, type BibStyle, LAMP_MODELS, type LampModel, isAtNeck } from './practice';
 import { Rng } from './rng';
-import { STEP } from './stepper';
+import { STEADY_SECONDS, STEP } from './stepper';
 
 export type Phase = 'title' | 'lights' | 'treat' | 'party';
 export type Mood = 'calm' | 'scared' | 'relieved' | 'sad' | 'angry' | 'tickled' | 'jubilant';
@@ -56,7 +56,10 @@ export type Command =
   | { type: 'pullObstacle'; dx: number; dy: number }
   | { type: 'releaseObstacle' }
   | { type: 'tapObstacle' }
-  | { type: 'help' }
+  /** One single problem or obstacle, everything else is prepared. */
+  | { type: 'practice'; level: Level; problem?: ProblemId; obstacle?: ObstacleId }
+  /** `steady` is the help that is always on. */
+  | { type: 'help'; steady?: boolean }
   /** A bare finger on the face, in scene coordinates. */
   | { type: 'examine'; x: number; y: number }
   | { type: 'nextPatient' };
@@ -461,6 +464,7 @@ export class Game {
 
   dispatch(command: Command): void {
     const s = this.s;
+    if (command.type === 'practice') return this.practise(command.level, command.problem, command.obstacle);
     if (s.announcing && command.type !== 'beginTurn') return;
     if (s.wallOpen && command.type !== 'closeWall') return;
     switch (command.type) {
@@ -575,11 +579,12 @@ export class Game {
       case 'tapObstacle':
         return this.tapObstacle();
       case 'help': {
+        if (command.steady && s.hint.until > s.time + STEADY_SECONDS / 2) return;
         const step = nextStep(s);
         if (step.type === 'none') return;
-        s.hint = { step, until: s.time + HINT_SECONDS };
+        s.hint = { step, until: s.time + (command.steady ? STEADY_SECONDS : HINT_SECONDS) };
         if ((step.type === 'tooth' || step.type === 'tray') && step.tooth !== null) s.teeth[step.tooth]!.untold = false;
-        this.emit({ type: 'helpShown', step });
+        if (!command.steady) this.emit({ type: 'helpShown', step });
         return;
       }
       case 'examine':
@@ -755,6 +760,25 @@ export class Game {
     this.emit({ type: 'patientArrived' });
     if (s.players.length) s.player = 1 - s.player;
     this.announce();
+  }
+
+  /** Puts somebody with just this in the chair, whatever happened before. */
+  private practise(level: Level, problem: ProblemId = 'plaque', obstacle?: ObstacleId): void {
+    const { s } = this;
+    const guise = obstacle === 'bone' ? 'dino' : GUISE_IDS.find((id) => GUISES[id].problems.includes(problem)) ?? null;
+    const number = s.patientNumber + 1;
+    const fits = (kind: Kind): boolean => fitting([problem], kind).length > 0 && (!obstacle || guise !== null || OBSTACLES[obstacle].fits(kind));
+    do s.patient = this.createPatient(s.time, number, s.patient.look, guise); while (!fits(s.patient.look.kind));
+    Object.assign(s, {
+      phase: 'treat', level, patientNumber: number, teeth: this.createTeeth([problem]), obstacle: obstacle ? createObstacle(obstacle) : null,
+      lamps: this.createLamps(['none', 'none', 'none']), greetings: [], bib: { ...this.createBib(s.bib.style), worn: true, wornAt: s.time, pos: { ...BIB_WORN } }, tool: this.createTool(),
+      tray: 0, lastTooth: null, examined: null, stars: [], helpers: [], surprise: null, closeup: null, hint: { step: { type: 'none' }, until: 0 },
+      partyAt: Infinity, canContinue: false, players: [], player: 0, announcing: false, wallOpen: false,
+    } satisfies Partial<GameState>);
+    this.justDone = null;
+    this.spent = this.justRemoved = false;
+    this.trayDue = true;
+    this.emit({ type: 'gameStarted' }, { type: 'patientArrived' });
   }
 
   private announce(): void {
@@ -1198,6 +1222,13 @@ export class Game {
     if (t.active === 'suction' && (contact.kind === 'mouth' || contact.kind === 'tooth')) {
       p.saliva = clamp01(p.saliva - STEP / 1.8);
       return;
+    }
+    if (s.obstacle?.id === 'candyfloss' && TOOLS[t.active].wet && isOnObstacle(s.obstacle, face)) {
+      t.working = true;
+      s.obstacle.progress += STEP / 1.6;
+      if (s.obstacle.progress < 1) return;
+      this.justRemoved = true;
+      return this.freeMouth();
     }
     const target = findTarget(t.active, p.look, p.mess, face, t.tip, p.mouthOpen, contact.kind === 'tooth' && neededTool(s.teeth[contact.tooth]!) !== null, s.obstacle?.id === 'longBeard');
     if (target) {

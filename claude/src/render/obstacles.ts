@@ -144,6 +144,42 @@ export class ObstacleView {
           inkStroke(g, [[180, 48 - jump], [200, 56 - jump], [220, 48 - jump]], 5, INK, 0.4);
         }
         break;
+      case 'horn': {
+        // Rolls out with every breath, and as long as it goes when somebody pulls.
+        const out = Math.max(this.tug, strain, 0.5 + 0.5 * Math.sin(time * 2.6)) * 200;
+        const from: Pt = [x + 136, y];
+        const end: Pt = [from[0] + out, y + Math.sin(time * 9) * 6];
+        for (const [w, c] of [[72, INK], [54, 0xff5fae]] as const) inkStroke(g, [from, [(from[0] + end[0]) / 2, y + 4], end], w, c, 1);
+        for (let i = 1; i * 38 < out; i++) inkStroke(g, [[from[0] + i * 38, y - 23], [from[0] + i * 38 + 6, y + 23]], 10, 0xffd21f, 1);
+        const curl = Array.from({ length: 12 }, (_, i): Pt => { const a = -Math.PI / 2 + i * 0.75; const r = 52 - i * 3.3; return [end[0] + Math.cos(a) * r, end[1] - 10 + Math.sin(a) * r]; });
+        inkStroke(g, curl, 26, INK, 1);
+        inkStroke(g, curl, 13, 0x57b8ff, 1);
+        break;
+      }
+      case 'candyfloss': {
+        // Shrinks and drips under water.
+        const left = 1 - o.progress * 0.75;
+        this.item.scale.set(left * (1 + Math.sin(time * 2.2) * 0.02), left);
+        if (o.progress > 0.02 && strain < 0.02) for (let i = 0; i < 6; i++) { const t = (time * 1.3 + i / 6) % 1; g.poly(flat(ellipse(-120 + i * 48, 70 + t * 190, 9, 14))).fill(0xff8ac6).stroke({ color: INK, width: 3 }); }
+        break;
+      }
+      case 'marshmallow':
+        this.item.scale.set(1 - strain * 0.24 + this.tug * Math.sin(time * 30) * 0.08, 1 + strain * 0.3);
+        break;
+      case 'snorkel':
+        for (let i = 0; i < 4; i++) {
+          const t = (time * 0.5 + i / 4) % 1;
+          g.circle(x + 214 + Math.sin(time * 3 + i * 2) * 20, y - 340 - t * 150, 9 + (i % 3) * 7).fill({ color: 0x9be7ff, alpha: 0.85 * (1 - t) }).stroke({ color: INK, width: 4, alpha: 1 - t });
+        }
+        // Somebody lives in there.
+        if (this.tug > 0.04 || Math.sin(time * 0.9) > 0.3) {
+          const up = Math.max(this.tug, Math.min(1, (Math.sin(time * 0.9) - 0.3) * 3));
+          const fy = y - 316 - up * 46;
+          inkShape(g, ellipse(x + 216, fy, 30, 36), { fill: 0xff6a3d, line: 6, shade: true, lit: 0.8 });
+          for (const s of [-1, 1]) { g.circle(x + 216 + s * 12, fy - 10, 9).fill(0xffffff).stroke({ color: INK, width: 3 }); g.circle(x + 216 + s * 12, fy - 9, 4).fill(INK); }
+          g.ellipse(x + 216, fy + 12, 6, 7).fill(INK);
+        }
+        break;
       case 'spaghetti': {
         // Endless: the pulled length comes out of the mouth.
         // The meatball stays above the tray.
@@ -226,6 +262,30 @@ export class ObstacleView {
         for (const [a, b] of [[30, 12], [64, 6], [96, 14]] as const) inkStroke(g, [[a, b], [a + 8, b + 12]], 6, 0xb99a6a, 0.3);
         break;
       }
+      case 'horn':
+        inkShape(g, [[-34, -28], [126, -62], [130, 62], [-34, 28]], { fill: 0xffd21f, line: 8, shade: true, lit: 0.86 });
+        for (const a of [12, 66]) inkStroke(g, [[a, -36 - a * 0.16], [a + 18, 0], [a, 36 + a * 0.16]], 17, 0xff3d8b, 0.2);
+        inkShape(g, ellipse(128, 0, 23, 64), { fill: 0x19cdbb, line: 7 });
+        break;
+      case 'candyfloss':
+        for (const [a, b, r] of [[-150, -20, 74], [150, -14, 72], [-96, 66, 88], [98, 70, 86], [0, 116, 100], [-46, 10, 84], [56, 14, 82]] as const) inkShape(g, starPoly(a, b, 11, r, r * 0.86, a), { fill: a < 0 ? 0xffb3dc : 0xffc6e6, line: 7, shade: 0xff8ac6, lit: 0.88 });
+        for (const [a, b] of [[-90, 40], [70, 46], [-10, 104]] as const) inkStroke(g, [[a - 32, b], [a - 6, b - 22], [a + 26, b - 4], [a + 8, b + 16]], 8, 0xffffff, 0.3);
+        inkStroke(g, [[30, 190], [42, 262]], 22, INK, 1);
+        inkStroke(g, [[30, 190], [42, 258]], 11, 0xfff3d0, 1);
+        break;
+      case 'marshmallow':
+        inkShape(g, smooth([[-136, -66], [-60, -84], [60, -84], [136, -66], [146, 10], [134, 92], [50, 112], [-50, 112], [-134, 92], [-146, 10]], true, 7), { fill: 0xfff6fb, line: 9, shade: 0xffcfe6, lit: 0.86 });
+        inkStroke(g, [[-104, -34], [-40, -50], [40, -50]], 15, 0xffffff, 0.1);
+        // It would rather not be eaten.
+        for (const s of [-1, 1]) { g.circle(s * 42, 8, 17).fill(0xffffff).stroke({ color: INK, width: 5 }); g.circle(s * 42 + 3, 12, 7).fill(INK); g.ellipse(s * 86, 44, 17, 10).fill(0xffa6cf); }
+        inkStroke(g, [[-20, 54], [0, 42], [20, 54]], 8, INK, 0.3);
+        break;
+      case 'snorkel':
+        for (const [w, c] of [[52, INK], [34, 0xff8a1f]] as const) inkStroke(g, [[0, 6], [120, 40], [212, 0], [226, -120], [216, -300]], w, c, 1);
+        inkStroke(g, [[208, -20], [216, -120], [208, -270]], 8, 0xffd9a0, 0.4);
+        inkShape(g, smooth([[-70, -26], [0, -36], [66, -24], [70, 26], [0, 40], [-70, 28]], true, 5), { fill: 0x3a7bff, line: 8, shade: true, lit: 0.85 });
+        inkShape(g, wonkyBox(184, -330, 64, 40, 10, 2), { fill: 0xffd21f, line: 7 });
+        break;
       case 'duck':
         inkShape(g, smooth([[-160, 20], [-190, -34], [-120, -22], [-30, -10], [70, -20], [138, 20], [128, 92], [40, 126], [-80, 120], [-146, 82]], true, 7), { fill: 0xffd21f, line: 9, shade: true, lit: 0.88 });
         inkShape(g, ellipse(74, -64, 74, 70), { fill: 0xffd21f, line: 9, shade: true, lit: 0.85 });

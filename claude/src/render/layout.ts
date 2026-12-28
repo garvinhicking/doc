@@ -1,5 +1,6 @@
 import { ORDERS, type Order, PINNED, type ToolId } from '../core/content';
 
+import { type Handle, type Offset, type Panel, findHandles, panelRects } from './panels';
 import { type Rail, createRail, visibleSlots } from './rail';
 
 /** Screen layout in scene coordinates (origin top centre, height 1000). Pure maths, shared by drawing and input. */
@@ -12,6 +13,13 @@ export interface Rect {
 
 export interface Layout {
   width: number;
+  /** Places of the panels before anybody moved them. */
+  base: Record<Panel, Rect>;
+  /** How far they are from there now. */
+  offsets: Record<Panel, Offset>;
+  handles: Handle[];
+  /** The tools were moved, so there may be patient around them on all sides. */
+  loose: boolean;
   lamps: { x: number; y: number }[];
   /** Lamp switches hang beside the lamps, apart from the head that is dragged. */
   switches: Rect[];
@@ -20,8 +28,7 @@ export interface Layout {
   orders: { order: Order; rect: Rect }[];
   counter: Rect;
   help: Rect;
-  fullscreen: Rect;
-  mute: Rect;
+  options: Rect;
   /** How close the camera comes while treating. */
   zoom: number;
   /** All lamps are done and out of the way, so their place can be used. */
@@ -59,7 +66,7 @@ export const LAMP_RADIUS = 105;
 export const contains = (r: Rect, x: number, y: number): boolean => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 
 /** Finger on the tray or the shelf. */
-export const onTray = (layout: Layout, x: number, y: number): boolean => (layout.rail ? contains(layout.tray, x, y) : y > layout.tray.y);
+export const onTray = (layout: Layout, x: number, y: number): boolean => (layout.rail || layout.loose ? contains(layout.tray, x, y) : y > layout.tray.y);
 
 /** Narrower screens have no room for a shelf beside the orders. */
 const RAIL_FROM = 1760;
@@ -89,7 +96,7 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     return { order, rect: { x: bubble.x + 10 + col * (cellW + 8), y: bubble.y + 14 + row * (cellH + 8), w: wide ? cellW * 2 + 8 : cellW, h: cellH } };
   });
   // Small things in a row: in the corner, or below the lamp as long as it hangs there.
-  const icon = Math.min(lit ? 120 : shelf ? 110 : 76, (column - 24) / 4.5);
+  const icon = Math.min(lit ? 120 : shelf ? 110 : 76, (column - 24) / 3.7);
   const row = lit ? 16 : 290;
   const small = (n: number): Rect => ({ x: -outer + icon * 1.5 + 8 + n * (icon + 8), y: row, w: icon, h: icon });
   const name: Rect = { x: -outer, y: row + icon + 10, w: Math.min(column, 340), h: 54 };
@@ -102,7 +109,7 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
   const arrowW = compact ? 128 : 104;
   const first = tray.x + arrowW + 16;
   const slotW = (tray.w - 2 * (arrowW + 16)) / tools.length;
-  return {
+  const layout = {
     width,
     compact,
     zoom: shelf ? Math.min(ZOOM, (inner + 5) / LOUPE_REACH) : 1,
@@ -119,8 +126,7 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     orders,
     counter: { x: -outer, y: row, w: icon * 1.5, h: icon },
     help: small(0),
-    mute: small(1),
-    fullscreen: small(2),
+    options: small(1),
     caption,
     tray,
     rail,
@@ -139,4 +145,6 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     wallPrev: { x: -330, y: 876, w: 130, h: 104 },
     wallNext: { x: 200, y: 876, w: 130, h: 104 },
   };
+  const still = (): Offset => ({ x: 0, y: 0 });
+  return { ...layout, loose: false, offsets: { tools: still(), orders: still(), note: still(), pins: still() }, base: panelRects(layout), handles: findHandles({ ...layout, loose: false, base: panelRects(layout) }) };
 }

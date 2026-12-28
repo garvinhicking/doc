@@ -1,0 +1,82 @@
+import { type Clinic, PARTY_SECONDS, ZONE_SLACK } from '../core/clinic';
+import type { ClinicLayout } from '../render/clinic-layout';
+import { type Rect, contains } from '../render/layout';
+import type { Aim } from './options';
+
+export interface ClinicInputHost {
+  clinic: Clinic;
+  /** Another part of the visit may have the screen. */
+  active(): boolean;
+  layout(): ClinicLayout;
+  slots(): readonly { tool: string; rect: Rect }[];
+  aim(fingerY: number): Aim;
+  onRest(resting: boolean): void;
+  onNote(): boolean;
+  /** The button after the party. */
+  onNext(): void;
+  toScene(x: number, y: number): { x: number; y: number };
+}
+
+/** One finger works on the patient, a second one may press buttons. */
+export function attachClinicInput(target: HTMLElement, host: ClinicInputHost): void {
+  const { clinic } = host;
+  let finger: { id: number; touch: boolean } | null = null;
+  const point = (x: number, y: number, touch: boolean, down: boolean): void => {
+    // The finger itself does the work without a tool, or if the step needs none.
+    const c = clinic.current;
+    const bare = !clinic.state.tool.active || (c !== null && clinic.moveOf(c)?.tool === null);
+    const aim = touch && !bare ? host.aim(y) : { x: 0, y: 0 };
+    const tip = { x: x + aim.x, y: y + aim.y };
+    clinic.dispatch({ type: 'pointer', ...tip, down: down && tip.y < host.layout().tray.y - 10 });
+  };
+  target.addEventListener('pointerdown', (e) => {
+    if (!host.active()) return;
+    const { x, y } = host.toScene(e.clientX, e.clientY);
+    const l = host.layout();
+    const s = clinic.state;
+    if (s.phase === 'call') return clinic.dispatch({ type: 'beginTurn' });
+    const { help } = l;
+    if (contains({ x: help.x - 4, y: help.y - 16, w: help.w + 8, h: help.h + 32 }, x, y)) return clinic.dispatch({ type: 'help' });
+    if (contains(l.caption, x, y) && host.onNote()) return;
+    if (s.phase === 'party') { if (contains(l.next, x, y) && s.time - s.since > PARTY_SECONDS) host.onNext(); return; }
+    if (s.phase === 'over') {
+      const near = s.cases.filter((c) => !c.solved).map((c) => { const { at, r } = clinic.plan.zones[c.zone]!; return { zone: c.zone, d: Math.hypot(at.x - x, at.y - y) / (r + ZONE_SLACK) }; }).sort((a, b) => a.d - b.d)[0];
+      if (near && near.d < 1) clinic.dispatch({ type: 'enter', zone: near.zone });
+      return;
+    }
+    if (s.phase !== 'near') return;
+    if (contains(l.back, x, y)) return clinic.dispatch({ type: 'leave' });
+    const touch = e.pointerType === 'touch';
+    const slot = host.slots().find((entry) => contains(entry.rect, x, y));
+    if (slot) {
+      clinic.dispatch(s.tool.active === slot.tool ? { type: 'returnTool' } : { type: 'takeTool', tool: slot.tool });
+      if (finger || clinic.state.tool.active === null) return;
+    } else if (finger) return;
+    finger = { id: e.pointerId, touch };
+    target.setPointerCapture(e.pointerId);
+    host.onRest(false);
+    point(x, y, touch, !slot);
+  });
+  target.addEventListener('pointermove', (e) => {
+    if (!host.active()) return;
+    if (!finger) {
+      if (e.pointerType !== 'mouse' || !clinic.state.tool.active) return;
+      const { x, y } = host.toScene(e.clientX, e.clientY);
+      return point(x, y, false, false);
+    }
+    if (e.pointerId !== finger.id) return;
+    const batch = e.getCoalescedEvents?.() ?? [];
+    for (const sample of batch.length ? batch : [e]) {
+      const { x, y } = host.toScene(sample.clientX, sample.clientY);
+      point(x, y, finger.touch, true);
+    }
+  });
+  for (const type of ['pointerup', 'pointercancel'] as const) target.addEventListener(type, (e) => {
+    if (e.pointerId !== finger?.id) return;
+    const { touch } = finger;
+    finger = null;
+    host.onRest(touch);
+    const { x, y } = clinic.state.tool;
+    clinic.dispatch({ type: 'pointer', x, y, down: false });
+  });
+}

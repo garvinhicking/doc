@@ -22,12 +22,13 @@ import type { GuiseId } from '../core/guises';
 import type { ObstacleId } from '../core/obstacles';
 import type { Pt } from './ink';
 import { LampsView } from './lamps';
-import { type Layout, createLayout } from './layout';
+import { type Layout, contains, createLayout } from './layout';
+import { type Offset, type Offsets, type Panel, clampOffset, movePanels, settle } from './panels';
 import { Camera } from './camera';
 import { RailScroll, trayAt, visibleSlots } from './rail';
 import { PartyView } from './party';
 import { PatientView } from './patient';
-import { HandView, TOOL_NAMES } from './tools';
+import { HandView, TOOL_NAMES, ToolArt } from './tools';
 
 const NEEDED: Record<ToolId, string> = {
   drill: 'Erst das Faule wegbohren!', shower: 'Jetzt gründlich ausspülen!', dryer: 'Der Zahn muss erst trocken werden!',
@@ -47,7 +48,7 @@ const ORDER_CAPTIONS: Record<Order, string> = {
 export const PROBLEM_NAMES: Record<ProblemId, string> = {
   cavity: 'Ein Loch mit Untermieter', plaque: 'Klebriger Belag', rotten: 'Der Zahn ist faul', broken: 'Zahn abgebrochen', missing: 'Hier fehlt ein Zahn',
   stuck: 'Da klemmt Essen', wobbly: 'Ein Wackelzahn', gums: 'Entzündetes Zahnfleisch', tartar: 'Steinharter Zahnstein', root: 'Aua, die Wurzel',
-  crooked: 'Ein schräger Zahn', microbes: 'Der Zahn kribbelt', coatedTongue: 'Pelzige Zunge', dryLips: 'Staubtrockene Lippen', carrot: 'Eine ganze Möhre klemmt fest', fishbone: 'Da steckt eine Fischgräte', icicle: 'Eiszapfen am Zahn',
+  crooked: 'Ein schräger Zahn', blueberry: 'Blaubeerflecken', microbes: 'Der Zahn kribbelt', coatedTongue: 'Pelzige Zunge', dryLips: 'Staubtrockene Lippen', carrot: 'Eine ganze Möhre klemmt fest', fishbone: 'Da steckt eine Fischgräte', icicle: 'Eiszapfen am Zahn',
   goldTooth: 'Weg mit dem Holzzahn', brokenFang: 'Der Eckzahn ist abgebrochen', chappedLips: 'Spröde Lippen',
 };
 
@@ -59,6 +60,10 @@ const OBSTACLE_TEXT: Record<ObstacleId, { hint: string; mumble: string; gone: st
   lollipop: { hint: 'So ein Riesenlutscher! Zieh ihn raus!', mumble: '„Mh-mh, meinf!“', gone: 'Lange lutschen heißt lange Zucker am Zahn!' },
   duck: { hint: 'Eine Ente im Mund? Zieh sie raus!', mumble: '„Quiiietsch!“', gone: 'Quietsch! Die gehört in die Badewanne.' },
   bone: { hint: 'Ein Knochen, quer im Maul! Zieh ihn raus!', mumble: '„Grmpf knurps!“', gone: 'Hoffentlich war das kein Verwandter …' },
+  horn: { hint: 'Eine Partytröte! Zieh sie raus!', mumble: '„Tröööt!“', gone: 'TRÖÖÖT! Die Party gibt es erst am Schluss.' },
+  candyfloss: { hint: 'Ein Bart aus Zuckerwatte! Zieh ihn ab oder brause ihn weg!', mumble: '„Mmmh, schüüüß!“', gone: 'Zucker löst sich in Wasser auf. Am Zahn hilft Putzen!' },
+  marshmallow: { hint: 'Ein Riesen-Marshmallow! Zieh ihn raus!', mumble: '„Wuffwuffwuff?“', gone: 'Plopp! Klebriges bleibt gern an den Zähnen hängen.' },
+  snorkel: { hint: 'Ein Schnorchel? Hier ist kein Meer! Zieh ihn raus!', mumble: '„Blubber, blubb!“', gone: 'Platsch! Der Fisch schwimmt nach Hause.' },
   spaghetti: { hint: 'Da hängt noch das Mittagessen. Zieh dran!', mumble: '„Schlüüürf!“', gone: 'Puh, die war aber lang!' },
 };
 
@@ -66,7 +71,7 @@ const OBSTACLE_TEXT: Record<ObstacleId, { hint: string; mumble: string; gone: st
 const COMPLAINTS: Record<ProblemId, string> = {
   cavity: '„Au, da zieht es bei Süßem!“', plaque: '„Der fühlt sich ganz klebrig an.“', rotten: '„Der tut nur noch weh und müffelt!“', broken: '„Knacks! Ich hab auf einen Stein gebissen.“',
   missing: '„Da pfeift der Wind durch!“', stuck: '„Da hängt noch was vom Mittagessen.“', wobbly: '„Der wackelt, wenn ich puste!“', gums: '„Rundherum ist es rot und brennt!“',
-  tartar: '„Der ist rau wie ein Felsen.“', root: '„Autsch! Ganz tief drin pocht es.“', crooked: '„Der steht den anderen im Weg.“', microbes: '„Es kribbelt! Siehst du da was?“',
+  tartar: '„Der ist rau wie ein Felsen.“', root: '„Autsch! Ganz tief drin pocht es.“', crooked: '„Der steht den anderen im Weg.“', blueberry: '„Ich hab nur EINE Blaubeere gegessen. Oder hundert.“', microbes: '„Es kribbelt! Siehst du da was?“',
   coatedTongue: '„Meine Zunge trägt Pelz!“', dryLips: '„Meine Lippen sind trocken wie Wüstensand.“', carrot: '„Ich hab zu gierig geknabbert!“', fishbone: '„Etwas Spitzes piekst mich!“', icicle: '„B-b-brrr, ist der kalt!“',
   goldTooth: '„Arrr, da nagt der Holzwurm!“', brokenFang: '„Meine schöne Spitze ist weg!“', chappedLips: '„Meine Lippen haben Fetzen!“',
 };
@@ -81,6 +86,7 @@ const CLUES: Record<ToolId, string> = {
 
 /** Where the general sentence would be wrong. */
 const NEEDED_FOR: Partial<Record<ProblemId, Partial<Record<ToolId, string>>>> = {
+  blueberry: { shower: 'Erst die Beeren abbrausen!' },
   icicle: { dryer: 'Das Eis muss warm weggepustet werden!' },
   brokenFang: { spareTooth: 'Jetzt eine neue Spitze ankleben!' },
 };
@@ -126,6 +132,7 @@ export const FACTS: Record<ProblemId, readonly [string, string]> = {
   tartar: ['Zahnstein ist harter Belag. Den schafft nur die Praxis!', 'Wer gründlich putzt, bekommt weniger Zahnstein!'],
   root: ['Im Zahn stecken Nerven. Darum tut er manchmal weh!', 'Röntgen zeigt, was unter dem Zahnfleisch steckt!'],
   crooked: ['Eine Zahnspange schiebt Zähne ganz langsam gerade!', 'Mit Spange heißt es: besonders gut putzen!'],
+  blueberry: ['Blaubeeren sind gesund! Die Farbe geht wieder weg.', 'Nach dem Naschen hilft ein Schluck Wasser!'],
   microbes: ['In deinem Mund leben mehr Bakterien als Menschen auf der Erde!', 'Viele Bakterien im Mund sind nützlich. Nur zu viel Zucker macht sie gemein!'],
   coatedTongue: ['Auch auf der Zunge wohnen Bakterien!', 'Eine saubere Zunge hilft gegen Mundgeruch!'],
   dryLips: ['Ablecken macht Lippen noch trockener!', 'Wasser trinken hilft auch den Lippen!'],
@@ -143,7 +150,7 @@ export class Scene {
   private patient: PatientView | null = null;
   private patientNumber = 0;
   private readonly lamps = new LampsView();
-  private readonly hand = new HandView();
+  private readonly hand = new HandView((id: ToolId) => new ToolArt(id));
   private readonly fx = new Fx();
   private readonly party = new PartyView();
   private readonly patientSlot = new Container();
@@ -181,6 +188,11 @@ export class Scene {
   /** Moves the shelf of tools on phones. */
   readonly rail = new RailScroll();
   readonly camera = new Camera();
+  /** The hand comes from the left, if the finger is there. */
+  handSide: 1 | -1 = 1;
+  /** Where the child has put the panels, apart for phones and tablets. */
+  arrangement: Record<'phone' | 'tablet', Offsets> = { phone: {}, tablet: {} };
+  private carried: { panel: Panel; by: Offset } | null = null;
   /** Everything the camera shows, behind and in front of the controls. */
   private readonly back = new Container();
   private readonly front = new Container();
@@ -217,23 +229,70 @@ export class Scene {
   resize(width: number, compact: boolean, state?: ReadonlyGameState, lit = this.layout.lit): void {
     if (Math.abs(width - this.layout.width) < 1 && compact === this.layout.compact && lit === this.layout.lit) return;
     const moved = lit !== this.layout.lit;
+    this.rebuild(this.plan(width, compact, lit), state);
+    if (moved) this.hud.entrance = 1;
+  }
+
+  private plan(width: number, compact: boolean, lit: boolean): Layout {
+    const layout = createLayout(width, TRAYS[this.tray]!, compact, lit);
+    // Preparation and blackout need room for lamps, switches and bib.
+    return lit ? movePanels(layout, this.arrangement[layout.rail ? 'phone' : 'tablet']) : layout;
+  }
+
+  private rebuild(layout: Layout, state?: ReadonlyGameState): void {
     const { hint } = this.hud;
-    this.layout = createLayout(width, TRAYS[this.tray]!, compact, lit);
+    this.layout = layout;
     this.moveRail(0);
     this.hud.view.destroy({ children: true });
     this.hud.overlay.destroy({ children: true });
     this.hud = new Hud(this.layout, this.tray);
     this.hud.caption(hint);
-    if (moved) this.hud.entrance = 1;
     this.attachHud();
     if (state) this.gallery.build(state, this.layout);
+  }
+
+  private get offsets(): Offsets {
+    return this.arrangement[this.layout.rail ? 'phone' : 'tablet'];
+  }
+
+  /** Shows a panel on its way with the finger. */
+  carryPanel(panel: Panel, dx: number, dy: number): void {
+    const { base, width, offsets } = this.layout;
+    const from = offsets[panel];
+    const to = clampOffset(base[panel], width, { x: from.x + dx, y: from.y + dy });
+    this.carried = { panel, by: { x: to.x - from.x, y: to.y - from.y } };
+  }
+
+  /** Leaves the carried panel where it is. */
+  dropPanel(): void {
+    if (!this.carried) return;
+    const { panel, by } = this.carried;
+    const from = this.layout.offsets[panel];
+    this.offsets[panel] = settle(this.layout, panel, { x: Math.round(from.x + by.x), y: Math.round(from.y + by.y) });
+    this.replan();
+  }
+
+  /** The system took the finger away, so the panel goes back to where it came from. */
+  cancelPanel(): void {
+    this.carried = null;
+  }
+
+  resetPanel(panel: Panel): void {
+    delete this.offsets[panel];
+    this.replan();
+  }
+
+  private replan(): void {
+    this.carried = null;
+    const { width, compact, lit } = this.layout;
+    this.rebuild(this.plan(width, compact, lit));
   }
 
   private showTray(tray: number, direction: 1 | -1): void {
     this.tray = tray;
     const { rail } = this.layout;
     if (rail) return trayAt(rail) === tray ? undefined : this.rail.follow(rail, tray);
-    this.layout = createLayout(this.layout.width, TRAYS[tray]!, this.layout.compact, this.layout.lit);
+    this.layout = this.plan(this.layout.width, this.layout.compact, this.layout.lit);
     this.hud.showTray(this.layout, tray, direction);
   }
 
@@ -314,7 +373,7 @@ export class Scene {
 
   handle(event: GameEvent, state: ReadonlyGameState): void {
     switch (event.type) {
-      case 'turnAnnounced': this.turnCall.announce(state.players[event.player]!, event.player, state.players[1 - event.player]!); break;
+      case 'turnAnnounced': this.turnCall.announce(state.players[event.player]!, event.player, `${state.players[1 - event.player]!} hilft mit Teddy und Sauger`); break;
       case 'turnBegun': this.introduce(state); break;
       case 'photoTaken': this.gallery.take(event.photo, this.patient!.view, state.patient.look.background, state.players.length > 0); this.say(`Klick! Foto von ${event.photo.name}.${event.photo.stars === 3 ? ' Du hast Zauberhände!' : ''}${state.patient.hard ? ' Härtefall gemeistert!' : ''}`, state, 3); break;
       case 'wallToggled': this.gallery.toggle(event.open, state, this.layout); break;
@@ -530,7 +589,7 @@ export class Scene {
     this.germs.update(dt);
     this.trinkets.update(dt);
     this.surprise.update(state, time, dt);
-    this.assistant.update(state, time, dt, (this.layout.caption.x + this.layout.caption.w) / this.camera.zoom, (Math.min(this.layout.rail ? this.layout.tray.x : Infinity, ...this.layout.orders.map((o) => o.rect.x)) - 24) / this.camera.zoom);
+    this.assistant.update(state, time, dt, (this.layout.base.note.x + this.layout.base.note.w) / this.camera.zoom, ((this.layout.rail ? this.layout.base.tools : this.layout.base.orders).x - 14) / this.camera.zoom);
     this.gallery.update(state, dt, this.layout.width);
     this.turnCall.update(state.announcing, dt, this.layout.width);
 
@@ -541,14 +600,18 @@ export class Scene {
     this.hand.ghost = state.closeup !== null;
     this.rest += ((this.resting ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
     const tip = this.visibleTip(state);
-    const { rail, tray } = this.layout;
-    const parked = rail ? this.camera.toScreen(tool.tip).x > tray.x : tool.tip.y > 780;
-    const home: Pt = parked ? [272, 690] : [tip[0] + 150, tip[1] + 70];
+    const { rail, tray, loose } = this.layout;
+    const overTools = (x: number, y: number, from: number): boolean => {
+      const p = this.camera.toScreen({ x, y });
+      return rail || loose ? contains(tray, p.x, p.y) : y > from;
+    };
+    const parked = overTools(tool.tip.x, tool.tip.y, 780);
+    const home: Pt = parked ? [272, 690] : [tip[0] + 150 * this.handSide, tip[1] + 70];
     const at = (k: 0 | 1): number => tip[k] + (home[k] - tip[k]) * this.rest;
-    this.hand.update(at(0), at(1), time, tool.down, progress ?? 0);
+    this.hand.update(at(0), at(1), time, tool.down, progress ?? 0, this.handSide);
     this.hand.view.alpha = parked ? 1 : 1 - this.rest * 0.35;
     // The sleeve stays behind tray and buttons while treating, so everything remains visible.
-    const behind = rail ? at(0) * this.camera.zoom <= tray.x : at(1) < 800;
+    const behind = !overTools(at(0), at(1), 800);
     this.hand.view.zIndex = behind ? 0.5 : 2;
     const layer = behind ? this.back : this.front;
     if (this.hand.view.parent !== layer) layer.addChild(this.hand.view);
@@ -569,7 +632,7 @@ export class Scene {
       this.tone = 'normal';
       this.hud.caption(this.instruction(state));
     }
-    this.hud.update(state, time, dt, onScreen(target), progress, this.camera);
+    this.hud.update(state, time, dt, onScreen(target), progress, this.camera, this.carried);
   }
 
   /** The hand visibly snaps to the sick tooth it is helping with. */

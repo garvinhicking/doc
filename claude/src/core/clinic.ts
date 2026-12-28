@@ -1,0 +1,735 @@
+import { type Look, isChild } from './look';
+import { Rng } from './rng';
+import { type Head, createHead } from './salon-head';
+import { STEADY_SECONDS, STEP } from './stepper';
+
+/**
+ * What all doctors with a body to look after have in common: an overview, a close-up of one place, and a handful of
+ * movements. It knows no profession; what hurts and what helps comes as data.
+ */
+export interface Point {
+  x: number;
+  y: number;
+}
+export type Way =
+  /** Stay on each place for `amount` seconds. */
+  | 'hold'
+  /** Rub `amount` pixels on each place. */
+  | 'rub'
+  /** Drag each thing from `at` to `to`; let go too early and it slips back. */
+  | 'pull'
+  /** Tap each place `amount` times; a tool may also be drawn over it or kept there. */
+  | 'tap'
+  /** Tap the places one after the other. */
+  | 'sequence'
+  /** Follow the line through all places. */
+  | 'trace'
+  /** Put each piece from `at` to `to`. */
+  | 'fit'
+  /** Press for up to `amount` seconds and let go in the green field. */
+  | 'press'
+  /** Tap `amount` times, best in time. */
+  | 'beat'
+  /** Go round the place `amount` times. */
+  | 'turn'
+  /** Move a slider from `at` to `to` until it is right. */
+  | 'dial'
+  /** Pick one of the places. */
+  | 'choose'
+  /** Find the right one of the places, `amount` rounds. */
+  | 'guess';
+
+export interface Move {
+  /** `null` is the bare finger. */
+  tool: string | null;
+  way: Way;
+  at: readonly Point[];
+  to?: readonly Point[];
+  amount: number;
+  reach?: number;
+  /** Pulling in any direction counts, `amount` is the length of the way. */
+  free?: boolean;
+  /** When guessing, the look of the case is the answer. */
+  look?: boolean;
+}
+/** Fingers may miss a place in the overview by this much. */
+export const ZONE_SLACK = 34;
+export interface Ailment {
+  zone: string;
+  moves: readonly Move[];
+  /** How many looks it has. */
+  variants?: number;
+  /** Nothing for children. */
+  grownUps?: boolean;
+}
+export interface Plan {
+  tools: readonly string[];
+  /** Places on the body in the overview. */
+  zones: Readonly<Record<string, { at: Point; r: number }>>;
+  ailments: Readonly<Record<string, Ailment>>;
+  /** Comes first and interrupts everything. */
+  urgent?: string;
+  players: readonly [string, string];
+}
+
+export interface Case {
+  id: string;
+  zone: string;
+  variant: number;
+  step: number;
+  /** How far each place of the current step is, 0 to 1. */
+  parts: number[];
+  /** Where the pieces lie. */
+  pieces: Point[];
+  /** Pressure or slider. */
+  value: number;
+  target: number;
+  /** The right places when guessing, by round. */
+  answers: number[];
+  /** What lies on the shelf for it, the same every time. */
+  tray: string[];
+  /** What was picked on the way, by step. */
+  picked: Record<number, number>;
+  solved: boolean;
+}
+
+export type ClinicLevel = 'easy' | 'tricky';
+export type ClinicCommand =
+  | { type: 'start'; level: ClinicLevel; players?: readonly string[] }
+  | { type: 'beginTurn' }
+  | { type: 'enter'; zone: string }
+  | { type: 'leave' }
+  | { type: 'takeTool'; tool: string }
+  | { type: 'returnTool' }
+  | { type: 'pointer'; x: number; y: number; down: boolean }
+  /** `steady` is the help that is always on: called again and again, it lasts as long as that. */
+  | { type: 'help'; steady?: boolean }
+  | { type: 'nextPatient' };
+
+export type ClinicEvent =
+  | { type: 'turnAnnounced' }
+  | { type: 'patientArrived'; urgent: boolean }
+  | { type: 'entered'; zone: string }
+  | { type: 'left' }
+  | { type: 'toolTaken'; tool: string }
+  | { type: 'toolReturned' }
+  /** One place of a step is finished. */
+  | { type: 'partDone'; id: string; way: Way; tool: string | null; index: number; at: Point }
+  | { type: 'touched'; id: string; way: Way; tool: string | null; at: Point }
+  | { type: 'slipped'; id: string }
+  /** Guessed wrong. */
+  | { type: 'missed'; id: string; index: number }
+  /** Too much pressure. */
+  | { type: 'splashed'; id: string; at: Point }
+  | { type: 'beat'; good: boolean; count: number }
+  | { type: 'picked'; id: string; index: number }
+  | { type: 'stepDone'; id: string; step: number }
+  | { type: 'solved'; id: string }
+  | { type: 'funny'; tool: string; id: string }
+  | { type: 'collapsed' }
+  /** Up and dancing after an urgent case. */
+  | { type: 'revived' }
+  | { type: 'allSolved' }
+  | { type: 'helpShown' };
+
+export interface ClinicState {
+  rngState: number;
+  time: number;
+  /** `alarm` shows what happened before an urgent case, `dance` how well it ended. */
+  phase: 'title' | 'call' | 'over' | 'alarm' | 'near' | 'dance' | 'party';
+  since: number;
+  level: ClinicLevel;
+  players: string[];
+  player: number;
+  patient: number;
+  head: Head;
+  cases: Case[];
+  /** The place that is looked at closely. */
+  zone: string | null;
+  tray: string[];
+  tool: { active: string | null; x: number; y: number; down: boolean; working: boolean };
+  beat: { at: number; good: boolean; inTime: number };
+  /** Patients since the last urgent case, and after how many steps somebody may faint today. */
+  calm: number;
+  faintAfter: number;
+  /** Where to go back to after an urgent case. */
+  interrupted: string | null;
+  leaveAt: number;
+  helpUntil: number;
+  /** Somebody tapped the question mark; the help that is always on does not give riddles away. */
+  asked: boolean;
+  seen: Record<string, number>;
+}
+type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
+export type ReadonlyClinicState = DeepReadonly<ClinicState>;
+export type ReadonlyCase = DeepReadonly<Case>;
+
+export const HELP_SECONDS = 6;
+/** A tool that is kept on a place taps again and again. */
+const TAP_AGAIN = 0.55;
+export const TRAY_LIMIT = 8;
+/** Let go between here and 1. */
+export const GREEN_FROM = 0.55;
+/** Seconds between two beats, 100 to 120 a minute with a little mercy. */
+export const BEAT = { from: 0.47, to: 0.63, ideal: 0.545 } as const;
+/** Hands work here, whatever the width of the screen. */
+export const DESK = { left: -345, right: 345, top: 50, bottom: 815 } as const;
+const CALL_SECONDS = 0.8;
+const LEAVE_SECONDS = 2;
+const ALARM_SECONDS = 2;
+const DANCE_SECONDS = 3;
+export const PARTY_SECONDS = 1;
+const REACH = 80;
+const SNAP = 62;
+const DIAL_EXACT = 0.07;
+const SAMPLE = 14;
+
+const dist = (a: Point, x: number, y: number): number => Math.hypot(a.x - x, a.y - y);
+
+export type Hint = { kind: 'enter'; zone: string; at: Point } | { kind: 'move'; id: string; move: Move; index: number; at: Point };
+
+export class Clinic {
+  private readonly data: ClinicState;
+  private readonly rng: Rng;
+  private events: ClinicEvent[] = [];
+  /** The thing under the finger, by place. */
+  private held = -1;
+  private idle = 0;
+  /** The place a tapping tool is on, and since when. */
+  private over = -1;
+  private tapped = -1;
+  private tappedAt = 0;
+  /** The step the finger came down for; what comes after it is nobody's mistake. */
+  private meant = '';
+  private quietUntil = 0;
+  private done = 0;
+  private readonly wanted: readonly string[] | undefined;
+
+  constructor(readonly plan: Plan, seed: number, options: { ailments?: readonly string[] } = {}) {
+    this.wanted = options.ailments;
+    const holder = { rngState: seed >>> 0 };
+    const rng = new Rng(holder);
+    let head = createHead(rng);
+    const adult = options.ailments?.some((id) => plan.ailments[id]?.grownUps);
+    while (adult && isChild(head.look.kind)) head = createHead(rng);
+    this.data = {
+      rngState: holder.rngState, time: 0, phase: 'title', since: 0, level: 'easy', players: [], player: 0, patient: 1, head, cases: [], zone: null, tray: [],
+      tool: { active: null, x: 0, y: 0, down: false, working: false }, beat: { at: -9, good: false, inTime: 0 }, calm: 0, faintAfter: -1, interrupted: null, leaveAt: -1, helpUntil: -1, asked: false, seen: {},
+    };
+    this.rng = new Rng(this.data);
+  }
+
+  get state(): ReadonlyClinicState {
+    return this.data;
+  }
+
+  drainEvents(): ClinicEvent[] {
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  private emit(event: ClinicEvent): void {
+    this.events.push(event);
+  }
+
+  private enter(phase: ClinicState['phase']): void {
+    this.data.phase = phase;
+    this.data.since = this.data.time;
+  }
+
+  moveOf(c: ReadonlyCase): Move | null {
+    return c.solved ? null : this.plan.ailments[c.id]!.moves[c.step] ?? null;
+  }
+
+  /** The case that is being looked at. */
+  get current(): Case | null {
+    const { zone, cases } = this.data;
+    return zone === null ? null : cases.find((c) => c.zone === zone) ?? null;
+  }
+
+  private get urgentOpen(): boolean {
+    return this.data.cases.some((c) => c.id === this.plan.urgent && !c.solved);
+  }
+
+  dispatch(command: ClinicCommand): void {
+    const s = this.data;
+    switch (command.type) {
+      case 'start': {
+        if (s.phase !== 'title') return;
+        s.level = command.level;
+        s.players = (command.players ?? []).slice(0, 2).map((name, i) => name.trim().slice(0, 12) || this.plan.players[i]!);
+        if (s.players.length === 2 && s.players[0] === s.players[1]) s.players[1] = `${s.players[1]!.slice(0, 10)} 2`;
+        return this.call();
+      }
+      case 'beginTurn':
+        if (s.phase === 'call' && s.time - s.since >= CALL_SECONDS) this.welcome();
+        return;
+      case 'nextPatient':
+        if (s.phase !== 'party' || s.time - s.since < PARTY_SECONDS) return;
+        s.patient++;
+        if (s.players.length === 2) s.player = 1 - s.player;
+        s.head = createHead(this.rng, s.head.look as Look);
+        return this.call();
+      case 'enter':
+        if (s.phase === 'over' && s.cases.some((c) => c.zone === command.zone && !c.solved)) this.approach(command.zone);
+        return;
+      case 'leave':
+        if (s.phase === 'near' && !this.urgentOpen) this.withdraw();
+        return;
+      case 'takeTool':
+        if (s.phase !== 'near' || !s.tray.includes(command.tool) || s.tool.active === command.tool) return;
+        this.drop();
+        s.tool.active = command.tool;
+        return this.emit({ type: 'toolTaken', tool: command.tool });
+      case 'returnTool':
+        if (!s.tool.active) return;
+        this.drop();
+        s.tool.active = null;
+        return this.emit({ type: 'toolReturned' });
+      case 'pointer': return this.point(command.x, command.y, command.down);
+      case 'help':
+        if (s.phase !== 'over' && s.phase !== 'near') return;
+        if (command.steady) {
+          if (s.helpUntil > s.time + STEADY_SECONDS / 2) return;
+          s.helpUntil = s.time + STEADY_SECONDS;
+          s.asked = false;
+          return;
+        }
+        s.helpUntil = s.time + HELP_SECONDS;
+        s.asked = true;
+        return this.emit({ type: 'helpShown' });
+    }
+  }
+
+  private call(): void {
+    const s = this.data;
+    if (s.players.length < 2) return this.welcome();
+    s.cases = [];
+    s.zone = null;
+    this.enter('call');
+    this.emit({ type: 'turnAnnounced' });
+  }
+
+  private createCase(id: string): Case {
+    const { zone, variants = 1 } = this.plan.ailments[id]!;
+    const c: Case = { id, zone, variant: this.rng.int(0, variants - 1), step: 0, parts: [], pieces: [], value: 0, target: 0, answers: [], tray: [], picked: {}, solved: false };
+    this.begin(c);
+    const { tools, ailments, urgent } = this.plan;
+    const needed = [...new Set(ailments[id]!.moves.flatMap((m) => (m.tool ? [m.tool] : [])))];
+    const others = this.data.level === 'easy' || id === urgent ? [] : this.rng.shuffle(tools.filter((t) => !needed.includes(t))).slice(0, Math.max(0, TRAY_LIMIT - needed.length));
+    // The same tool is always in the same order.
+    c.tray = tools.filter((t) => needed.includes(t) || others.includes(t));
+    return c;
+  }
+
+  private welcome(): void {
+    const s = this.data;
+    const { ailments, urgent } = this.plan;
+    s.zone = null;
+    s.interrupted = null;
+    s.leaveAt = -1;
+    s.helpUntil = -1;
+    s.faintAfter = -1;
+    this.done = 0;
+    this.drop();
+    s.tool.active = null;
+    // Nobody waits longer than three patients for an urgent case, and it never comes first.
+    const rescue = !this.wanted && urgent !== undefined && s.patient > 1 && (s.calm >= 2 || this.rng.chance(0.3));
+    const delivered = rescue && this.rng.chance(0.5);
+    s.calm = delivered ? 0 : s.calm + 1;
+    let count = s.level === 'easy' ? Math.min(2, s.patient) : this.rng.int(2, 3);
+    if (delivered) count = Math.max(1, count - 1);
+    const ids: string[] = [];
+    if (this.wanted) ids.push(...this.wanted);
+    else {
+      if (delivered) ids.push(urgent);
+      const zones = new Set<string>();
+      // What has not been here for the longest time comes first.
+      const order = this.rng.shuffle(Object.keys(ailments).filter((id) => id !== urgent && !(ailments[id]!.grownUps && isChild(s.head.look.kind)))).sort((a, b) => (s.seen[a] ?? 0) - (s.seen[b] ?? 0));
+      for (const id of order) {
+        if (zones.size === count) break;
+        if (zones.has(ailments[id]!.zone)) continue;
+        zones.add(ailments[id]!.zone);
+        ids.push(id);
+      }
+    }
+    for (const id of ids) s.seen[id] = s.patient;
+    s.cases = ids.map((id) => this.createCase(id));
+    if (rescue && !delivered) s.faintAfter = this.rng.int(1, 2);
+    this.enter('over');
+    this.emit({ type: 'patientArrived', urgent: this.urgentOpen });
+    if (this.urgentOpen) this.enter('alarm');
+  }
+
+  private approach(zone: string): void {
+    const s = this.data;
+    s.zone = zone;
+    s.tray = [...this.current!.tray];
+    this.drop();
+    s.tool.active = null;
+    s.leaveAt = -1;
+    this.enter('near');
+    this.emit({ type: 'entered', zone });
+  }
+
+  private withdraw(): void {
+    const s = this.data;
+    const wasUrgent = s.zone !== null && this.current?.id === this.plan.urgent;
+    this.drop();
+    s.tool.active = null;
+    s.leaveAt = -1;
+    s.zone = null;
+    s.tray = [];
+    if (wasUrgent) {
+      this.enter('dance');
+      return this.emit({ type: 'revived' });
+    }
+    if (s.cases.every((c) => c.solved)) {
+      this.enter('party');
+      return this.emit({ type: 'allSolved' });
+    }
+    const back = s.interrupted;
+    s.interrupted = null;
+    if (back !== null && s.cases.some((c) => c.zone === back && !c.solved)) return this.approach(back);
+    this.enter('over');
+    this.emit({ type: 'left' });
+  }
+
+  /** Prepares the current step of a case. */
+  private begin(c: Case): void {
+    const move = this.moveOf(c);
+    if (!move) return;
+    this.over = this.tapped = -1;
+    c.parts = ['turn', 'beat', 'dial', 'choose'].includes(move.way) ? [0] : move.way === 'guess' ? Array.from({ length: move.amount }, () => 0) : move.at.map(() => 0);
+    c.answers = move.way === 'guess' ? c.parts.map(() => (move.look ? c.variant : this.rng.int(0, move.at.length - 1))) : [];
+    c.pieces = move.way === 'fit' ? move.at.map((p) => ({ x: p.x, y: p.y })) : [];
+    c.value = 0;
+    if (move.way === 'beat') this.data.beat = { at: -9, good: false, inTime: 0 };
+    if (move.way === 'dial') {
+      c.target = this.rng.range(0.2, 0.9);
+      c.value = c.target > 0.55 ? c.target - 0.5 : c.target + 0.45;
+    }
+  }
+
+  /** The finger is gone, or something else begins. */
+  private drop(): void {
+    const { tool } = this.data;
+    tool.down = false;
+    tool.working = false;
+    this.held = -1;
+    this.over = -1;
+    this.idle = 0;
+    const c = this.current;
+    const move = c && this.moveOf(c);
+    if (!c || !move) return;
+    if (move.way === 'press') c.value = 0;
+    if (move.way === 'pull') c.parts = c.parts.map((p) => (p < 1 ? 0 : p));
+  }
+
+  private point(x: number, y: number, down: boolean): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    const { tool, phase } = this.data;
+    const from = { x: tool.x, y: tool.y };
+    const fresh = down && !tool.down;
+    if (!down) {
+      if (tool.down && phase === 'near') this.letGo();
+      const wrong = phase === 'near' && tool.down ? this.current : null;
+      if (wrong && !wrong.solved && !this.ready(wrong)) this.laugh(wrong);
+      this.drop();
+      Object.assign(tool, { x, y });
+      return;
+    }
+    Object.assign(tool, { x, y, down });
+    if (phase !== 'near') return;
+    const c = this.current;
+    if (!c) return;
+    if (fresh) {
+      this.meant = `${c.id}${c.step}`;
+      return this.touch(c, x, y);
+    }
+    // Quick fingers skip nothing.
+    const n = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / SAMPLE));
+    const { step } = c;
+    for (let i = 1; i <= n && c.step === step && !c.solved && tool.down; i++) {
+      const [ax, ay] = [from.x + ((x - from.x) * (i - 1)) / n, from.y + ((y - from.y) * (i - 1)) / n];
+      this.drag(c, ax, ay, from.x + ((x - from.x) * i) / n, from.y + ((y - from.y) * i) / n);
+    }
+  }
+
+  /** The step, if the right thing is in the hand. */
+  private ready(c: Case): Move | null {
+    const move = this.moveOf(c);
+    return move && (move.tool === null || move.tool === this.data.tool.active) ? move : null;
+  }
+
+  /** The nearest unfinished place under the finger. */
+  private placeAt(c: Case, move: Move, x: number, y: number): number {
+    const reach = move.reach ?? REACH;
+    let best = -1;
+    let near = Infinity;
+    (move.way === 'fit' ? c.pieces : move.at).forEach((p, i) => {
+      const d = dist(p, x, y);
+      if ((c.parts[i] ?? 0) < 1 && d <= reach && d < near) { best = i; near = d; }
+    });
+    return best;
+  }
+
+  private touch(c: Case, x: number, y: number): void {
+    const s = this.data;
+    const move = this.ready(c);
+    if (!move) return;
+    const { way, tool } = move;
+    const reach = move.reach ?? REACH;
+    const touched = (at: Point): void => this.emit({ type: 'touched', id: c.id, way, tool, at: { x: at.x, y: at.y } });
+    switch (way) {
+      case 'tap': {
+        const i = this.placeAt(c, move, x, y);
+        return i < 0 ? undefined : this.tap(c, move, i);
+      }
+      case 'sequence': {
+        const i = c.parts.findIndex((p) => p < 1);
+        if (move.at[i] && dist(move.at[i]!, x, y) <= reach) { touched(move.at[i]!); this.grow(c, move, i, 1); }
+        return;
+      }
+      case 'beat': {
+        if (dist(move.at[0]!, x, y) > reach) return;
+        const gap = s.time - s.beat.at;
+        const good = gap >= BEAT.from && gap <= BEAT.to;
+        s.beat = { at: s.time, good, inTime: s.beat.inTime + (good ? 1 : 0) };
+        this.emit({ type: 'beat', good, count: Math.round(c.parts[0]! * move.amount) + 1 });
+        return this.grow(c, move, 0, 1 / move.amount);
+      }
+      case 'choose': {
+        const i = move.at.findIndex((p) => dist(p, x, y) <= reach);
+        if (i < 0) return;
+        c.picked[c.step] = i;
+        this.emit({ type: 'picked', id: c.id, index: i });
+        return this.grow(c, move, 0, 1);
+      }
+      case 'guess': {
+        const i = move.at.findIndex((p) => dist(p, x, y) <= reach);
+        if (i < 0) return;
+        const round = c.parts.findIndex((p) => p < 1);
+        if (c.answers[round] !== i) return this.emit({ type: 'missed', id: c.id, index: i });
+        this.emit({ type: 'picked', id: c.id, index: i });
+        return this.grow(c, move, round, 1);
+      }
+      case 'pull': case 'fit': case 'press':
+        this.held = this.placeAt(c, move, x, y);
+        if (this.held >= 0) touched(move.way === 'fit' ? c.pieces[this.held]! : move.at[this.held]!);
+        return;
+      case 'dial': case 'trace': return this.drag(c, x, y, x, y);
+      default: return;
+    }
+  }
+
+  private tap(c: Case, move: Move, i: number): void {
+    this.over = this.tapped = i;
+    this.tappedAt = this.data.time;
+    const { x, y } = move.at[i]!;
+    this.emit({ type: 'touched', id: c.id, way: move.way, tool: move.tool, at: { x, y } });
+    this.grow(c, move, i, 1 / move.amount);
+  }
+
+  private drag(c: Case, ax: number, ay: number, x: number, y: number): void {
+    const move = this.ready(c);
+    if (!move) return;
+    const { tool } = this.data;
+    const reach = move.reach ?? REACH;
+    const { held } = this;
+    switch (move.way) {
+      case 'tap': {
+        // Whoever brings a lamp or a bottle from the shelf does not lift the finger first.
+        if (move.tool === null) return;
+        const i = this.placeAt(c, move, x, y);
+        if (i < 0) this.over = -1;
+        else if (i !== this.over) {
+          // Trembling at the edge is not tapping.
+          if (i !== this.tapped || this.data.time - this.tappedAt > TAP_AGAIN) this.tap(c, move, i);
+          else this.over = i;
+        }
+        return;
+      }
+      case 'rub': {
+        const i = this.placeAt(c, move, (ax + x) / 2, (ay + y) / 2);
+        if (i < 0) return;
+        tool.working = true;
+        this.idle = 0;
+        return this.grow(c, move, i, Math.hypot(x - ax, y - ay) / move.amount);
+      }
+      case 'trace':
+        for (let i = c.parts.findIndex((p) => p < 1); i >= 0 && i < c.parts.length && c.step >= 0 && dist(move.at[i]!, x, y) <= reach; i++) {
+          tool.working = true;
+          this.idle = 0;
+          this.grow(c, move, i, 1);
+          if (this.ready(c) !== move) return;
+        }
+        return;
+      case 'turn': {
+        const { x: cx, y: cy } = move.at[0]!;
+        // Close to the middle every direction is a circle.
+        if (Math.hypot(x - cx, y - cy) < 24 || Math.hypot(x - cx, y - cy) > (move.reach ?? 300)) return;
+        const change = Math.atan2(y - cy, x - cx) - Math.atan2(ay - cy, ax - cx);
+        const turn = Math.abs(((change + Math.PI * 3) % (Math.PI * 2)) - Math.PI) / (Math.PI * 2);
+        if (turn === 0) return;
+        tool.working = true;
+        this.idle = 0;
+        return this.grow(c, move, 0, Math.min(turn, 0.2) / move.amount);
+      }
+      case 'pull': {
+        if (held < 0) return;
+        if (move.free) {
+          tool.working = true;
+          this.idle = 0;
+          return this.grow(c, move, held, Math.hypot(x - ax, y - ay) / move.amount);
+        }
+        const [from, to] = [move.at[held]!, move.to![held]!];
+        const [dx, dy] = [to.x - from.x, to.y - from.y];
+        const far = ((x - from.x) * dx + (y - from.y) * dy) / (dx * dx + dy * dy);
+        tool.working = true;
+        this.idle = 0;
+        c.parts[held] = Math.max(0, Math.min(0.999, far));
+        if (far >= 0.97) this.grow(c, move, held, 1);
+        return;
+      }
+      case 'fit': {
+        if (held < 0) return;
+        tool.working = true;
+        this.idle = 0;
+        c.pieces[held] = { x: Math.max(DESK.left, Math.min(DESK.right, x)), y: Math.max(DESK.top, Math.min(DESK.bottom, y)) };
+        const goal = move.to![held]!;
+        if (dist(goal, x, y) > SNAP) return;
+        c.pieces[held] = { x: goal.x, y: goal.y };
+        return this.grow(c, move, held, 1);
+      }
+      case 'dial': {
+        const [from, to] = [move.at[0]!, move.to![0]!];
+        const [dx, dy] = [to.x - from.x, to.y - from.y];
+        const len = Math.hypot(dx, dy);
+        const [far, off] = [((x - from.x) * dx + (y - from.y) * dy) / len, Math.abs((x - from.x) * dy - (y - from.y) * dx) / len];
+        // Wandering off the slider a little is fine once it is held.
+        if (this.held < 0 && (off > reach || far < -reach || far > len + reach)) return;
+        this.held = 0;
+        tool.working = true;
+        this.idle = 0;
+        c.value = Math.max(0, Math.min(1, far / len));
+        return;
+      }
+      default: return;
+    }
+  }
+
+  private letGo(): void {
+    const c = this.current;
+    const move = c && this.ready(c);
+    if (!c || !move || this.held < 0) return;
+    if (move.way === 'press') {
+      if (c.value >= GREEN_FROM) this.grow(c, move, this.held, 1);
+      else this.emit({ type: 'slipped', id: c.id });
+    } else if (move.way === 'dial') {
+      if (Math.abs(c.value - c.target) <= DIAL_EXACT) this.grow(c, move, 0, 1);
+      else this.emit({ type: 'slipped', id: c.id });
+    } else if (move.way === 'pull' && c.parts[this.held]! < 1) this.emit({ type: 'slipped', id: c.id });
+  }
+
+  private grow(c: Case, move: Move, i: number, by: number): void {
+    const s = this.data;
+    c.parts[i] = Math.min(1, c.parts[i]! + by);
+    if (c.parts[i]! < 1 - 1e-6) return;
+    c.parts[i] = 1;
+    this.held = -1;
+    c.value = move.way === 'dial' ? c.target : 0;
+    const at = move.to?.[i] ?? move.at[Math.min(i, move.at.length - 1)]!;
+    this.emit({ type: 'partDone', id: c.id, way: move.way, tool: move.tool, index: i, at: { x: at.x, y: at.y } });
+    if (c.parts.some((p) => p < 1)) return;
+    this.emit({ type: 'stepDone', id: c.id, step: c.step });
+    s.tool.working = false;
+    c.step++;
+    this.done++;
+    if (this.moveOf(c)) {
+      this.begin(c);
+      // The bare finger comes next, so the hand puts its tool down.
+      if (this.moveOf(c)!.tool === null) s.tool.active = null;
+      if (s.faintAfter > 0 && this.done >= s.faintAfter) this.faint();
+      return;
+    }
+    c.solved = true;
+    s.tool.active = null;
+    s.leaveAt = s.time + LEAVE_SECONDS;
+    this.emit({ type: 'solved', id: c.id });
+  }
+
+  private faint(): void {
+    const s = this.data;
+    const id = this.plan.urgent!;
+    s.faintAfter = -1;
+    s.calm = 0;
+    s.interrupted = s.zone;
+    s.cases.push(this.createCase(id));
+    this.drop();
+    s.tool.active = null;
+    s.zone = null;
+    s.tray = [];
+    this.enter('alarm');
+    this.emit({ type: 'collapsed' });
+  }
+
+  /** Something funny about the wrong tool, but not all the time. */
+  private laugh(c: Case): void {
+    const s = this.data;
+    if (!s.tool.active || s.time < this.quietUntil || this.meant !== `${c.id}${c.step}`) return;
+    this.quietUntil = s.time + 2.4;
+    this.emit({ type: 'funny', tool: s.tool.active, id: c.id });
+  }
+
+  tick(): void {
+    const s = this.data;
+    s.time += STEP;
+    if (s.phase === 'alarm' && s.time - s.since > ALARM_SECONDS) return this.approach(this.plan.ailments[this.plan.urgent!]!.zone);
+    if (s.phase === 'dance' && s.time - s.since > DANCE_SECONDS) return this.withdraw();
+    if (s.phase !== 'near') return;
+    if (s.leaveAt >= 0) {
+      if (s.time >= s.leaveAt) this.withdraw();
+      return;
+    }
+    const { tool } = s;
+    const c = this.current;
+    if (!c || !tool.down) return;
+    const move = this.ready(c);
+    if (move?.way === 'hold') {
+      const i = this.placeAt(c, move, tool.x, tool.y);
+      tool.working = i >= 0;
+      if (i >= 0) { this.idle = 0; return this.grow(c, move, i, STEP / move.amount); }
+    } else if (move?.way === 'tap' && move.tool !== null && this.over >= 0) {
+      if (s.time - this.tappedAt > TAP_AGAIN && this.placeAt(c, move, tool.x, tool.y) === this.over) this.tap(c, move, this.over);
+    } else if (move?.way === 'press' && this.held >= 0) {
+      tool.working = true;
+      c.value += STEP / move.amount;
+      if (c.value < 1) return;
+      const at = move.at[this.held]!;
+      this.emit({ type: 'splashed', id: c.id, at: { x: at.x, y: at.y } });
+      return this.grow(c, move, this.held, 1);
+    } else if (!move && tool.active) {
+      // The wrong tool: nothing breaks, but there is something to laugh about.
+      this.idle += STEP;
+      if (this.idle > 0.6) this.laugh(c);
+    } else if ((this.idle += STEP) > 0.12) tool.working = false;
+  }
+
+  /** What to do next. The help, the note and the test player all follow it. */
+  next(): Hint | null {
+    const s = this.data;
+    if (s.phase === 'over') {
+      const c = s.cases.find((entry) => !entry.solved && entry.step > 0) ?? s.cases.find((entry) => !entry.solved);
+      return c ? { kind: 'enter', zone: c.zone, at: this.plan.zones[c.zone]!.at } : null;
+    }
+    const c = s.phase === 'near' ? this.current : null;
+    const move = c && this.moveOf(c);
+    if (!c || !move) return null;
+    const index = Math.max(0, c.parts.findIndex((p) => p < 1));
+    const [from, to] = [move.at[0]!, move.to?.[0]];
+    const at = move.way === 'fit' ? c.pieces[index]! : move.way === 'dial' ? { x: from.x + (to!.x - from.x) * c.value, y: from.y + (to!.y - from.y) * c.value } : move.way === 'guess' ? move.at[c.answers[index]!]! : move.at[index]!;
+    return { kind: 'move', id: c.id, move, index, at };
+  }
+}

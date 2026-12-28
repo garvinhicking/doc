@@ -25,11 +25,11 @@ Beim Behandeln SHALL leise Musik laufen, beim Fest schnellere. Läuft ein Werkze
 - **THEN** tritt die Musik zurück
 
 ### Requirement: Tonstufen
-Der Tonknopf MUST zwischen allem, ohne Vorlesen, ohne Musik und stumm wechseln und die Stufe als Bild zeigen. „Ohne Musik“ liest auch nicht vor. Ohne Vorlesestimme MUST die Stufe ohne Vorlesen entfallen.
+Die Optionen MUST die Tonstufen alles, ohne Vorlesen, ohne Musik und stumm mit Bild anbieten und die Wahl merken. „Ohne Musik“ liest auch nicht vor. Ohne Vorlesestimme MUST die Stufe ohne Vorlesen entfallen.
 
 #### Scenario: Durchschalten
-- **WHEN** der Tonknopf mit Vorlesestimme viermal angetippt wird
-- **THEN** folgen ohne Vorlesen, ohne Musik, stumm und wieder alles
+- **WHEN** die Optionen auf einem Gerät mit Vorlesestimme geöffnet werden
+- **THEN** sind alle vier Stufen wählbar und gelten sofort
 
 #### Scenario: Ohne Musik
 - **WHEN** die Stufe ohne Musik gewählt ist

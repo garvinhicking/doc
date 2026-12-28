@@ -7,7 +7,7 @@ Bringt das Spiel auf den Bildschirm: Start, Vollbild und eine Darstellung, die a
 ## Requirements
 
 ### Requirement: Start mit Vollbild
-Die Anwendung SHALL einen Startbildschirm zeigen und beim Antippen von Start das Spiel beginnen und den Vollbildmodus anfordern.
+Die Anwendung SHALL einen Startbildschirm zeigen und beim Antippen von Start das Spiel beginnen und den Vollbildmodus anfordern, sofern er in den Optionen nicht abgeschaltet ist.
 
 #### Scenario: Vollbild verfügbar
 - **WHEN** Start angetippt wird und der Browser Vollbild erlaubt
@@ -17,12 +17,16 @@ Die Anwendung SHALL einen Startbildschirm zeigen und beim Antippen von Start das
 - **WHEN** der Browser Vollbild ablehnt oder nicht unterstützt
 - **THEN** beginnt das Spiel trotzdem im normalen Fenster
 
+#### Scenario: Vollbild abgeschaltet
+- **WHEN** Vollbild in den Optionen aus ist und Start angetippt wird
+- **THEN** beginnt das Spiel im normalen Fenster
+
 ### Requirement: Zurück ins Vollbild
-Verlässt das Spiel das Vollbild, SHALL ein Knopf erscheinen, der es wieder herstellt.
+Die Optionen MUST einen Schalter für das Vollbild haben, der zeigt, ob es aktiv ist. Kann der Browser kein Vollbild, SHALL dort stattdessen der Weg über den Home-Bildschirm stehen.
 
 #### Scenario: Versehentlich verlassen
 - **WHEN** das Vollbild während des Spiels endet und der Browser Vollbild unterstützt
-- **THEN** erscheint der Vollbild-Knopf, bis das Vollbild wieder aktiv ist
+- **THEN** stellt der Schalter in den Optionen es wieder her
 
 ### Requirement: Robuster Start
 Start MUST erst bedienbar sein, wenn das Spiel bereit ist. Scheitert das Laden, SHALL eine kindgerechte Meldung einen neuen Versuch anbieten.
@@ -32,11 +36,15 @@ Start MUST erst bedienbar sein, wenn das Spiel bereit ist. Scheitert das Laden, 
 - **THEN** bietet der Startknopf einen neuen Versuch an
 
 ### Requirement: Maskottchen
-Der Startbildschirm SHALL ein animiertes Zahn-Maskottchen zeigen, das beim Antippen wechselnd reagiert.
+Der Startbildschirm SHALL ein animiertes Maskottchen zeigen, das beim Antippen wechselnd reagiert. Es MUST zum gewählten Beruf gehören: der Zahn zum Zahnarzt, die Schere zum Frisör.
 
 #### Scenario: Antippen
 - **WHEN** das Maskottchen mehrmals angetippt wird
 - **THEN** reagiert es mit wechselnden Sprüchen
+
+#### Scenario: Beruf wechseln
+- **WHEN** ein anderer Beruf gewählt wird
+- **THEN** wechseln Maskottchen und Sprüche
 
 ### Requirement: Bildschirmfüllende Skalierung
 Die Szene MUST bei Seitenverhältnissen von 4:3 bis 26:10 ohne Verzerrung und ohne leere Ränder die sichtbare Fläche füllen. Bedienelemente MUST vollständig sichtbar bleiben und Abstand zu Aussparungen und zum Streifen für Systemgesten halten. Das Bild MUST darunter weiterlaufen, und die Seite ohne Aussparung SHALL genutzt werden.

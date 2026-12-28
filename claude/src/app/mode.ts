@@ -1,0 +1,52 @@
+import type { Container } from 'pixi.js';
+import type { Sound } from '../audio/sound';
+import type { Rect } from '../render/layout';
+import type { Snap } from '../render/gallery';
+import type { Aim } from './options';
+
+/** What a profession gets from the application around it. */
+export interface ModeHost {
+  canvas: HTMLElement;
+  width: number;
+  compact: boolean;
+  seed: number;
+  sound: Sound;
+  /** Only while testing: these cases and no others. */
+  wanted?: readonly string[];
+  snap: Snap;
+  /** Ends listeners outside the canvas once the profession is left. */
+  signal: AbortSignal;
+  /** One single puzzle instead of whole visits; `finale` is the race or the little game at the end. */
+  practice?: { finale: boolean; next(): void };
+  aim(fingerY: number): Aim;
+  /** The note was tapped; returns whether it can be read aloud. */
+  onNote(): boolean;
+  /** Client pixels to scene coordinates with the origin at the top centre. */
+  toScene(x: number, y: number): { x: number; y: number };
+}
+
+/** A profession that takes over the screen from the dentist. */
+export interface Mode {
+  readonly view: Container;
+  readonly layout: { options: Rect };
+  /** What the note says, and what is read aloud. */
+  readonly hint: string;
+  readonly spoken: string;
+  readonly background: number;
+  /** Somebody is being called, so nothing else may be in front. */
+  readonly calling: boolean;
+  /** The note cannot wait until something else has been read out. */
+  readonly urgent?: boolean;
+  start(level: 'easy' | 'tricky', players?: readonly string[]): void;
+  resize(width: number, compact: boolean): void;
+  /** Called whenever options change. */
+  apply(settings: { readable: boolean; handSide: 1 | -1; calm: boolean }): void;
+  /** Keeps the help visible; called for every frame while it is always on. */
+  help(): void;
+  /** One frame; `paused` while the options are open. */
+  frame(steps: number, dt: number, paused: boolean): void;
+  /** What was wanted is done; only asked for single puzzles. */
+  readonly solved: boolean;
+  /** For the browser test. */
+  readonly debug: object;
+}

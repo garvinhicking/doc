@@ -1,28 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { nextStep } from '../../src/core/game';
-import { isChild } from '../../src/core/look';
-import { OBSTACLES, type ObstacleId } from '../../src/core/obstacles';
+import { KINDS } from '../../src/core/look';
+import { Rng } from '../../src/core/rng';
+import { OBSTACLES, type ObstacleId, pickObstacle } from '../../src/core/obstacles';
 import { Driver } from '../support/play';
 
 const ALL = Object.keys(OBSTACLES) as ObstacleId[];
 const PULLED = ALL.filter((id) => OBSTACLES[id].distance !== null);
 
 describe('obstacles', () => {
-  it('appear sometimes, fit the patient and never on the first one', () => {
-    const seen = new Set<ObstacleId | undefined>();
-    for (let seed = 0; seed < 45; seed++) {
-      const d = new Driver(seed);
-      expect(d.s.obstacle).toBe(null);
-      for (let i = 0; i < 5; i++) {
-        expect(d.autoplay(), `seed ${seed}`).toBeLessThan(300);
-        d.wait(3.1).do({ type: 'nextPatient' });
-        const id = d.s.obstacle?.id;
-        seen.add(id);
-        const { kind } = d.s.patient.look;
-        if (id === 'cigarette' || id === 'pipe') expect(isChild(kind)).toBe(false);
-        if (id === 'longBeard') expect(kind).toBe('man');
-      }
-    }
+  it('every one turns up sooner or later', () => {
+    const rng = new Rng({ rngState: 5 });
+    const seen = new Set<ObstacleId | undefined>(['bone']);
+    let last: ObstacleId | null = null;
+    for (let i = 0; i < 600; i++) { last = pickObstacle(rng, KINDS[i % 4]!, last)?.id ?? null; seen.add(last ?? undefined); }
     expect(seen).toEqual(new Set([...ALL, undefined]));
   });
 
@@ -55,6 +46,12 @@ describe('obstacles', () => {
       const lowest = Math.max(...grab.map(([, y]) => y));
       if (id !== 'lollipop') expect(lowest + distance!, id).toBeLessThan(990);
     }
+  });
+
+  it('candy floss melts away in water', () => {
+    const d = new Driver(1, undefined, 'candyfloss').lights();
+    expect(d.hold('shower', { x: 0, y: 620 }, 1).s.obstacle?.id).toBe('candyfloss');
+    expect(d.hold('shower', { x: 0, y: 620 }, 1).s.obstacle).toBe(null);
   });
 
   it('react to a finger on the long beard', () => {

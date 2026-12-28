@@ -1,6 +1,6 @@
 # Dr. Wackelzahn
 
-Ein verrücktes Zahnarztspiel für Kinder von 7 bis 12 Jahren. Es läuft im Browser, am besten auf einem Tablet im Querformat.
+Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt oder in der Augen-Werkstatt seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
 
 ## Starten
 
@@ -18,7 +18,7 @@ Danach ist das Spiel unter `http://localhost:4173` erreichbar. Für ein Tablet i
 
 Der Ordner `dist/` lässt sich auf jeden Webserver kopieren.
 
-## So wird gespielt
+## So wird gespielt: Zahnarzt
 
 1. Eine oder zwei Personen wählen. Zu zweit wechselt ihr euch nach jedem Patienten ab.
 2. Alle drei Lampen einschalten und auf den Mund ziehen, dann das Lätzchen umhängen.
@@ -26,6 +26,66 @@ Der Ordner `dist/` lässt sich auf jeden Webserver kopieren.
 4. Steckt etwas im Mund, zieh es heraus. Mit den Pfeilen durch die vier Tabletts blättern, Keimlupe, Sabbersauger, Spülbrause und Trockner liegen immer bereit. Bei heiklen Handgriffen öffnet sich die große Lupe. Das Fragezeichen zeigt den nächsten Schritt.
 5. Sind alle Zähne gesund, gibt es ein Fest und ein Foto für die Praxis-Wand. Tippt es an, um die Patientenakte zu sehen.
 6. „Feierabend“ an der Praxis-Wand beendet die Runde. Danach sind die Fotos weg, ebenso beim Neuladen der Seite. Wer an der Wand „Fotos behalten?“ antippt, findet sie später im Album auf dem Startbild. Das Album liegt nur auf dem Gerät und enthält keine Namen der Kinder. Manche Browser löschen gespeicherte Daten, wenn eine Seite lange nicht geöffnet wird, dann ist auch das Album leer.
+
+## So wird gespielt: Frisör
+
+1. Rechts stehen die Wünsche. Was erfüllt ist, bekommt einen Haken.
+2. Werkzeug von einer der vier Ablagen nehmen, links Farbe, Länge oder Form wählen und am Kopf arbeiten.
+3. Mit „Vorne“, „Hinten“, „Links“ und „Rechts“ dreht sich der Kopf. Das Fragezeichen zeigt den nächsten Schritt.
+4. Verschnitten? Das Haarwuchsmittel lässt alles nachwachsen, der Kamm löst jede Frisur, das Wattepad wischt Schminke ab.
+5. „Fertig!“ geht jederzeit. Beim Fest hängen Vorher- und Nachher-Bild nebeneinander.
+
+## So wird gespielt: Bauchdoktor mit „Ass Zero“
+
+1. Rechts steht, was dem Patienten wehtut. Abhorchen oder röntgen zeigt, was dahintersteckt, dann hilft das passende Werkzeug.
+2. Ist der Bauch wieder froh, wird die Kamera vorbereitet: Backen auseinander, Gleitgel, Licht an.
+3. Im Rennen folgt die Kamera dem ziehenden Finger. Gas, Bremse und die Schlinge „Schnipp!“ liegen rechts. Polypen lassen sich kurz vorher abknipsen oder umfahren. Rote Bete ist rutschig, Klümpchen kleben auf der Linse, Pupswolken geben Schub.
+4. Mit Tastatur: Pfeile lenken, Leertaste schnippt, G gibt Gas, B bremst.
+5. Zu zweit fahrt ihr nacheinander dieselbe Strecke, die erste Fahrt ist als Geist zu sehen.
+
+Wem beim Rennen schwindelig wird, der schaltet in den Optionen „Weniger wackeln“ ein.
+
+## So wird gespielt: Unfallchirurg
+
+1. Rote Sterne zeigen, wo es wehtut. Antippen holt die Stelle groß heran, „Zurück“ führt wieder zum ganzen Patienten.
+2. Unten liegt, was hier gebraucht wird, bei „Knifflig“ auch einiges, das nicht hilft. Der Zettel nennt den nächsten Schritt, das Fragezeichen zeigt ihn.
+3. Knochen puzzeln, Gips bemalen, Stacheln ziehen, nähen, verbinden: Gearbeitet wird mit dem Werkzeug oder dem bloßen Finger.
+4. Manchmal kippt jemand um oder kommt mit Blaulicht: nachsehen, 112 wählen, 30 Mal im Takt drücken, zwei Mal beatmen. Das gelingt immer.
+
+Das Spiel ersetzt keinen Erste-Hilfe-Kurs.
+
+## So wird gespielt: HNO mit „Popel-Bergwerk“
+
+1. Tippt auf Nase, Ohr oder Mund und fahrt in die Höhle hinein. Bedient wird wie beim Unfallchirurgen.
+2. Beim Hör- und Riechtest steht der Hinweis auch auf dem Zettel, es geht also ohne Ton.
+3. Danach geht es ins Bergwerk: Tippt dahin, wo die Figur graben soll. Vier Popel passen in die Taschen, abgeladen wird an der Lore.
+4. Kitzelt es, dann schnell an ein Nasenhaar oder in die Lore, sonst fliegt die Beute weg. Mit Tastatur: Pfeile.
+
+## So wird gespielt: Hautarzt mit „Plopp-Parade“
+
+1. Pickel mit dem warmen Tuch reif machen, drücken und im grünen Feld loslassen. Zu viel Druck landet an der Scheibe.
+2. Mitesser, Warzen, Zecken, Pilze und Tattoos haben eigene Handgriffe. Wer bemalt wird, tanzt am Ende bemalt.
+3. In der Plopp-Parade auf der Knallblasen-Matte nur die reifen Blasen mit weißem Ring antippen, gern mit mehreren Fingern. Fünf hintereinander geben Bonus.
+
+Echte Pickel bitte nicht selbst drücken.
+
+## So wird gespielt: Augen-Werkstatt mit „Brillen-Alarm“
+
+1. Beim Sehtest ist die Tafel so unscharf, wie das Glas falsch ist. Schiebt den Knopf, bis er grün wird, für jedes Auge einzeln.
+2. An der Werkbank baut, putzt, biegt und tönt ihr Brillen. Was fertig ist, sitzt danach auf der Nase.
+3. Beim Brillen-Alarm macht die Lupe das unscharfe Zimmer klar. Brille entdeckt? Lupe kurz still halten.
+
+Das ist kein echter Sehtest.
+
+## Noch nicht überall
+
+Sammelheft, Album und Praxis-Wand gehören bisher nur zur Zahnarztpraxis, ebenso die verschiebbaren Bedienfelder.
+
+## Für alle Berufe
+
+In den Optionen (Zahnrad) stehen Ton und Vollbild. Dort legt auch „Handversatz“ fest, auf welcher Seite des Fingers das Instrument arbeitet, damit nichts verdeckt ist.
+
+Die Bedienfelder lassen sich am kleinen Griff oben links verschieben. Zweimal schnell auf den Griff tippen stellt sie zurück.
 
 Das Sammelheft auf dem Startbild zeigt, welche Figuren und Probleme ihr schon entdeckt habt.
 
@@ -50,4 +110,4 @@ MIT, siehe `LICENSE`. Schriften: Bangers und Baloo 2 (SIL Open Font License).
 
 ## Vorlesen
 
-Gibt es auf dem Gerät eine deutsche Vorlesestimme, liest das Spiel die Hinweise vor. Antippen des Hinweiszettels wiederholt den Text, der Ton-Knopf schaltet das Vorlesen ab. Online-Stimmen werden nie benutzt, damit kein Text und kein Name das Gerät verlässt.
+Gibt es auf dem Gerät eine deutsche Vorlesestimme, liest das Spiel die Hinweise vor. Antippen des Hinweiszettels wiederholt den Text, in den Optionen lässt sich das Vorlesen abschalten. Online-Stimmen werden nie benutzt, damit kein Text und kein Name das Gerät verlässt.

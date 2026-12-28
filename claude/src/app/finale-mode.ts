@@ -1,0 +1,127 @@
+import { Container } from 'pixi.js';
+import type { Plan } from '../core/clinic';
+import type { Head } from '../core/salon-head';
+import type { ClinicArt } from '../render/clinic-scene';
+import type { FinaleFrame } from '../render/finale-frame';
+import { type Rect, contains } from '../render/layout';
+import { ClinicMode } from './clinic-mode';
+import type { ModeHost } from './mode';
+
+/** What a little game at the end of a visit has to offer. */
+export interface Finale {
+  readonly frame: FinaleFrame;
+  /** A new round with another seed. */
+  begin(seed: number, level: 'easy' | 'tricky'): void;
+  readonly done: boolean;
+  /** The note has to be read out at once. */
+  readonly urgent?: boolean;
+  tick(steps: number): void;
+  update(dt: number): void;
+  /** A finger comes down, or moves while down. */
+  touch(x: number, y: number, moving: boolean, byFinger: boolean): void;
+  /** The last finger is gone. */
+  lift?(): void;
+  key?(key: string): boolean;
+  /** Several fingers at the same time. */
+  readonly fingers: number;
+}
+
+/** A clinic with a little game after every visit, played with the same patient. */
+export abstract class FinaleMode extends ClinicMode {
+  private readonly both = new Container();
+  protected playing = false;
+  private level: 'easy' | 'tricky' = 'easy';
+  /** The touch that opened the game is not meant for it. */
+  private opened = 0;
+  protected abstract readonly finale: Finale;
+
+  constructor(host: ModeHost, plan: Plan, art: ClinicArt) {
+    super(host, plan, art);
+    this.both.addChild(this.scene.view);
+    this.attach(host.canvas);
+  }
+
+  protected override get active(): boolean { return !this.playing; }
+  override get view(): Container { return this.both; }
+  override get layout(): typeof this.scene.layout { return (this.playing ? this.finale.frame.layout : this.scene.layout) as typeof this.scene.layout; }
+  override get hint(): string { return this.playing ? this.finale.frame.hint : super.hint; }
+  override get spoken(): string { return this.playing ? this.finale.frame.hint : super.spoken; }
+  get urgent(): boolean { return this.playing && Boolean(this.finale.urgent); }
+  override get debug(): object { return { ...super.debug, playing: () => this.playing, finaleLayout: () => this.finale.frame.layout }; }
+
+  override start(level: 'easy' | 'tricky', players?: readonly string[]): void {
+    this.level = level;
+    super.start(level, players);
+    if (this.host.practice?.finale) this.open();
+  }
+  override resize(width: number, compact: boolean): void {
+    super.resize(width, compact);
+    this.finale.frame.resize(width, compact);
+  }
+  override apply(settings: { readable: boolean; handSide: 1 | -1; calm: boolean }): void {
+    super.apply(settings);
+    Object.assign(this.finale.frame, { readable: settings.readable, calm: settings.calm });
+  }
+
+  private show(view: Container): void {
+    this.both.removeChildren();
+    this.both.addChild(view);
+  }
+
+  override get solved(): boolean { return this.host.practice?.finale ? this.playing && this.finale.done : super.solved; }
+
+  protected override next(): void {
+    if (this.host.practice && !this.host.practice.finale) return super.next();
+    this.open();
+  }
+
+  private open(): void {
+    const { head, patient } = this.clinic.state;
+    this.playing = true;
+    this.opened = performance.now();
+    this.finale.begin(this.host.seed + patient * 7919, this.level);
+    this.finale.frame.seat(head as Head);
+    this.show(this.finale.frame.view);
+    this.host.sound.swish();
+  }
+
+  private back(): void {
+    if (this.host.practice) return this.host.practice.next();
+    this.playing = false;
+    this.show(this.scene.view);
+    this.clinic.dispatch({ type: 'nextPatient' });
+  }
+
+  private attach(canvas: HTMLElement): void {
+    const fingers = new Set<number>();
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!this.playing || e.timeStamp <= this.opened) return;
+      const { x, y } = this.host.toScene(e.clientX, e.clientY);
+      const { frame } = this.finale;
+      const on = (r: Rect): boolean => contains(r, x, y);
+      if (on(frame.layout.help)) { this.host.sound.pop(); frame.help(); return; }
+      if (on(frame.layout.caption) && this.host.onNote()) return;
+      if (this.finale.done) { if (on(frame.layout.next) && frame.ready) this.back(); return; }
+      // A thumb resting on the edge locks nobody out: the latest finger counts.
+      if (fingers.size >= this.finale.fingers) fingers.clear();
+      fingers.add(e.pointerId);
+      this.finale.touch(x, y, false, e.pointerType === 'touch');
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!this.playing || !fingers.has(e.pointerId)) return;
+      const { x, y } = this.host.toScene(e.clientX, e.clientY);
+      this.finale.touch(x, y, true, e.pointerType === 'touch');
+    });
+    for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, (e) => { if (fingers.delete(e.pointerId) && !fingers.size && this.playing) this.finale.lift?.(); });
+    document.addEventListener('keydown', (e) => { if (this.playing && this.finale.key?.(e.key)) e.preventDefault(); }, { signal: this.host.signal });
+  }
+
+  override frame(steps: number, dt: number, paused: boolean): void {
+    if (!this.playing) return super.frame(steps, dt, paused);
+    const { finale } = this;
+    if (!paused) finale.tick(steps);
+    this.host.sound.tool(null, 0);
+    this.host.sound.play(finale.done ? 'dance' : 'pulse');
+    if (!paused) finale.update(dt);
+  }
+}

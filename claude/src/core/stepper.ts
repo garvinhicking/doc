@@ -13,3 +13,6 @@ export class FixedStepper {
     return steps;
   }
 }
+
+/** Help that is always on is renewed all the time and gone this soon after it was switched off. */
+export const STEADY_SECONDS = 0.3;

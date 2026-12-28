@@ -1,0 +1,73 @@
+import type { ClinicEvent } from '../core/clinic';
+import { ENT } from '../core/ent';
+import { Mine, type MineEvent, nextDig } from '../core/mine';
+import { ENT_ART } from '../render/ent-art';
+import { cellOf } from '../render/mine-layout';
+import { MineScene } from '../render/mine-scene';
+import { type Finale, FinaleMode } from './finale-mode';
+import type { ModeHost } from './mode';
+
+const WAYS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+/** A visit to the ear, nose and throat doctor: first the caves, then down the booger mine of the same patient. */
+export class EntMode extends FinaleMode {
+  private mine: Mine;
+  protected readonly finale: Finale;
+
+  constructor(host: ModeHost) {
+    super(host, ENT, ENT_ART);
+    const scene = new MineScene(host.width, host.compact);
+    this.mine = new Mine(host.seed);
+    const mode = this;
+    this.finale = {
+      frame: scene, fingers: 1,
+      begin: (seed, level) => { mode.mine = new Mine(seed); mode.mine.dispatch({ type: 'start', level }); },
+      get done() { return mode.mine.state.phase === 'done'; },
+      get urgent() { return mode.mine.state.sneeze.state === 'warn' && mode.mine.state.phase === 'dig'; },
+      tick: (steps) => {
+        for (let i = 0; i < steps; i++) mode.mine.tick();
+        for (const event of mode.mine.drainEvents()) { scene.handle(event); mode.dig(event); }
+      },
+      update: (dt) => scene.update(mode.mine.state, dt),
+      touch: (x, y) => { const cell = cellOf(scene.layout, x, y); if (cell) mode.mine.dispatch({ type: 'go', ...cell }); },
+      key: (key) => {
+        const way = WAYS[key];
+        if (!way) return false;
+        const { path, miner } = mode.mine.state;
+        const from = path.at(-1) ?? miner;
+        mode.mine.dispatch({ type: 'go', col: from.col + way[0], row: from.row + way[1] });
+        return true;
+      },
+    };
+  }
+
+  override get debug(): object { return { ...super.debug, mine: () => this.mine, nextDig, cellOf }; }
+
+  private dig(event: MineEvent): void {
+    const { sound } = this.host;
+    switch (event.type) {
+      case 'dug': return event.cell === 'crust' ? sound.clink() : sound.splat();
+      case 'picked': return event.value === 3 ? sound.stars(3) : sound.plop();
+      case 'full': return sound.nope();
+      case 'unloaded': return sound.step();
+      case 'warned': case 'finale': return sound.aah(this.pitch);
+      case 'sneezed': return sound.sneeze(this.pitch);
+      case 'finished': sound.sneeze(this.pitch); return sound.stars(event.stars);
+      default: return undefined;
+    }
+  }
+
+  protected override play(event: ClinicEvent): void {
+    super.play(event);
+    const { sound } = this.host;
+    const c = this.clinic.current;
+    // Whoever has to guess hears the animal, at the beginning, after each round and after every mistake.
+    const listens = c?.id === 'hearing' && c.step === 0 && !c.solved;
+    if (listens && (event.type === 'entered' || event.type === 'partDone' || event.type === 'missed' || event.type === 'helpShown')) return sound.animal(c.answers[c.parts.findIndex((p) => p < 1)] ?? 0);
+    if (event.type === 'touched' && event.tool === 'feather') return sound.sniff();
+    if (event.type === 'touched' && event.id === 'drum') { sound.clap(); return sound.drum(); }
+    if (event.type === 'touched' && event.tool === 'fork') return sound.ping(0.4);
+    if (event.type === 'stepDone' && event.id === 'snot' && event.step === 2) return sound.sneeze(this.pitch);
+    if (event.type === 'picked' && event.id === 'voice') return sound.funnyVoice(event.index, this.pitch);
+  }
+}

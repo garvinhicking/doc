@@ -4,7 +4,7 @@ export type ToolId =
   | 'xray' | 'syringe' | 'spreader' | 'pliers' | 'spareTooth' | 'mouthwash'
   | 'loupe' | 'glue' | 'crown' | 'bridge' | 'braces' | 'lipBalm' | 'razor';
 export type ProblemId =
-  | 'cavity' | 'plaque' | 'rotten' | 'broken' | 'missing' | 'stuck' | 'wobbly' | 'gums' | 'tartar' | 'root' | 'crooked'
+  | 'cavity' | 'plaque' | 'rotten' | 'broken' | 'missing' | 'stuck' | 'wobbly' | 'gums' | 'tartar' | 'root' | 'crooked' | 'blueberry'
   | 'microbes' | 'coatedTongue' | 'dryLips' | 'chappedLips' | 'carrot' | 'fishbone' | 'icicle' | 'goldTooth' | 'brokenFang';
 export type Order = 'aah' | 'tongueIn' | 'tongueOut' | 'swallow' | 'mouthClose' | 'eyesClose' | 'calm';
 
@@ -94,6 +94,7 @@ export const PROBLEMS: Record<ProblemId, readonly TreatmentStep[]> = {
     { tool: 'sealant', seconds: 1.4 },
   ],
   crooked: [{ tool: 'spreader', seconds: 1.8 }, { tool: 'braces', seconds: 1.8 }],
+  blueberry: [{ tool: 'shower', seconds: 1.3 }, { tool: 'toothpaste', seconds: 1.1 }, { tool: 'brush', seconds: 1.8, fine: 'scrub' }],
   microbes: [{ tool: 'loupe', seconds: 6, fine: 'hunt' }, { tool: 'mouthwash', seconds: 1.3 }],
   coatedTongue: [{ tool: 'tongueCleaner', seconds: 2.2 }, { tool: 'shower', seconds: 1.2 }],
   dryLips: [{ tool: 'lipBalm', seconds: 2 }],
