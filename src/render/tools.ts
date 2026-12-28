@@ -5,7 +5,7 @@ import { INSTRUMENTS } from './instruments';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
 
 export const TOOL_NAMES: Record<ToolId, string> = {
-  drill: 'Bohrer', shower: 'Spülbrause', dryer: 'Trockner', filling: 'Füllung', sealant: 'Dichtung', suction: 'Sabbersauger',
+  drill: 'Bohrer', shower: 'Spülbrause', dryer: 'Trockner', filling: 'Füllung', sealant: 'Dichtung', suction: 'Schlürfi',
   toothpaste: 'Zahncreme', brush: 'Bürste', floss: 'Zahnseide', pick: 'Zieher', scraper: 'Kratzer', tongueCleaner: 'Zungenreiniger',
   xray: 'Röntgengerät', syringe: 'Spritze', spreader: 'Weitungszange', pliers: 'Zahnzange', spareTooth: 'Ersatzzahn', mouthwash: 'Spülwasser',
   loupe: 'Keimlupe', glue: 'Kleber', crown: 'Krone', bridge: 'Brücke', braces: 'Zahnspange', lipBalm: 'Mundcreme', razor: 'Rasierer',

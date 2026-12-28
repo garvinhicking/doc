@@ -55,7 +55,7 @@ Bei offenem Mund SHALL sich Speichel sammeln. Ab einem Schwellwert MUST er sicht
 - **THEN** sinkt der Speichel deutlich und fließt nicht mehr
 
 #### Scenario: Absaugen
-- **WHEN** der Sabbersauger im offenen Mund benutzt wird
+- **WHEN** der Schlürfi im offenen Mund benutzt wird
 - **THEN** sinkt der Speichel stetig
 
 ### Requirement: Passende Merkmale

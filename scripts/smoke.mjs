@@ -389,6 +389,8 @@ async function aiming(profession, width, height) {
   await page.evaluate(() => document.querySelector('#options .close').click());
   await page.evaluate(() => { const { salon } = window.debug; salon.state.head.jewels = {}; });
   // The button goes where it is dragged and lies there after a reload.
+  // It comes back with the next picture after the options.
+  await button();
   const grip = await page.locator('#trigger .grip').boundingBox();
   const from = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
   await touch('touchStart', from);

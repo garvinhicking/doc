@@ -85,7 +85,7 @@ Liegt das nötige Werkzeug auf einem anderen Tablett, MUST die Hilfe zuerst auf 
 - **THEN** zeigt sie auf einen Pfeil und nach dem Blättern auf Zahn und Werkzeug
 
 ### Requirement: Dauerwerkzeuge
-Keimlupe, Sabbersauger, Spülbrause und Trockner MUST während der Behandlung neben dem Gesicht immer greifbar sein, unabhängig vom sichtbaren Tablett. Sie lassen sich wie Tablettwerkzeuge aufnehmen und zurücklegen.
+Keimlupe, Schlürfi, Spülbrause und Trockner MUST während der Behandlung neben dem Gesicht immer greifbar sein, unabhängig vom sichtbaren Tablett. Sie lassen sich wie Tablettwerkzeuge aufnehmen und zurücklegen.
 
 #### Scenario: Blättern
 - **WHEN** ein anderes Tablett erscheint
