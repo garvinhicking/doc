@@ -1,7 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 import { Salon } from '../core/salon';
 import type { Head } from '../core/salon-head';
-import { button, centre, label } from './controls';
+import { button, centre, label, helpButton } from './controls';
 import { Fx } from './fx';
 import { INK, inkShape, starPoly, wonkyBox } from './ink';
 import { type MineLayout, createMineLayout } from './mine-layout';
@@ -96,8 +96,7 @@ export abstract class FinaleFrame {
     this.points = label('0', 46 * size, 'Bangers', 0xffffff);
     this.points.style.stroke = { color: INK, width: 9, join: 'round' };
     this.points.position.set(kx + 26 * size, ky);
-    const q = button(help, 0xffd21f);
-    q.addChild(Object.assign(label('?', help.w * 0.78, 'Bangers'), { y: -3 }));
+    const q = helpButton(help);
     const box = new Container();
     box.position.set(...centre(caption));
     const paper = new Graphics();

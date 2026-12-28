@@ -7,14 +7,14 @@ Kinder von sieben bis zwölf Jahren können selbst wählen, wie viel das Spiel i
 ## Requirements
 
 ### Requirement: Auswahl auf dem Startbild
-Das Startbild MUST „Leicht“ und „Knifflig“ anbieten, mit einer kurzen Erklärung. „Leicht“ ist vorgewählt. Die Wahl gilt für die ganze Runde, auch zu zweit.
+Das Startbild MUST „Sehr leicht“, „Leicht“ und „Knifflig“ anbieten, mit einer kurzen Erklärung. Beim ersten Mal ist „Leicht“ vorgewählt, danach die letzte Wahl. Die Wahl gilt für die Runde, auch zu zweit, bis sie in den Optionen geändert wird.
 
 #### Scenario: Knifflig wählen
 - **WHEN** „Knifflig“ angetippt und das Spiel gestartet wird
 - **THEN** läuft die Runde knifflig
 
 ### Requirement: Tablett kommt von selbst
-Bei „Leicht“ MUST nach einem fertigen Schritt und zu Beginn der Behandlung das Tablett mit dem nächsten nötigen Werkzeug von selbst erscheinen, sobald kein Werkzeug gedrückt wird. Wer selbst blättert, MUST NOT zurückgeholt werden.
+Bei „Sehr leicht“ und „Leicht“ MUST nach einem fertigen Schritt und zu Beginn der Behandlung das Tablett mit dem nächsten nötigen Werkzeug von selbst erscheinen, sobald kein Werkzeug gedrückt wird. Wer selbst blättert, MUST NOT zurückgeholt werden.
 
 #### Scenario: Schritt fertig
 - **WHEN** ein Schritt fertig ist, das nächste Werkzeug woanders liegt und der Finger abhebt
@@ -30,3 +30,25 @@ Bei „Knifflig“ MUST das Tablett nur durch Blättern oder durch einen neuen P
 #### Scenario: Schritt fertig bei Knifflig
 - **WHEN** ein Schritt fertig ist
 - **THEN** bleibt das Tablett liegen
+
+### Requirement: Nur was gebraucht wird
+Bei „Sehr leicht“ MUST in jedem Beruf nur das Gerät zu sehen sein, das der nächste Schritt braucht, dazu das in der Hand. Verlangt der nächste Schritt kein Gerät, MUST NOT eines angeboten werden. Die Geräte SHALL groß und ohne Namen erscheinen, Blättern entfällt. Beim Zahnarzt SHALL zusätzlich Schlürfi immer da sein.
+
+#### Scenario: Nächster Schritt mit Gerät
+- **WHEN** bei „Sehr leicht“ ein Schritt mit einem Gerät ansteht
+- **THEN** liegt genau dieses Gerät bereit, ohne Namen
+
+#### Scenario: Nächster Schritt ohne Gerät
+- **WHEN** zuerst der Mund aufgehen oder der Finger etwas tun muss
+- **THEN** liegt kein weiteres Gerät bereit
+
+#### Scenario: Immer lösbar
+- **WHEN** nur mit den gezeigten Geräten der Hilfe gefolgt wird
+- **THEN** lässt sich jede Aufgabe lösen
+
+### Requirement: Ruhiger Patient
+Bei „Sehr leicht“ MUST NOT der Mund von selbst zugehen oder die Zunge von selbst herauskommen, bevor eine halbe Minute seit der letzten Anweisung oder Unruhe vergangen ist.
+
+#### Scenario: Gerät wechseln
+- **WHEN** nach „Aaah machen“ eine halbe Minute lang Geräte gewechselt werden
+- **THEN** bleibt der Mund offen und die Zunge drin

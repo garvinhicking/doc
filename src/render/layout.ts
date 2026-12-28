@@ -68,13 +68,24 @@ export const contains = (r: Rect, x: number, y: number): boolean => x >= r.x && 
 /** Finger on the tray or the shelf. */
 export const onTray = (layout: Layout, x: number, y: number): boolean => (layout.rail || layout.loose ? contains(layout.tray, x, y) : y > layout.tray.y);
 
+/** A place that no finger can reach. */
+const NOWHERE: Rect = { x: 0, y: -9999, w: 0, h: 0 };
+/** Only what is needed right now lies on the tray: big and in the middle. */
+export function laidSlots<T extends string>(tray: Rect, tools: readonly T[]): { tool: T; rect: Rect }[] {
+  const w = Math.min(260, (tray.w - 40) / Math.max(1, tools.length));
+  const left = tray.x + tray.w / 2 - (w * tools.length) / 2;
+  return tools.map((tool, i) => ({ tool, rect: { x: left + i * w, y: tray.y + 4, w: w - 2, h: 134 } }));
+}
+/** How much bigger they are than usual. */
+export const LAID_SCALE = 1.35;
+
 /** Narrower screens have no room for a shelf beside the orders. */
 const RAIL_FROM = 1760;
 /** The magnifying glass with its rim; it must fit between the columns. */
 const LOUPE_REACH = 358;
 const ZOOM = 1.25;
 
-export function createLayout(width: number, tools: readonly ToolId[], compact = false, lit = false): Layout {
+export function createLayout(width: number, tools: readonly ToolId[], compact = false, lit = false, laid = false): Layout {
   const half = width / 2;
   const edge = Math.min(half, 800) - 18;
   // Side columns start beside the face and use all the room up to the edge of the screen.
@@ -84,7 +95,7 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
   const column = outer - inner;
   const railW = Math.min(290, Math.max(230, column * 0.4));
   const railTop = lit ? 16 : 300;
-  const rail = shelf ? createRail({ x: inner, y: railTop, w: railW, h: 984 - railTop }) : null;
+  const rail = shelf ? createRail({ x: inner, y: railTop, w: railW, h: 984 - railTop }, laid ? tools : undefined) : null;
   const top = shelf ? 24 : compact && lit ? 120 : 366;
   const bubble: Rect = { x: shelf ? inner + railW + 14 : inner - 2, y: top, w: shelf ? column - railW - 14 : column + 2, h: (shelf ? 976 : 834) - top };
   const cellW = (bubble.w - 28) / 2;
@@ -130,11 +141,11 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     caption,
     tray,
     rail,
-    sign: rail ? { x: tray.x, y: 984 - 104, w: tray.w, h: 104 } : { x: -170, y: tray.y - 34, w: 340, h: 76 },
+    sign: laid ? { ...NOWHERE } : rail ? { x: tray.x, y: 984 - 104, w: tray.w, h: 104 } : { x: -170, y: tray.y - 34, w: 340, h: 76 },
     // The shelf has no arrows; there these are only the places to point at.
-    trayPrev: rail ? { x: tray.x, y: tray.y, w: tray.w, h: 100 } : { x: tray.x + 10, y: tray.y + 14, w: arrowW, h: 118 },
-    trayNext: rail ? { x: tray.x, y: 884, w: tray.w, h: 100 } : { x: tray.x + tray.w - arrowW - 10, y: tray.y + 14, w: arrowW, h: 118 },
-    slots: rail ? visibleSlots(rail) : tools.map((tool, i) => ({ tool, rect: { x: first + 1 + i * slotW, y: tray.y + 4, w: slotW - 2, h: 134 } })),
+    trayPrev: laid ? { ...NOWHERE } : rail ? { x: tray.x, y: tray.y, w: tray.w, h: 100 } : { x: tray.x + 10, y: tray.y + 14, w: arrowW, h: 118 },
+    trayNext: laid ? { ...NOWHERE } : rail ? { x: tray.x, y: 884, w: tray.w, h: 100 } : { x: tray.x + tray.w - arrowW - 10, y: tray.y + 14, w: arrowW, h: 118 },
+    slots: rail ? visibleSlots(rail) : laid ? laidSlots(tray, tools) : tools.map((tool, i) => ({ tool, rect: { x: first + 1 + i * slotW, y: tray.y + 4, w: slotW - 2, h: 134 } })),
     pins: PINNED.map((tool, i) => ({ tool, rect: { x: -outer + (i % 2) * (pinW + 8), y: pinEnd - (2 - Math.floor(i / 2)) * (pinH + 8), w: pinW, h: pinH } })),
     next: { x: -300, y: 868, w: 420, h: 112 },
     wall: { x: 140, y: 868, w: 270, h: 112 },

@@ -232,7 +232,22 @@ async function panels() {
   }).then(() => page.waitForFunction(() => window.debug.layout().lit)).then(() => page.waitForTimeout(700));
   await ready();
   const cdp = await page.context().newCDPSession(page);
-  const grip = (panel) => page.evaluate((p) => { const h = window.debug.layout().handles.find((e) => e.panel === p); return window.debug.toClient(h.x, h.y); }, panel);
+  const shownGrip = () => page.evaluate(() => window.debug.shownGrip());
+  /** The grip comes once the background of the box is tapped. */
+  const grip = async (panel) => {
+    const bare = await page.evaluate((p) => {
+      const { layout, boxAt, toClient } = window.debug;
+      const l = layout();
+      const r = { tools: l.tray, orders: l.bubble, note: l.caption, pins: { x: l.pins[0].rect.x, y: l.pins[0].rect.y, w: l.pins[3].rect.x + l.pins[3].rect.w - l.pins[0].rect.x, h: l.pins[3].rect.y + l.pins[3].rect.h - l.pins[0].rect.y } }[p];
+      for (let y = r.y - 14; y < Math.min(996, r.y + r.h + 14); y += 5) for (let x = r.x - 14; x < r.x + r.w + 14; x += 5) if (boxAt(l, x, y, true) === p) return toClient(x, y);
+      return null;
+    }, panel);
+    check(bare, `no background of ${panel} to tap`);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [bare] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    check((await shownGrip()) === panel, `tapping the background of ${panel} shows the grip of ${await shownGrip()}`);
+    return page.evaluate((p) => { const h = window.debug.layout().handles.find((e) => e.panel === p); return window.debug.toClient(h.x, h.y); }, panel);
+  };
   const drag = async (from, dx, dy) => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
     for (let i = 1; i <= 6; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (dx * i) / 6, y: from.y + (dy * i) / 6 }] }); await page.waitForTimeout(16); }
@@ -383,8 +398,8 @@ async function aiming(profession, width, height) {
   await touch('touchEnd');
   await touch('touchStart', fire);
   await page.evaluate(() => document.getElementById('gear').click());
-  await page.waitForTimeout(120);
-  check(!(await down()) && !(await page.isVisible('#trigger')), `${name}: the button stays pressed behind the options`);
+  await page.waitForSelector('#trigger', { state: 'hidden', timeout: 2000 }).catch(() => check(false, `${name}: the button stays behind the options`));
+  check(!(await down()), `${name}: the button stays pressed behind the options`);
   await touch('touchEnd');
   await page.evaluate(() => document.querySelector('#options .close').click());
   await page.evaluate(() => { const { salon } = window.debug; salon.state.head.jewels = {}; });
@@ -941,6 +956,86 @@ async function titles() {
   }
 }
 
+/** The hair salon with the simplest level: only with what is shown, wish by wish. */
+async function simpleSalon() {
+  const page = await open('simpleSalon', () => { Element.prototype.requestFullscreen = undefined; }, '&seed=3', async (p) => { await p.click('[data-profession=salon]'); await p.click('[data-level=simple]'); await p.click('#start'); });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+  const tap = async (p, ms = 0) => { await touch('touchStart', p); if (ms) await page.waitForTimeout(ms); await touch('touchEnd'); };
+  await page.waitForTimeout(1000);
+  for (let n = 0; n < 120; n++) {
+    await page.waitForTimeout(50);
+    const next = await page.evaluate(() => {
+      const { salon, nextTask, salonLayout, choiceCells, toClient, fingerFor } = window.debug;
+      const s = salon.state;
+      const task = nextTask(s);
+      if (!task) return { done: true };
+      const l = salonLayout();
+      const mid = (r) => toClient(r.x + r.w / 2, r.y + r.h / 2);
+      const shown = l.slots.map((e) => e.tool).filter((t) => t !== s.tool.active);
+      if (task.view !== s.view) return { at: mid(l.views.find((v) => v.view === task.view).rect), extra: shown };
+      if (s.tool.active !== task.tool) return { at: l.slots.some((e) => e.tool === task.tool) ? mid(l.slots.find((e) => e.tool === task.tool).rect) : null, extra: shown.filter((t) => t !== task.tool), want: task.tool };
+      const chosen = s.choices[task.tool] ?? (task.tool === 'clipper' ? 3 : 0);
+      if (task.choice !== null && chosen !== task.choice) return { at: mid(choiceCells(l, task.tool)[task.choice]), extra: shown };
+      return { at: toClient(...fingerFor(task.at.x, task.at.y)), hold: true, extra: shown };
+    });
+    if (next.done) return;
+    check(next.at && !next.extra.length, `simpleSalon: ${next.want ?? 'step'} with ${next.extra} on the shelf`);
+    if (!next.at) return;
+    await tap(next.at, next.hold ? 260 : 0);
+  }
+  check(false, `simpleSalon: wishes stay open, ${await page.evaluate(() => JSON.stringify(window.debug.nextTask(window.debug.salon.state)))}`);
+}
+
+const levelOf = (name) => (name.startsWith('simple') ? 'simple' : 'tricky');
+
+/** The simplest level at the dentist: only what is needed, another level from the options, and the sucker that hangs by itself. */
+async function levels(width, height, settings) {
+  const name = `levels ${width}`;
+  const page = await open(name, `if (!localStorage.getItem('wackelzahn.options')) localStorage.setItem('wackelzahn.options', '${JSON.stringify(settings)}'); Element.prototype.requestFullscreen = undefined;`, '&problems=cavity&seed=3', async (p) => { await p.setViewportSize({ width, height }); await p.click('[data-level=simple]'); await p.click('#start'); });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const wait = (ms) => page.waitForTimeout(ms);
+  await page.evaluate(() => {
+    const { game } = window.debug;
+    game.state.greetings.length = 0;
+    game.state.obstacle = null;
+    game.dispatch({ type: 'wearBib' });
+    for (const lamp of [0, 1, 2]) { game.dispatch({ type: 'toggleLamp', lamp }); game.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
+  });
+  await wait(900);
+  const shown = () => page.evaluate(() => { const l = window.debug.layout(); return [l.slots.map((s) => s.tool).join(), l.pins.map((s) => s.tool).join()].join('|'); });
+  check((await shown()) === '|suction', `${name}: shows ${await shown()} before the mouth is open`);
+  await page.evaluate(() => window.debug.game.dispatch({ type: 'order', order: 'aah' }));
+  await wait(700);
+  const needed = await page.evaluate(() => { const { game } = window.debug; return game.state.teeth.find((t) => t.problem).problem && window.debug.toolNow(game.state); });
+  check(needed && (await shown()) === `${needed}|suction`, `${name}: shows ${await shown()} instead of ${needed}`);
+  // Takes the sucker and lets it go at the corner of the mouth.
+  const pin = await page.evaluate(() => { const { rect: r } = window.debug.layout().pins[0]; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  const corner = await page.evaluate(() => { const { game, camera, hook, toClient, fingerFor } = window.debug; const p = camera.toScreen(hook(game.state, -1)); return toClient(...fingerFor(p.x, p.y)); });
+  await touch('touchStart', pin);
+  for (let i = 1; i <= 8; i++) await touch('touchMove', { x: pin.x + ((corner.x - pin.x) * i) / 8, y: pin.y + ((corner.y - pin.y) * i) / 8 });
+  await wait(200);
+  await touch('touchEnd');
+  const hooked = () => page.evaluate(() => [window.debug.game.state.hook, window.debug.game.state.tool.active].join());
+  check((await hooked()) === '-1,', `${name}: the sucker does not hang: ${await hooked()}`);
+  // Its empty place calls it back.
+  await wait(100);
+  await touch('touchStart', pin);
+  await touch('touchEnd');
+  check((await hooked()) === ',', `${name}: the sucker does not come back: ${await hooked()}`);
+  // Another level from the options counts at once and is remembered.
+  await page.click('#gear');
+  check(await page.getAttribute('[data-difficulty=simple]', 'aria-checked') === 'true', `${name}: options do not know the level`);
+  await page.click('[data-difficulty=tricky]');
+  await page.click('#options .close');
+  await wait(300);
+  check(await page.evaluate(() => window.debug.game.state.level === 'tricky' && window.debug.layout().pins.length === 4 && window.debug.layout().slots.length > 1 && (!window.debug.layout().rail || window.debug.layout().slots.some((e) => e.tool === window.debug.toolNow(window.debug.game.state)) || window.debug.layout().rail.scroll > 0 || window.debug.game.state.tray === 0)), `${name}: the level does not change`);
+  await page.reload();
+  await page.waitForSelector('html[data-ready=true]');
+  check(await page.getAttribute('#level [data-level=tricky]', 'aria-checked') === 'true', `${name}: the level is forgotten`);
+}
+
 /** `direct`: the finger itself goes to the places, not the tip.
  * A clinic with real touches: follows the help from the first star to the call for the next patient. */
 /** One finger, or two with the button that sets off the tool: `work` tells that the touch is meant for the patient. */
@@ -966,7 +1061,7 @@ function hands(page, cdp, aimed) {
 const AIM_FIRST = `localStorage.setItem('wackelzahn.options', '{"trigger":true,"fullscreen":false}'); Element.prototype.requestFullscreen = undefined;`;
 
 async function clinic(name, profession, width, height, query, cases, after, direct = false, aimed = false) {
-  const page = await open(name, aimed ? AIM_FIRST : () => { Element.prototype.requestFullscreen = undefined; }, `${query}${cases ? `&cases=${cases}` : ''}`, async (p) => { await p.setViewportSize({ width, height }); await p.click(`[data-profession=${profession}]`); await p.click('[data-level=tricky]'); await p.click('#start'); });
+  const page = await open(name, aimed ? AIM_FIRST : () => { Element.prototype.requestFullscreen = undefined; }, `${query}${cases ? `&cases=${cases}` : ''}`, async (p) => { await p.setViewportSize({ width, height }); await p.click(`[data-profession=${profession}]`); await p.click(`[data-level=${levelOf(name)}]`); await p.click('#start'); });
   const cdp = await page.context().newCDPSession(page);
   const touch = hands(page, cdp, aimed);
   const client = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
@@ -974,6 +1069,7 @@ async function clinic(name, profession, width, height, query, cases, after, dire
   const wait = (ms) => page.waitForTimeout(ms);
   await wait(900);
   for (let n = 0; n < 160; n++) {
+    if (levelOf(name) === 'simple') await wait(60);
     const next = await page.evaluate(() => {
       const { clinic: c, clinicSlots } = window.debug;
       const hint = c.next();
@@ -1326,7 +1422,7 @@ const toRace = (page) => page.evaluate(() => { const { belly } = window.debug; O
 
 /** The tummy practice with real touches: follows the help from the first complaint to the start of the race. */
 async function belly(name, width, height, seed, aimed = false) {
-  const page = await open(name, aimed ? AIM_FIRST : () => { Element.prototype.requestFullscreen = undefined; }, `&seed=${seed}`, async (p) => { await p.setViewportSize({ width, height }); await p.click('[data-profession=race]'); await p.click('[data-level=tricky]'); await p.click('#start'); });
+  const page = await open(name, aimed ? AIM_FIRST : () => { Element.prototype.requestFullscreen = undefined; }, `&seed=${seed}`, async (p) => { await p.setViewportSize({ width, height }); await p.click('[data-profession=race]'); await p.click(`[data-level=${levelOf(name)}]`); await p.click('#start'); });
   const cdp = await page.context().newCDPSession(page);
   const touch = hands(page, cdp, aimed);
   const client = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
@@ -1335,6 +1431,8 @@ async function belly(name, width, height, seed, aimed = false) {
   const wait = (ms) => page.waitForTimeout(ms);
   await wait(800);
   for (let n = 0; n < 24; n++) {
+    // The shelf changes with the next picture.
+    if (levelOf(name) === 'simple') await wait(60);
     const next = await page.evaluate(() => { const { belly: b, nextCure, bellyLayout } = window.debug; const c = nextCure(b.state); return c && { ...c, slot: bellyLayout().slots.find((s) => s.tool === c.step.tool).rect, active: b.state.tool.active }; });
     if (!next) break;
     if (next.active !== next.step.tool) { await touch('touchStart', await client(next.slot.x + next.slot.w / 2, next.slot.y + next.slot.h / 2)); await touch('touchEnd'); }
@@ -1518,6 +1616,12 @@ const tests = [
   () => shelf(),
   () => panels(),
   () => handOffset(),
+  () => levels(1180, 820, {}),
+  () => levels(844, 390, { handOffset: 'left', trigger: true }),
+  () => simpleSalon(),
+  () => clinic('simpleSkin', 'skin', 1180, 820, '&seed=8', 'pimple,wart', parade),
+  () => belly('simpleBelly', 1180, 820, 5),
+  () => clinic('simpleTrauma', 'trauma', 844, 390, '&seed=6', 'fracture,cut'),
   () => aiming('salon', 1180, 820),
   () => belly('aimBelly', 1180, 820, 3, true),
   () => clinic('aimTrauma', 'trauma', 1180, 820, '&seed=6', 'fracture,cut', undefined, false, true),

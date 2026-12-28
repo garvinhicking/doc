@@ -5,7 +5,7 @@ import { headPuppet } from '../render/waiting-scene';
 import type { ClinicLayout } from '../render/clinic-layout';
 import { type ClinicArt, ClinicScene } from '../render/clinic-scene';
 import { attachClinicInput } from './clinic-input';
-import type { Mode, ModeHost } from './mode';
+import type { Mode, ModeHost, Settings } from './mode';
 
 const VOICES = { boy: 290, girl: 330, man: 125, woman: 215 };
 
@@ -62,7 +62,8 @@ export class ClinicMode implements Mode {
   }
   resize(width: number, compact: boolean): void { this.scene.resize(width, compact); }
   help(): void { this.clinic.dispatch({ type: 'help', steady: true }); }
-  apply({ readable, calm }: { readable: boolean; calm: boolean }): void { Object.assign(this.scene, { readable, calm }); }
+  apply({ readable, calm, lean }: Settings): void { Object.assign(this.scene, { readable, calm, lean }); }
+  setLevel(level: 'easy' | 'tricky'): void { this.clinic.dispatch({ type: 'level', level }); }
 
   frame(steps: number, dt: number, paused: boolean): void {
     const { clinic, scene } = this;

@@ -1,10 +1,13 @@
+import { laidOut } from '../core/level';
+import { LAID_SCALE } from './layout';
+import { FINGER, NoteSign, SECRET, type Sign, toolSign } from './note-sign';
 import { Container, Graphics } from 'pixi.js';
 import type { LoopTool } from '../audio/tool-sounds';
 import { BEAT, type Clinic, type ClinicEvent, GREEN_FROM, type Move, type Point, type ReadonlyCase, type ReadonlyClinicState } from '../core/clinic';
 import { Salon, type SalonMood } from '../core/salon';
 import type { Head } from '../core/salon-head';
 import { type ClinicLayout, createClinicLayout, toolSlots } from './clinic-layout';
-import { button, centre, label } from './controls';
+import { button, centre, label, helpButton } from './controls';
 import { Fx } from './fx';
 import { TurnCall } from './gallery';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, progressRing, starPoly, wonkyBox } from './ink';
@@ -128,6 +131,9 @@ export class ClinicScene {
   private readonly list = new Container();
   private rows: { bar: Graphics; done: Graphics; w: number }[] = [];
   private captionText = label('', 27);
+  private sign!: NoteSign;
+  /** Shows only the tools that are needed right now. */
+  lean = false;
   private speaker = new Graphics();
   private count = label('0', 50, 'Bangers');
   private readonly work = new Container();
@@ -227,8 +233,7 @@ export class ClinicScene {
   private caption(text: string): void {
     if (this.captionText.text === text) return;
     this.captionText.text = text;
-    this.captionText.scale.set(1);
-    this.captionText.scale.set(Math.min(1, (this.layout.caption.h - 18) / this.captionText.height));
+    this.sign.fit();
   }
 
   private buildHud(): void {
@@ -246,14 +251,13 @@ export class ClinicScene {
     inkShape(corner, wonkyBox(kx - 24 * size, ky - 25 * size, 48 * size, 50 * size, 6, 2), { fill: 0xfff3e0, line: 3 });
     this.count = label('0', 46 * size, 'Bangers');
     this.count.position.set(kx, ky - 1);
-    const q = button(help, 0xffd21f);
-    q.addChild(Object.assign(label('?', help.w * 0.78, 'Bangers'), { y: -3 }));
+    const q = helpButton(help);
     const captionBox = new Container();
     captionBox.position.set(...centre(caption));
     captionBox.rotation = -0.02;
     const type = Math.min(compact ? 48 : 31, (27 * caption.w) / 286);
     this.captionText = label('', type);
-    Object.assign(this.captionText.style, { wordWrap: true, wordWrapWidth: caption.w - 30, lineHeight: type * 1.2 });
+    Object.assign(this.captionText.style, { wordWrap: true, lineHeight: type * 1.2 });
     const paper = new Graphics();
     inkShape(paper, wonkyBox(-caption.w / 2, -caption.h / 2, caption.w, caption.h, 16, 4), { fill: 0xfff3b0, line: 7 });
     const i = (this.speaker = new Graphics());
@@ -261,7 +265,8 @@ export class ClinicScene {
     i.poly([-12, -5, -6, -5, 2, -12, 2, 12, -6, 5, -12, 5]).fill(INK);
     i.position.set(caption.w / 2 - 14, -caption.h / 2 + 6);
     i.visible = this.readableNote;
-    captionBox.addChild(paper, this.captionText, i);
+    this.sign = new NoteSign(this.captionText, caption);
+    captionBox.addChild(paper, this.sign.view, this.captionText, i);
     this.backButton = button(back, 0xffffff);
     const arrow = new Graphics();
     inkShape(arrow, ([[-34, 0], [2, -30], [2, -12], [36, -12], [36, 12], [2, 12], [2, 30]] as Pt[]).map(([a, b]): Pt => [(a * back.w) / 330 - back.w * 0.3, (b * back.w) / 330 - 2]), { fill: 0xff3d8b, line: 5 });
@@ -279,7 +284,7 @@ export class ClinicScene {
   private buildTray(tools: readonly string[]): void {
     for (const c of this.work.removeChildren()) c.destroy({ children: true });
     const { tray, compact } = this.layout;
-    this.slots = toolSlots(this.layout, tools);
+    this.slots = toolSlots(this.layout, tools, this.lean);
     const shelf = new Graphics();
     inkShape(shelf, wonkyBox(tray.x, tray.y, tray.w, tray.h + 240, 34, 4), { fill: 0xb9c5f5, line: 9 });
     inkShape(shelf, wonkyBox(tray.x + 12, tray.y + 14, tray.w - 24, tray.h + 230, 24, 3), { fill: 0xe6ecff, line: 4 });
@@ -301,6 +306,11 @@ export class ClinicScene {
       const text = label(this.art.toolNames[tool]!, 23);
       text.scale.set(Math.min(1, (rect.w / box.scale.x - 8) / text.width));
       text.position.set(0, compact ? 38 : 47);
+      if (this.lean) {
+        box.scale.set(LAID_SCALE);
+        art.view.position.y += 18;
+        text.visible = false;
+      }
       box.addChild(hole, art.view, text);
       this.work.addChild(box);
       return { tool, art, hole };
@@ -343,6 +353,21 @@ export class ClinicScene {
     });
   }
 
+  /** The words keep quiet about the right tool. */
+  private secret(state: ReadonlyClinicState, c: ReadonlyCase, move: Move | null): boolean {
+    return state.level === 'tricky' && state.time >= state.helpUntil && c.id !== this.clinic.plan.urgent && Boolean(move?.tool) && move!.tool !== state.tool.active;
+  }
+
+  /** What is needed next, as a picture for the note. */
+  private needed(state: ReadonlyClinicState, { move }: Moment): Sign | null {
+    if (state.phase === 'over') return FINGER;
+    const c = state.phase === 'near' ? this.clinic.current : null;
+    if (!c || c.solved || !move) return null;
+    if (this.secret(state, c, move)) return SECRET;
+    const { tool } = move;
+    return tool ? toolSign(tool, () => this.art.tool(tool)) : FINGER;
+  }
+
   private words(m: Moment): string {
     const { state } = m;
     if (state.phase === 'party') return this.fact || 'Alles wieder heil!';
@@ -351,8 +376,7 @@ export class ClinicScene {
     if (state.phase === 'over') return this.art.overviewHint;
     const c = this.clinic.current;
     if (!c || c.solved) return this.fact || 'Geschafft!';
-    const urgent = c.id === this.clinic.plan.urgent;
-    if (state.level === 'tricky' && state.time >= state.helpUntil && !urgent && m.move?.tool && m.move.tool !== state.tool.active) return this.art.trickyHint;
+    if (this.secret(state, c, m.move)) return this.art.trickyHint;
     return this.art.clue?.(c) ?? this.art.steps(c.id)[c.step] ?? '';
   }
 
@@ -433,8 +457,10 @@ export class ClinicScene {
 
   private hudState(state: ReadonlyClinicState, m: Moment, c: ReadonlyCase | null): void {
     const { width } = this.layout;
-    const tray = `${state.tray.join()}|${width}`;
-    if (tray !== this.trayKey) { this.trayKey = tray; this.buildTray(state.tray); }
+    const tools = this.lean ? laidOut(m.move?.tool, state.tool.active) : state.tray;
+    const tray = `${tools.join()}|${width}|${this.lean}`;
+    if (tray !== this.trayKey) { this.trayKey = tray; this.buildTray(tools); }
+    this.sign.show(this.needed(state, m));
     this.hud.visible = state.phase !== 'call' && state.phase !== 'title';
     this.work.visible = c !== null && state.tray.length > 0;
     this.backButton.visible = c !== null && c.id !== this.clinic.plan.urgent && !c.solved;

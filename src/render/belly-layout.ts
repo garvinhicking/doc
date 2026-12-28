@@ -1,5 +1,5 @@
 import { BELLY_TOOLS, type BellyTool } from '../core/belly';
-import type { Rect } from './layout';
+import { type Rect, laidSlots } from './layout';
 
 /** Screen layout of the tummy practice; corner, note, list and tools are where the other professions have them. */
 export interface BellyLayout {
@@ -14,7 +14,7 @@ export interface BellyLayout {
   slots: { tool: BellyTool; rect: Rect }[];
 }
 
-export function createBellyLayout(width: number, compact = false): BellyLayout {
+export function createBellyLayout(width: number, compact = false, laid: readonly BellyTool[] | null = null): BellyLayout {
   const half = width / 2;
   const outer = compact ? half - 18 : Math.min(half, 800) - 18;
   const column = compact ? Math.min(540, Math.max(286, outer - 440)) : 286;
@@ -28,6 +28,6 @@ export function createBellyLayout(width: number, compact = false): BellyLayout {
     counter: { x: -outer, y: 16, w: icon * 1.5, h: icon }, help: small(0), options: small(1),
     caption: { x: -outer, y: compact ? 622 : 640, w: column, h: compact ? 198 : 188 },
     list: { x: outer - column, y: 16, w: column, h: 420 },
-    slots: BELLY_TOOLS.map((tool, i) => ({ tool, rect: { x: tray.x + 20 + i * slotW, y: tray.y + 4, w: slotW - 2, h: 134 } })),
+    slots: laid ? laidSlots(tray, laid) : BELLY_TOOLS.map((tool, i) => ({ tool, rect: { x: tray.x + 20 + i * slotW, y: tray.y + 4, w: slotW - 2, h: 134 } })),
   };
 }

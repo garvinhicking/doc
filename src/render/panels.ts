@@ -1,4 +1,4 @@
-import type { Layout, Rect } from './layout';
+import { type Layout, type Rect, contains } from './layout';
 import { visibleSlots } from './rail';
 
 /** Parts of the controls that a child can put elsewhere. */
@@ -149,3 +149,20 @@ export function handleAt(layout: Layout, panels: readonly Panel[], x: number, y:
     .sort((a, b) => a.d - b.d);
   return near[0]?.panel ?? null;
 }
+
+/** Boxes full of buttons have little background, so a tap close beside them counts as well. */
+const RIM = 26;
+/** The box whose background is here, between its buttons. `beside`: nothing else wants a tap near the box. */
+export function boxAt(layout: Layout, x: number, y: number, beside: boolean): Panel | null {
+  const { tray, sign, trayPrev, trayNext, slots, pins, orders, bubble, caption, rail } = layout;
+  if (contains(cornerOf(layout), x, y) || [...slots, ...pins, ...orders].some((b) => contains(b.rect, x, y))) return null;
+  if (!rail && [trayPrev, trayNext].some((r) => contains(r, x, y))) return null;
+  if (contains(tray, x, y) || (!rail && contains(sign, x, y))) return 'tools';
+  if (contains(bubble, x, y)) return 'orders';
+  if (contains(caption, x, y)) return 'note';
+  const near = (r: Rect): boolean => contains({ x: r.x - RIM, y: r.y - RIM, w: r.w + 2 * RIM, h: r.h + 2 * RIM }, x, y);
+  // Between the small tools there is only a gap.
+  if (pins.length > 1 && pins.some((p) => near(p.rect)) && (beside || inside(pins.map((p) => p.rect), x, y))) return 'pins';
+  return beside && near(bubble) ? 'orders' : null;
+}
+const inside = (rects: readonly Rect[], x: number, y: number): boolean => x > Math.min(...rects.map((r) => r.x)) && x < Math.max(...rects.map((r) => r.x + r.w)) && y > Math.min(...rects.map((r) => r.y)) && y < Math.max(...rects.map((r) => r.y + r.h));

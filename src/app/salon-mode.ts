@@ -7,7 +7,7 @@ import { headPuppet } from '../render/waiting-scene';
 import type { Wish } from '../core/salon-wishes';
 import { type SalonLayout, choiceCells } from '../render/salon-layout';
 import { SalonScene } from '../render/salon-scene';
-import type { Mode, ModeHost } from './mode';
+import type { Mode, ModeHost, Settings } from './mode';
 import { attachSalonInput } from './salon-input';
 
 const VOICES = { boy: 290, girl: 330, man: 125, woman: 215 };
@@ -61,8 +61,10 @@ export class SalonMode implements Mode {
   }
 
   help(): void { this.salon.dispatch({ type: 'help', steady: true }); }
-  apply({ readable }: { readable: boolean }): void {
+  setLevel(level: SalonLevel): void { this.salon.dispatch({ type: 'level', level }); }
+  apply({ readable, lean }: Settings): void {
     this.scene.readable = readable;
+    this.scene.lean = lean;
     const { on } = this.host.trigger;
     if (this.scene.roomy === on) return;
     this.scene.roomy = on;

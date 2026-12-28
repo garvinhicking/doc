@@ -4,10 +4,11 @@ import { BLUSHES, DYES, GUARD_NAMES, LIPS, SALON_TRAYS, SHADOWS, type SalonTool,
 import { BEARD_SHAPES, type View } from '../core/salon-head';
 import type { ReadonlySalonState } from '../core/salon';
 import type { Wish } from '../core/salon-wishes';
-import { button, centre, label } from './controls';
+import { button, centre, label, helpButton } from './controls';
 import { PLAYER_COLORS } from './gallery';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
-import type { Rect } from './layout';
+import { LAID_SCALE, type Rect } from './layout';
+import { NoteSign, type Sign } from './note-sign';
 import { drawJewel, drawPin } from './salon-head';
 import { type SalonLayout, choiceCells, choicePanel } from './salon-layout';
 import { SHAPE_NAMES, VIEW_NAMES, wishText } from './salon-text';
@@ -17,7 +18,7 @@ import { TRAY_COLORS } from './tools';
 const VIEW_COLORS: Record<View, number> = { front: 0xff9ac4, back: 0xffb27a, left: 0x9fd8ff, right: 0xc4f07a };
 
 /** A little head that looks where the button leads. */
-function viewIcon(g: Graphics, view: View): void {
+export function viewIcon(g: Graphics, view: View): void {
   const hair = 0x7a3b1d;
   const skin = 0xffd9b8;
   const f = view === 'left' ? 1 : -1;
@@ -65,6 +66,7 @@ export class SalonHud {
   private readonly corner = new Container();
   private readonly captionBox = new Container();
   private readonly captionText = label('', 27);
+  private readonly sign: NoteSign;
   private readonly speakerIcon = new Graphics();
   private readonly choiceBox = new Container();
   private readonly wishBox = new Container();
@@ -90,7 +92,7 @@ export class SalonHud {
   /** Asks once more before the salon closes. */
   private quitting = false;
 
-  constructor(private layout: SalonLayout, tray: number) {
+  constructor(private layout: SalonLayout, tray: number, private readonly lean = false) {
     const { counter, help, caption, trayPrev, trayNext, tray: shelf } = layout;
     const g = new Graphics();
     const size = counter.h / 88;
@@ -99,21 +101,21 @@ export class SalonHud {
     inkShape(g, smooth([[0, 34], [-36, 0], [-30, -28], [-10, -30], [0, -16], [10, -30], [30, -28], [36, 0]], true, 6).map(([x, y]): Pt => [kx + x * 1.15 * size, ky + y * 1.05 * size]), { fill: 0xffffff, line: 6, shade: 0xc9d3f7, lit: 0.84 });
     this.count.position.set(kx, ky - 3 * size);
     this.count.scale.set(size * 0.92);
-    const q = button(help, 0xffd21f);
-    q.addChild(Object.assign(label('?', help.w * 0.78, 'Bangers'), { y: -3 }));
+    const q = helpButton(help);
     this.corner.addChild(g, this.count, q);
 
     const box = new Graphics();
     inkShape(box, wonkyBox(-caption.w / 2, -caption.h / 2, caption.w, caption.h, 16, 4), { fill: 0xfff3b0, line: 7 });
     const type = Math.min(layout.compact ? 48 : 31, (27 * caption.w) / 286);
-    Object.assign(this.captionText.style, { wordWrap: true, fontSize: type, wordWrapWidth: caption.w - 30, lineHeight: type * 1.2 });
+    Object.assign(this.captionText.style, { wordWrap: true, fontSize: type, lineHeight: type * 1.2 });
     const i = this.speakerIcon;
     i.circle(0, 0, 22).fill(0x19d3b0).stroke({ color: INK, width: 5 });
     i.poly([-12, -5, -6, -5, 2, -12, 2, 12, -6, 5, -12, 5]).fill(INK);
     i.moveTo(7, -7).quadraticCurveTo(12, 0, 7, 7).stroke({ color: INK, width: 4, cap: 'round' });
     i.position.set(caption.w / 2 - 14, -caption.h / 2 + 6);
     this.captionBox.position.set(...centre(caption));
-    this.captionBox.addChild(box, this.captionText, i);
+    this.sign = new NoteSign(this.captionText, caption);
+    this.captionBox.addChild(box, this.sign.view, this.captionText, i);
 
     for (const { view, rect } of layout.views) {
       const b = button(rect, VIEW_COLORS[view]);
@@ -144,7 +146,7 @@ export class SalonHud {
       inkShape(arrow, ([[-22, -11], [2, -13], [0, -34], [36, -2], [2, 32], [2, 11], [-22, 12]] as Pt[]).map(([x, y]): Pt => [x * direction - 5 * direction, y - 3]), { fill: 0xffffff, line: 6 });
       b.addChild(arrow);
       this.arrows.set(direction, b);
-      trayBox.addChild(b);
+      if (!lean) trayBox.addChild(b);
     }
     this.finish = button(layout.finish, 0x19d3b0);
     this.finish.addChild(Object.assign(label('Fertig!', 54, 'Bangers'), { y: -4 }));
@@ -170,10 +172,12 @@ export class SalonHud {
   caption(text: string): void {
     if (this.captionText.text === text) return;
     this.captionText.text = text;
-    this.captionText.scale.set(1);
-    this.captionText.scale.set(Math.min(1, (this.layout.caption.h - 18) / this.captionText.height));
+    this.sign.fit();
     this.pop = 1;
   }
+
+  /** The picture beside the words. */
+  needs(sign: Sign | null): void { this.sign.show(sign); }
 
   /** Returns true once the player has said twice that it is enough. */
   confirmQuit(): boolean {
@@ -204,10 +208,16 @@ export class SalonHud {
       const text = label(SALON_TOOL_NAMES[tool], 23);
       text.scale.set(Math.min(compact ? 1.15 : 1, (rect.w / box.scale.x - 8) / text.width));
       text.position.set(0, compact ? 38 : 45);
+      if (this.lean) {
+        box.scale.set(LAID_SCALE);
+        art.view.position.y += 4;
+        text.visible = false;
+      }
       box.addChild(hole, art.view, text);
       this.toolLayer.addChild(box);
       return { tool, art, hole };
     });
+    if (this.lean) return;
     const g = new Graphics();
     this.traySign.position.set(...centre(layout.sign));
     inkShape(g, wonkyBox(-160, -25, 320, 44, 14, 4), { fill: TRAY_COLORS[tray]!, line: 6 });
@@ -375,7 +385,8 @@ export class SalonHud {
       const { active } = state.tool;
       if (active !== task.tool) {
         const tray = trayOf(task.tool);
-        if (tray === state.tray) add(layout.slots.find((s) => s.tool === task.tool)?.rect);
+        const slot = layout.slots.find((s) => s.tool === task.tool);
+        if (slot || this.lean) add(slot?.rect);
         else add((tray - state.tray + SALON_TRAYS.length) % SALON_TRAYS.length <= 2 ? layout.trayNext : layout.trayPrev);
       } else if (task.choice !== null && choiceOf(state.choices, task.tool) !== task.choice) add(choiceCells(layout, task.tool)[task.choice]);
       if (task.view !== state.view) add(layout.views.find((v) => v.view === task.view)?.rect);

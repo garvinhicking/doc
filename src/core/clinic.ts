@@ -95,6 +95,8 @@ export interface Case {
 
 export type ClinicLevel = 'easy' | 'tricky';
 export type ClinicCommand =
+  /** Another level in the middle of a visit. */
+  | { type: 'level'; level: ClinicLevel }
   | { type: 'start'; level: ClinicLevel; players?: readonly string[] }
   | { type: 'beginTurn' }
   | { type: 'enter'; zone: string }
@@ -292,6 +294,14 @@ export class Clinic {
         if (s.players.length === 2 && s.players[0] === s.players[1]) s.players[1] = `${s.players[1]!.slice(0, 10)} 2`;
         return this.call();
       }
+      case 'level': {
+        if (command.level === s.level) return;
+        s.level = command.level;
+        for (const c of s.cases) c.tray = this.trayFor(c.id);
+        // What is in the hand stays there.
+        if (s.phase === 'near') { const { active } = s.tool; s.tray = this.plan.tools.filter((t) => t === active || this.current!.tray.includes(t)); }
+        return;
+      }
       case 'beginTurn':
         if (s.phase === 'call' && s.time - s.since >= CALL_SECONDS) this.welcome();
         return;
@@ -332,7 +342,7 @@ export class Clinic {
       case 'help':
         if (s.phase !== 'over' && s.phase !== 'near') return;
         if (command.steady) {
-          if (s.helpUntil > s.time + STEADY_SECONDS / 2) return;
+          if (s.helpUntil > s.time + STEADY_SECONDS * 0.9) return;
           s.helpUntil = s.time + STEADY_SECONDS;
           s.asked = false;
           return;
@@ -356,12 +366,16 @@ export class Clinic {
     const { zone, variants = 1 } = this.plan.ailments[id]!;
     const c: Case = { id, zone, variant: this.rng.int(0, variants - 1), step: 0, parts: [], pieces: [], value: 0, target: 0, answers: [], tray: [], picked: {}, solved: false };
     this.begin(c);
+    c.tray = this.trayFor(id);
+    return c;
+  }
+
+  private trayFor(id: string): string[] {
     const { tools, ailments, urgent } = this.plan;
     const needed = [...new Set(ailments[id]!.moves.flatMap((m) => (m.tool ? [m.tool] : [])))];
     const others = this.data.level === 'easy' || id === urgent ? [] : this.rng.shuffle(tools.filter((t) => !needed.includes(t))).slice(0, Math.max(0, TRAY_LIMIT - needed.length));
     // The same tool is always in the same order.
-    c.tray = tools.filter((t) => needed.includes(t) || others.includes(t));
-    return c;
+    return tools.filter((t) => needed.includes(t) || others.includes(t));
   }
 
   private welcome(): void {

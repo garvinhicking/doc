@@ -1,3 +1,4 @@
+import { SuckerView } from './sucker';
 import { BIB_HOME } from '../core/practice';
 import { HELPER_HOME } from '../core/assistant';
 import { techniqueOf } from '../core/techniques';
@@ -7,12 +8,14 @@ import { germAt } from '../core/surprises';
 import { GREETING_SPOTS } from '../core/greetings';
 import { Container } from 'pixi.js';
 import { type FineKind, type Order, PROBLEMS, type ProblemId, TRAYS, type ToolId } from '../core/content';
-import { type GameEvent, type ReadonlyGameState, fineAim, isSecret, nextStep, remainingTeeth } from '../core/game';
+import { type GameEvent, type ReadonlyGameState, fineAim, isSecret, nextStep, canHook, remainingTeeth, toolNow } from '../core/game';
 import { TOOTH_COUNT, mouthShape, spotBox, toFace, toScenePoint } from '../core/geometry';
 import { BibView } from './bib';
 import { Fx } from './fx';
 import { Germs } from './germs';
-import { Hud } from './hud';
+import { laidOut } from '../core/level';
+import { Hud, orderIcon } from './hud';
+import { BIB, FINGER, LAMP, SECRET, type Sign, drawing, toolSign } from './note-sign';
 import { GalleryView, type Snap, TurnCall } from './gallery';
 import { FallingTrinkets } from './trinkets';
 import { XrayView } from './xray';
@@ -170,6 +173,7 @@ export class Scene {
   private factUntil = 0;
   /** Praise for a diagnosis outlasts the opening of the loupe. */
   private praisedUntil = 0;
+  private readonly sucker = new SuckerView();
   private leaving: PatientView | null = null;
   private leaveTime = 0;
   private fact = 0;
@@ -221,6 +225,7 @@ export class Scene {
     this.front.zIndex = 1.5;
     for (const c of [this.view, this.back, this.front]) c.sortableChildren = true;
     this.back.addChild(this.shaker, this.loupe.view, this.hand.view, this.assistant.view, this.surprise.view);
+    this.back.addChildAt(this.sucker.view, this.back.getChildIndex(this.hand.view));
     this.front.addChild(this.bibSlot, this.trinkets.view, this.germs.view, this.fx.view);
     this.view.addChild(this.back, this.hudSlot, this.front, this.overlaySlot, this.gallery.view, this.turnCall.view);
     this.attachHud();
@@ -234,9 +239,15 @@ export class Scene {
   }
 
   private plan(width: number, compact: boolean, lit: boolean): Layout {
-    const layout = createLayout(width, TRAYS[this.tray]!, compact, lit);
+    const layout = createLayout(width, this.laid ?? TRAYS[this.tray]!, compact, lit, this.laid !== null);
     // Preparation and blackout need room for lamps, switches and bib.
-    return lit ? movePanels(layout, this.arrangement[layout.rail ? 'phone' : 'tablet']) : layout;
+    if (lit) movePanels(layout, this.arrangement[layout.rail ? 'phone' : 'tablet']);
+    if (this.laid) {
+      // The small tools come to the tray like all others; only the sucker keeps its place, it can be hung up at any time.
+      layout.pins = layout.pins.filter((p) => p.tool === 'suction');
+      layout.handles = layout.handles.filter((h) => h.panel !== 'pins');
+    }
+    return layout;
   }
 
   private rebuild(layout: Layout, state?: ReadonlyGameState): void {
@@ -245,11 +256,17 @@ export class Scene {
     this.moveRail(0);
     this.hud.view.destroy({ children: true });
     this.hud.overlay.destroy({ children: true });
-    this.hud = new Hud(this.layout, this.tray);
+    this.hud = new Hud(this.layout, this.tray, this.laid !== null);
     this.hud.caption(hint);
+    this.hud.shownGrip = this.grip;
     this.attachHud();
     if (state) this.gallery.build(state, this.layout);
   }
+
+  /** Shows the grip of one box, or none. */
+  private grip: Panel | null = null;
+  get shownGrip(): Panel | null { return this.grip; }
+  set shownGrip(panel: Panel | null) { this.grip = this.hud.shownGrip = panel; }
 
   private get offsets(): Offsets {
     return this.arrangement[this.layout.rail ? 'phone' : 'tablet'];
@@ -290,6 +307,7 @@ export class Scene {
 
   private showTray(tray: number, direction: 1 | -1): void {
     this.tray = tray;
+    if (this.laid) return;
     const { rail } = this.layout;
     if (rail) return trayAt(rail) === tray ? undefined : this.rail.follow(rail, tray);
     this.layout = this.plan(this.layout.width, this.layout.compact, this.layout.lit);
@@ -298,12 +316,47 @@ export class Scene {
 
   /** Easy level: the shelf shows every new tool once, afterwards it stays where the child leaves it. */
   private bringTool(state: ReadonlyGameState): void {
+    if (this.laid) return;
     const { rail } = this.layout;
     const step = nextStep(state);
     const tool = step.type === 'tooth' || step.type === 'obstacle' ? step.tool : null;
     if (tool === this.wanted) return;
     this.wanted = tool;
     if (rail && tool && state.level === 'easy' && state.tool.active !== tool && this.hud.wayTo(tool)) this.rail.follow(rail, state.tray, tool);
+  }
+
+  /** Shows only the tools that are needed right now. */
+  lean = false;
+  private laid: ToolId[] | null = null;
+  private layOut(state: ReadonlyGameState): void {
+    const laid = this.lean ? laidOut(toolNow(state), state.tool.active).filter((t) => t !== 'suction') : null;
+    if (laid?.join() === this.laid?.join()) return;
+    this.laid = laid;
+    const { width, compact, lit } = this.layout;
+    this.rebuild(this.plan(width, compact, lit));
+    if (laid) return;
+    // The shelf is back, but it has forgotten where it was.
+    this.wanted = null;
+    this.rail.byHand = false;
+    if (this.layout.rail) this.rail.follow(this.layout.rail, state.tray);
+  }
+
+  /** What is needed next, as a picture for the note. */
+  private sign(state: ReadonlyGameState): Sign | null {
+    const step = nextStep(state);
+    switch (step.type) {
+      case 'lamp': return LAMP;
+      case 'bib': return BIB;
+      case 'greet': case 'germ': return FINGER;
+      case 'order': return drawing(`order:${step.order}`, (g) => { orderIcon(g, step.order); g.scale.set(0.92); });
+      case 'obstacle': case 'tray': case 'tooth': {
+        const { tool } = step;
+        if (!tool) return FINGER;
+        const secret = step.type !== 'obstacle' && step.tooth !== null && state.closeup === null && isSecret(state, step.tooth);
+        return secret ? SECRET : toolSign(tool, () => new ToolArt(tool));
+      }
+      default: return null;
+    }
   }
 
   private moveRail(dt: number): void {
@@ -316,7 +369,7 @@ export class Scene {
 
   /** The tray a child has scrolled to, or null if the shelf was not moved by hand. */
   get chosenTray(): number | null {
-    return this.layout.rail && this.rail.byHand ? trayAt(this.layout.rail) : null;
+    return !this.laid && this.layout.rail && this.rail.byHand ? trayAt(this.layout.rail) : null;
   }
 
   /** Tells what the collection has learned from this patient. */
@@ -404,8 +457,10 @@ export class Scene {
       case 'bibMissed': this.say('Das Lätzchen gehört um den Hals!', state); break;
       case 'tooDark': this.say('Zu dunkel! Erst alle Lampen an.', state, 2.6, 'urgent'); break;
       case 'orderGiven': this.hud.press(event.order); this.say(event.order === 'eyesClose' && !state.patient.eyesResting ? '„Darf ich gucken?“' : ORDER_CAPTIONS[event.order], state, 1.5); break;
+      case 'suckerHooked': this.say('Schlürfi hängt und saugt! Nimm dir ein anderes Gerät.', state, 3); break;
+      case 'suckerGone': this.sucker.release(event.side, event.fell); if (event.fell) this.say('Plopp! Schlürfi ist rausgefallen.', state, 2.2); break;
       case 'fidget': this.say(event.what === 'sleep' ? 'Zzzzz … Eingeschlafen! Weck es auf!' : event.what === 'mouth' ? 'Ups! Der Mund ist wieder zu.' : state.patient.look.guise === 'dog' ? 'Hechel, hechel! Zunge rein!' : 'He! Die Zunge ist im Weg.', state, 3.5, 'urgent'); break;
-      case 'toolTaken': if (state.time > this.factUntil) this.say(`${TOOL_NAMES[event.tool]}: ${TECHNIQUE_TEXT[techniqueOf(event.tool)]}`, state, 1.8, 'silent'); break;
+      case 'toolTaken': if (state.time > this.factUntil) this.say(event.tool === 'suction' && canHook(state) ? 'Schlürfi: Häng ihn in einen Kreis am Mund!' : `${TOOL_NAMES[event.tool]}: ${TECHNIQUE_TEXT[techniqueOf(event.tool)]}`, state, event.tool === 'suction' && canHook(state) ? 4 : 1.8, 'silent'); break;
       // Help wins over whatever is written there.
       case 'helpShown': this.captionUntil = this.factUntil = 0; break;
       case 'trayTurned': this.showTray(event.tray, event.direction); break;
@@ -567,6 +622,7 @@ export class Scene {
     // Once everything is lit the lamps leave; they return when one goes out.
     const lit = (state.phase === 'treat' || state.phase === 'party') && state.lamps.every((l) => l.on);
     if (lit !== this.layout.lit) this.resize(this.layout.width, this.layout.compact, state, lit);
+    this.layOut(state);
     this.bringTool(state);
     this.moveRail(dt);
     this.camera.approach(lit && state.phase === 'treat' ? this.layout.zoom : 1, dt);
@@ -589,6 +645,7 @@ export class Scene {
     this.germs.update(dt);
     this.trinkets.update(dt);
     this.surprise.update(state, time, dt);
+    this.sucker.update(state, time, dt);
     this.assistant.update(state, time, dt, (this.layout.base.note.x + this.layout.base.note.w) / this.camera.zoom, ((this.layout.rail ? this.layout.base.tools : this.layout.base.orders).x - 14) / this.camera.zoom);
     this.gallery.update(state, dt, this.layout.width);
     this.turnCall.update(state.announcing, dt, this.layout.width);
@@ -633,6 +690,7 @@ export class Scene {
       this.tone = 'normal';
       this.hud.caption(this.instruction(state));
     }
+    this.hud.needs(this.sign(state));
     this.hud.update(state, time, dt, onScreen(target), progress, this.camera, this.carried);
   }
 
@@ -677,6 +735,7 @@ export class Scene {
     if (step.type === 'greet') return step.greeting === 'hat' ? HAT_TEXT[state.greetings.find((g) => g.id === 'hat')!.style]! : GREETING_TEXT[step.greeting];
     if (step.type === 'bib') return 'Jetzt das Lätzchen um den Hals!';
     if (step.type === 'order') return step.order === 'aah' ? 'Sag: „Aaah machen!“' : step.order === 'swallow' ? 'Der Zahn wird wieder nass! Schlucken oder absaugen.' : step.order === 'tongueOut' ? (state.level === 'tricky' && state.time >= state.hint.until ? '' : 'Pelzige Zunge! ') + 'Sag: „Zunge raus!“' : 'Die Zunge muss wieder rein!';
+    if (step.type === 'obstacle' && this.laid && state.obstacle!.id === 'candyfloss') return 'Ein Bart aus Zuckerwatte! Zieh ihn ab!';
     if (step.type === 'obstacle') return state.obstacle!.burst ? 'Alles klebt! Zieh das Kaugummi ab!' : OBSTACLE_TEXT[state.obstacle!.id].hint;
     if ((step.type === 'tray' || step.type === 'tooth') && step.tooth !== null && state.closeup === null && isSecret(state, step.tooth)) {
       const tooth = state.teeth[step.tooth]!;
@@ -684,7 +743,7 @@ export class Scene {
       if (state.examined === step.tooth) return COMPLAINTS[tooth.problem!];
       return state.tool.active ? 'Wo passt das? Schau dir die Zähne genau an!' : 'Wo tut es weh? Tipp auf Zähne, Zunge oder Lippen!';
     }
-    if (step.type === 'tray' && this.layout.rail) {
+    if (step.type === 'tray' && (this.layout.rail || this.laid)) {
       const what = step.tooth === null ? 'Wo ist der Mund? Bart ab' : PROBLEM_NAMES[state.teeth[step.tooth]!.problem!];
       const way = this.hud.wayTo(step.tool);
       return `${what}! ${way ? `${TOOL_NAMES[step.tool]}: weiter ${way < 0 ? 'unten' : 'oben'} im Regal!` : `Nimm: ${TOOL_NAMES[step.tool]}.`}`;

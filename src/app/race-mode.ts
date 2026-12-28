@@ -50,6 +50,7 @@ export class RaceMode implements Mode {
     return / · \d/.test(this.hint) ? '' : this.hint;
   }
 
+  setLevel(level: 'easy' | 'tricky'): void { this.race.dispatch({ type: 'level', level }); }
   start(level: 'easy' | 'tricky', players?: readonly string[]): void {
     this.race.dispatch({ type: 'start', level, ...(players && { players }) });
   }

@@ -6,7 +6,7 @@ import { headPuppet } from '../render/waiting-scene';
 import { BellyScene, COMPLAINTS } from '../render/belly-scene';
 import type { Rect } from '../render/layout';
 import { attachBellyInput } from './belly-input';
-import type { Mode, ModeHost } from './mode';
+import type { Mode, ModeHost, Settings } from './mode';
 import { RaceMode } from './race-mode';
 
 const VOICES = { boy: 290, girl: 330, man: 125, woman: 215 };
@@ -57,10 +57,17 @@ export class GastroMode implements Mode {
   }
 
   help(): void { this.belly.dispatch({ type: 'help', steady: true }); }
-  apply(settings: { readable: boolean; calm: boolean }): void {
+  apply(settings: Settings): void {
     this.scene.readable = settings.readable;
+    this.scene.lean = settings.lean;
     this.scene.calm = settings.calm;
     this.race.apply(settings);
+  }
+
+  setLevel(level: 'easy' | 'tricky'): void {
+    this.level = level;
+    this.belly.dispatch({ type: 'level', level });
+    this.race.setLevel(level);
   }
 
   /** The next patient comes in. */

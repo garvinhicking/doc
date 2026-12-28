@@ -68,6 +68,14 @@ export function mouthShape(open: number) {
   };
 }
 
+/** Which corner of the mouth: -1 left, 1 right. */
+export type Side = 1 | -1;
+/** Where something can be hung into the corner of the mouth. */
+export function hookSpot(side: Side, open: number): Point {
+  const { halfWidth, cornerY } = mouthShape(open);
+  return { x: side * (halfWidth - 6), y: cornerY + 6 };
+}
+
 /** Like `toothBox`, but also knows tongue and lips. */
 export function spotBox(spot: number, open: number): ToothBox {
   if (spot < TOOTH_COUNT) return toothBox(spot, open);

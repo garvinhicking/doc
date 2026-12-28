@@ -1,6 +1,6 @@
 import { CHOICES, SALON_TRAYS, type SalonTool } from '../core/salon-content';
 import { VIEWS, type View } from '../core/salon-head';
-import type { Rect } from './layout';
+import { type Rect, laidSlots } from './layout';
 import { triggerSize } from './trigger-layout';
 
 /** Screen layout of the hair salon, in the same places as in the dentist's practice. */
@@ -28,7 +28,7 @@ export interface SalonLayout {
   after: Rect;
 }
 
-export function createSalonLayout(width: number, tray: number, compact = false, trigger = false): SalonLayout {
+export function createSalonLayout(width: number, tray: number, compact = false, trigger = false, laid: readonly SalonTool[] | null = null): SalonLayout {
   const half = width / 2;
   const edge = Math.min(half, 800) - 18;
   const outer = compact ? half - 18 : edge;
@@ -65,10 +65,10 @@ export function createSalonLayout(width: number, tray: number, compact = false, 
     wishes: { x: inner, y: 16, w: column, h: viewY - 14 - 16 },
     views: order.filter((v) => VIEWS.includes(v)).map((view, i) => ({ view, rect: { x: inner + (i % 2) * (viewW + 8), y: viewY + Math.floor(i / 2) * (viewH + 8), w: viewW, h: viewH } })),
     tray: shelf,
-    trayPrev: { x: shelf.x + 10, y: shelf.y + 14, w: arrowW, h: 118 },
-    trayNext: { x: shelf.x + shelf.w - arrowW - 10, y: shelf.y + 14, w: arrowW, h: 118 },
+    trayPrev: laid ? { x: 0, y: -9999, w: 0, h: 0 } : { x: shelf.x + 10, y: shelf.y + 14, w: arrowW, h: 118 },
+    trayNext: laid ? { x: 0, y: -9999, w: 0, h: 0 } : { x: shelf.x + shelf.w - arrowW - 10, y: shelf.y + 14, w: arrowW, h: 118 },
     sign: { x: -170, y: shelf.y - 34, w: 340, h: 76 },
-    slots: tools.map((tool, i) => ({ tool, rect: { x: shelf.x + arrowW + 17 + i * slotW, y: shelf.y + 4, w: slotW - 2, h: 134 } })),
+    slots: laid ? laidSlots(shelf, laid) : tools.map((tool, i) => ({ tool, rect: { x: shelf.x + arrowW + 17 + i * slotW, y: shelf.y + 4, w: slotW - 2, h: 134 } })),
     next: { x: -300, y: 984 - lowH, w: 420, h: lowH },
     quit: { x: 140, y: 984 - lowH, w: 270, h: lowH },
     before: { x: -outer + (column - photo) / 2, y: caption.y - 344, w: photo, h: 332 },

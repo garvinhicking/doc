@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { loadArrangement, saveArrangement } from '../../src/app/arrangement';
 import { TRAYS } from '../../src/core/content';
 import { type Layout, type Rect, createLayout } from '../../src/render/layout';
-import { type Offsets, PANELS, handleAt, movable, movePanels, panelRects } from '../../src/render/panels';
+import { springScale } from '../../src/render/controls';
+import { type Offsets, PANELS, boxAt, handleAt, movable, movePanels, panelRects } from '../../src/render/panels';
 
 const make = (width: number, compact: boolean, offsets: Offsets = {}, lit = true): Layout => movePanels(createLayout(width, TRAYS[0]!, compact, lit), offsets);
 const devices = [[1334, false], [1440, false], [1778, false], [1500, true], [1778, true], [2015, true], [2480, true]] as const;
@@ -98,5 +99,28 @@ describe('arrangement', () => {
     const blocked = () => { throw new Error('blocked'); };
     expect(loadArrangement(blocked)).toEqual({ phone: {}, tablet: {} });
     expect(() => saveArrangement(blocked, { phone: {}, tablet: {} })).not.toThrow();
+  });
+});
+
+describe.each(devices)('background of the boxes, width %i, compact %s', (width, compact) => {
+  const l = make(width, compact);
+  it('can be hit for every box, by a finger without a tool', () => {
+    const hits = new Map<string, number>();
+    for (let x = -width / 2; x < width / 2; x += 8) for (let y = 0; y < 1000; y += 8) { const box = boxAt(l, x, y, true); if (box) hits.set(box, (hits.get(box) ?? 0) + 1); }
+    // As much as a finger tip at least.
+    for (const panel of PANELS) expect(hits.get(panel) ?? 0, panel).toBeGreaterThan(30);
+  });
+  it('is never a button, and never beside a box while a tool is in the hand', () => {
+    for (const { rect: r } of [...l.slots, ...l.pins, ...l.orders]) expect(boxAt(l, r.x + r.w / 2, r.y + r.h / 2, true)).toBeNull();
+    const { bubble: b } = l;
+    expect([boxAt(l, b.x - 10, b.y + b.h / 2, true), boxAt(l, b.x - 10, b.y + b.h / 2, false)]).toEqual(['orders', null]);
+  });
+});
+
+describe('spring of a button', () => {
+  it('dives in at once, swings a little over and ends as it was', () => {
+    expect(springScale(0)).toBeCloseTo(0.76);
+    expect(Math.max(...Array.from({ length: 50 }, (_, i) => springScale(i / 100)))).toBeGreaterThan(1.02);
+    expect(springScale(0.55)).toBeCloseTo(1, 1);
   });
 });

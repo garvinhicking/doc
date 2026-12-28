@@ -14,6 +14,8 @@ export type SalonMood = 'pain' | 'calm' | 'happy' | 'shocked' | 'giggle' | 'wet'
 export type Refusal = 'tooShort' | 'tooWet' | 'tooDry' | 'notHere' | 'taken' | 'shielded' | 'noBeard';
 
 export type SalonCommand =
+  /** Another level in the middle of a visit. */
+  | { type: 'level'; level: SalonLevel }
   | { type: 'start'; level: SalonLevel; players?: readonly string[] }
   | { type: 'beginTurn' }
   | { type: 'takeTool'; tool: SalonTool }
@@ -153,6 +155,12 @@ export class Salon {
 
   dispatch(command: SalonCommand): void {
     const s = this.data;
+    if (command.type === 'level') {
+      if (command.level === s.level) return;
+      s.level = command.level;
+      if (s.phase === 'style') this.autoTray();
+      return;
+    }
     if (command.type === 'start') {
       if (s.phase !== 'title') return;
       s.level = command.level;

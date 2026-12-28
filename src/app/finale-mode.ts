@@ -5,7 +5,7 @@ import type { ClinicArt } from '../render/clinic-scene';
 import type { FinaleFrame } from '../render/finale-frame';
 import { type Rect, contains } from '../render/layout';
 import { ClinicMode } from './clinic-mode';
-import type { ModeHost } from './mode';
+import type { ModeHost, Settings } from './mode';
 
 /** What a little game at the end of a visit has to offer. */
 export interface Finale {
@@ -58,9 +58,14 @@ export abstract class FinaleMode extends ClinicMode {
     super.resize(width, compact);
     this.finale.frame.resize(width, compact);
   }
-  override apply(settings: { readable: boolean; calm: boolean }): void {
+  override apply(settings: Settings): void {
     super.apply(settings);
     Object.assign(this.finale.frame, { readable: settings.readable, calm: settings.calm });
+  }
+
+  override setLevel(level: 'easy' | 'tricky'): void {
+    this.level = level;
+    super.setLevel(level);
   }
 
   private show(view: Container): void {

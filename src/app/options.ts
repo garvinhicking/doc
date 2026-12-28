@@ -1,3 +1,5 @@
+import { DIFFICULTIES, type Difficulty } from '../core/level';
+
 export const OFFSETS = ['auto', 'left', 'right', 'up', 'down'] as const;
 /** Side of the finger on which the instrument works. */
 export type HandOffset = (typeof OFFSETS)[number];
@@ -15,6 +17,7 @@ export interface Options {
   calm: boolean;
   /** Help is always there, without tapping the question mark. */
   help: boolean;
+  level: Difficulty;
   /** Aim with one finger, set the tool off with a button. */
   trigger: boolean;
 }
@@ -36,6 +39,7 @@ export function loadOptions(store: () => Store, gentle = false): Options {
     fullscreen: raw.fullscreen !== false,
     calm: typeof raw.calm === 'boolean' ? raw.calm : gentle,
     help: raw.help === true,
+    level: DIFFICULTIES.find((d) => d === raw.level) ?? 'easy',
     trigger: raw.trigger === true,
   };
 }

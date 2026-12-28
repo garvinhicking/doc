@@ -5,8 +5,8 @@ import { type Helper, type HelperId, HELPER_CALL, HELPER_HOME, HELPER_SECONDS, H
 import { FINE_START, type Fine, type FineNote, LOUPE, aimOf, createFine, fineHit, starsOf, workFine } from './fine';
 import { Motion, STICKY_REACH, pace, techniqueOf } from './techniques';
 import {
-  type Contact, type EyeArea, type HeadPose, LIPS, MOUTH_TARGET, OPEN_ENOUGH, type Point, SPOT_COUNT, TONGUE, TOOTH_COUNT, contactAt, isUpper, spotBox, toFace,
-} from './geometry';
+  type Contact, type EyeArea, type HeadPose, LIPS, MOUTH_TARGET, OPEN_ENOUGH, type Point, SPOT_COUNT, TONGUE, TOOTH_COUNT, contactAt, isUpper, spotBox, toFace, type Side, hookSpot } from './geometry';
+import type { Difficulty } from './level';
 import { type Look, createLook, eyeBoxes, leanX, isChild, type Kind } from './look';
 import { GUISE_IDS, GUISES, type GuiseId } from './guises';
 import { type Mess, type Target, type Trinket, createMess, findTarget, isHair } from './mess';
@@ -21,7 +21,8 @@ export type Mood = 'calm' | 'scared' | 'relieved' | 'sad' | 'angry' | 'tickled' 
 export type Reaction = 'dodge' | 'wet' | 'tickle';
 
 /** `easy` brings the right tray by itself. */
-export type Level = 'easy' | 'tricky';
+/** `simple` is as `easy`, with patients that sit still for longer. */
+export type Level = Difficulty;
 
 export type Command =
   /** Two names start a round for two. */
@@ -57,6 +58,10 @@ export type Command =
   | { type: 'releaseObstacle' }
   | { type: 'tapObstacle' }
   /** One single problem or obstacle, everything else is prepared. */
+  /** Another level in the middle of a visit. */
+  | { type: 'level'; level: Level }
+  /** The finger with the tool is gone; the sucker stays where it can be hung up. */
+  | { type: 'letGo' }
   | { type: 'practice'; level: Level; problem?: ProblemId; obstacle?: ObstacleId }
   /** `steady` is the help that is always on. */
   | { type: 'help'; steady?: boolean }
@@ -104,6 +109,9 @@ export type GameEvent =
   | { type: 'bubbleBurst' }
   | { type: 'obstacleTugged'; obstacle: ObstacleId }
   | { type: 'obstacleGone'; obstacle: ObstacleId; pull: Point }
+  | { type: 'suckerHooked'; side: Side }
+  /** The mouth has closed, or it was taken back. */
+  | { type: 'suckerGone'; side: Side; fell: boolean }
   | { type: 'fidget'; what: 'mouth' | 'tongue' | 'sleep' }
   /** A fun character does what it is known for. */
   | { type: 'quirk'; guise: GuiseId }
@@ -246,6 +254,8 @@ export interface GameState {
   surprise: Surprise | null;
   /** Only in a round for two. */
   helpers: Helper[];
+  /** The corner of the mouth in which the sucker hangs. */
+  hook: Side | null;
   /** The tooth treated last. */
   lastTooth: number | null;
   /** The tooth the child asked about. */
@@ -366,6 +376,18 @@ export function nextStep(state: ReadonlyGameState): NextStep {
   return trayStep(state, tool, i) ?? { type: 'tooth', tooth: i, tool };
 }
 
+/** The tool that is needed at this very moment, or null if something else comes first. */
+export function toolNow(state: ReadonlyGameState): ToolId | null {
+  const step = nextStep(state);
+  return 'tool' in step ? step.tool : null;
+}
+
+/** The sucker is in the hand and the mouth stands open for it. */
+export function canHook(state: ReadonlyGameState): boolean {
+  const { phase, tool, hook, obstacle, patient } = state;
+  return phase === 'treat' && tool.active === 'suction' && hook === null && !obstacle && patient.mouthWanted && patient.mouthOpen >= OPEN_ENOUGH;
+}
+
 /** On the tricky level the child finds out problem and tool alone, unless it asked for help or failed twice. */
 export function isSecret(state: ReadonlyGameState, index: number): boolean {
   const tooth = state.teeth[index]!;
@@ -403,6 +425,10 @@ interface Regular {
   seen: number;
 }
 
+/** A little beside the circle is close enough. */
+const HOOK_REACH = 78;
+/** With `simple` nobody closes the mouth sooner than this by themselves. */
+const STILL_SECONDS = 35;
 /** So far the hand has to move after working with the finger before the tip can annoy anybody. */
 const EXCUSED_REACH = 60;
 const toothIn = (c: Contact): number => (c.kind === 'tooth' ? c.tooth : -1);
@@ -456,6 +482,7 @@ export class Game {
       lastTooth: null as number | null,
       examined: null as number | null,
       helpers: [] as Helper[],
+      hook: null as Side | null,
       surprise: options.surprise ? { ...createSurprise(this.rng, options.surprise), steps: 1 } : null,
       tool: this.createTool(),
       closeup: null as number | null,
@@ -487,6 +514,12 @@ export class Game {
   dispatch(command: Command): void {
     const s = this.s;
     if (command.type === 'practice') return this.practise(command.level, command.problem, command.obstacle);
+    if (command.type === 'level') {
+      this.trayDue ||= command.level !== 'tricky' && s.level === 'tricky';
+      if (command.level === 'simple' && s.level !== 'simple') s.patient.fidgetAt = Math.max(s.patient.fidgetAt, s.time + STILL_SECONDS);
+      s.level = command.level;
+      return;
+    }
     if (s.announcing && command.type !== 'beginTurn') return;
     if (s.wallOpen && command.type !== 'closeWall') return;
     switch (command.type) {
@@ -594,6 +627,7 @@ export class Game {
           this.justRemoved = false;
         }
         return;
+      case 'letGo': return this.hookSucker();
       case 'pullObstacle':
         return this.pullObstacle(command.dx, command.dy);
       case 'releaseObstacle':
@@ -602,7 +636,7 @@ export class Game {
       case 'tapObstacle':
         return this.tapObstacle();
       case 'help': {
-        if (command.steady && s.hint.until > s.time + STEADY_SECONDS / 2) return;
+        if (command.steady && s.hint.until > s.time + STEADY_SECONDS * 0.9) return;
         const step = nextStep(s);
         if (step.type === 'none') return;
         s.hint = { step, until: s.time + (command.steady ? STEADY_SECONDS : HINT_SECONDS) };
@@ -812,7 +846,7 @@ export class Game {
     Object.assign(s, {
       phase: 'treat', level, patientNumber: number, teeth: this.createTeeth([problem]), obstacle: obstacle ? createObstacle(obstacle) : null,
       lamps: this.createLamps(['none', 'none', 'none']), greetings: [], bib: { ...this.createBib(s.bib.style), worn: true, wornAt: s.time, pos: { ...BIB_WORN } }, tool: this.createTool(),
-      tray: 0, lastTooth: null, examined: null, stars: [], helpers: [], surprise: null, closeup: null, hint: { step: { type: 'none' }, until: 0 },
+      tray: 0, lastTooth: null, examined: null, stars: [], helpers: [], hook: null, surprise: null, closeup: null, hint: { step: { type: 'none' }, until: 0 },
       partyAt: Infinity, canContinue: false, players: [], player: 0, announcing: false, wallOpen: false, guests: [], practice: obstacle ? 'obstacle' : 'problem',
     } satisfies Partial<GameState>);
     this.justDone = null;
@@ -986,7 +1020,7 @@ export class Game {
         break;
     }
     if (order === 'aah') this.scheduleFidget();
-    else p.fidgetAt = Math.max(p.fidgetAt, s.time + ORDER_GRACE);
+    else p.fidgetAt = Math.max(p.fidgetAt, s.time + (s.level === 'simple' ? STILL_SECONDS : ORDER_GRACE));
     this.emit({ type: 'orderGiven', order });
     if (order === 'swallow' && s.surprise?.id === 'hiccups' && s.surprise.stage === 'running') this.swallowHiccup(s.surprise);
     if (roar) this.quirk(1.3);
@@ -1044,7 +1078,7 @@ export class Game {
     const { guise } = p.look;
     // The dog cannot keep its tongue in, the sloth not its eyes open.
     const pause = guise === 'dog' ? this.rng.range(9, 14) : guise === 'sloth' ? this.rng.range(13, 19) : 3 + (1 - p.fear) * 12 + this.rng.range(0, 6);
-    p.fidgetAt = this.s.time + Math.max(ORDER_GRACE, pause);
+    p.fidgetAt = this.s.time + (this.s.level === 'simple' ? Math.max(STILL_SECONDS, pause * 3) : Math.max(ORDER_GRACE, pause));
   }
 
   private updateFidget(): void {
@@ -1174,9 +1208,33 @@ export class Game {
     }
   }
 
+  private hookSucker(): void {
+    const { s } = this;
+    const { tool, patient: p } = s;
+    if (!canHook(s)) return;
+    const face = toFace(tool.tip, p.head);
+    const side = ([-1, 1] as const).find((k) => { const at = hookSpot(k, p.mouthOpen); return Math.hypot(face.x - at.x, face.y - at.y) < HOOK_REACH; });
+    if (!side) return;
+    Object.assign(tool, { active: null, down: false, working: false, target: null, dwell: 0, contact: { kind: 'none' } });
+    s.hook = side;
+    this.emit({ type: 'suckerHooked', side });
+  }
+
+  private unhook(fell: boolean): void {
+    const side = this.s.hook;
+    if (side === null) return;
+    this.s.hook = null;
+    this.emit({ type: 'suckerGone', side, fell });
+  }
+
   private updateSaliva(): void {
     const { s } = this;
     const p = s.patient;
+    if (s.hook !== null) {
+      // Nothing holds it in a closed mouth.
+      if (p.mouthOpen < OPEN_ENOUGH) this.unhook(true);
+      else p.saliva = clamp01(p.saliva - STEP / 1.8);
+    }
     if (p.mouthOpen >= OPEN_ENOUGH && s.closeup === null) p.saliva = clamp01(p.saliva + STEP / SALIVA_SECONDS);
     if (p.saliva >= 0.6) p.drooling = true;
     if (p.saliva <= 0.05) p.drooling = false;
@@ -1188,6 +1246,8 @@ export class Game {
     const { s } = this;
     if (s.phase === 'lights') return this.emit({ type: 'tooDark' });
     if (s.phase !== 'treat' || remainingTeeth(s) === 0 || !(PINNED.includes(tool) || TRAYS.flat().includes(tool)) || s.tool.active === tool) return;
+    // Its empty place only calls it back; what is in the hand stays there.
+    if (tool === 'suction' && s.hook !== null) return this.unhook(false);
     this.returnTool();
     if (!atHand(s.tray, tool)) s.tray = nearestTray(s.tray, tool);
     s.tool.active = tool;
@@ -1211,7 +1271,7 @@ export class Game {
   /** Easy level: only after an occasion, so it never fights a child who turns the trays. */
   private bringTray(): void {
     const { s } = this;
-    if (!this.trayDue || s.level !== 'easy' || s.tool.down) return;
+    if (!this.trayDue || s.level === 'tricky' || s.tool.down) return;
     const step = nextStep(s);
     if (step.type === 'tooth') this.trayDue = false;
     if (step.type !== 'tray') return;
@@ -1570,6 +1630,7 @@ export class Game {
     const p = s.patient;
     this.returnTool();
     for (const { id } of s.helpers) this.dropHelper(id);
+    s.hook = null;
     s.surprise = null;
     s.phase = 'party';
     p.fear = 0;

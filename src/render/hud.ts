@@ -4,11 +4,12 @@ import { GREETING_SPOTS } from '../core/greetings';
 import { Container, Graphics, type Text } from 'pixi.js';
 import { type Order, TRAYS, type ToolId } from '../core/content';
 import { type ReadonlyGameState, isAwayFromTray, remainingTeeth } from '../core/game';
-import { button, centre, label } from './controls';
+import { button, centre, label, helpButton, hit } from './controls';
 import type { Camera } from './camera';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
 import { PLAYER_COLORS } from './gallery';
-import type { Layout, Rect } from './layout';
+import { LAID_SCALE, type Layout, type Rect } from './layout';
+import { NoteSign, type Sign } from './note-sign';
 import { type Offset, type Panel, movable } from './panels';
 import type { Rail } from './rail';
 import { TOOL_NAMES, TRAY_COLORS, TRAY_NAMES, ToolArt } from './tools';
@@ -23,13 +24,9 @@ const ORDER_COLORS: Record<Order, number> = {
 
 
 /** Little mouth faces that show the action without reading. */
-function orderIcon(g: Graphics, order: Order): void {
+export function orderIcon(g: Graphics, order: Order): void {
   const arrow = (x: number, y: number, dir: 1 | -1): void => {
     inkShape(g, [[x - 5, y - 13 * dir], [x + 5, y - 13 * dir], [x + 5, y], [x + 13, y], [x, y + 15 * dir], [x - 13, y], [x - 5, y]], { fill: 0xffffff, line: 4 });
-  };
-  const tongue = (h: number): void => {
-    inkShape(g, smooth([[-15, 0], [15, 0], [17, h * 0.6], [0, h], [-17, h * 0.6]], true, 5), { fill: 0xff4f7e, line: 4 });
-    inkStroke(g, [[0, 4], [0, h * 0.7]], 4, 0xb81d55);
   };
   switch (order) {
     case 'aah':
@@ -42,17 +39,25 @@ function orderIcon(g: Graphics, order: Order): void {
       inkShape(g, smooth([[-36, 0], [-14, -15], [0, -9], [14, -15], [36, 0], [0, 19]], true, 6), { fill: 0xe8174f, line: 5 });
       inkStroke(g, [[-33, 0], [0, 5], [33, 0]], 6);
       break;
-    case 'tongueIn':
-      inkShape(g, ellipse(-12, 2, 30, 24), { fill: 0x3a0626, line: 5 });
-      g.poly(flat(ellipse(-12, 13, 19, 10))).fill(0xff5f8a);
-      arrow(34, 0, -1);
+    // The mouth from the side, so it is not taken for the wide open one.
+    case 'tongueIn': case 'tongueOut': {
+      const out = order === 'tongueOut';
+      const at = (points: readonly Pt[]): Pt[] => points.map(([x, y]): Pt => [x * 0.86 - (out ? 9 : 7), y * 0.74]);
+      // Nose, lips and chin; the cheek is cut round.
+      inkShape(g, at([...smooth([[4, 41], [-22, 40], [-38, 22], [-41, 0], [-37, -24], [-20, -40], [-2, -40]], false, 5), [4, -27], [23, -15], [18, -7], [7, -6]]), { fill: 0xffc9a3, line: 5, shade: true, lit: 0.93 });
+      inkShape(g, at([[-22, 7], [8, -4], [17, 0], [13, 18], [7, 27], [4, 41], [-6, 38], [-10, 20]]), { fill: 0xffc9a3, line: 0 });
+      g.poly(flat(at([[-22, 8], [14, -2], [11, 19]]))).fill(0x3a0626).stroke({ color: INK, width: 3 });
+      inkStroke(g, at([[2, -4], [11, -5], [17, 0]]), 8, 0xe8174f, 0.5);
+      inkStroke(g, at([[1, 21], [9, 23], [14, 18]]), 8, 0xe8174f, 0.5);
+      if (out) {
+        inkShape(g, at(smooth([[-10, 6], [14, 3], [40, 5], [58, 20], [50, 34], [30, 23], [8, 15], [-10, 12]], true, 6)), { fill: 0xff4f7e, line: 5 });
+        inkStroke(g, at([[2, 9], [24, 12], [46, 23]]), 4, 0xb81d55);
+      } else {
+        g.poly(flat(at(ellipse(-3, 12, 11, 5)))).fill(0xff5f8a);
+        inkShape(g, at([[25, 8], [42, -10], [42, 1], [62, 1], [62, 15], [42, 15], [42, 26]]), { fill: 0xffffff, line: 4 });
+      }
       break;
-    case 'tongueOut':
-      g.position.x -= 10;
-      inkShape(g, ellipse(0, -9, 30, 17), { fill: 0x3a0626, line: 5 });
-      tongue(30);
-      arrow(42, 2, 1);
-      break;
+    }
     case 'swallow':
       inkShape(g, smooth([[-10, -26], [8, -5], [2, 15], [-22, 15], [-28, -5]], true, 6), { fill: 0x39b6ff, line: 5 });
       g.ellipse(-17, -1, 4, 8).fill(0xffffff);
@@ -92,8 +97,11 @@ export class Hud {
   private readonly arrowPress = new Map<1 | -1, number>();
   private readonly captionBox = new Container();
   private readonly captionText = label('', 27);
+  private sign!: NoteSign;
   private readonly count = label('', 50, 'Bangers');
   private readonly pins = new Container();
+  /** The box whose background was tapped last shows its grip. */
+  shownGrip: Panel | null = null;
   private readonly grips = new Map<Panel, Graphics>();
   /** Above all panels, so no button hides them. */
   private readonly gripLayer = new Container();
@@ -106,7 +114,6 @@ export class Hud {
   private readonly pointer = new Graphics();
   private readonly gauge = new Graphics();
   private readonly percent = label('', 30, 'Bangers');
-  private readonly pressed = new Map<Order, number>();
   private eyesLabel: Text | null = null;
   private countBump = 0;
   private countSize = 1;
@@ -114,7 +121,7 @@ export class Hud {
   private captionPop = 0;
   private readonly speakerIcon = new Graphics();
 
-  constructor(private layout: Layout, tray: number) {
+  constructor(private layout: Layout, tray: number, private readonly lean = false) {
     this.buildBubble();
     this.buildSide();
     this.buildPins();
@@ -163,13 +170,15 @@ export class Hud {
   caption(text: string): void {
     if (this.captionText.text === text) return;
     this.captionText.text = text;
-    this.captionText.scale.set(1);
-    this.captionText.scale.set(Math.min(1, (this.layout.caption.h - 18) / this.captionText.height));
+    this.sign.fit();
     this.captionPop = 1;
   }
 
+  /** The picture beside the words. */
+  needs(sign: Sign | null): void { this.sign.show(sign); }
+
   press(order: Order): void {
-    this.pressed.set(order, 1);
+    hit(this.orders.get(order)!);
   }
 
   private buildBubble(): void {
@@ -214,8 +223,7 @@ export class Hud {
     // The number is written on the tooth.
     this.countSize = size;
     this.count.position.set(kx, ky - 6 * size);
-    const q = button(help, 0xffd21f);
-    q.addChild(Object.assign(label('?', help.w * 0.78, 'Bangers'), { y: -3 }));
+    const q = helpButton(help);
     this.corner.addChild(g, this.count, q);
 
     const box = new Graphics();
@@ -224,10 +232,10 @@ export class Hud {
     this.captionText.style.wordWrap = true;
     const type = Math.min(this.layout.compact ? 48 : 31, (27 * caption.w) / 286);
     this.captionText.style.fontSize = type;
-    this.captionText.style.wordWrapWidth = caption.w - 30;
     this.captionText.style.lineHeight = type * 1.2;
     this.captionBox.position.set(cx, cy);
-    this.captionBox.addChild(box, this.captionText, this.speakerIcon);
+    this.sign = new NoteSign(this.captionText, caption);
+    this.captionBox.addChild(box, this.sign.view, this.captionText, this.speakerIcon);
     const i = this.speakerIcon.clear();
     i.circle(0, 0, 22).fill(0x19d3b0).stroke({ color: INK, width: 5 });
     i.poly([-12, -5, -6, -5, 2, -12, 2, 12, -6, 5, -12, 5]).fill(INK);
@@ -280,7 +288,7 @@ export class Hud {
       inkShape(arrow, ([[-22, -11], [2, -13], [0, -34], [36, -2], [2, 32], [2, 11], [-22, 12]] as Pt[]).map(([x, y]): Pt => [x * direction - 5 * direction, y - 3]), { fill: 0xffffff, line: 6 });
       b.addChild(arrow);
       this.arrows.set(direction, b);
-      this.tray.addChild(b);
+      if (!this.lean) this.tray.addChild(b);
     }
   }
 
@@ -294,6 +302,7 @@ export class Hud {
 
   /** Shows the name of the tray, or a place to put a tool from another tray. */
   private updateSign(state: ReadonlyGameState): void {
+    if (this.lean) return;
     const { rail, slots, pins } = this.layout;
     const { active } = state.tool;
     const away = (rail ? active !== null && ![...slots, ...pins].some((s) => s.tool === active) : isAwayFromTray(state)) ? active : null;
@@ -365,7 +374,12 @@ export class Hud {
     const text = label(TOOL_NAMES[tool], 23);
     text.scale.set(Math.min(1, (rect.w / box.scale.x - (this.layout.rail ? 28 : 12)) / text.width));
     text.position.set(0, 45);
-    if (onTray && this.layout.rail) {
+    if (this.lean) {
+      if (onTray) box.scale.set(this.layout.rail ? Math.min(1.35, rect.w / 170) : LAID_SCALE);
+      else art.view.scale.set(compact ? 0.44 : 0.38);
+      art.view.position.y += onTray && !this.layout.rail ? -4 : 8;
+      text.visible = false;
+    } else     if (onTray && this.layout.rail) {
       box.scale.set(Math.min(1.5, rect.w / 134));
       box.position.y -= 20;
       text.scale.set(Math.min(1.5, (rect.w - 10) / box.scale.x / text.width));
@@ -388,6 +402,7 @@ export class Hud {
     this.bubble.visible = treat && this.layout.lit;
     this.side.visible = this.corner.visible = state.phase !== 'title';
     this.tray.visible = !party;
+    this.knob.visible = !this.lean;
     this.next.visible = party && state.canContinue;
     this.wall.visible = this.next.visible && state.practice === 'none';
     this.updateName(state);
@@ -406,13 +421,8 @@ export class Hud {
     this.captionBox.scale.set(1 + this.captionPop * 0.12);
     this.captionBox.rotation = -0.02 + this.captionPop * 0.05;
 
-    for (const [order, b] of this.orders) {
-      const v = (this.pressed.get(order) ?? 0) * Math.exp(-dt * 9);
-      this.pressed.set(order, v);
-      b.scale.set(1 - v * 0.13);
-    }
     for (const { tool, art, hole } of this.slots) {
-      const taken = state.tool.active === tool;
+      const taken = state.tool.active === tool || (tool === 'suction' && state.hook !== null);
       art.view.visible = !taken;
       hole.visible = taken;
     }
@@ -436,7 +446,7 @@ export class Hud {
       const grip = this.grips.get(panel)!;
       const by = carried?.panel === panel ? carried.by : { x: 0, y: 0 };
       grip.position.set(x + by.x + (panel === 'note' ? this.side : this.panel(panel)).position.x, y + by.y);
-      grip.visible = loose.includes(panel) && !covered && !state.announcing;
+      grip.visible = (panel === this.shownGrip || carried?.panel === panel) && loose.includes(panel) && !covered && !state.announcing;
       grip.tint = carried?.panel === panel ? 0xffd21f : 0xffffff;
     }
     if (carried) {
@@ -523,7 +533,7 @@ export class Hud {
     } else if (step.type === 'tray') {
       if (this.hintTooth) spots.push([this.hintTooth, 50]);
       const { rail, slots, trayNext, trayPrev } = this.layout;
-      const seen = rail && slots.find((s) => s.tool === step.tool);
+      const seen = slots.find((s) => s.tool === step.tool);
       if (seen) spots.push([centre(seen.rect), 74]);
       else if (!rail) spots.push([centre(step.direction > 0 ? trayNext : trayPrev), 62]);
     } else if (step.type === 'tooth') {

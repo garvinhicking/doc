@@ -1,3 +1,6 @@
+import { laidOut } from '../core/level';
+import { LAID_SCALE } from './layout';
+import { FINGER, NoteSign, SECRET, type Sign, toolSign } from './note-sign';
 import { Container, Graphics } from 'pixi.js';
 import { type Hearing, BELLY, type BellyEvent, type BellyTool, CURES, EXIT, MOUTH, PREP, RIM, type ReadonlyBellyState, SWITCH, type TroubleId, fireAt, nextCure, stepOf } from '../core/belly';
 import { Salon } from '../core/salon';
@@ -5,7 +8,7 @@ import type { SalonMood } from '../core/salon';
 import type { Head } from '../core/salon-head';
 import { type BellyLayout, createBellyLayout } from './belly-layout';
 import { BELLY_TOOL_NAMES, BellyToolArt, drawFire, drawItem, sparkle } from './belly-tools';
-import { button, centre, label } from './controls';
+import { centre, label, helpButton } from './controls';
 import { Fx } from './fx';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, progressRing, shadeOf, smooth, starPoly, wonkyBox } from './ink';
 import { SalonHeadView } from './salon-head';
@@ -69,6 +72,7 @@ export class BellyScene {
   private rows: { bar: Graphics; done: Graphics; w: number }[] = [];
   private captionText = label('', 27);
   private captionBox = new Container();
+  private sign!: NoteSign;
   private speaker = new Graphics();
   private count = label('0', 50, 'Bangers');
   private work = new Container();
@@ -94,9 +98,27 @@ export class BellyScene {
 
   resize(width: number, compact: boolean): void {
     const { hint } = this;
-    this.layout = createBellyLayout(width, compact);
+    this.layout = createBellyLayout(width, compact, this.laid);
     this.buildHud();
     this.caption(hint);
+  }
+
+  /** Shows only the tools that are needed right now. */
+  lean = false;
+  private laid: BellyTool[] | null = null;
+  private layOut(state: ReadonlyBellyState): void {
+    const laid = this.lean ? laidOut(nextCure(state)?.step.tool, state.tool.active) : null;
+    if (laid?.join() === this.laid?.join()) return;
+    this.laid = laid;
+    this.resize(this.layout.width, this.layout.compact);
+  }
+
+  /** What is needed next, as a picture for the note. */
+  private needed(state: ReadonlyBellyState): Sign | null {
+    if (state.phase === 'prep') return FINGER;
+    const tool = nextCure(state)?.step.tool;
+    if (!tool) return null;
+    return state.level === 'tricky' && state.time >= state.helpUntil && tool !== state.tool.active ? SECRET : toolSign(tool, () => new BellyToolArt(tool));
   }
 
   private say(text: string, seconds = 3.2): void {
@@ -146,8 +168,7 @@ export class BellyScene {
   private caption(text: string): void {
     if (this.captionText.text === text) return;
     this.captionText.text = text;
-    this.captionText.scale.set(1);
-    this.captionText.scale.set(Math.min(1, (this.layout.caption.h - 18) / this.captionText.height));
+    this.sign.fit();
   }
 
   private buildHud(): void {
@@ -162,14 +183,13 @@ export class BellyScene {
     inkShape(corner, ellipse(kx, ky, 42 * size, 33 * size, 26), { fill: 0xffc9a3, line: 6, shade: true, lit: 0.86 });
     this.count = label('0', 50 * size, 'Bangers');
     this.count.position.set(kx, ky - 2);
-    const q = button(help, 0xffd21f);
-    q.addChild(Object.assign(label('?', help.w * 0.78, 'Bangers'), { y: -3 }));
+    const q = helpButton(help);
     this.captionBox = new Container();
     this.captionBox.position.set(...centre(caption));
     this.captionBox.rotation = -0.02;
     const type = Math.min(compact ? 48 : 31, (27 * caption.w) / 286);
     this.captionText = label('', type);
-    Object.assign(this.captionText.style, { wordWrap: true, wordWrapWidth: caption.w - 30, lineHeight: type * 1.2 });
+    Object.assign(this.captionText.style, { wordWrap: true, lineHeight: type * 1.2 });
     const paper = new Graphics();
     inkShape(paper, wonkyBox(-caption.w / 2, -caption.h / 2, caption.w, caption.h, 16, 4), { fill: 0xfff3b0, line: 7 });
     const i = (this.speaker = new Graphics());
@@ -177,7 +197,8 @@ export class BellyScene {
     i.poly([-12, -5, -6, -5, 2, -12, 2, 12, -6, 5, -12, 5]).fill(INK);
     i.position.set(caption.w / 2 - 14, -caption.h / 2 + 6);
     i.visible = this.readableNote;
-    this.captionBox.addChild(paper, this.captionText, i);
+    this.sign = new NoteSign(this.captionText, caption);
+    this.captionBox.addChild(paper, this.sign.view, this.captionText, i);
 
     this.work = new Container();
     const shelf = new Graphics();
@@ -201,6 +222,11 @@ export class BellyScene {
       const text = label(BELLY_TOOL_NAMES[tool], 23);
       text.scale.set(Math.min(1, (rect.w / box.scale.x - 8) / text.width));
       text.position.set(0, compact ? 38 : 47);
+      if (this.laid) {
+        box.scale.set(LAID_SCALE);
+        art.view.position.y += 18;
+        text.visible = false;
+      }
       box.addChild(hole, art.view, text);
       this.work.addChild(box);
       return { tool, art, hole };
@@ -445,6 +471,7 @@ export class BellyScene {
 
   update(state: ReadonlyBellyState, dt: number): void {
     this.time += dt;
+    this.layOut(state);
     const { time } = this;
     if (this.seated !== state.head) {
       this.seated = state.head;
@@ -493,6 +520,7 @@ export class BellyScene {
       this.phase = state.phase;
     }
     if (time > this.note.until) this.note.text = '';
+    this.sign.show(this.needed(state));
     this.caption(this.note.text || this.words(state));
     this.fx.update(dt);
     this.drawPointer(state);

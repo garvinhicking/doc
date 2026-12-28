@@ -1,3 +1,4 @@
+import { DIFFICULTIES, type Difficulty } from '../core/level';
 import { type HandOffset, OFFSETS, type Options, TONES, type Tone } from './options';
 
 const NAMES: Record<HandOffset, [string, string]> = {
@@ -16,6 +17,7 @@ function picture(offset: HandOffset): string {
     + `<path d="M0-13 3.5-4 13 0 3.5 4 0 13-3.5 4-13 0-3.5-4z" transform="translate(${x} ${y})" fill="#ff3d8b" stroke="#1d1033" stroke-width="3.5" stroke-linejoin="round"/></svg>`;
 }
 
+const LEVEL_NAMES: Record<Difficulty, string> = { simple: 'Sehr leicht', easy: 'Leicht', tricky: 'Knifflig' };
 const TONE_NAMES: Record<Tone, string> = { all: 'Alles an', quiet: 'Ohne Vorlesen', effects: 'Nur Geräusche', off: 'Aus' };
 const SPEAKER = '<svg viewBox="0 0 40 40" aria-hidden="true"><path class="speaker" d="M5 15h7l10-9v28l-10-9H5z" fill="currentColor"/><path class="waves" d="M27 14c4 4 4 8 0 12M32 9c7 7 7 15 0 22"/><path class="bubble" d="M23 5h15v14h-7l-6 7v-7h-2z"/><path class="cross" d="M27 14l10 12M37 14L27 26"/><path class="note" d="M31 26V11l6 4M24 9l14 23"/><circle class="note" cx="28.5" cy="27" r="3.5"/></svg>';
 
@@ -44,7 +46,7 @@ export interface OptionsPage {
 /** Options on the start page and during the game. */
 export function setupOptionsPage(options: Options, openers: readonly HTMLElement[], host: OptionsHost): OptionsPage {
   const page = document.getElementById('options')!;
-  const [hands, tones] = [...page.querySelectorAll<HTMLElement>('[role=radiogroup]')] as [HTMLElement, HTMLElement];
+  const [hands, levels, tones] = ['.hand', '.levels', '.tones'].map((group) => page.querySelector<HTMLElement>(`${group} [role=radiogroup]`)!) as [HTMLElement, HTMLElement, HTMLElement];
   const screenSwitch = page.querySelector<HTMLButtonElement>('.screen [role=switch]')!;
   const helpSwitch = page.querySelector<HTMLButtonElement>('.help [role=switch]')!;
   const triggerSwitch = page.querySelector<HTMLButtonElement>('.aiming [role=switch]')!;
@@ -66,12 +68,15 @@ export function setupOptionsPage(options: Options, openers: readonly HTMLElement
     card.classList.add('tone');
     return card;
   });
+  const levelCards = DIFFICULTIES.map((level) => choice(LEVEL_NAMES[level], { difficulty: level }, () => { options.level = level; }));
   hands.replaceChildren(...handCards);
+  levels.replaceChildren(...levelCards);
   tones.replaceChildren(...toneCards);
 
   const isFull = (): boolean => (host.playing ? document.fullscreenElement !== null : options.fullscreen);
   const refresh = (): void => {
     for (const card of handCards) card.setAttribute('aria-checked', String(card.dataset.offset === options.handOffset));
+    for (const card of levelCards) card.setAttribute('aria-checked', String(card.dataset.difficulty === options.level));
     // Without a voice there is nothing to leave out.
     const tone = options.tone === 'quiet' && !host.voice ? 'all' : options.tone;
     for (const card of toneCards) {

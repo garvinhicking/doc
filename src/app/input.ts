@@ -10,7 +10,7 @@ import { LAMP_RADIUS, type Layout, contains, onTray } from '../render/layout';
 import type { Aim } from './options';
 import type { Trigger } from './trigger';
 import type { Camera } from '../render/camera';
-import { type Panel, handleAt, movable } from '../render/panels';
+import { type Panel, boxAt, handleAt, movable } from '../render/panels';
 import type { RailScroll } from '../render/rail';
 
 import { type SwitchDrag, dimLevel, togglesOnRelease } from './switches';
@@ -64,6 +64,8 @@ export interface InputHost {
   dropPanel(): void;
   cancelPanel(): void;
   resetPanel(panel: Panel): void;
+  /** The box that shows its grip. */
+  shownGrip: Panel | null;
   /** Shows a switch being pulled or turned; null when released. */
   onSwitch(lamp: number, drag: SwitchDrag | null): void;
   /** Turns the pages of the photo wall. */
@@ -187,12 +189,14 @@ export function attachInput(target: HTMLElement, host: InputHost): { follow(): v
       pointer = e.pointerId;
       target.setPointerCapture(e.pointerId);
       host.onRest(false);
+      host.shownGrip = null;
       const button = onTray(layout, x, y) || [layout.bubble, layout.caption, ...layout.pins.map((p) => p.rect)].some((rect) => contains(rect, x, y));
       gesture = { kind: 'tool', touch: true, ...(button && { tap: { x, y, at: e.timeStamp } }) };
       if (trigger.alone) point(x, y, true, false);
       return point(x, y, true, !button);
     }
-    const grip = s.announcing || s.wallOpen ? null : handleAt(layout, movable(s.phase, layout.lit), x, y);
+    const loose = s.announcing || s.wallOpen ? [] : movable(s.phase, layout.lit);
+    const grip = handleAt(layout, loose.filter((panel) => panel === host.shownGrip), x, y);
     if (grip) {
       if (busy) return;
       pointer = e.pointerId;
@@ -200,6 +204,9 @@ export function attachInput(target: HTMLElement, host: InputHost): { follow(): v
       gesture = { kind: 'panel', panel: grip, startX: x, startY: y, moved: false };
       return;
     }
+    // The background of a box brings its grip, everything else sends it away.
+    const box = busy ? null : boxAt(layout, x, y, s.tool.active === null);
+    host.shownGrip = box && loose.includes(box) ? box : null;
     // Panels may have been put on top of the note or each other.
     const covered = s.phase === 'treat' && (onTray(layout, x, y) || layout.pins.some((p) => contains(p.rect, x, y)) || (layout.lit && contains(layout.bubble, x, y)));
     const onBib = s.phase === 'lights' && !s.bib.worn && contains(layout.bib, x, y);
@@ -455,6 +462,7 @@ export function attachInput(target: HTMLElement, host: InputHost): { follow(): v
       game.dispatch(gesture.distance > SLOPPY_TAP || e.type !== 'pointerup' ? { type: 'dropBib' } : { type: 'wearBib' });
     } else if (gesture?.kind === 'tool') {
       leave();
+      if (e.type === 'pointerup' && !tapped(gesture)) game.dispatch({ type: 'letGo' });
       const { sign, tap } = gesture;
       if (tap && e.type === 'pointerup') tapButton(tap.x, tap.y);
       const { x, y } = host.toScene(e.clientX, e.clientY);
@@ -485,4 +493,6 @@ export function attachInput(target: HTMLElement, host: InputHost): { follow(): v
   };
 }
 
+/** The finger only tapped a button. */
+const tapped = (gesture: Extract<Gesture, { kind: 'tool' }>): boolean => gesture.tap !== undefined;
 const clamp = (v: number, limit: number): number => Math.min(limit, Math.max(-limit, v));

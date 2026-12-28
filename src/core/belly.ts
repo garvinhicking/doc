@@ -56,6 +56,8 @@ export const SWITCH: Point = { x: 0, y: 760 };
 
 export type BellyCommand =
   | { type: 'start'; level: 'easy' | 'tricky' }
+  /** Another level in the middle of a visit. */
+  | { type: 'level'; level: 'easy' | 'tricky' }
   | { type: 'takeTool'; tool: BellyTool }
   | { type: 'returnTool' }
   /** Where the tip works; `finger` is where it is held, if that is somewhere else. */
@@ -209,6 +211,7 @@ export class Belly {
         if (s.phase !== 'title') return;
         s.level = command.level;
         return this.welcome([]);
+      case 'level': s.level = command.level; return;
       case 'nextPatient': {
         if (s.phase !== 'done') return;
         s.patient++;

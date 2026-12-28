@@ -31,6 +31,13 @@ export interface ModeHost {
   toScene(x: number, y: number): { x: number; y: number };
 }
 
+export interface Settings {
+  readable: boolean;
+  calm: boolean;
+  /** Only the tools that are needed right now. */
+  lean: boolean;
+}
+
 /** A profession that takes over the screen from the dentist. */
 export interface Mode {
   readonly view: Container;
@@ -48,7 +55,9 @@ export interface Mode {
   start(level: 'easy' | 'tricky', players?: readonly string[]): void;
   resize(width: number, compact: boolean): void;
   /** Called whenever options change. */
-  apply(settings: { readable: boolean; calm: boolean }): void;
+  apply(settings: Settings): void;
+  /** Another level in the middle of a visit. */
+  setLevel(level: 'easy' | 'tricky'): void;
   /** Keeps the help visible; called for every frame while it is always on. */
   help(): void;
   /** One frame; `paused` while the options are open. */

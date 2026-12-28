@@ -1,5 +1,5 @@
 import { TRAY_LIMIT } from '../core/clinic';
-import type { Rect } from './layout';
+import { type Rect, laidSlots } from './layout';
 
 /** Screen layout shared by all clinics; corner, note, list and tools are where the other professions have them. */
 export interface ClinicLayout {
@@ -35,7 +35,8 @@ export function createClinicLayout(width: number, compact = false): ClinicLayout
 }
 
 /** A few tools get wide places in the middle, many share the whole shelf. */
-export function toolSlots(l: ClinicLayout, tools: readonly string[]): { tool: string; rect: Rect }[] {
+export function toolSlots(l: ClinicLayout, tools: readonly string[], laid = false): { tool: string; rect: Rect }[] {
+  if (laid) return laidSlots(l.tray, tools);
   const full = l.tray.w - 40;
   const w = Math.min(l.compact ? 250 : 190, full / Math.min(TRAY_LIMIT, Math.max(1, tools.length)));
   const left = l.tray.x + l.tray.w / 2 - (w * tools.length) / 2;

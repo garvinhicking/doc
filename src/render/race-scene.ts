@@ -4,7 +4,7 @@ import type { Section } from '../core/race-track';
 import { Salon } from '../core/salon';
 import type { SalonMood } from '../core/salon';
 import type { Head } from '../core/salon-head';
-import { button, centre, label } from './controls';
+import { button, centre, label, helpButton } from './controls';
 import { Fx } from './fx';
 import { PLAYER_COLORS, TurnCall } from './gallery';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, smooth, starPoly, wonkyBox } from './ink';
@@ -329,8 +329,7 @@ export class RaceScene {
     this.count = label('0', 50 * size, 'Bangers');
     this.count.scale.set(0.84);
     this.count.position.set(kx, ky + 12 * size);
-    const q = button(help, 0xffd21f);
-    q.addChild(Object.assign(label('?', help.w * 0.78, 'Bangers'), { y: -3 }));
+    const q = helpButton(help);
 
     this.captionBox = new Container();
     this.captionBox.position.set(...centre(caption));
