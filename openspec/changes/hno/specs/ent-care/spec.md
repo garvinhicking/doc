@@ -1,0 +1,31 @@
+# ent-care
+
+## ADDED Requirements
+
+### Requirement: Beschwerden
+Es SHALL Beschwerden für Nase, Ohr, Hals und Hörtest-Ohr geben, mindestens: Schnodder, Gegenstand in der Nase, Nasenbluten, krumme Nasenscheidewand, Ohrenschmalz, Loch im Trommelfell, Paukenröhrchen, Käfer im Ohr, Wasser im Ohr, Mandeln, Fischgräte, Heiserkeit, Schnarchen, Hörtest, Schwindeltest und Riechtest. Antippen von Nase, Ohr oder Mund MUST in die Höhle hineinführen.
+
+#### Scenario: In die Nase
+- **WHEN** eine Nase mit Beschwerde angetippt wird
+- **THEN** ist die Nasenhöhle groß zu sehen
+
+### Requirement: Operieren ohne Schrecken
+Vor jeder Operation MUST Schlafgas oder eine Betäubung kommen. Es MUST NOT Blut aus Wunden zu sehen sein. Nasenbluten SHALL als Himbeersoße gezeichnet werden.
+
+#### Scenario: Mandel-OP
+- **WHEN** die Mandeln herausgelöst werden
+- **THEN** schlafen beide vorher ein, und danach gibt es Eis
+
+### Requirement: Fachlich richtig
+Bei Nasenbluten MUST der Kopf nach vorn, die Nasenflügel MUST zugedrückt und der Nacken SHALL gekühlt werden. Nach dem Ohrenspülen MUST der Hinweis kommen, dass nichts in die Ohren gesteckt werden darf. Nach der Mandel-OP SHALL es Eis geben.
+
+#### Scenario: Nasenbluten
+- **WHEN** die Nase blutet
+- **THEN** ist der erste Schritt, den Kopf nach vorn zu neigen
+
+### Requirement: Hör- und Riechtest
+Beim Hörtest MUST eine Tierstimme erklingen und zusätzlich ohne Ton lösbar sein. Falsches Raten MUST NOT schaden und SHALL den Hinweis wiederholen.
+
+#### Scenario: Ton ist aus
+- **WHEN** der Hörtest mit ausgeschaltetem Ton gespielt wird
+- **THEN** steht das Geräusch als Wort auf dem Zettel

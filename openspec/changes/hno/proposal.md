@@ -19,21 +19,18 @@ Nase, Ohren und Hals sind voller Dinge, über die Kinder lachen. Jede Öffnung f
 
 ### New Capabilities
 
-- `ent-caves`: Nase, Ohr und Hals in Nahansicht
-- `booger-mine`: Minispiel Popel-Bergwerk
-- `ent-tools`: Werkzeuge und Handgriffe
-- `ent-round`: Beschwerden, Untersuchung und Abschluss
+- `ent-care`: Beschwerden, Werkzeuge und Untersuchungen in Nase, Ohr und Hals
+- `booger-mine`: Minispiel Popel-Bergwerk als Höhepunkt jedes Besuchs
 
 ### Modified Capabilities
 
+- `clinic`: neuer Handgriff „erraten“ für Hör- und Riechtest
 - `professions`: weiterer Beruf zur Wahl
 
 ## Impact
 
-Eigener Spielkern und eigene Darstellung. Der Kopf aus dem Frisörsalon passt für die Außenansicht.
+Beschwerden laufen auf dem gemeinsamen Kern `clinic`. Das Bergwerk hat einen eigenen Kern und eine eigene Darstellung. Der Kopf aus dem Frisörsalon dient als Außenansicht.
 
 Leitplanken: Operiert wird unter Narkose, unblutig und schmerzfrei. Fachliches stimmt: nichts selbst ins Ohr stecken, bei Nasenbluten den Kopf nach vorn, Eis nach der Mandel-OP.
 
-Umsetzung erst nach „Ass Zero“.
-
-Nicht enthalten: Mikrofonaufnahmen, echte Hörprüfung.
+Nicht enthalten: Mikrofonaufnahmen, echte Hörprüfung, Allergietest, Hörgeräte verzieren, Druckausgleich im Flugzeug, Kettenniesen im Wartezimmer.
