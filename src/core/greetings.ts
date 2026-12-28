@@ -18,8 +18,8 @@ export interface Greeting {
 }
 
 /** Work left on a lamp when the patient sits down. */
-/** What has to be done before every treatment. */
-export const SETUPS = ['lamps', 'bib'] as const;
+/** What has to be done before every treatment, and a look around with the mirror. */
+export const SETUPS = ['lamps', 'bib', 'mirror'] as const;
 export type Setup = (typeof SETUPS)[number];
 export type LampChore = 'none' | 'switch' | 'aim' | 'both';
 export interface Preparation {

@@ -312,7 +312,7 @@ async function panels() {
     const bare = await page.evaluate((p) => {
       const { layout, boxAt, toClient } = window.debug;
       const l = layout();
-      const r = { tools: l.tray, orders: l.bubble, note: l.caption, pins: { x: l.pins[0].rect.x, y: l.pins[0].rect.y, w: l.pins[3].rect.x + l.pins[3].rect.w - l.pins[0].rect.x, h: l.pins[3].rect.y + l.pins[3].rect.h - l.pins[0].rect.y } }[p];
+      const r = { tools: l.tray, orders: l.bubble, note: l.caption, pins: { x: l.pins[0].rect.x, y: l.pins[0].rect.y, w: l.pins.at(-1).rect.x + l.pins.at(-1).rect.w - l.pins[0].rect.x, h: l.pins.at(-1).rect.y + l.pins.at(-1).rect.h - l.pins[0].rect.y } }[p];
       for (let y = r.y - 14; y < Math.min(996, r.y + r.h + 14); y += 5) for (let x = r.x - 14; x < r.x + r.w + 14; x += 5) if (boxAt(l, x, y, true) === p) return toClient(x, y);
       return null;
     }, panel);
@@ -877,7 +877,7 @@ async function sounds() {
     return { tools: tools.map(({ id, rms, peak }) => ({ id, rms, peak })), pairs: pairs.slice(0, 8), effects, music, mute, ducked, rest, loops };
   });
   const { tools, pairs, effects, music, mute, ducked, rest, loops } = result;
-  check(tools.length === 69, 'a tool has no sound');
+  check(tools.length === 70, 'a tool has no sound');
   for (const { id, rms, peak } of [...tools, ...music]) check(rms > 0.004 && peak < 1, `sound ${id}: level ${rms.toFixed(4)}, peak ${peak.toFixed(2)}`);
   // Short sounds are judged by their peak, the mean over a second says nothing about them.
   for (const { id, peak } of effects) check(peak > 0.08 && peak < 1, `sound ${id}: peak ${peak.toFixed(2)}`);
@@ -1085,13 +1085,13 @@ async function levels(width, height, settings) {
   });
   await wait(900);
   const shown = () => page.evaluate(() => { const l = window.debug.layout(); return [l.slots.map((s) => s.tool).join(), l.pins.map((s) => s.tool).join()].join('|'); });
-  check((await shown()) === '|suction', `${name}: shows ${await shown()} before the mouth is open`);
+  check((await shown()) === '|mirror,suction', `${name}: shows ${await shown()} before the mouth is open`);
   await page.evaluate(() => window.debug.game.dispatch({ type: 'order', order: 'aah' }));
   await wait(700);
   const needed = await page.evaluate(() => { const { game } = window.debug; return game.state.teeth.find((t) => t.problem).problem && window.debug.toolNow(game.state); });
-  check(needed && (await shown()) === `${needed}|suction`, `${name}: shows ${await shown()} instead of ${needed}`);
+  check(needed && (await shown()) === `${needed}|mirror,suction`, `${name}: shows ${await shown()} instead of ${needed}`);
   // Takes the sucker and lets it go at the corner of the mouth.
-  const pin = await page.evaluate(() => { const { rect: r } = window.debug.layout().pins[0]; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  const pin = await page.evaluate(() => { const { rect: r } = window.debug.layout().pins.find((p) => p.tool === 'suction'); return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
   const corner = await page.evaluate(() => { const { game, camera, hook, toClient, fingerFor } = window.debug; const p = camera.toScreen(hook(game.state, -1)); return toClient(...fingerFor(p.x, p.y)); });
   await touch('touchStart', pin);
   for (let i = 1; i <= 8; i++) await touch('touchMove', { x: pin.x + ((corner.x - pin.x) * i) / 8, y: pin.y + ((corner.y - pin.y) * i) / 8 });
@@ -1120,7 +1120,7 @@ async function levels(width, height, settings) {
   await page.click('[data-difficulty=tricky]');
   await page.click('#options .close');
   await wait(300);
-  check(await page.evaluate(() => window.debug.game.state.level === 'tricky' && window.debug.layout().pins.length === 4 && window.debug.layout().slots.length > 1 && (!window.debug.layout().rail || window.debug.layout().slots.some((e) => e.tool === window.debug.toolNow(window.debug.game.state)) || window.debug.layout().rail.scroll > 0 || window.debug.game.state.tray === 0)), `${name}: the level does not change`);
+  check(await page.evaluate(() => window.debug.game.state.level === 'tricky' && window.debug.layout().pins.length === 5 && window.debug.layout().slots.length > 1 && (!window.debug.layout().rail || window.debug.layout().slots.some((e) => e.tool === window.debug.toolNow(window.debug.game.state)) || window.debug.layout().rail.scroll > 0 || window.debug.game.state.tray === 0)), `${name}: the level does not change`);
   await page.reload();
   await page.waitForSelector('html[data-ready=true]');
   check(await page.getAttribute('#level [data-level=tricky]', 'aria-checked') === 'true', `${name}: the level is forgotten`);
@@ -1234,6 +1234,44 @@ async function gamesFromList(labels, width, height, settings) {
     check(await ticked(), `${name}: ${label} cannot be solved`);
     check(await page.evaluate(() => window.debug.game.state.stars.at(-1) === 3), `${name}: ${label} has slips although every move was right`);
   }
+}
+
+/** The dentist's mirror with real touches: opens from the rack, shows all sides, tells about a tapped tooth and gives the tool back. */
+async function toothMirror(width, height, settings) {
+  const name = `toothMirror ${width}`;
+  const page = await open(name, `localStorage.setItem('wackelzahn.options', '${JSON.stringify({ fullscreen: false, ...settings })}'); Element.prototype.requestFullscreen = undefined;`, '&problems=cavity,plaque&seed=3', async (p) => { await p.setViewportSize({ width, height }); await p.click('#start'); });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await page.evaluate(() => { const g = window.debug.game; const s = g.state; s.greetings.length = 0; s.obstacle = null; g.dispatch({ type: 'wearBib' }); for (const lamp of [0, 1, 2]) { g.dispatch({ type: 'toggleLamp', lamp }); g.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); } g.dispatch({ type: 'takeTool', tool: 'shower' }); });
+  await page.waitForFunction(() => window.debug.layout().lit);
+  await page.waitForTimeout(700);
+  const mirror = () => page.evaluate(() => window.debug.game.state.mirror);
+  const tapAt = async (p) => { await touch('touchStart', p); await page.waitForTimeout(40); await touch('touchEnd'); await page.waitForTimeout(80); };
+  const inGlass = (x, y) => page.evaluate(([a, b]) => { const { camera, toClient } = window.debug; const q = camera.toScreen({ x: a, y: b + 490 }); return toClient(q.x, q.y); }, [x, y]);
+  const pin = await page.evaluate(() => { const p = window.debug.layout().pins.find((e) => e.tool === 'mirror'); if (!p) return null; const r = p.rect; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  check(pin !== null, `${name}: no mirror in the rack`);
+  await tapAt(pin);
+  await page.waitForTimeout(700);
+  check((await mirror())?.view === 'front', `${name}: does not open`);
+  // To both sides with the finger.
+  for (const [from, to, side] of [[-150, 150, 'left'], [150, -200, 'right'], [150, -200, 'right']]) {
+    const [a, b] = [await inGlass(from, 0), await inGlass(to, 0)];
+    await touch('touchStart', a);
+    for (let i = 1; i <= 6; i++) await touch('touchMove', { x: a.x + ((b.x - a.x) * i) / 6, y: a.y });
+    await page.waitForTimeout(600);
+    await touch('touchEnd');
+    if (side === 'left') check((await mirror()).pan < -60, `${name}: does not move to the left`);
+  }
+  check((await mirror()).pan > 60, `${name}: does not move to the right`);
+  for (const [view, x, y] of [['upper', 0, 298], ['lower', 146, 262]]) { await tapAt(await inGlass(x, y)); check((await mirror()).view === view, `${name}: ${view} cannot be chosen`); await page.waitForTimeout(200); }
+  // The sick tooth, seen from the chewing side.
+  const sick = await page.evaluate(() => { const { game, biteSpot } = window.debug; const i = game.state.teeth.findIndex((t) => t.problem === 'cavity'); return { i, upper: i < 8, ...biteSpot(i) }; });
+  if (sick.upper) await tapAt(await inGlass(0, 298));
+  await tapAt(await inGlass(sick.x, sick.y));
+  check(await page.evaluate((i) => window.debug.game.state.examined === i, sick.i), `${name}: a tapped tooth tells nothing`);
+  await tapAt(await inGlass(-258, -246));
+  check(await mirror() === null, `${name}: does not close`);
+  check(await page.evaluate(() => window.debug.game.state.tool.active === 'shower'), `${name}: the tool is gone from the hand`);
 }
 
 /** `direct`: the finger itself goes to the places, not the tip.
@@ -1834,6 +1872,9 @@ const tests = [
   () => gamesFromList(['Alle Zähne bleichen'], 1180, 820, { trigger: true }),
   () => gamesFromList(['Eiszapfen'], 844, 390, { level: 'tricky' }),
   () => gamesFromList(['Wackelzahn', 'Zange', 'Passende', 'Zahn ziehen'], 667, 375, { level: 'simple' }),
+  () => toothMirror(1180, 820, {}),
+  () => toothMirror(844, 390, { level: 'simple', trigger: true }),
+  () => toothMirror(667, 375, { level: 'tricky', handOffset: 'left' }),
   () => aiming('salon', 1180, 820),
   () => belly('aimBelly', 1180, 820, 3, true),
   () => clinic('aimTrauma', 'trauma', 1180, 820, '&seed=6', 'fracture,cut', undefined, false, true),

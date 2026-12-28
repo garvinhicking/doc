@@ -119,7 +119,11 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
   const pinW = shelf ? 200 : (column - 8) / 2;
   const caption: Rect = shelf ? { x: -outer, y: 794, w: Math.min(560, outer - 470), h: 190 } : { x: -outer, y: 664, w: column, h: 170 };
   const pinEnd = caption.y - 12;
-  const pinH = Math.min(shelf ? 172 : compact ? 200 : 146, (pinEnd - 2 - name.y - name.h - 18) / 2);
+  // The mirror lies above the others, as wide as two of them and flat. In the dark there is nothing to see in it.
+  const mirrorH = lit ? (shelf ? 112 : 100) : 0;
+  // Between them and the corner there is room for the button that sets off the tool, and for the grip.
+  const pinTop = lit ? row + icon + 12 + (shelf ? 150 : compact ? 110 : 118) + (compact ? 66 : 44) + mirrorH + 8 : name.y + name.h + 20;
+  const pinH = Math.min(shelf ? 172 : compact ? 200 : 146, (pinEnd - pinTop) / 2 - (lit ? 8 : 0));
   const reach = Math.min(half - 14, column > 400 ? 800 : 640);
   const tray: Rect = rail?.view ?? (laid ? laidTray({ x: -reach, y: 862, w: 2 * reach, h: 150 }, tools.length) : { x: -reach, y: 862, w: 2 * reach, h: 150 });
   const arrowW = compact ? 128 : 104;
@@ -151,7 +155,7 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     trayPrev: laid ? { ...NOWHERE } : rail ? { x: tray.x, y: tray.y, w: tray.w, h: 100 } : { x: tray.x + 10, y: tray.y + 14, w: arrowW, h: 118 },
     trayNext: laid ? { ...NOWHERE } : rail ? { x: tray.x, y: 884, w: tray.w, h: 100 } : { x: tray.x + tray.w - arrowW - 10, y: tray.y + 14, w: arrowW, h: 118 },
     slots: rail ? visibleSlots(rail) : laid ? laidSlots(tray, tools) : tools.map((tool, i) => ({ tool, rect: { x: first + 1 + i * slotW, y: tray.y + 4, w: slotW - 2, h: 134 } })),
-    pins: PINNED.map((tool, i) => ({ tool, rect: { x: -outer + (i % 2) * (pinW + 8), y: pinEnd - (2 - Math.floor(i / 2)) * (pinH + 8), w: pinW, h: pinH } })),
+    pins: PINNED.flatMap((tool, i) => (i === 0 && !lit ? [] : [{ tool, rect: i === 0 ? { x: -outer, y: pinEnd - 2 * (pinH + 8) - mirrorH - 8, w: pinW * 2 + 8, h: mirrorH } : { x: -outer + ((i - 1) % 2) * (pinW + 8), y: pinEnd - (2 - Math.floor((i - 1) / 2)) * (pinH + 8), w: pinW, h: pinH } }])),
     next: { x: -300, y: 868, w: 420, h: 112 },
     wall: { x: 140, y: 868, w: 270, h: 112 },
     name,

@@ -1,5 +1,6 @@
 import { LOUPE, LOUPE_RADIUS } from '../core/fine';
-import { type Game, isAwayFromTray, neededTool, openGame } from '../core/game';
+import { type Game, isAwayFromTray, neededTool, atGlass } from '../core/game';
+import { MIRROR_TABS, MIRROR_VIEWS, TAB_RADIUS } from '../core/mirror';
 import { CLOSE_BUTTON } from '../render/games';
 import { HELPER_HOME, type HelperId, helperAt } from '../core/assistant';
 import { type Surprise, germUnder } from '../core/surprises';
@@ -119,7 +120,7 @@ export function attachInput(target: HTMLElement, host: InputHost): { follow(): v
   const point = (x: number, y: number, touch: boolean, pressed: boolean): void => {
     finger = { x, y };
     const aim = touch ? host.aim(y) : { x: 0, y: 0, lift: 0 };
-    game.dispatch({ type: 'pointer', ...host.camera.toWorld({ x: x + aim.x, y: y + aim.y }), lift: (touch && trigger.on && !openGame(game.state) ? Math.min(1, aim.lift) : aim.lift) / host.camera.zoom, down: pressed && (openGame(game.state) !== null || trigger.allows(touch)), ...(touch && (!trigger.on || openGame(game.state)) && { finger: host.camera.toWorld({ x, y }) }) });
+    game.dispatch({ type: 'pointer', ...host.camera.toWorld({ x: x + aim.x, y: y + aim.y }), lift: (touch && trigger.on && !atGlass(game.state) ? Math.min(1, aim.lift) : aim.lift) / host.camera.zoom, down: pressed && (atGlass(game.state) || trigger.allows(touch)), ...(touch && (!trigger.on || atGlass(game.state)) && { finger: host.camera.toWorld({ x, y }) }) });
   };
 
   const blocked = (x: number, y: number): boolean => { const layout = host.layout(); return onTray(layout, x, y) || contains(layout.bubble, x, y); };
@@ -185,11 +186,12 @@ export function attachInput(target: HTMLElement, host: InputHost): { follow(): v
     const layout = host.layout();
     const s = game.state;
     const world = host.camera.toWorld({ x, y });
-    if (openGame(s) && !s.announcing && !s.wallOpen) {
+    if (atGlass(s) && !s.announcing && !s.wallOpen) {
       // Only the game, the question mark and the way out.
       const { help } = layout;
       if (contains({ x: help.x - 4, y: help.y - 16, w: help.w + 8, h: help.h + 32 }, x, y)) return game.dispatch({ type: 'help' });
       if (Math.hypot(world.x - LOUPE.x - CLOSE_BUTTON.x, world.y - LOUPE.y - CLOSE_BUTTON.y) < CLOSE_BUTTON.r + 14) return game.dispatch({ type: 'closeGame' });
+      if (s.mirror) for (const view of MIRROR_VIEWS) if (Math.hypot(world.x - LOUPE.x - MIRROR_TABS[view].x, world.y - LOUPE.y - MIRROR_TABS[view].y) < TAB_RADIUS + 10) return game.dispatch({ type: 'turnMirror', view });
       if (busy) return;
       pointer = e.pointerId;
       target.setPointerCapture(e.pointerId);
@@ -478,7 +480,7 @@ export function attachInput(target: HTMLElement, host: InputHost): { follow(): v
       game.dispatch(gesture.distance > SLOPPY_TAP || e.type !== 'pointerup' ? { type: 'dropBib' } : { type: 'wearBib' });
     } else if (gesture?.kind === 'tool') {
       leave();
-      if (e.type === 'pointerup' && !tapped(gesture) && !openGame(game.state)) game.dispatch({ type: 'letGo' });
+      if (e.type === 'pointerup' && !tapped(gesture) && !atGlass(game.state)) game.dispatch({ type: 'letGo' });
       const { sign, tap } = gesture;
       if (tap && e.type === 'pointerup') tapButton(tap.x, tap.y);
       const { x, y } = host.toScene(e.clientX, e.clientY);

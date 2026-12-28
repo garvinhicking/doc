@@ -8,7 +8,7 @@ const GESTURES: Readonly<Record<string, readonly [Gesture, string]>> = {
   drill: g('buzz', 'Bohren'), shower: g('squeeze', 'Spritzen'), dryer: g('buzz', 'Pusten'), filling: g('stab', 'Füllen'), sealant: g('squeeze', 'Drücken'), suction: g('hold', 'Saugen'),
   toothpaste: g('squeeze', 'Drücken'), brush: g('rub', 'Bürsten'), floss: g('rub', 'Fädeln'), pick: g('swing', 'Zupfen'), scraper: g('rub', 'Kratzen'), tongueCleaner: g('rub', 'Schaben'),
   xray: g('shine', 'Röntgen'), syringe: g('plunge', 'Drücken'), spreader: g('plunge', 'Spreizen'), pliers: g('squeeze', 'Packen'), spareTooth: g('stab', 'Einsetzen'), mouthwash: g('pour', 'Spülen'),
-  loupe: g('shine', 'Gucken'), glue: g('squeeze', 'Kleben'), crown: g('stab', 'Aufsetzen'), bridge: g('stab', 'Einsetzen'), braces: g('stab', 'Einsetzen'), lipBalm: g('rub', 'Cremen'), razor: g('buzz', 'Rasieren'), whitener: g('shine', 'Leuchten'),
+  loupe: g('shine', 'Gucken'), glue: g('squeeze', 'Kleben'), crown: g('stab', 'Aufsetzen'), bridge: g('stab', 'Einsetzen'), braces: g('stab', 'Einsetzen'), lipBalm: g('rub', 'Cremen'), razor: g('buzz', 'Rasieren'), whitener: g('shine', 'Leuchten'), mirror: g('shine', 'Gucken'),
   // Hair salon
   spray: g('squeeze', 'Sprühen'), shampoo: g('squeeze', 'Drücken'), blower: g('buzz', 'Föhnen'), scissors: g('hold', 'Schnipp!'), clipper: g('buzz', 'Scheren'), comb: g('rub', 'Kämmen'), tonic: g('pour', 'Tupfen'),
   dye: g('rub', 'Färben'), roller: g('squeeze', 'Wickeln'), iron: g('squeeze', 'Drehen'), braider: g('squeeze', 'Flechten'), dreader: g('squeeze', 'Drehen'), knotter: g('squeeze', 'Knoten'), pin: g('stab', 'Klick!'),

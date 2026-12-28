@@ -11,7 +11,7 @@ import { germAt } from '../core/surprises';
 import { GREETING_SPOTS } from '../core/greetings';
 import { Container } from 'pixi.js';
 import { type FineKind, type Stuff, type Order, PROBLEMS, type ProblemId, TRAYS, type ToolId } from '../core/content';
-import { type GameEvent, type ReadonlyGameState, fineAim, isSecret, nextStep, canHook, remainingTeeth, openGame, toolNow } from '../core/game';
+import { type GameEvent, type ReadonlyGameState, fineAim, isSecret, nextStep, canHook, remainingTeeth, atGlass, openGame, toolNow } from '../core/game';
 import { LIPS, TONGUE, TOOTH_COUNT, mouthShape, spotBox, toFace, toScenePoint } from '../core/geometry';
 import { BibView } from './bib';
 import { Fx } from './fx';
@@ -44,7 +44,7 @@ const NEEDED: Record<ToolId, string> = {
   xray: 'Erst mal röntgen, was da los ist!', syringe: 'Erst betäuben, dann tut nichts weh!', spreader: 'Erst mit der Weitungszange Platz machen!',
   pliers: 'Jetzt hilft nur die Zahnzange!', spareTooth: 'Hier fehlt ein Ersatzzahn!', mouthwash: 'Keime weg: antibakteriell spülen!',
   loupe: 'Da stimmt was nicht. Nimm die Keimlupe!', glue: 'Erst Kleber drauf!', crown: 'Jetzt krönen!', bridge: 'Da muss eine Brücke drüber!', braces: 'Die Zahnspange zieht ihn gerade!',
-  lipBalm: 'Mundcreme macht die Lippen weich!', razor: 'Erst muss der Bart weg!', whitener: 'Hier hilft nur Bleaching!',
+  lipBalm: 'Mundcreme macht die Lippen weich!', razor: 'Erst muss der Bart weg!', whitener: 'Hier hilft nur Bleaching!', mirror: 'Schau mal in den Spiegel!',
 };
 const ORDER_CAPTIONS: Record<Order, string> = {
   aah: '„Aaaaaah!“', tongueIn: '„Schlupp!“', tongueOut: '„Bäääh!“', swallow: '„Glucks!“', mouthClose: '„Mmpf!“',
@@ -87,7 +87,7 @@ const CLUES: Record<ToolId, string> = {
   suction: 'Hier steht das Wasser.', toothpaste: 'Glatt, aber noch nicht blitzblank.', brush: 'Da klebt noch etwas dran.', floss: 'Im Zwischenraum hängt noch ein Rest.', pick: 'Da steckt noch etwas fest.', scraper: 'Da sitzt noch etwas Hartes.',
   tongueCleaner: 'Der Pelz ist noch da.', xray: 'Von außen sieht man nichts.', syringe: 'Gefunden! Aber ohne Vorbereitung tut das weh.', spreader: 'Hier ist es viel zu eng.', pliers: 'Jetzt spürt er nichts mehr. Der Zahn muss raus!',
   spareTooth: 'Hier ist jetzt eine Lücke.', mouthwash: 'Hier schwimmen noch Keime herum.', loupe: 'Da ist etwas winzig Kleines.', glue: 'Alles trocken! Aber wie soll das Neue halten?', crown: 'Klebt! Jetzt fehlt der Hut.', bridge: 'Klebt! Aber die Lücke ist noch da.',
-  braces: 'Platz ist da. Aber schief ist er noch.', lipBalm: 'Glatt, aber noch trocken.', razor: 'Da sind Haare im Weg.', whitener: 'Gesund, aber noch ganz gelb.',
+  braces: 'Platz ist da. Aber schief ist er noch.', lipBalm: 'Glatt, aber noch trocken.', razor: 'Da sind Haare im Weg.', whitener: 'Gesund, aber noch ganz gelb.', mirror: 'Schau mal genauer hin.',
 };
 
 /** Where the general sentence would be wrong. */
@@ -254,8 +254,9 @@ export class Scene {
     // Preparation and blackout need room for lamps, switches and bib.
     if (lit) movePanels(layout, this.arrangement[layout.rail ? 'phone' : 'tablet']);
     if (this.laid) {
-      // The small tools come to the tray like all others; only the sucker keeps its place, it can be hung up at any time.
-      layout.pins = layout.pins.filter((p) => p.tool === 'suction');
+      // The small tools come to the tray like all others; only the sucker and the mirror keep their places, they can be used at any time.
+      const wide = layout.pins.find((p) => p.tool === 'mirror')?.rect;
+      layout.pins = layout.pins.filter((p) => p.tool === 'suction' || p.tool === 'mirror').map(({ tool, rect }) => ({ tool, rect: wide ? { ...rect, x: wide.x, w: wide.w } : rect }));
       const empty = this.laid.length === 0;
       layout.handles = layout.handles.filter((h) => h.panel !== 'pins' && !(empty && h.panel === 'tools'));
     }
@@ -359,13 +360,13 @@ export class Scene {
     switch (step.type) {
       case 'lamp': return LAMP;
       case 'bib': return BIB;
-      case 'greet': case 'germ': return FINGER;
+      case 'greet': case 'germ': case 'mirror': return FINGER;
       case 'order': return drawing(`order:${step.order}`, (g) => { orderIcon(g, step.order); g.scale.set(0.92); });
       case 'obstacle': case 'tray': case 'tooth': {
         const { tool } = step;
         if (!tool) return FINGER;
         const secret = step.type !== 'obstacle' && step.tooth !== null && state.closeup === null && isSecret(state, step.tooth);
-        if (openGame(state)) return FINGER;
+        if (atGlass(state)) return FINGER;
         return secret ? SECRET : toolSign(tool, () => new ToolArt(tool));
       }
       default: return null;
@@ -484,6 +485,9 @@ export class Scene {
       // Help wins over whatever is written there.
       case 'helpShown': this.captionUntil = this.factUntil = 0; break;
       case 'trayTurned': this.showTray(event.tray, event.direction); break;
+      case 'mirrorRefused':
+        this.say(state.obstacle ? 'Erst muss der Mund frei sein!' : !state.lamps.every((l) => l.on) ? 'Zu dunkel! Erst Licht an.' : 'Gleich! Hier ist gerade was los.', state, 2.4, 'urgent');
+        break;
       case 'examined': {
         const { tooth } = event;
         if (tooth === null) { this.say('Der ist kerngesund!', state, 1.6); break; }
@@ -683,8 +687,8 @@ export class Scene {
 
     const { tool } = state;
     const touched = tool.contact.kind === 'tooth' ? state.teeth[tool.contact.tooth]! : null;
-    const progress = (tool.working || state.closeup !== null) && touched && !openGame(state) ? touched.progress : null;
-    this.hand.setTool(openGame(state) ? null : tool.active);
+    const progress = (tool.working || state.closeup !== null) && touched && !atGlass(state) ? touched.progress : null;
+    this.hand.setTool(atGlass(state) ? null : tool.active);
     this.hand.ghost = state.closeup !== null;
     const tip = this.visibleTip(state);
     const { rail, tray, loose } = this.layout;
@@ -760,6 +764,7 @@ export class Scene {
   private instruction(state: ReadonlyGameState): string {
     if (state.phase === 'party') return 'Geschafft! Was für ein Lächeln!';
     const step = nextStep(state);
+    if (step.type === 'mirror') return step.go === null ? 'Schieb den Spiegel herum. Tipp auf einen Zahn!' : step.go === 'upper' ? 'Schau dir die oberen Zähne von unten an!' : step.go === 'lower' ? 'Schau dir die unteren Zähne von oben an!' : `Schieb den Spiegel ganz nach ${step.go === 'left' ? 'links' : 'rechts'}!`;
     if (step.type === 'lamp' && state.phase === 'treat') return 'Huch, dunkel! Lampe wieder an.';
     if (step.type === 'lamp') return step.action === 'switch' ? Scene.SWITCH_TEXT[state.lampModel] : 'Zieh das Licht auf den Mund!';
     if (step.type === 'germ') return `${this.catcher(state)}Fang die Keime! Tipp sie an!`;

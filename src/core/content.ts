@@ -4,7 +4,7 @@ export type ToolId =
   | 'drill' | 'shower' | 'dryer' | 'filling' | 'sealant' | 'suction'
   | 'toothpaste' | 'brush' | 'floss' | 'pick' | 'scraper' | 'tongueCleaner'
   | 'xray' | 'syringe' | 'spreader' | 'pliers' | 'spareTooth' | 'mouthwash'
-  | 'loupe' | 'glue' | 'crown' | 'bridge' | 'braces' | 'lipBalm' | 'razor' | 'whitener';
+  | 'loupe' | 'glue' | 'crown' | 'bridge' | 'braces' | 'lipBalm' | 'razor' | 'whitener' | 'mirror';
 export type ProblemId =
   | 'cavity' | 'plaque' | 'rotten' | 'broken' | 'missing' | 'stuck' | 'wobbly' | 'gums' | 'tartar' | 'root' | 'crooked' | 'blueberry'
   | 'microbes' | 'coatedTongue' | 'dryLips' | 'chappedLips' | 'carrot' | 'fishbone' | 'icicle' | 'goldTooth' | 'brokenFang'
@@ -46,6 +46,7 @@ export const TOOLS: Record<ToolId, ToolSpec> = {
   lipBalm: {},
   razor: {},
   whitener: {},
+  mirror: {},
 };
 
 /** Tools per tray, in display order. Frequently used tools may lie on several trays. */
@@ -57,7 +58,7 @@ export const TRAYS: readonly (readonly ToolId[])[] = [
 ];
 
 /** Always at hand, whatever tray is visible. */
-export const PINNED: readonly ToolId[] = ['loupe', 'suction', 'shower', 'dryer'];
+export const PINNED: readonly ToolId[] = ['mirror', 'loupe', 'suction', 'shower', 'dryer'];
 export const atHand = (tray: number, tool: ToolId): boolean => PINNED.includes(tool) || TRAYS[tray]!.includes(tool);
 
 /** Direction of the shorter way between two trays. */

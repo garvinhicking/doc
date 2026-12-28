@@ -28,7 +28,7 @@ const GAP = 10;
 
 /** Places of the panels before anybody moved them. */
 export function panelRects(layout: Omit<Layout, 'base' | 'handles' | 'loose' | 'offsets'>): Record<Panel, Rect> {
-  const [first, , , last] = layout.pins.map((p) => p.rect) as [Rect, Rect, Rect, Rect];
+  const [first, last] = [layout.pins[0]!.rect, layout.pins.at(-1)!.rect];
   return {
     tools: { ...layout.tray },
     orders: { ...layout.bubble },

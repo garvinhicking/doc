@@ -20,7 +20,7 @@ const OBSTACLE_NAMES: Record<ObstacleId, string> = {
   horn: 'Partytröte', candyfloss: 'Zuckerwatte-Bart', marshmallow: 'Riesen-Marshmallow', snorkel: 'Schnorchel',
 };
 const GREETING_NAMES: Record<GreetingId, string> = { hat: 'Hut ab!', shades: 'Sonnenbrille ab!', pat: 'Angsthasen streicheln', highfive: 'High five!' };
-const SETUP_NAMES: Record<Setup, string> = { lamps: 'Lampen einrichten', bib: 'Lätzchen umlegen' };
+const SETUP_NAMES: Record<Setup, string> = { lamps: 'Lampen einrichten', bib: 'Lätzchen umlegen', mirror: 'Alle Zähne im Spiegel ansehen' };
 const SURPRISE_NAMES: Record<SurpriseId, string> = { blackout: 'Stromausfall!', germs: 'Keime auf der Flucht', hiccups: 'Schluckauf' };
 const FINALES: Partial<Record<PuzzleProfession, string>> = { race: 'Ass Zero: das Rennen', ent: 'Popel-Bergwerk', skin: 'Plopp-Parade', optics: 'Brillen-Alarm' };
 const ARTS: Partial<Record<PuzzleProfession, ClinicArt>> = { trauma: TRAUMA_ART, ent: ENT_ART, skin: SKIN_ART, optics: OPTICS_ART };

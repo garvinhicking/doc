@@ -61,6 +61,8 @@ export const TOOL_SOUNDS: Record<LoopTool, readonly Layer[]> = {
   bridge: [{ wave: 'triangle', hz: 294, level: 0.3, beat: 3 }, { wave: 'triangle', hz: 441, level: 0.2, beat: 6 }],
   braces: [{ wave: 'square', hz: 2100, level: 0.07, beat: 13 }, { wave: 'triangle', hz: 700, level: 0.2, wobble: [260, 1.6], beat: 13 }],
   lipBalm: [{ wave: 'sine', hz: 330, level: 0.26, wobble: [80, 1.2] }, { wave: 'lowpass', hz: 700, level: 0.35, wobble: [350, 1.2] }],
+  // Glass and steel.
+  mirror: [{ wave: 'sine', hz: 1980, level: 0.16, beat: 3 }, { wave: 'triangle', hz: 1320, level: 0.14, beat: 3 }],
   // A lamp that hums in a friendly way.
   whitener: [{ wave: 'sine', hz: 524, level: 0.22, wobble: [40, 3] }, { wave: 'triangle', hz: 786, level: 0.14, wobble: [60, 2.2] }],
   razor: [{ wave: 'sawtooth', hz: 118, level: 0.17, wobble: [5, 31], bite: 0.8 }, { wave: 'bandpass', hz: 4200, q: 2, level: 0.4, beat: 24 }],

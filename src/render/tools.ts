@@ -8,7 +8,7 @@ export const TOOL_NAMES: Record<ToolId, string> = {
   drill: 'Bohrer', shower: 'Spülbrause', dryer: 'Trockner', filling: 'Füllung', sealant: 'Dichtung', suction: 'Schlürfi',
   toothpaste: 'Zahncreme', brush: 'Bürste', floss: 'Zahnseide', pick: 'Zieher', scraper: 'Kratzer', tongueCleaner: 'Zungenreiniger',
   xray: 'Röntgengerät', syringe: 'Spritze', spreader: 'Weitungszange', pliers: 'Zahnzange', spareTooth: 'Ersatzzahn', mouthwash: 'Spülwasser',
-  loupe: 'Keimlupe', glue: 'Kleber', crown: 'Krone', bridge: 'Brücke', braces: 'Zahnspange', lipBalm: 'Mundcreme', razor: 'Rasierer', whitener: 'Bleaching-Lampe',
+  loupe: 'Keimlupe', glue: 'Kleber', crown: 'Krone', bridge: 'Brücke', braces: 'Zahnspange', lipBalm: 'Mundcreme', razor: 'Rasierer', whitener: 'Bleaching-Lampe', mirror: 'Zahnspiegel',
 };
 export const TRAY_NAMES = ['Bohren', 'Putzen', 'Ziehen', 'Schön machen'] as const;
 export const TRAY_COLORS = [0x5fe0cf, 0xa5e52d, 0xff9ac4, 0xffb27a] as const;

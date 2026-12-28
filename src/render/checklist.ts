@@ -53,7 +53,7 @@ export class Checklist {
     if (state.patientNumber !== this.patient || state.phase !== 'treat') this.open = false;
     this.patient = state.patientNumber;
     // It waits while the big loupe is open.
-    this.view.visible = this.open && layout.lit && state.closeup === null;
+    this.view.visible = this.open && layout.lit && state.closeup === null && state.mirror === null;
     this.unfold = this.view.visible ? Math.min(1, this.unfold + dt * 6) : 0;
     if (!this.view.visible) return;
     const list = treatmentList(state);

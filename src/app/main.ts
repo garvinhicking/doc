@@ -1,3 +1,4 @@
+import { biteSpot } from '../core/mirror';
 import type { Exercise } from '../core/game';
 import { gameHint } from '../core/minigame';
 import { hitHelp, updateSprings } from '../render/controls';
@@ -11,7 +12,7 @@ import { Application, Container, type Texture } from 'pixi.js';
 import { Sound } from '../audio/sound';
 import { Speaker } from '../audio/speaker';
 import { TOOL_SOUNDS } from '../audio/tool-sounds';
-import { fineAim, Game, type GameEvent, type Guest, eyeAreas, openGame, toolNow } from '../core/game';
+import { fineAim, Game, type GameEvent, type Guest, eyeAreas, atGlass, openGame, toolNow } from '../core/game';
 import { PROBLEMS, type ProblemId } from '../core/content';
 import { hookSpot, spotBox, toScenePoint, toothBox } from '../core/geometry';
 import { GUISES, type GuiseId } from '../core/guises';
@@ -155,6 +156,10 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'helperWanted': case 'helperTaken': return sound.squeak();
     case 'teamwork': return sound.step();
     case 'fineOpened': case 'fineClosed': return sound.swish();
+    case 'mirrorOpened': return sound.clink();
+    case 'mirrorTurned': return sound.swish();
+    case 'mirrorClosed': return sound.pop();
+    case 'mirrorRefused': return sound.nope();
     case 'gameNote':
       switch (event.note) {
         case 'taken': return sound.pop();
@@ -604,7 +609,7 @@ async function boot(): Promise<void> {
     updateSprings(Math.min(t.elapsedMS / 1000, 0.05));
     const paused = Boolean(optionsPage?.open) || puzzles.open;
     const { tool: held, phase, announcing, wallOpen } = game.state;
-    const tool = paused || lobby.open || portrait.matches || !title.hidden ? null : mode ? mode.tool ?? null : phase === 'treat' && !announcing && !wallOpen && !openGame(game.state) ? held.active : null;
+    const tool = paused || lobby.open || portrait.matches || !title.hidden ? null : mode ? mode.tool ?? null : phase === 'treat' && !announcing && !wallOpen && !atGlass(game.state) ? held.active : null;
     triggerButton.update(tool === null ? null : { tool, bench: !mode ? 'dentist' : mode instanceof SalonMode ? 'salon' : 'clinic', layout: (mode?.layout ?? scene.layout) as Surroundings, screen: viewport });
     if (puzzles.current) puzzles.solved(puzzleDone());
     if (lobby.open) {
@@ -693,7 +698,7 @@ async function boot(): Promise<void> {
     return [x - aim(low).x, low];
   };
   // Read-only access for the browser smoke test.
-  const basics = { skip, gameHint: () => { const g = openGame(game.state); return g && gameHint(g); }, boxAt, shownGrip: () => scene.shownGrip, listOpen: () => scene.checklist.open, game, toolNow, hook: (state: Game['state'], side: 1 | -1) => toScenePoint(hookSpot(side, state.patient.mouthOpen), state.patient.head), germAt, spotBox, aim, fingerFor, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null) };
+  const basics = { skip, biteSpot, gameHint: () => { const g = openGame(game.state); return g && gameHint(g); }, boxAt, shownGrip: () => scene.shownGrip, listOpen: () => scene.checklist.open, game, toolNow, hook: (state: Game['state'], side: 1 | -1) => toScenePoint(hookSpot(side, state.patient.mouthOpen), state.patient.head), germAt, spotBox, aim, fingerFor, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null) };
   if (params.has('debug')) Object.assign(window, { debug: basics });
   document.getElementById('build')!.textContent = __BUILD__;
   startButton.textContent = '1 Spieler';

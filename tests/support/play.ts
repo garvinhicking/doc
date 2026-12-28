@@ -8,6 +8,7 @@ import type { GuiseId } from '../../src/core/guises';
 import type { ObstacleId } from '../../src/core/obstacles';
 import { techniqueOf } from '../../src/core/techniques';
 import type { SurpriseId } from '../../src/core/surprises';
+import type { MirrorSight } from '../../src/core/mirror';
 import { FixedStepper, STEP } from '../../src/core/stepper';
 
 export interface ScriptEntry {
@@ -136,6 +137,18 @@ export class Driver {
     return this.wait(1.5, () => at({ x: 0, y: -290 }, false));
   }
 
+  /** Turns the mirror to one side of the mouth. */
+  look(at: MirrorSight | null): this {
+    if (at === null) return this.do({ type: 'closeGame' }).wait(0.1);
+    if (at === 'upper' || at === 'lower') return this.do({ type: 'turnMirror', view: at }).wait(0.7);
+    this.do({ type: 'turnMirror', view: 'front' });
+    const s = at === 'left' ? 1 : -1;
+    const drag = (x: number, down: boolean): void => this.game.dispatch({ type: 'pointer', x: LOUPE.x + x, y: LOUPE.y, down });
+    this.wait(0.1, () => drag(-150 * s, false));
+    let x = -150 * s;
+    return this.wait(0.4, () => { x += 8 * s; drag(Math.max(-250, Math.min(250, x)), true); }).wait(0.1, () => drag(0, false)).wait(0.3);
+  }
+
   /** Games that follow the finger: looks at the hint all the time. `moves` seconds at most. */
   private pilot(moves: number): void {
     let finger: Point | null = null;
@@ -176,6 +189,7 @@ export class Driver {
         else this.do({ type: 'aimLamp', lamp: step.lamp, x: 30, y: 600 }, { type: 'releaseLamp', lamp: step.lamp });
         this.wait(0.8);
       } else if (step.type === 'greet') this.do({ type: 'tapGreeting', greeting: step.greeting }).wait(0.4);
+      else if (step.type === 'mirror') this.look(step.go);
       else if (step.type === 'germ') this.do({ type: 'tapGerm', germ: step.germ }).wait(0.4);
       else if (step.type === 'bib') this.do({ type: 'moveBib', x: 40, y: 760 }, { type: 'dropBib' }).wait(0.8);
       else if (step.type === 'order') this.do({ type: 'order', order: step.order }).wait(0.9);

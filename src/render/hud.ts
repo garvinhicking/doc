@@ -3,7 +3,7 @@ import { germAt } from '../core/surprises';
 import { GREETING_SPOTS } from '../core/greetings';
 import { Container, Graphics, type Text } from 'pixi.js';
 import { type Order, TRAYS, type ToolId } from '../core/content';
-import { type ReadonlyGameState, isAwayFromTray, remainingTeeth, openGame } from '../core/game';
+import { type ReadonlyGameState, isAwayFromTray, remainingTeeth, atGlass } from '../core/game';
 import { button, centre, label, helpButton, hit } from './controls';
 import type { Camera } from './camera';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
@@ -405,7 +405,7 @@ export class Hud {
     const left = remainingTeeth(state);
     // While a lamp is out, light comes first.
     // A little game has the screen for itself.
-    const playing = openGame(state) !== null;
+    const playing = atGlass(state);
     this.counter.visible = !playing;
     this.bubble.visible = treat && this.layout.lit && !playing;
     this.side.visible = this.corner.visible = state.phase !== 'title';
@@ -545,7 +545,7 @@ export class Hud {
       const seen = slots.find((s) => s.tool === step.tool);
       if (seen) spots.push([centre(seen.rect), 74]);
       else if (!rail) spots.push([centre(step.direction > 0 ? trayNext : trayPrev), 62]);
-    } else if (step.type === 'tooth' && !openGame(state)) {
+    } else if (step.type === 'tooth' && !atGlass(state)) {
       if (this.hintTooth) spots.push([this.hintTooth, 50]);
       const slot = [...this.layout.slots, ...this.layout.pins].find((s) => s.tool === step.tool);
       if (slot && state.tool.active !== step.tool) spots.push([centre(slot.rect), 74]);

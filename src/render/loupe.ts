@@ -5,6 +5,7 @@ import { type ReadonlyGameState, openGame } from '../core/game';
 import type { Look } from '../core/look';
 import { drawEnamel, enamelOf } from './enamel';
 import { GameView } from './games';
+import { MirrorGlass } from './mirror';
 import { drawGerm } from './germs';
 import { lipColorOf } from './mouth';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, smooth, starPoly, wonkyBox } from './ink';
@@ -54,6 +55,9 @@ export class LoupeView {
   private readonly gauge = new Graphics();
   private readonly verdict = new Container();
   readonly games = new GameView();
+  private readonly mirror = new MirrorGlass();
+  /** The rim of the mirror. */
+  private readonly silver = new Graphics();
   private readonly dot = new GraphicsContext().poly(flat(ellipse(0, 0, 17, 17, 9))).fill(0xffffff);
   /** Loose skin with a rolled up corner. */
   private readonly flake = new GraphicsContext().poly([-19, -7, -9, -15, 3, -11, 15, -14, 20, -2, 11, 4, 15, 13, 2, 10, -7, 16, -12, 6, -20, 4]).fill(0xffffff);
@@ -79,7 +83,13 @@ export class LoupeView {
       g.circle(Math.cos(a) * (R + 12), Math.sin(a) * (R + 12), 6).fill(INK);
     }
     this.glass.addChildAt(this.games.view, this.glass.getChildIndex(this.aim));
-    this.view.addChild(this.glass, this.rim, this.gauge, this.games.front, this.verdict);
+    this.glass.addChildAt(this.mirror.view, this.glass.getChildIndex(this.aim));
+    const m = this.silver;
+    // A long thin handle, as every dentist has it.
+    inkShape(m, [[240, -262], [262, -240], [470, -440], [448, -462]], { fill: 0xc7d0f5, line: 10, shade: 0x8a96cc, lit: 0.7 });
+    m.circle(0, 0, R + 12).stroke({ color: INK, width: 42 }).circle(0, 0, R + 12).stroke({ color: 0xc7d0f5, width: 24 }).circle(0, 0, R + 6).stroke({ color: 0xffffff, width: 6 });
+    m.visible = false;
+    this.view.addChild(this.glass, this.rim, this.silver, this.gauge, this.games.front, this.mirror.front, this.verdict);
     this.view.position.set(LOUPE.x, LOUPE.y);
     this.view.visible = false;
   }
@@ -249,8 +259,9 @@ export class LoupeView {
   update(state: ReadonlyGameState, dt: number): void {
     const { closeup, time, tool } = state;
     const fine = closeup === null ? null : state.teeth[closeup]!.fine;
-    const game = openGame(state);
-    this.shown += ((fine || game ? 1 : 0) - this.shown) * (1 - Math.exp(-dt * (fine || game ? 10 : 7)));
+    const game = state.mirror ? null : openGame(state);
+    const wanted = Boolean(fine || game || state.mirror);
+    this.shown += ((wanted ? 1 : 0) - this.shown) * (1 - Math.exp(-dt * (wanted ? 10 : 7)));
     this.praise = Math.max(0, this.praise - dt);
     this.jolt *= Math.exp(-dt * 7);
     const visible = this.shown > 0.02;
@@ -262,12 +273,26 @@ export class LoupeView {
     this.verdict.alpha = Math.min(1, this.praise * 4);
     this.verdict.rotation = -0.05 + Math.sin(time * 5) * 0.03;
     this.games.front.visible = game !== null;
+    this.mirror.front.visible = state.mirror !== null;
+    if (wanted) this.silver.visible = state.mirror !== null;
+    this.rim.alpha = this.silver.visible ? 0 : 1;
+    if (!visible) this.silver.visible = false;
     if (!visible) return;
     const size = this.shown + Math.sin(this.shown * Math.PI) * 0.06;
-    for (const c of [this.glass, this.rim, this.gauge]) {
+    for (const c of [this.glass, this.rim, this.silver, this.gauge]) {
       c.scale.set(size);
       c.position.set(Math.sin(time * 61) * this.jolt * 10, Math.cos(time * 53) * this.jolt * 7);
     }
+    if (state.mirror) {
+      this.key = 'mirror';
+      this.mirror.view.visible = true;
+      this.games.view.visible = false;
+      this.gauge.clear();
+      this.aim.clear();
+      this.mirror.front.scale.set(size);
+      return this.mirror.update(state, dt);
+    }
+    if (wanted) this.mirror.view.visible = false;
     if (game) {
       this.key = 'game';
       this.games.view.visible = true;

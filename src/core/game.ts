@@ -1,3 +1,4 @@
+import { type Mirror, type MirrorSight, type MirrorView, createMirror, lookAround, unseen } from './mirror';
 import { type GameKind, type GameNote, type MiniGame, createGame, gameStars, playGame } from './minigame';
 import { atHand, EASY_PROBLEMS, PINNED, LIP_PROBLEMS, MOUTH_PROBLEMS, type Order, PROBLEMS, TONGUE_PROBLEMS, SPECIAL_SPOTS, TOOTH_PROBLEMS, type ProblemId, TOOLS, TRAYS, type ToolId, trayDirection } from './content';
 import { FULL_ROUTINE, type Greeting, type GreetingId, type LampChore, type Setup, PULL_OFF, STROKES, STROKE_LENGTH, TAP_PROGRESS, createGreeting, isPulled, prepare } from './greetings';
@@ -63,6 +64,8 @@ export type Command =
   | { type: 'level'; level: Level }
   /** The finger with the tool is gone; the sucker stays where it can be hung up. */
   | { type: 'letGo' }
+  /** The mirror opens with `takeTool` and closes with `closeGame`. */
+  | { type: 'turnMirror'; view: MirrorView }
   /** Out of a little game; it goes on where it was once the tool is back at the tooth. */
   | { type: 'closeGame' }
   | ({ type: 'practice'; level: Level } & Exercise)
@@ -87,6 +90,8 @@ export type NextStep =
   /** The needed tool lies on another tray. */
   | { type: 'tray'; direction: 1 | -1; tooth: number | null; tool: ToolId }
   | { type: 'tooth'; tooth: number; tool: ToolId }
+  /** The mirror is open; `go` is what has not been seen yet if that is the exercise. */
+  | { type: 'mirror'; go: MirrorSight | null }
   | { type: 'none' };
 
 export type GameEvent =
@@ -113,6 +118,11 @@ export type GameEvent =
   | { type: 'obstacleTugged'; obstacle: ObstacleId }
   | { type: 'obstacleGone'; obstacle: ObstacleId; pull: Point }
   | { type: 'suckerHooked'; side: Side }
+  | { type: 'mirrorOpened' }
+  | { type: 'mirrorTurned'; view: MirrorView }
+  | { type: 'mirrorClosed' }
+  /** The mouth cannot be looked into right now. */
+  | { type: 'mirrorRefused' }
   /** Everything is healed, only the last step for all teeth is left. */
   | { type: 'finishing'; problem: ProblemId }
   | { type: 'gameNote'; note: Exclude<GameNote, 'done'>; game: GameKind }
@@ -260,6 +270,8 @@ export interface GameState {
   /** Index of the visible tray. */
   tray: number;
   surprise: Surprise | null;
+  /** The big mirror, while somebody looks into it. */
+  mirror: Mirror | null;
   /** Only in a round for two. */
   helpers: Helper[];
   /** The corner of the mouth in which the sucker hangs. */
@@ -401,7 +413,11 @@ export interface Exercise {
 /** The little game that is open. */
 export const openGame = (state: ReadonlyGameState): ReadonlyGameState['teeth'][number]['game'] => (state.closeup === null ? null : state.teeth[state.closeup]!.game);
 
+/** Something big has the screen for itself: a little game or the mirror. */
+export const atGlass = (state: ReadonlyGameState): boolean => state.mirror !== null || openGame(state) !== null;
+
 export function nextStep(state: ReadonlyGameState): NextStep {
+  if (state.mirror) return { type: 'mirror', go: state.practice === 'none' ? null : unseen(state.mirror) };
   if (state.phase === 'lights') {
     const hello = state.greetings.find((g) => !g.done);
     if (hello) return { type: 'greet', greeting: hello.id };
@@ -545,6 +561,7 @@ export class Game {
       helpers: [] as Helper[],
       hook: null as Side | null,
       surprise: options.surprise ? { ...createSurprise(this.rng, options.surprise), steps: 1 } : null,
+      mirror: null,
       tool: this.createTool(),
       closeup: null as number | null,
       stars: [] as number[],
@@ -689,11 +706,18 @@ export class Game {
         }
         return;
       case 'closeGame':
+        if (s.mirror) return this.closeMirror();
         if (!openGame(s)) return;
         this.closeFine();
         // Nobody touches the patient, so the next touch counts again.
         this.spent = s.tool.down;
         return;
+      case 'turnMirror':
+        if (!s.mirror || s.mirror.view === command.view) return;
+        s.mirror.view = command.view;
+        s.mirror.press = null;
+        s.mirror.ready = false;
+        return this.emit({ type: 'mirrorTurned', view: command.view });
       case 'letGo': return this.hookSucker();
       case 'pullObstacle':
         return this.pullObstacle(command.dx, command.dy);
@@ -704,6 +728,8 @@ export class Game {
         return this.tapObstacle();
       case 'help': {
         if (command.steady && s.hint.until > s.time + STEADY_SECONDS * 0.9) return;
+        // Whoever asks how to go on has seen enough.
+        if (s.mirror && s.practice === 'none' && !command.steady) this.closeMirror();
         const step = nextStep(s);
         if (step.type === 'none') return;
         s.hint = { step, until: s.time + (command.steady ? STEADY_SECONDS : HINT_SECONDS) };
@@ -894,6 +920,7 @@ export class Game {
     s.surprise = drawSurprise(this.rng, s.patientNumber + 1, this.lastSurprise);
     this.lastSurprise = s.surprise?.id ?? this.lastSurprise;
     s.hint = { step: { type: 'none' }, until: 0 };
+    s.mirror = null;
     s.patientNumber++;
     s.partyAt = Infinity;
     s.canContinue = false;
@@ -911,7 +938,7 @@ export class Game {
     const fits = (kind: Kind): boolean => fitting([problem], kind).length > 0 && (!obstacle || guise !== null || OBSTACLES[obstacle].fits(kind));
     do s.patient = this.createPatient(s.time, number, s.patient.look, guise); while (!fits(s.patient.look.kind) || (MOUTH_PROBLEMS.includes(problem) && (stainOf(s.patient.look) >= BLEACH_FROM) !== (problem === 'yellow')));
     Object.assign(s, {
-      phase: greeting || setup ? 'lights' : 'treat', level, patientNumber: number, teeth: this.createTeeth([problem]), obstacle: obstacle ? createObstacle(obstacle) : null,
+      mirror: null, phase: greeting || (setup && setup !== 'mirror') ? 'lights' : 'treat', level, patientNumber: number, teeth: this.createTeeth([problem]), obstacle: obstacle ? createObstacle(obstacle) : null,
       lamps: this.createLamps(setup === 'lamps' ? FULL_ROUTINE.lamps : ['none', 'none', 'none']), greetings: greeting ? [createGreeting(this.rng, greeting)] : [],
       bib: { ...this.createBib(s.bib.style), ...(setup !== 'bib' && { worn: true, wornAt: s.time, pos: { ...BIB_WORN } }) }, tool: this.createTool(),
       tray: 0, lastTooth: null, examined: null, stars: [], helpers: [], hook: null, surprise: surprise ? { ...createSurprise(this.rng, surprise), steps: 0 } : null, closeup: null, hint: { step: { type: 'none' }, until: 0 },
@@ -923,6 +950,7 @@ export class Game {
     this.healedAt = -Infinity;
     this.oneStep = step !== undefined;
     this.emit({ type: 'gameStarted' }, { type: 'patientArrived' });
+    if (setup === 'mirror') return this.openMirror();
     if (step === undefined) return;
     // Right into the loupe with the tool in the hand.
     const index = s.teeth.findIndex((t) => t.problem === problem);
@@ -1231,7 +1259,7 @@ export class Game {
     const { surprise } = s;
     if (!surprise || surprise.stage === 'over') return;
     if (surprise.stage === 'waiting') {
-      if (surprise.steps > 0 || s.tool.down || s.closeup !== null || s.time < this.healedAt + FACT_PAUSE || s.obstacle || remainingTeeth(s) === 0 || !s.lamps.every((l) => l.on)) return;
+      if (surprise.steps > 0 || s.tool.down || s.closeup !== null || s.mirror || s.time < this.healedAt + FACT_PAUSE || s.obstacle || remainingTeeth(s) === 0 || !s.lamps.every((l) => l.on)) return;
       Object.assign(surprise, { stage: 'running', startedAt: s.time });
       this.clearHint();
       if (surprise.id === 'blackout') for (const lamp of s.lamps) Object.assign(lamp, { level: 0, on: false });
@@ -1335,6 +1363,8 @@ export class Game {
   private takeTool(tool: ToolId): void {
     const { s } = this;
     if (s.phase === 'lights') return this.emit({ type: 'tooDark' });
+    // Looking is no work: whatever is in the hand stays there.
+    if (tool === 'mirror') return this.openMirror();
     if (s.phase !== 'treat' || remainingTeeth(s) === 0 || !(PINNED.includes(tool) || TRAYS.flat().includes(tool)) || s.tool.active === tool) return;
     // Its empty place only calls it back; what is in the hand stays there.
     if (tool === 'suction' && s.hook !== null) return this.unhook(false);
@@ -1345,6 +1375,52 @@ export class Game {
     this.clearHint();
     this.emit({ type: 'toolTaken', tool });
     if (s.patient.look.guise === 'meerkat') this.quirk(1.1);
+  }
+
+  private openMirror(): void {
+    const { s } = this;
+    const { patient } = s;
+    if (s.phase !== 'treat' || s.mirror || s.announcing) return;
+    if (s.obstacle || s.surprise?.stage === 'running' || !s.lamps.every((l) => l.on)) return this.emit({ type: 'mirrorRefused' });
+    this.closeFine();
+    this.clearHint();
+    s.mirror = createMirror(patient.tongueWanted);
+    Object.assign(patient, { mouthWanted: true, tongueWanted: false, asleep: false });
+    if (patient.fidgetAt === Infinity) this.scheduleFidget();
+    this.emit({ type: 'mirrorOpened' });
+  }
+
+  private closeMirror(): void {
+    const { s } = this;
+    if (!s.mirror) return;
+    s.patient.tongueWanted = s.mirror.tongue;
+    s.mirror = null;
+    // The finger that closed it does not touch the patient.
+    this.spent = s.tool.down;
+    this.clearHint();
+    this.emit({ type: 'mirrorClosed' });
+  }
+
+  private updateMirror(mirror: Mirror): void {
+    const { s } = this;
+    const { tool, patient } = s;
+    // Whoever is looked at holds still.
+    patient.fidgetAt += STEP;
+    tool.contact = { kind: 'none' };
+    tool.dwell = 0;
+    const p = tool.finger ?? tool.tip;
+    const tooth = lookAround(mirror, tool.down ? { x: p.x - LOUPE.x, y: p.y - LOUPE.y } : null, patient.mouthOpen, STEP);
+    if (tooth !== null) {
+      // As if a bare finger had asked where it hurts.
+      const sick = (i: number): boolean => s.teeth[i]!.problem !== null && !s.teeth[i]!.healed;
+      const ill = sick(tooth) ? tooth : sick(MOUTH) ? MOUTH : null;
+      if (ill !== null) {
+        s.examined = ill;
+        this.trayDue = true;
+      }
+      this.emit({ type: 'examined', tooth: ill });
+    }
+    if (s.practice === 'task' && s.partyAt === Infinity && unseen(mirror) === null) this.finishTask();
   }
 
   private turnTray(direction: 1 | -1): void {
@@ -1386,6 +1462,7 @@ export class Game {
     t.working = false;
     t.target = null;
     p.mess.wet = clamp01(p.mess.wet - STEP / 45);
+    if (s.mirror) return this.updateMirror(s.mirror);
     if (s.closeup !== null) return this.updateFine(s.closeup);
     if (!t.active || !t.down || this.spent) {
       this.excusedAt = null;
@@ -1770,6 +1847,7 @@ export class Game {
     for (const { id } of s.helpers) this.dropHelper(id);
     s.hook = null;
     s.surprise = null;
+    s.mirror = null;
     s.phase = 'party';
     p.fear = 0;
     p.moodUntil = s.time;

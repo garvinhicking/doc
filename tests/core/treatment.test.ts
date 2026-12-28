@@ -100,8 +100,8 @@ describe('treatment', () => {
 describe('diagnosis', () => {
   it('gives every tool but the razor a job', () => {
     const used = new Set(Object.values(PROBLEMS).flatMap((chain) => chain.map((step) => step.tool)));
-    // Suction works on drool, the razor on beards.
-    expect(Object.keys(TOOLS).filter((t) => !used.has(t as ToolId)).sort()).toEqual(['razor', 'suction']);
+    // Suction works on drool, the razor on beards, and the mirror is only for looking.
+    expect(Object.keys(TOOLS).filter((t) => !used.has(t as ToolId)).sort()).toEqual(['mirror', 'razor', 'suction']);
   });
 });
 
