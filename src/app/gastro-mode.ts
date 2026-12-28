@@ -68,7 +68,7 @@ export class GastroMode implements Mode {
     this.view.addChild(this.scene.view);
     const { belly } = this;
     belly.dispatch({ type: 'invite' });
-    this.host.wait(belly.state.guests.map(({ head, ids }) => ({ puppet: headPuppet(head as Head), says: COMPLAINTS[ids[0]!] })), undefined, (guest) => belly.dispatch({ type: 'nextPatient', guest }));
+    this.host.wait(belly.state.guests.map(({ head, ids }) => ({ puppet: headPuppet(head as Head), says: COMPLAINTS[ids[0]!] })), this.race.players[belly.state.patient % 2], (guest) => belly.dispatch({ type: 'nextPatient', guest }));
   }
 
   private enter(): void {

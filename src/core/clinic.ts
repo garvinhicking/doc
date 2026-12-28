@@ -104,7 +104,7 @@ export type ClinicCommand =
   | { type: 'pointer'; x: number; y: number; down: boolean }
   /** `steady` is the help that is always on: called again and again, it lasts as long as that. */
   | { type: 'help'; steady?: boolean }
-  /** Three people for the waiting room; the choice comes with the next patient. */
+  /** Three people for the waiting room, or nobody if somebody urgent comes first; the choice comes with the next patient. */
   | { type: 'invite' }
   | { type: 'nextPatient'; guest?: number };
 
@@ -214,6 +214,8 @@ export class Clinic {
   private quietUntil = 0;
   private done = 0;
   private chosen: ClinicGuest | null = null;
+  /** The ambulance is here; nobody can be chosen now. */
+  private rushed = false;
   private readonly wanted: readonly string[] | undefined;
 
   constructor(readonly plan: Plan, seed: number, options: { ailments?: readonly string[] } = {}) {
@@ -285,7 +287,9 @@ export class Clinic {
         s.head = this.chosen?.head ?? createHead(this.rng, s.head.look as Look);
         return this.call();
       case 'invite':
-        if (s.phase !== 'party' || s.time - s.since < PARTY_SECONDS || s.guests.length) return;
+        if (s.phase !== 'party' || s.time - s.since < PARTY_SECONDS || s.guests.length || this.rushed) return;
+        this.rushed = !this.wanted && this.plan.urgent !== undefined && (s.calm >= 2 || this.rng.chance(0.3)) && this.rng.chance(0.5);
+        if (this.rushed) return;
         for (let previous = s.head.look as Look; s.guests.length < WAITING; previous = s.guests.at(-1)!.head.look) {
           const head = createHead(this.rng, previous);
           s.guests.push({ head, ids: this.wanted ? [...this.wanted] : this.complaints(head, this.count(s.patient + 1), s.guests.flatMap((g) => g.ids)) });
@@ -355,11 +359,13 @@ export class Clinic {
     this.drop();
     s.tool.active = null;
     // Nobody waits longer than three patients for an urgent case, and it never comes first.
-    const rescue = !this.wanted && urgent !== undefined && s.patient > 1 && (s.calm >= 2 || this.rng.chance(0.3));
-    const delivered = rescue && this.rng.chance(0.5);
-    s.calm = delivered ? 0 : s.calm + 1;
-    const guest = this.chosen;
+    // Whoever was chosen comes as promised and can only faint later; the ambulance does not stop at the waiting room.
+    const { rushed, chosen: guest } = this;
+    this.rushed = false;
     this.chosen = null;
+    const rescue = !this.wanted && urgent !== undefined && s.patient > 1 && (rushed || s.calm >= 2 || this.rng.chance(guest ? 0.18 : 0.3));
+    const delivered = rescue && !guest && (rushed || this.rng.chance(0.5));
+    s.calm = delivered ? 0 : s.calm + 1;
     let count = guest?.ids.length ?? this.count(s.patient);
     if (delivered) count = Math.max(1, count - 1);
     const ids: string[] = [];

@@ -2,6 +2,8 @@
 
 Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt oder in der Augen-Werkstatt seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
 
+Nach jedem Besuch sucht ihr im Wartezimmer aus, wer als Nächstes drankommt. Der kleine Stern unten rechts im Hauptmenü öffnet „Alle Puzzles“: jede Aufgabe aller Berufe einzeln, mit Häkchen, die auf dem Gerät bleiben.
+
 ## Starten
 
 Voraussetzung ist Node.js 24.

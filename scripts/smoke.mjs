@@ -889,7 +889,9 @@ async function clinic(name, profession, width, height, query, cases, after) {
   await touch('touchStart', button);
   await touch('touchEnd');
   await after?.({ page, touch, client, wait, name });
-  await callIn(page, name);
+  // The ambulance does not wait for a choice.
+  await page.waitForFunction(() => window.debug.waiting() || window.debug.clinic.state.patient === 2, null, { timeout: 6000 });
+  if (await page.evaluate(() => window.debug.waiting())) await callIn(page, name);
   await page.waitForFunction(() => window.debug.clinic.state.patient === 2, null, { timeout: 5000 });
 }
 
@@ -897,7 +899,7 @@ async function clinic(name, profession, width, height, query, cases, after) {
 async function callIn(page, name) {
   const places = await page.waitForFunction(() => window.debug.waiting(), null, { timeout: 6000 }).then((h) => h.jsonValue()).catch(() => { throw new Error(`${name}: no waiting room`); });
   check(places.length === 3, `${name}: ${places.length} guests`);
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(1400);
   const at = await page.evaluate(([x, y]) => window.debug.toClient(x, y), places[1]);
   await page.touchscreen.tap(at.x, at.y);
   await page.waitForFunction(() => !window.debug.waiting(), null, { timeout: 6000 });

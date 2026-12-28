@@ -42,7 +42,8 @@ describe('waiting room', () => {
     }
     expect(met.size).toBe(11);
   });
-  it.each(Object.entries(CLINIC_PLANS))('%s: the chosen one comes with these complaints', (_, plan) => {
+  it.each(Object.entries(CLINIC_PLANS))('%s: the chosen one comes with exactly these complaints', (_, plan) => {
+    let rushes = 0;
     for (const seed of seeds) for (const level of ['easy', 'tricky'] as const) {
       const clinic = new Clinic(plan, seed, {});
       clinic.dispatch({ type: 'start', level });
@@ -51,15 +52,23 @@ describe('waiting room', () => {
         wait(clinic, 1.1);
         clinic.dispatch({ type: 'invite' });
         const guests = structuredClone(clinic.state.guests);
+        const { urgent } = plan as { urgent?: string };
+        if (!guests.length) {
+          // Only an ambulance takes the choice away.
+          clinic.dispatch({ type: 'nextPatient' });
+          expect(clinic.state.cases[0]!.id).toBe(urgent);
+          rushes++;
+          continue;
+        }
         expect(new Set(guests.map((g) => g.ids[0])).size).toBe(3);
         for (const g of guests) for (const id of g.ids) if ((plan.ailments as Record<string, { grownUps?: boolean }>)[id]!.grownUps) expect(isChild(g.head.look.kind)).toBe(false);
         clinic.dispatch({ type: 'nextPatient', guest: visit });
-        const ids = clinic.state.cases.map((c) => c.id).filter((id) => id !== (plan as { urgent?: string }).urgent);
+        const ids = clinic.state.cases.map((c) => c.id);
         expect(clinic.state.head.look).toEqual(guests[visit]!.head.look);
-        expect(guests[visit]!.ids.slice(0, ids.length)).toEqual(ids);
-        expect(ids.length).toBeGreaterThan(0);
+        expect(ids).toEqual(guests[visit]!.ids);
       }
     }
+    expect(rushes > 0).toBe((plan as { urgent?: string }).urgent !== undefined);
   });
   it('salon and tummy practice keep their word as well', () => {
     const salon = new Salon(3);

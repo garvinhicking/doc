@@ -80,7 +80,7 @@ export class WaitingScene {
     this.time = 0;
     this.picked = -1;
     this.title.text = question;
-    this.spoken = question;
+    this.spoken = [question, ...guests.map((g) => g.says)].join(' ');
     // Everybody does something else.
     const antics = [...ANTICS].sort((a, b) => ((ANTICS.indexOf(a) + 1) * 7919 * seed) % 101 - ((ANTICS.indexOf(b) + 1) * 7919 * seed) % 101);
     this.seats = guests.map((guest, i) => {
@@ -92,8 +92,8 @@ export class WaitingScene {
       inkShape(shirt, smooth([[-44, NECK - 16], [0, NECK - 6], [44, NECK - 16], [112, NECK + 10], [136, SEAT + 30], [-136, SEAT + 30], [-112, NECK + 10]], true, 6), { fill: isAnimal(look) ? shadeOf(look.skin, 0.12) : SHIRTS[(look.hairColor + i) % SHIRTS.length]!, line: 8, shade: true, lit: 0.93 });
       seat.body.addChild(guest.puppet.view, cover, shirt);
       guest.puppet.view.mask = cover;
-      const words = label(guest.says, this.compact ? 32 : 27);
-      Object.assign(words.style, { wordWrap: true, wordWrapWidth: this.compact ? 430 : 310, lineHeight: this.compact ? 36 : 31 });
+      const words = label(guest.says, this.compact ? 40 : 28);
+      Object.assign(words.style, { wordWrap: true, wordWrapWidth: this.compact ? 456 : 320, lineHeight: this.compact ? 42 : 32 });
       const [w, h] = [Math.max(200, words.width + 44), words.height + 34];
       const paper = new Graphics();
       inkShape(paper, [[-20, h / 2 - 8], [26, h / 2 - 8], [4, h / 2 + 36]], { fill: 0xffffff, line: 7 });
@@ -127,7 +127,8 @@ export class WaitingScene {
 
   /** Returns whether somebody was called in by this touch. */
   tap(x: number, y: number): boolean {
-    if (this.picked >= 0 || this.time < 0.4) return false;
+    // An impatient second tap on the button before is not a choice.
+    if (this.picked >= 0 || this.time < 1) return false;
     const i = this.seats.findIndex((seat) => Math.abs(x - seat.x) < Math.min(230, (this.width - 40) / 6) && y > 130 && y < 960);
     if (i < 0) return false;
     this.picked = i;

@@ -33,7 +33,8 @@ export class ClinicMode implements Mode {
     const { clinic, art } = this;
     clinic.dispatch({ type: 'invite' });
     const { guests, players, player } = clinic.state;
-    if (guests.length) this.host.wait(guests.map(({ head, ids }) => ({ puppet: headPuppet(head as Head), says: art.complaint({ id: ids[0]! } as ReadonlyCase), cactus: ids.includes('cactus') })), players[1 - player], (guest) => clinic.dispatch({ type: 'nextPatient', guest }));
+    if (!guests.length) return clinic.dispatch({ type: 'nextPatient' });
+    this.host.wait(guests.map(({ head, ids }) => ({ puppet: headPuppet(head as Head), says: art.complaint({ id: ids[0]! } as ReadonlyCase), cactus: ids.includes('cactus') })), players[1 - player], (guest) => clinic.dispatch({ type: 'nextPatient', guest }));
   }
   /** Fingers belong to the clinic. */
   protected get active(): boolean { return true; }

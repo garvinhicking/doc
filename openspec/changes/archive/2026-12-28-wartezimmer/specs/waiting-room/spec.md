@@ -11,8 +11,12 @@ Nach jedem Besuch MUST ein Wartezimmer mit drei verschiedenen Leuten erscheinen.
 - **WHEN** zwei Kinder abwechselnd spielen
 - **THEN** wählt das Kind, das als Nächstes dran ist, und wird dabei mit Namen angesprochen
 
+#### Scenario: Blaulicht
+- **WHEN** beim Unfallchirurgen ein Eilfall gebracht wird
+- **THEN** entfällt das Wartezimmer, und der Eilfall kommt sofort
+
 ### Requirement: Vorgeschmack
-Jeder MUST sagen, was ihm fehlt, und SHALL aussehen wie später in der Behandlung. Hindernisse im Mund MUST schon zu sehen sein. Jeder der drei SHALL etwas anderes Albernes tun.
+Jeder MUST sagen, was ihm fehlt, und SHALL aussehen wie später in der Behandlung. Hindernisse im Mund MUST schon zu sehen sein. Jeder der drei SHALL etwas anderes Albernes tun. Ist das Vorlesen an, MUST Frage und Beschwerden vorgelesen werden.
 
 #### Scenario: Ente im Mund
 - **WHEN** ein Gast eine Quietscheente im Mund hat

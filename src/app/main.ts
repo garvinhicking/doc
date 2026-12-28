@@ -567,7 +567,8 @@ async function boot(): Promise<void> {
       speaker.update(document.hidden || still ? '' : lobby.scene.hint, performance.now() / 1000, false);
       sound.duckForVoice(speaker.speaking);
       if (!still) lobby.frame(Math.min(t.elapsedMS / 1000, 0.1), options.calm);
-      return;
+      // Once somebody is called in, the next picture already shows them.
+      if (lobby.open) return;
     }
     if (mode) {
       // Nothing goes on behind the options or behind "please turn your device".
