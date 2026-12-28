@@ -8,6 +8,7 @@ Reihenfolge der Berufe. Vorschläge liegen in `openspec/changes/`.
 4. HNO mit „Popel-Bergwerk“: fertig
 5. Hautarzt mit „Plopp-Parade“: fertig
 6. Augen-Werkstatt mit „Brillen-Alarm“: fertig
+7. Schönheitschirurg: geplant in drei Changes, in dieser Reihenfolge: `schoenheitschirurg`, `koerperpumpe`, `knautsch-minispiele`
 
 ## Später
 
