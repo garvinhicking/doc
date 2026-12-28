@@ -661,7 +661,7 @@ async function sounds() {
     const distance = (a, b) => a.colour.reduce((s, v, i) => s + Math.abs(v - b.colour[i]), 0) + 2 * a.rhythm.reduce((s, v, i) => s + Math.abs(v - b.rhythm[i]), 0);
     const tools = await Promise.all(Object.keys(TOOL_SOUNDS).map(async (id) => { const data = await render(1.6, (s) => s.tool(id, 1)); return { id, ...level(data), print: print(data) }; }));
     const pairs = tools.flatMap((a, i) => tools.slice(i + 1).map((b) => ({ pair: `${a.id}/${b.id}`, d: distance(a.print, b.print) }))).sort((a, b) => a.d - b.d);
-    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], clap: [], powerCut: [], hic: [], tweet: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], snip: [], fart: [], nope: [], step: [], healed: [], party: [] };
+    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], clap: [], powerCut: [], hic: [], tweet: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], snip: [], fart: [], nope: [], step: [], healed: [], party: [], siren: [], heart: [true], key: [0] };
     const effects = await Promise.all(Object.entries(once).map(async ([id, args]) => ({ id, ...level(await render(1, (s) => s[id](...args))) })));
     const music = await Promise.all(['sneak', 'dance', 'race'].map(async (id) => ({ id, ...level(await render(6, (s) => s.play(id, 6))) })));
     const mute = level(await render(6, (s) => { s.play('sneak', 6); s.setMode('effects'); s.tool(null, 0); })).rms;
@@ -680,7 +680,7 @@ async function sounds() {
     return { tools: tools.map(({ id, rms, peak }) => ({ id, rms, peak })), pairs: pairs.slice(0, 8), effects, music, mute, ducked, rest, loops };
   });
   const { tools, pairs, effects, music, mute, ducked, rest, loops } = result;
-  check(tools.length === 52, 'a tool has no sound');
+  check(tools.length === 57, 'a tool has no sound');
   for (const { id, rms, peak } of [...tools, ...music]) check(rms > 0.004 && peak < 1, `sound ${id}: level ${rms.toFixed(4)}, peak ${peak.toFixed(2)}`);
   // Short sounds are judged by their peak, the mean over a second says nothing about them.
   for (const { id, peak } of effects) check(peak > 0.08 && peak < 1, `sound ${id}: peak ${peak.toFixed(2)}`);
@@ -788,7 +788,7 @@ async function sizes(profession) {
   const shake = async (part) => {
     for (const [width, height] of [[844, 390], [1024, 768], [1180, 820]]) { await page.setViewportSize({ width, height }); await page.waitForTimeout(120); }
     // A picture that stands still has died.
-    const alive = await page.evaluate(() => new Promise((resolve) => { const { salon, race, belly, racing } = window.debug; const s = (salon ?? (racing() ? race : belly)).state; const at = s.time; setTimeout(() => resolve(s.time > at), 200); }));
+    const alive = await page.evaluate(() => new Promise((resolve) => { const { salon, race, belly, racing, clinic } = window.debug; const s = (clinic ?? salon ?? (racing() ? race : belly)).state; const at = s.time; setTimeout(() => resolve(s.time > at), 200); }));
     check(alive, `sizes ${profession}: stands still after ${part}`);
   };
   await page.waitForTimeout(1800);
@@ -798,6 +798,13 @@ async function sizes(profession) {
     await shake('party');
     return;
   }
+  if (profession !== 'race') {
+    await page.evaluate(() => { const { clinic } = window.debug; clinic.dispatch({ type: 'enter', zone: clinic.state.cases[0].zone }); });
+    await shake('close-up');
+    await page.evaluate(() => { const { clinic } = window.debug; clinic.state.cases.forEach((c) => { c.solved = true; }); clinic.state.leaveAt = clinic.state.time; });
+    await page.waitForFunction(() => window.debug.clinic.state.phase === 'party', null, { timeout: 5000 });
+    return shake('party');
+  }
   await toRace(page);
   await page.waitForFunction(() => window.debug.race.state.phase === 'drive', null, { timeout: 9000 });
   await shake('race');
@@ -805,6 +812,81 @@ async function sizes(profession) {
   await page.waitForFunction(() => window.debug.race.state.phase === 'party', null, { timeout: 5000 });
   await page.waitForTimeout(300);
   await shake('party');
+}
+
+/** Every profession on the title page of every kind of screen: nothing is cut off, everything is big enough to touch. */
+async function titles() {
+  const page = await (await browser.newContext({ viewport: { width: 1180, height: 820 } })).newPage();
+  await page.goto(url);
+  await page.waitForSelector('html[data-ready=true]', { timeout: 20000 });
+  const professions = await page.$$eval('#profession button', (all) => all.map((b) => b.dataset.profession));
+  for (const [width, height] of [[1180, 820], [1024, 768], [932, 430], [844, 390], [667, 375], [640, 360]]) {
+    await page.setViewportSize({ width, height });
+    for (const profession of professions) {
+      await page.click(`[data-profession=${profession}]`);
+      const bad = await page.evaluate(() => {
+        const boxes = [...document.querySelectorAll('#title h1, #profession button, #level button, #start, #pair, #open-options, #open-book')].filter((e) => e.offsetParent !== null).map((e) => ({ name: e.id || e.textContent.trim().slice(0, 20), touch: e.tagName === 'BUTTON', r: e.getBoundingClientRect() }));
+        const out = boxes.filter(({ r, touch }) => r.left < -2 || r.top < -2 || r.right > innerWidth + 2 || r.bottom > innerHeight + 2 || (touch && Math.min(r.width, r.height) < 42)).map((b) => b.name);
+        const flat = boxes.filter((b) => b.touch);
+        flat.forEach((a, i) => flat.slice(i + 1).forEach((b) => { if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 4 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 4) out.push(`${a.name} on ${b.name}`); }));
+        return out;
+      });
+      check(!bad.length, `titles ${width}x${height} ${profession}: ${bad.join(', ')}`);
+    }
+  }
+}
+
+/** A clinic with real touches: follows the help from the first star to the call for the next patient. */
+async function clinic(name, profession, width, height, query, cases) {
+  const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, `${query}${cases ? `&cases=${cases}` : ''}`, async (p) => { await p.setViewportSize({ width, height }); await p.click(`[data-profession=${profession}]`); await p.click('[data-level=tricky]'); await p.click('#start'); });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+  const client = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
+  const under = (x, y) => page.evaluate(([a, b]) => { const held = window.debug.clinic.state.tool.active; let o = { x: 0, y: 0 }; if (held) for (let i = 0; i < 4; i++) o = window.debug.aim(b - o.y); return window.debug.toClient(a - o.x, b - o.y); }, [x, y]);
+  const wait = (ms) => page.waitForTimeout(ms);
+  await wait(900);
+  for (let n = 0; n < 160; n++) {
+    const next = await page.evaluate(() => {
+      const { clinic: c, clinicSlots } = window.debug;
+      const hint = c.next();
+      if (c.state.phase === 'party') return 'party';
+      if (!hint) return 'wait';
+      return { ...hint, value: c.current?.value, target: c.current?.target, active: c.state.tool.active, slot: hint.move?.tool ? clinicSlots().find((s) => s.tool === hint.move.tool)?.rect : null };
+    });
+    if (next === 'party') break;
+    if (next === 'wait') { await wait(200); continue; }
+    if (next.kind === 'enter') { await touch('touchStart', await client(next.at.x, next.at.y)); await touch('touchEnd'); await wait(60); continue; }
+    if (next.slot && next.active !== next.move.tool) { await touch('touchStart', await client(next.slot.x + next.slot.w / 2, next.slot.y + next.slot.h / 2)); await touch('touchEnd'); }
+    const { at, move, index } = next;
+    const line = async (points) => { for (const p of points) await touch('touchMove', await under(p.x, p.y)); };
+    await touch('touchStart', await under(at.x, at.y));
+    if (move.way === 'hold') await wait(move.amount * 1000 + 120);
+    else if (move.way === 'press') await wait(move.amount * 760);
+    else if (move.way === 'rub') await line(Array.from({ length: 16 }, (_, i) => ({ x: at.x + (i % 2 ? -34 : 34), y: at.y })));
+    else if (move.way === 'turn') await line(Array.from({ length: 24 }, (_, i) => ({ x: at.x + Math.cos(i / 2.5) * 120, y: at.y + Math.sin(i / 2.5) * 100 })));
+    else if (move.way === 'pull' || move.way === 'fit') await line([{ x: (at.x + move.to[index].x) / 2, y: (at.y + move.to[index].y) / 2 }, move.to[index]]);
+    else if (move.way === 'trace') await line(move.at.slice(index));
+    else if (move.way === 'dial') { const [a, b] = [move.at[0], move.to[0]]; await line([{ x: a.x + (b.x - a.x) * next.target, y: a.y + (b.y - a.y) * next.target }]); }
+    await touch('touchEnd');
+    if (move.way === 'beat') await wait(30);
+  }
+  const state = await page.evaluate(() => { const { phase, cases } = window.debug.clinic.state; return { phase, cases: cases.map((c) => `${c.id}:${c.step}`) }; });
+  check(state.phase === 'party', `${name}: never celebrated, ${JSON.stringify(state)}`);
+  await wait(1300);
+  const button = await page.evaluate(() => { const r = window.debug.clinicLayout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  await touch('touchStart', button);
+  await touch('touchEnd');
+  await page.waitForFunction(() => window.debug.clinic.state.patient === 2, null, { timeout: 5000 });
+}
+
+/** Two players in a clinic: the call waits for a touch and hides the options. */
+async function clinicPair(profession) {
+  const name = `${profession}Pair`;
+  const page = await open(name, undefined, '', async (p) => { await p.click(`[data-profession=${profession}]`); await p.click('#pair'); await p.fill('.one input', 'Mia'); await p.click('#go'); });
+  await page.waitForFunction(() => { const s = window.debug.clinic.state; return s.phase === 'call' && s.players[0] === 'Mia' && s.time > s.since + 0.9; }, null, { timeout: 5000 });
+  check(!(await page.isVisible('#gear')), `${name}: gear in front of the call`);
+  await page.touchscreen.tap(590, 400);
+  await page.waitForFunction(() => window.debug.clinic.state.phase === 'over', null, { timeout: 5000 });
 }
 
 /** Jumps over the tummy practice right into the race. */
@@ -943,9 +1025,54 @@ async function main() {
 const denied = () => open('denied', () => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no')); });
 const missing = () => open('missing', () => { Element.prototype.requestFullscreen = undefined; });
 
-const results = await Promise.allSettled([main(), salon('salon', 1180, 820), salon('salonPhone', 844, 390), salonPair(), race('race', 1180, 820), race('racePhone', 844, 390), racePair(), sizes('salon'), sizes('race'), belly('belly', 1180, 820, 3), belly('bellyPhone', 844, 390, 4), treatment(), lollipop(), pair(), sounds(), finish(), rotation(), sign(), shelf(), panels(), handOffset(), reach(), greetings(), techniques(), assistant(), germs(), album(), collection(), withoutNet(), noStorage(), voice(), lateVoice(), onlineVoice(), denied(), missing()]);
+// Every test stands alone. PART=2/4 runs every fourth one, so several browsers can share the work.
+const tests = [
+  () => main(),
+  () => salon('salon', 1180, 820),
+  () => salon('salonPhone', 844, 390),
+  () => salonPair(),
+  () => race('race', 1180, 820),
+  () => race('racePhone', 844, 390),
+  () => racePair(),
+  () => sizes('salon'),
+  () => sizes('race'),
+  () => sizes('trauma'),
+  () => titles(),
+  () => clinic('trauma', 'trauma', 1180, 820, '&seed=5'),
+  () => clinic('traumaPhone', 'trauma', 844, 390, '&seed=6', 'fracture'),
+  () => clinicPair('trauma'),
+  () => clinic('traumaUrgent', 'trauma', 667, 375, '&seed=7', 'cpr'),
+  () => belly('belly', 1180, 820, 3),
+  () => belly('bellyPhone', 844, 390, 4),
+  () => treatment(),
+  () => lollipop(),
+  () => pair(),
+  () => sounds(),
+  () => finish(),
+  () => rotation(),
+  () => sign(),
+  () => shelf(),
+  () => panels(),
+  () => handOffset(),
+  () => reach(),
+  () => greetings(),
+  () => techniques(),
+  () => assistant(),
+  () => germs(),
+  () => album(),
+  () => collection(),
+  () => withoutNet(),
+  () => noStorage(),
+  () => voice(),
+  () => lateVoice(),
+  () => onlineVoice(),
+  () => denied(),
+  () => missing(),
+];
+const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number);
+const results = await Promise.allSettled(tests.filter((_, i) => i % parts === part - 1).map(async (run) => { const from = Date.now(); await run().finally(() => { if (process.env.TIMES) console.log(((Date.now() - from) / 1000).toFixed(1), String(run).slice(6)); }); }));
 for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
 await browser.close();
 await server.close();
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
-console.log('smoke ok');
+console.log(`smoke ok ${part}/${parts}`);

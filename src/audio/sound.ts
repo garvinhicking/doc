@@ -351,6 +351,12 @@ export class Sound {
   stars(count: number): void { for (let i = 0; i < count; i++) this.note([1047, 1319, 1568][i]!, [1047, 1319, 1568][i]!, i === 2 ? 0.4 : 0.16, 'triangle', 0.32, 0.12 + i * 0.14); }
   nope(): void { this.note(240, 200, 0.12, 'square', 0.2); this.note(190, 150, 0.18, 'square', 0.2, 0.13); }
   step(): void { [784, 1047].forEach((f, i) => this.note(f, f, 0.16, 'triangle', 0.35, i * 0.08)); }
+  /** Tatütata. */
+  siren(): void { for (let i = 0; i < 6; i++) this.note(i % 2 ? 587 : 440, i % 2 ? 587 : 440, 0.3, 'square', 0.13, i * 0.32); }
+  /** Two thumps, brighter when in time. */
+  heart(good: boolean): void { this.note(170, 55, 0.13, 'sine', 0.8); this.note(130, 50, 0.13, 'sine', 0.55, 0.14); if (good) this.note(1047, 1047, 0.12, 'triangle', 0.22); }
+  /** A key of the telephone, different from place to place. */
+  key(x: number): void { this.note(770, 770, 0.14, 'sine', 0.22); this.note(1270 + x * 0.9, 1270 + x * 0.9, 0.14, 'sine', 0.22); }
   healed(): void { [784, 988, 1175, 1568].forEach((f, i) => this.note(f, f * 1.005, 0.3, 'triangle', 0.32, i * 0.075)); }
 
   party(): void {

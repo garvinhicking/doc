@@ -64,7 +64,7 @@ export const AILMENTS: Record<InjuryId, Plan['ailments'][string]> = {
   muscle: {
     zone: 'calf', moves: [
       { tool: 'ice', way: 'hold', at: [p(-60, 340), p(50, 480)], amount: 1.4, reach: 95 },
-      { tool: 'tape', way: 'trace', at: [p(-110, 620), p(-130, 500), p(-90, 380), p(0, 290), p(90, 380), p(130, 500), p(110, 620)], amount: 1, reach: 62 },
+      { tool: 'tape', way: 'trace', at: [p(-120, 240), p(-146, 380), p(-108, 530), p(0, 610), p(108, 530), p(146, 380), p(120, 240)], amount: 1, reach: 62 },
       { tool: null, way: 'fit', at: [p(230, 740)], to: [p(0, 700)], amount: 1, reach: 110 },
     ],
   },
@@ -119,7 +119,7 @@ export const AILMENTS: Record<InjuryId, Plan['ailments'][string]> = {
 export const TRAUMA: Plan = {
   tools: TRAUMA_TOOLS,
   zones: {
-    head: { at: p(0, 215), r: 105 }, shoulder: { at: p(150, 405), r: 62 }, elbow: { at: p(232, 510), r: 62 }, finger: { at: p(300, 625), r: 62 },
+    head: { at: p(6, 92), r: 74 }, shoulder: { at: p(150, 405), r: 62 }, elbow: { at: p(232, 510), r: 62 }, finger: { at: p(300, 625), r: 62 },
     arm: { at: p(-226, 500), r: 62 }, hand: { at: p(-300, 625), r: 62 }, belly: { at: p(0, 545), r: 85 }, chest: { at: p(0, 420), r: 60 },
     knee: { at: p(-92, 745), r: 58 }, calf: { at: p(-104, 865), r: 58 }, foot: { at: p(108, 880), r: 70 },
   },

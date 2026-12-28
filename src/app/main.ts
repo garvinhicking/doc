@@ -25,7 +25,10 @@ import { guisePicture, problemPicture } from '../render/book-art';
 import { SURPRISE_IDS, type SurpriseId, germAt } from '../core/surprises';
 import { Quality } from './quality';
 import { type Profession, setupProfessions } from './professions';
-import type { Mode } from './mode';
+import type { Mode, ModeHost } from './mode';
+import { ClinicMode } from './clinic-mode';
+import { TRAUMA } from '../core/trauma';
+import { TRAUMA_ART } from '../render/trauma-art';
 import { GastroMode } from './gastro-mode';
 import { SalonMode } from './salon-mode';
 
@@ -38,6 +41,13 @@ const gearButton = document.getElementById('gear') as HTMLButtonElement;
 const pairButton = document.getElementById('pair') as HTMLButtonElement;
 const menu = document.getElementById('menu') as HTMLElement;
 const names = document.getElementById('names') as HTMLFormElement;
+
+/** Everybody but the dentist. */
+const MODES: Record<Exclude<Profession, 'dentist'>, (host: ModeHost) => Mode> = {
+  salon: (host) => new SalonMode(host),
+  race: (host) => new GastroMode(host),
+  trauma: (host) => new ClinicMode(host, TRAUMA, TRAUMA_ART),
+};
 
 /** What the children want to be today. */
 let profession: Profession = 'dentist';
@@ -371,11 +381,12 @@ async function boot(): Promise<void> {
     for (const other of levels) other.setAttribute('aria-checked', String(other === button));
   });
   /** The practice closes, its place on the screen belongs to the other profession. */
-  const open = (Kind: typeof SalonMode | typeof GastroMode, players?: string[]): void => {
+  const open = (create: (host: ModeHost) => Mode, players?: string[]): void => {
     if (mode) return;
     dentist.abort();
     root.removeChild(scene.view);
-    mode = new Kind({ canvas: app.canvas, width: viewport.width, compact: viewport.scale < 0.55, seed, sound, aim, onNote: readNote, toScene: place, snap: snap(0.6) });
+    const wanted = wish.get('cases')?.split(',');
+    mode = create({ ...(wanted && { wanted }), canvas: app.canvas, width: viewport.width, compact: viewport.scale < 0.55, seed, sound, aim, onNote: readNote, toScene: place, snap: snap(0.6) });
     root.addChild(mode.view);
     settle();
     mode.start(level, players);
@@ -389,7 +400,7 @@ async function boot(): Promise<void> {
     if (options.fullscreen) requestFullscreen();
     sound.unlock();
     speaker.unlock();
-    if (profession !== 'dentist') return open(profession === 'salon' ? SalonMode : GastroMode, players);
+    if (profession !== 'dentist') return open(MODES[profession], players);
     game.dispatch({ type: 'start', level, ...(players && { players }) });
   };
   startButton.addEventListener('click', () => start());

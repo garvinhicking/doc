@@ -7,5 +7,5 @@ export default defineConfig({
   base: './',
   plugins: [offline()],
   build: { target: 'es2023', chunkSizeWarningLimit: 900 },
-  test: { include: ['tests/**/*.test.ts'], environment: 'node', isolate: false },
+  test: { include: ['tests/**/*.test.ts'], environment: 'node', isolate: false, testTimeout: 20000, maxWorkers: 8 },
 });

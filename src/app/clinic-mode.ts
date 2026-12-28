@@ -1,0 +1,84 @@
+import type { Container } from 'pixi.js';
+import { Clinic, type ClinicEvent, type Plan } from '../core/clinic';
+import type { ClinicLayout } from '../render/clinic-layout';
+import { type ClinicArt, ClinicScene } from '../render/clinic-scene';
+import { attachClinicInput } from './clinic-input';
+import type { Mode, ModeHost } from './mode';
+
+const VOICES = { boy: 290, girl: 330, man: 125, woman: 215 };
+
+/** A profession that looks after bodies. All of them run here, they differ in plan and pictures. */
+export class ClinicMode implements Mode {
+  protected readonly clinic: Clinic;
+  protected readonly scene: ClinicScene;
+
+  constructor(protected readonly host: ModeHost, plan: Plan, protected readonly art: ClinicArt) {
+    this.clinic = new Clinic(plan, host.seed, host.wanted && { ailments: host.wanted });
+    this.scene = new ClinicScene(this.clinic, art, host.width, host.compact);
+    attachClinicInput(host.canvas, {
+      clinic: this.clinic, active: () => this.active, layout: () => this.scene.layout, slots: () => this.scene.slots, aim: host.aim, onNote: host.onNote, toScene: host.toScene,
+      onRest: (resting) => { this.scene.resting = resting; },
+    });
+  }
+
+  /** Fingers belong to the clinic. */
+  protected get active(): boolean { return true; }
+  get view(): Container { return this.scene.view; }
+  get layout(): ClinicLayout { return this.scene.layout; }
+  get hint(): string { return this.scene.hint; }
+  get spoken(): string {
+    const { phase, players, player } = this.clinic.state;
+    return phase === 'call' ? `${this.art.callAbove} ${players[player]}! ${this.art.callBelow(players[1 - player]!)}.` : this.scene.hint;
+  }
+  get background(): number { return this.clinic.state.head.look.background; }
+  get calling(): boolean { return this.clinic.state.phase === 'call'; }
+  get debug(): object { return { clinic: this.clinic, clinicLayout: () => this.scene.layout, clinicSlots: () => this.scene.slots }; }
+
+  start(level: 'easy' | 'tricky', players?: readonly string[]): void {
+    this.clinic.dispatch({ type: 'start', level, ...(players && { players }) });
+  }
+  resize(width: number, compact: boolean): void { this.scene.resize(width, compact); }
+  apply({ readable, handSide, calm }: { readable: boolean; handSide: 1 | -1; calm: boolean }): void { Object.assign(this.scene, { readable, handSide, calm }); }
+
+  frame(steps: number, dt: number, paused: boolean): void {
+    const { clinic, scene } = this;
+    const { sound } = this.host;
+    if (!paused) for (let i = 0; i < steps; i++) clinic.tick();
+    for (const event of clinic.drainEvents()) {
+      scene.handle(event);
+      this.play(event);
+    }
+    const { state } = clinic;
+    const { active, down, working } = state.tool;
+    sound.tool(!paused && state.phase === 'near' && down && active ? this.art.sounds[active] ?? null : null, working ? 1 : 0);
+    // The heart wants a rhythm of its own, so the tune is silent then.
+    const beating = clinic.current ? clinic.moveOf(clinic.current)?.way === 'beat' : false;
+    sound.play(state.phase === 'call' || beating ? null : state.phase !== 'party' ? 'sneak' : state.time - state.since > 0.8 ? 'dance' : null);
+    if (!paused) scene.update(dt);
+  }
+
+  protected get pitch(): number { return VOICES[this.clinic.state.head.look.kind]; }
+
+  protected play(event: ClinicEvent): void {
+    const { sound } = this.host;
+    const { pitch } = this;
+    switch (event.type) {
+      case 'turnAnnounced': return sound.fanfare();
+      case 'patientArrived': return event.urgent ? sound.siren() : sound.arrive(pitch);
+      case 'collapsed': sound.ouch(pitch); return sound.siren();
+      case 'entered': case 'left': return sound.swish();
+      case 'toolTaken': case 'helpShown': return sound.pop();
+      case 'toolReturned': return sound.put();
+      case 'partDone': return event.way === 'pull' ? sound.plop() : event.way === 'fit' ? sound.snap() : event.way === 'trace' ? sound.click(true) : event.way === 'press' ? sound.splat() : undefined;
+      case 'touched': return event.way === 'sequence' ? sound.key(event.at.x) : event.way === 'tap' ? sound.boing() : sound.squeak();
+      case 'slipped': return sound.boing();
+      case 'splashed': return sound.splat();
+      case 'beat': return sound.heart(event.good);
+      case 'picked': return sound.click(true);
+      case 'stepDone': return sound.step();
+      case 'solved': return sound.healed();
+      case 'funny': return sound.giggle(pitch);
+      case 'allSolved': return sound.party();
+    }
+  }
+}

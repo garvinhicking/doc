@@ -11,6 +11,8 @@ export interface ModeHost {
   compact: boolean;
   seed: number;
   sound: Sound;
+  /** Only while testing: these cases and no others. */
+  wanted?: readonly string[];
   snap: Snap;
   aim(fingerY: number): Aim;
   /** The note was tapped; returns whether it can be read aloud. */

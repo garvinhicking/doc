@@ -1,4 +1,4 @@
-export type Profession = 'dentist' | 'salon' | 'race';
+export type Profession = 'dentist' | 'salon' | 'race' | 'trauma';
 
 const FACES: Record<Profession, { title: [string, string]; slogan: string; mascot: string; gags: readonly string[]; names: [string, string]; levels: [string, string] }> = {
   dentist: {
@@ -10,6 +10,11 @@ const FACES: Record<Profession, { title: [string, string]; slogan: string; masco
     title: ['Salon', 'Wackelschopf'], slogan: 'Der haarsträubendste Salon der Stadt', mascot: 'Schere antippen',
     gags: ['Schnipp!', 'Schnapp!', 'Wer hat an der Locke gedreht?', 'Heute schon gekämmt?', 'Locker bleiben!'],
     names: ['Schnippel', 'Lockenkopf'], levels: ['Das richtige Tablett kommt', 'Mehr Wünsche, weniger Tipps'],
+  },
+  trauma: {
+    title: ['Notaufnahme', 'Aua'], slogan: 'Hier wird jedes Wehwehchen wieder heil', mascot: 'Gipsbein antippen',
+    gags: ['Autsch!', 'Unterschreib auf mir!', 'Hals- und Beinbruch!', 'Tatütata!', 'Ich hab gewackelt, nicht du!'],
+    names: ['Dr. Gipsbein', 'Dr. Pflaster'], levels: ['Nur passende Werkzeuge', 'Mehr Wehwehchen, weniger Tipps'],
   },
   race: {
     title: ['Ass', 'Zero'], slogan: 'Das Rennen von hinten nach vorn', mascot: 'Kamera antippen',
@@ -33,6 +38,7 @@ export function setupProfessions(changed: (chosen: Profession) => void): void {
     const face = FACES[current];
     for (const other of buttons) other.setAttribute('aria-checked', String(other === button));
     heading.replaceChildren(Object.assign(document.createElement('span'), { textContent: face.title[0] }), ` ${face.title[1]}`);
+    heading.classList.toggle('long', face.title.join(' ').length > 14);
     document.getElementById('slogan')!.textContent = face.slogan;
     mascot.setAttribute('aria-label', face.mascot);
     mascot.classList.remove('poke');

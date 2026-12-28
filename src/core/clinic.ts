@@ -46,6 +46,8 @@ export interface Move {
   amount: number;
   reach?: number;
 }
+/** Fingers may miss a place in the overview by this much. */
+export const ZONE_SLACK = 34;
 export interface Ailment {
   zone: string;
   moves: readonly Move[];

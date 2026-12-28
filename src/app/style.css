@@ -62,7 +62,8 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 #level button[aria-checked=true] { color: var(--ink); background: var(--sun); box-shadow: 0.12em 0.16em 0 var(--ink); transform: rotate(-1deg); }
 #level button[aria-checked=true] b::before { content: '✓ '; }
 #level button:focus-visible { outline: 0.14em solid #fff; outline-offset: 0.1em; }
-#profession { flex-basis: 100%; display: flex; justify-content: center; align-items: center; gap: 1.4vw; margin-bottom: 0.6vh; }
+#title h1.long { font-size: min(10vh, 7.4vw); }
+#profession { flex-basis: 100%; max-width: 96vw; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.8vh 1.2vw; margin-bottom: 0.6vh; }
 #profession span { font: 400 min(4.8vh, 3vw)/1.1 'Bangers', cursive; letter-spacing: 0.04em; color: #fff; }
 #profession button {
   display: flex; align-items: center; gap: 0.4em; min-height: 44px; padding: 0.15em 0.8em 0.15em 0.5em; font: 400 min(4.8vh, 3vw)/1.1 'Bangers', cursive; letter-spacing: 0.04em; color: #fff; cursor: pointer;
@@ -73,8 +74,8 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 #profession button[aria-checked=true] { color: var(--ink); background: var(--sun); box-shadow: 0.08em 0.1em 0 var(--ink); transform: rotate(-1.5deg); }
 #profession button:focus-visible { outline: 0.1em solid #fff; outline-offset: 0.08em; }
 #open-album { position: absolute; right: max(2vw, env(safe-area-inset-right, 0px)); top: 2vh; margin: 0; font-size: min(5vh, 3.6vw); background: #fff; }
-#title:is([data-profession=salon], [data-profession=race]) :is(#open-album, #open-book) { display: none; }
-#title:is([data-profession=salon], [data-profession=race]) #open-options { top: 2vh; }
+#title[data-profession]:not([data-profession=dentist]) :is(#open-album, #open-book) { display: none; }
+#title[data-profession]:not([data-profession=dentist]) #open-options { top: 2vh; }
 #open-album[hidden], #title.naming :is(#open-album, #open-book, #open-options) { display: none; }
 #open-book { position: absolute; left: max(2vw, env(safe-area-inset-left, 0px)); top: 2vh; margin: 0; font-size: min(5vh, 3.6vw); background: var(--sun); }
 :is(#album, #book) {
@@ -189,4 +190,21 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
   #options .hand p { font-size: 12px; line-height: 1.2; }
   #options h2 { position: absolute; left: max(3vw, env(safe-area-inset-left, 0px)); top: 6px; font-size: 30px; }
   #options .close { position: absolute; right: max(3vw, env(safe-area-inset-right, 0px)); top: 6px; font-size: 20px; }
+}
+/* Seven professions on a small phone: the mascot moves aside and the words make room. */
+@media (max-height: 500px) {
+  #title:not(.naming) #mascot { position: absolute; right: max(3vw, env(safe-area-inset-right, 0px)); top: 1vh; height: 21vh; }
+  #title:not(.naming) #gag { left: auto; right: 88%; border-radius: 0.8em 0.8em 0.1em 0.8em; }
+  #title { gap: 0.4vh; }
+  #title h1 { font-size: min(11vh, 6.4vw); }
+  #title h1.long { font-size: min(10vh, 5.4vw); }
+  #slogan { font-size: 13px !important; }
+  #menu { gap: 0.4vh 3vw; }
+  #profession { gap: 4px 7px; margin-bottom: 0; }
+  #profession button { font-size: 17px; }
+  #profession > span, #question { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  #level { margin-bottom: 0; }
+  #level > span { font-size: 18px; }
+  #level button { padding-block: 0.1em; min-height: 44px; font-size: 12px; }
+  #menu > button.big { margin-top: 0.4vh; font-size: min(8vh, 30px); min-height: 44px; }
 }
