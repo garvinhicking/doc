@@ -39,7 +39,8 @@ export function attachSalonInput(target: HTMLElement, host: SalonInputHost): { t
   const point = (x: number, y: number, touch: boolean, pressed: boolean): void => {
     const tip = tipOf(x, y, touch);
     // Whoever drags a tool over the shelf is not cutting anything there.
-    salon.dispatch({ type: 'pointer', ...tip, down: pressed && tip.y < host.layout().tray.y - 20 });
+    const limit = host.layout().tray.y - 20;
+    salon.dispatch({ type: 'pointer', ...tip, down: pressed && Math.min(tip.y, y) < limit, aside: tip.y >= limit, ...(touch && { finger: { x, y } }) });
   };
   const swap = (tool: SalonTool): void => salon.dispatch(salon.state.tool.active === tool ? { type: 'returnTool' } : { type: 'takeTool', tool });
 

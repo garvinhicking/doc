@@ -27,7 +27,9 @@ export function attachClinicInput(target: HTMLElement, host: ClinicInputHost): v
     const bare = !clinic.state.tool.active || (c !== null && clinic.moveOf(c)?.tool === null);
     const aim = touch && !bare ? host.aim(y) : { x: 0, y: 0 };
     const tip = { x: x + aim.x, y: y + aim.y };
-    clinic.dispatch({ type: 'pointer', ...tip, down: down && tip.y < host.layout().tray.y - 10 });
+    // Tip or finger, one of them has to be clear of the shelf. Without a distance both are the same.
+    const work = Math.min(tip.y, y) < host.layout().tray.y - 10;
+    clinic.dispatch({ type: 'pointer', ...tip, down: down && work, ...(touch && !bare && { finger: { x, y } }) });
   };
   target.addEventListener('pointerdown', (e) => {
     if (!host.active()) return;

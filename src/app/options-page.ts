@@ -1,7 +1,7 @@
 import { type HandOffset, OFFSETS, type Options, TONES, type Tone } from './options';
 
 const NAMES: Record<HandOffset, [string, string]> = {
-  auto: ['Automatisch', 'Knapp über dem Finger'], left: ['Links', 'Links vom Finger'], right: ['Rechts', 'Rechts vom Finger'], up: ['Oben', 'Weit über dem Finger'], down: ['Unten', 'Unter dem Finger'],
+  auto: ['Automatisch', 'Über dem Finger'], left: ['Links', 'Links vom Finger'], right: ['Rechts', 'Rechts vom Finger'], up: ['Oben', 'Weit über dem Finger'], down: ['Unten', 'Unter dem Finger'],
 };
 /** Place of the sparkling tip in the picture; the finger tip is at 50, 52. */
 const TIPS: Record<HandOffset, [number, number]> = { auto: [50, 33], left: [15, 50], right: [85, 50], up: [50, 13], down: [50, 88] };

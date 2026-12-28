@@ -153,6 +153,16 @@ function slip(f: Fine, at: Point, note: FineNote, notes: FineNote[]): void {
   if (f.marks.length > 6) f.marks.shift();
 }
 
+/** Whether there is something to do right here. */
+export function fineHit(f: Fine, p: Point): boolean {
+  const reach = reachOf(f);
+  const near = (q: Point, far: number): boolean => Math.hypot(q.x - p.x, q.y - p.y) < far;
+  if (f.kind === 'scan') return near(f.target, reach);
+  if (f.kind === 'steady') return near(steadyAt(f), reach);
+  if (f.kind === 'hunt' && f.critters.some((c) => !c.good && !c.gone && near(c, reach + 8))) return true;
+  return f.dirt.some((d, i) => d > 0 && near(cellCentre(i), reach));
+}
+
 /**
  * One simulation step. `tip` is null while the tool is lifted, `speed` its speed, `pace` the effect of rubbing,
  * `gain` makes everything faster with help or slower on wet teeth.

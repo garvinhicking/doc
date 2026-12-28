@@ -45,12 +45,14 @@ export function saveOptions(store: () => Store, options: Options): void {
   }
 }
 
+/** Half the size of a comfortable button; the tip keeps so much more distance than it needs to be seen, in pixels. */
+const HALF_TAP = 22;
 /** Without a choice the tip is a little above the finger, in scene units. */
 const TOUCH_LIFT = 70;
 /** From the middle of a finger until something beside it can be seen, in pixels. */
-const FINGER_PIXELS = 72;
-/** On low screens the way up and down is shorter, and shrinks further where the finger comes close to the lower edge. */
-const TALL_PART = 0.18;
+const FINGER_PIXELS = 72 + HALF_TAP;
+/** On low screens the way up and down is shorter, and it shrinks where the finger comes close to the edge behind it. */
+const TALL_PART = 0.24;
 const TAPER_FROM = 0.74;
 const TAPER = 0.72;
 
@@ -58,7 +60,7 @@ export interface Aim {
   /** From the finger to the tip, in scene units. */
   x: number;
   y: number;
-  /** How far below the tip the finger counts as well. */
+  /** How far below the tip everything in between counts as well. */
   lift: number;
   /** The tip is so close that finger and tip belong together. */
   near: boolean;
@@ -66,16 +68,17 @@ export interface Aim {
 
 /** Where the tip is for a finger. `fingerY` its place on the screen in scene units, `scale` is pixels per scene unit. */
 export function aimFor(offset: HandOffset, scale: number, closeup: boolean, fingerY = 500): Aim {
+  // 0 in the middle of the screen, 1 at the edge the finger is pushed to.
+  const far = offset === 'down' ? 1 - fingerY / 1000 : fingerY / 1000;
+  const edge = Math.min(1, Math.max(0, (far - TAPER_FROM) / (1 - TAPER_FROM)));
   if (offset === 'auto') {
     // Precise work needs a clear view of the tip, on small screens above all.
-    const lift = closeup ? Math.min(140, Math.max(TOUCH_LIFT, 52 / scale)) : TOUCH_LIFT;
+    const lift = (closeup ? Math.min(140, Math.max(TOUCH_LIFT, 52 / scale)) : TOUCH_LIFT) + (HALF_TAP / scale) * (1 - edge);
     return { x: 0, y: -lift, lift, near: true };
   }
   const wide = FINGER_PIXELS / scale;
-  const low = wide > 1000 * TALL_PART;
-  const edge = low && offset === 'up' ? Math.min(1, Math.max(0, (fingerY / 1000 - TAPER_FROM) / (1 - TAPER_FROM))) : 0;
-  const tall = low ? 1000 * TALL_PART * (1 - TAPER * edge) : wide;
+  const tall = Math.min(wide, 1000 * TALL_PART) * (1 - TAPER * edge);
   const [x, y] = ({ left: [-wide, 0], right: [wide, 0], up: [0, -tall], down: [0, tall] } as const)[offset];
-  // The tooth under the finger must not count, only the tip does. A trace of lift keeps the tolerance of a finger.
+  // A trace of lift keeps the tolerance of a finger. What lies under the finger itself is told to the game separately.
   return { x, y, lift: 1, near: false };
 }

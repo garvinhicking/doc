@@ -2,7 +2,7 @@ import { atHand, EASY_PROBLEMS, PINNED, LIP_PROBLEMS, type Order, PROBLEMS, TONG
 import { FULL_ROUTINE, type Greeting, type GreetingId, type LampChore, PULL_OFF, STROKES, STROKE_LENGTH, TAP_PROGRESS, isPulled, prepare } from './greetings';
 import { FACT_PAUSE, HICCUP_BEAT, SURPRISE_SECONDS, type Surprise, type SurpriseId, createSurprise, drawSurprise, hiccup } from './surprises';
 import { type Helper, type HelperId, HELPER_CALL, HELPER_HOME, HELPER_SECONDS, HELPER_STROKE, TEAM_BONUS, createHelpers, helps } from './assistant';
-import { FINE_START, type Fine, type FineNote, LOUPE, aimOf, createFine, starsOf, workFine } from './fine';
+import { FINE_START, type Fine, type FineNote, LOUPE, aimOf, createFine, fineHit, starsOf, workFine } from './fine';
 import { Motion, STICKY_REACH, pace, techniqueOf } from './techniques';
 import {
   type Contact, type EyeArea, type HeadPose, LIPS, MOUTH_TARGET, OPEN_ENOUGH, type Point, SPOT_COUNT, TONGUE, TOOTH_COUNT, contactAt, isUpper, spotBox, toFace,
@@ -50,8 +50,8 @@ export type Command =
   | { type: 'takeTool'; tool: ToolId }
   | { type: 'returnTool' }
   | { type: 'turnTray'; direction: 1 | -1 }
-  /** Position of the tool tip in scene coordinates; `down` while pressing, `lift` is the finger's distance below the tip. */
-  | { type: 'pointer'; x: number; y: number; down: boolean; lift?: number }
+  /** Position of the tool tip in scene coordinates; `down` while pressing, `lift` is how far below the tip counts as well, `finger` where a finger holds the tool. */
+  | { type: 'pointer'; x: number; y: number; down: boolean; lift?: number; finger?: Point }
   /** Drags the obstacle by this distance from where it was grabbed. */
   | { type: 'pullObstacle'; dx: number; dy: number }
   | { type: 'releaseObstacle' }
@@ -215,6 +215,8 @@ export interface ToolState {
   active: ToolId | null;
   tip: Point;
   lift: number;
+  /** The finger, if a finger holds the tool; it counts wherever the tool is needed. */
+  finger: Point | null;
   down: boolean;
   contact: Contact;
   /** Seconds the tool has been on the same unpleasant spot. */
@@ -401,6 +403,10 @@ interface Regular {
   seen: number;
 }
 
+/** So far the hand has to move after working with the finger before the tip can annoy anybody. */
+const EXCUSED_REACH = 60;
+const toothIn = (c: Contact): number => (c.kind === 'tooth' ? c.tooth : -1);
+
 export class Game {
   private readonly s: GameState;
   private readonly rng: Rng;
@@ -412,6 +418,8 @@ export class Game {
   private readonly regulars: Regular[] = [];
   private lastHard = -Infinity;
   private openedAt = -Infinity;
+  /** Where the tip was when the finger did the work. */
+  private excusedAt: Point | null = null;
   /** The tool rests until the finger was lifted. */
   private spent = false;
   private healedAt = -Infinity;
@@ -579,6 +587,7 @@ export class Game {
         else if (command.down) this.motion.move(command.x - s.tool.tip.x, command.y - s.tool.tip.y);
         s.tool.tip = { x: command.x, y: command.y };
         s.tool.lift = command.lift ?? 0;
+        s.tool.finger = command.finger && Number.isFinite(command.finger.x) && Number.isFinite(command.finger.y) ? { x: command.finger.x, y: command.finger.y } : null;
         s.tool.down = command.down;
         if (!command.down) {
           this.justDone = null;
@@ -729,7 +738,7 @@ export class Game {
   }
 
   private createTool(): ToolState {
-    return { active: null, tip: { x: 0, y: 900 }, lift: 0, down: false, contact: { kind: 'none' }, dwell: 0, working: false, target: null };
+    return { active: null, tip: { x: 0, y: 900 }, lift: 0, finger: null, down: false, contact: { kind: 'none' }, dwell: 0, working: false, target: null };
   }
 
   /** Notes who was here and what was healed. */
@@ -1229,6 +1238,7 @@ export class Game {
     p.mess.wet = clamp01(p.mess.wet - STEP / 45);
     if (s.closeup !== null) return this.updateFine(s.closeup);
     if (!t.active || !t.down || this.spent) {
+      this.excusedAt = null;
       this.justDone = null;
       this.justRemoved = false;
       t.contact = { kind: 'none' };
@@ -1237,18 +1247,28 @@ export class Game {
     }
     const sick = s.teeth.flatMap((tooth, i) => (tooth.problem && !tooth.healed ? [i] : []));
     const face = toFace(t.tip, p.head);
-    const aimed = contactAt({
+    const aimAt = (tip: Point, finger: Point): Contact => contactAt({
       eyes: eyeAreas(p.look),
-      tip: face,
-      finger: toFace({ x: t.tip.x, y: t.tip.y + t.lift }, p.head),
+      tip,
+      finger,
       open: p.mouthOpen,
       tongueOut: p.tongueOut,
       sick,
       waiting: sick.filter((i) => neededTool(s.teeth[i]!) === t.active),
     });
-    const contact = this.stick(aimed, face, t.active);
-    const toothOf = (c: Contact): number => (c.kind === 'tooth' ? c.tooth : -1);
-    const same = contact.kind === t.contact.kind && toothOf(contact) === toothOf(t.contact);
+    let aimed = aimAt(face, toFace({ x: t.tip.x, y: t.tip.y + t.lift }, p.head));
+    // The finger counts as well, but only where this tool is needed. It never does any harm.
+    const under = t.finger && toFace(t.finger, p.head);
+    const needed = (c: Contact): boolean => c.kind === 'tooth' && neededTool(s.teeth[c.tooth]!) === t.active;
+    if (under && !needed(aimed)) {
+      const own = aimAt(under, under);
+      if (needed(own)) aimed = own;
+    }
+    const contact = this.stick(aimed, under ? [face, under] : [face], t.active);
+    // Whoever works with the finger does not see what the tip lies on, so that is no mistake until the hand moves on.
+    if (under && needed(contact) && toothIn(contact) !== toothIn(aimAt(face, face))) this.excusedAt = { ...t.tip };
+    else if (this.excusedAt && Math.hypot(t.tip.x - this.excusedAt.x, t.tip.y - this.excusedAt.y) > EXCUSED_REACH) this.excusedAt = null;
+    const same = contact.kind === t.contact.kind && toothIn(contact) === toothIn(t.contact);
     if (!same) this.justDone = null;
     t.dwell = same ? t.dwell + STEP : 0;
     t.contact = contact;
@@ -1257,14 +1277,21 @@ export class Game {
       p.saliva = clamp01(p.saliva - STEP / 1.8);
       return;
     }
-    if (s.obstacle?.id === 'candyfloss' && TOOLS[t.active].wet && isOnObstacle(s.obstacle, face)) {
+    if (s.obstacle?.id === 'candyfloss' && TOOLS[t.active].wet && (isOnObstacle(s.obstacle, face) || (under && isOnObstacle(s.obstacle, under)))) {
       t.working = true;
       s.obstacle.progress += STEP / 1.6;
       if (s.obstacle.progress < 1) return;
       this.justRemoved = true;
       return this.freeMouth();
     }
-    const target = findTarget(t.active, p.look, p.mess, face, t.tip, p.mouthOpen, contact.kind === 'tooth' && neededTool(s.teeth[contact.tooth]!) !== null, s.obstacle?.id === 'longBeard');
+    const longBeard = s.obstacle?.id === 'longBeard';
+    const find = (at: Point, scene: Point): Target | null => findTarget(t.active!, p.look, p.mess, at, scene, p.mouthOpen, contact.kind === 'tooth' && neededTool(s.teeth[contact.tooth]!) !== null, longBeard);
+    let target = find(face, t.tip);
+    // Only the beard in the way has to go; brows and rings are safe from the finger.
+    if (!target && longBeard && under) {
+      const own = find(under, t.finger!);
+      if (own?.kind === 'beard') target = own;
+    }
     if (target) {
       t.target = target;
       return this.remove(target);
@@ -1272,11 +1299,11 @@ export class Game {
     if (contact.kind === 'tooth') return this.treatTooth(contact.tooth, t.active);
     const onFace = contact.kind === 'eye' || contact.kind === 'nose' || contact.kind === 'skin';
     if ((onFace || (contact.kind === 'none' && isHair(face))) && this.smear(t.active, onFace)) return;
-    if (contact.kind === 'eye' || contact.kind === 'nose' || contact.kind === 'skin') this.irritate(contact.kind, t.active);
+    if (!this.excusedAt && (contact.kind === 'eye' || contact.kind === 'nose' || contact.kind === 'skin')) this.irritate(contact.kind, t.active);
   }
 
   /** Rubbing and tugging swing past the tooth without leaving it. */
-  private stick(aimed: Contact, face: Point, tool: ToolId): Contact {
+  private stick(aimed: Contact, points: readonly Point[], tool: ToolId): Contact {
     const { s } = this;
     const last = s.tool.contact;
     const technique = techniqueOf(tool);
@@ -1284,7 +1311,7 @@ export class Game {
     if ((technique !== 'rub' && technique !== 'tug') || last.kind !== 'tooth' || !needs(last) || needs(aimed) || s.patient.mouthOpen < OPEN_ENOUGH) return aimed;
     if (last.tooth === TONGUE && s.patient.tongueOut < 0.5) return aimed;
     const box = spotBox(last.tooth, s.patient.mouthOpen);
-    const gap = Math.hypot(Math.max(0, Math.abs(face.x - box.x) - box.width / 2), Math.max(0, Math.abs(face.y - box.y) - box.height / 2));
+    const gap = Math.min(...points.map((p) => Math.hypot(Math.max(0, Math.abs(p.x - box.x) - box.width / 2), Math.max(0, Math.abs(p.y - box.y) - box.height / 2))));
     return gap <= STICKY_REACH ? last : aimed;
   }
 
@@ -1311,13 +1338,13 @@ export class Game {
     const tooth = s.teeth[index]!;
     const needed = neededTool(tooth);
     if (needed === null) {
-      if (index !== this.justDone && !this.justRemoved && TOOLS[tool].nasty && s.tool.dwell > 0.5) this.react('dodge', tool);
+      if (!this.excusedAt && index !== this.justDone && !this.justRemoved && TOOLS[tool].nasty && s.tool.dwell > 0.5) this.react('dodge', tool);
       return;
     }
     if (needed !== tool) {
       // The tongue slipped over a lower tooth that is being treated: not the wrong tool.
       if (index === TONGUE && s.teeth.some((other, i) => i < TOOTH_COUNT && !isUpper(i) && neededTool(other) === tool)) return;
-      if (index !== this.justDone && s.time - this.wrongToolAt > 2.5 && s.tool.dwell > 0.25) {
+      if (!this.excusedAt && index !== this.justDone && s.time - this.wrongToolAt > 2.5 && s.tool.dwell > 0.25) {
         this.wrongToolAt = s.time;
         tooth.misses++;
         tooth.untold = false;
@@ -1403,14 +1430,17 @@ export class Game {
     tool.contact = { kind: 'tooth', tooth: index };
     s.lastTooth = index;
     const active = tool.down && s.time > this.openedAt + FINE_START;
-    const tip = active ? { x: tool.tip.x - LOUPE.x, y: tool.tip.y - LOUPE.y } : null;
+    const inLoupe = (p: Point): Point => ({ x: p.x - LOUPE.x, y: p.y - LOUPE.y });
+    const own = tool.finger && inLoupe(tool.finger);
+    let tip = active ? inLoupe(tool.tip) : null;
+    if (tip && own && !fineHit(fine, tip) && fineHit(fine, own)) tip = own;
     const before = fine.progress;
     const gain = (active ? this.teamwork() : 1) * (isSoaked(s, index) ? 0.4 : 1);
     const notes = workFine(fine, tip, this.motion.speed, pace(techniqueOf(tool.active!), this.motion.speed), STEP, gain);
     tooth.progress = fine.progress;
     tool.working = active && !fine.hot && (fine.progress > before || fine.kind === 'scan');
     if (tool.working) this.frighten(tool.active!);
-    for (const note of notes) if (note !== 'done') this.emit({ type: 'fineNote', note, at: { ...tool.tip } });
+    for (const note of notes) if (note !== 'done') this.emit({ type: 'fineNote', note, at: tip ? { x: tip.x + LOUPE.x, y: tip.y + LOUPE.y } : { ...tool.tip } });
     if (!notes.includes('done')) return;
     const stars = starsOf(fine);
     this.emit({ type: 'fineDone', tooth: index, tool: tool.active!, stars: stars });

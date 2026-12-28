@@ -58,7 +58,7 @@ async function treatment() {
   await drag(mid(drill), [x, y]);
   // Under the loupe the finger goes from one brown spot to the next.
   for (let k = 0; k < 200; k++) {
-    const [p, next] = await page.evaluate((i) => { const a = window.debug.fineAim(); const p = a && window.debug.camera.toScreen(a); return [window.debug.game.state.teeth[i].progress, p && window.debug.toClient(p.x, p.y + 70)]; }, tooth);
+    const [p, next] = await page.evaluate((i) => { const a = window.debug.fineAim(); const p = a && window.debug.camera.toScreen(a); return [window.debug.game.state.teeth[i].progress, p && window.debug.toClient(...window.debug.fingerFor(p.x, p.y))]; }, tooth);
     if (p > 0.2) break;
     if (next) await touch('touchMove', next);
     await page.waitForTimeout(16);
@@ -195,7 +195,7 @@ async function shelf() {
   await page.evaluate(() => window.debug.game.dispatch({ type: 'order', order: 'aah' }));
   await page.waitForFunction(() => window.debug.game.state.patient.mouthOpen === 1);
   const from = await place('drill');
-  const to = await page.evaluate(() => { const { game, toothBox, camera, toClient } = window.debug; const s = game.state; const b = toothBox(s.teeth.findIndex((t) => t.problem === 'cavity'), 1); const p = camera.toScreen({ x: b.x + s.patient.head.x, y: b.y + s.patient.head.y }); return toClient(p.x, p.y + 70); });
+  const to = await page.evaluate(() => { const { game, toothBox, camera, toClient } = window.debug; const s = game.state; const b = toothBox(s.teeth.findIndex((t) => t.problem === 'cavity'), 1); const p = camera.toScreen({ x: b.x + s.patient.head.x, y: b.y + s.patient.head.y }); return toClient(...window.debug.fingerFor(p.x, p.y)); });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
   for (let i = 1; i <= 40; i++) { const k = Math.min(1, i / 12); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (to.x - from.x) * k + (i % 2), y: from.y + (to.y - from.y) * k }] }); await page.waitForTimeout(16); }
   check((await active()) === 'drill', 'pulling a tool off the shelf fails');
@@ -294,7 +294,7 @@ async function handOffset() {
   await page.waitForFunction(() => window.debug.game.state.patient.mouthOpen === 1);
   const cdp = await page.context().newCDPSession(page);
   const client = (dx, dy) => page.evaluate(([a, b]) => { const { game, toothBox, camera, toClient } = window.debug; const s = game.state; const t = toothBox(s.teeth.findIndex((e) => e.problem === 'cavity'), 1); const p = camera.toScreen({ x: t.x + s.patient.head.x, y: t.y + s.patient.head.y }); const c = toClient(p.x, p.y); return { x: c.x + a, y: c.y + b }; }, [dx, dy]);
-  for (const [offset, dx, dy] of [['left', 72, 0], ['right', -72, 0], ['up', 0, 72], ['down', 0, -72]]) {
+  for (const [offset, dx, dy] of [['left', 94, 0], ['right', -94, 0], ['up', 0, 94], ['down', 0, -94]]) {
     const time = await page.evaluate(() => window.debug.game.state.time);
     await page.click('#gear');
     const paused = await page.evaluate(() => window.debug.game.state.time);
@@ -409,8 +409,8 @@ async function techniques() {
   const at = plaque;
   await touch('touchStart', plaque.x, plaque.y);
   for (let k = 0; k < 500 && await step(plaque.i) === 1; k++) {
-    // Under the loupe the finger follows the rests; the tip is 70 units above it.
-    const rest = await page.evaluate(() => { const a = window.debug.fineAim(); const p = a && window.debug.camera.toScreen(a); return p && window.debug.toClient(p.x, p.y + 70); });
+    // Under the loupe the finger follows the rests; the tip is above it.
+    const rest = await page.evaluate(() => { const a = window.debug.fineAim(); const p = a && window.debug.camera.toScreen(a); return p && window.debug.toClient(...window.debug.fingerFor(p.x, p.y)); });
     if (rest) Object.assign(at, rest);
     await touch('touchMove', at.x + (k % 2 ? 12 : -12), at.y);
     await page.waitForTimeout(16);
@@ -843,13 +843,14 @@ async function titles() {
   }
 }
 
-/** A clinic with real touches: follows the help from the first star to the call for the next patient. */
-async function clinic(name, profession, width, height, query, cases, after) {
+/** `direct`: the finger itself goes to the places, not the tip.
+ * A clinic with real touches: follows the help from the first star to the call for the next patient. */
+async function clinic(name, profession, width, height, query, cases, after, direct = false) {
   const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, `${query}${cases ? `&cases=${cases}` : ''}`, async (p) => { await p.setViewportSize({ width, height }); await p.click(`[data-profession=${profession}]`); await p.click('[data-level=tricky]'); await p.click('#start'); });
   const cdp = await page.context().newCDPSession(page);
   const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
   const client = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
-  const under = (x, y) => page.evaluate(([a, b]) => { const held = window.debug.clinic.state.tool.active; let o = { x: 0, y: 0 }; if (held) for (let i = 0; i < 4; i++) o = window.debug.aim(b - o.y); return window.debug.toClient(a - o.x, b - o.y); }, [x, y]);
+  const under = (x, y) => page.evaluate(([a, b, bare]) => { const held = !bare && window.debug.clinic.state.tool.active; let o = { x: 0, y: 0 }; if (held) for (let i = 0; i < 4; i++) o = window.debug.aim(b - o.y); return window.debug.toClient(a - o.x, b - o.y); }, [x, y, direct]);
   const wait = (ms) => page.waitForTimeout(ms);
   await wait(900);
   for (let n = 0; n < 160; n++) {
@@ -867,7 +868,7 @@ async function clinic(name, profession, width, height, query, cases, after) {
     const { at, move, index } = next;
     // All places in one go; long strokes count as well as many short ones.
     const line = async (points) => {
-      const places = await page.evaluate((list) => { const held = window.debug.clinic.state.tool.active; return list.map(({ x, y }) => { let o = { x: 0, y: 0 }; if (held) for (let i = 0; i < 4; i++) o = window.debug.aim(y - o.y); return window.debug.toClient(x - o.x, y - o.y); }); }, points);
+      const places = await page.evaluate(([list, bare]) => { const held = !bare && window.debug.clinic.state.tool.active; return list.map(({ x, y }) => { let o = { x: 0, y: 0 }; if (held) for (let i = 0; i < 4; i++) o = window.debug.aim(y - o.y); return window.debug.toClient(x - o.x, y - o.y); }); }, [points, direct]);
       for (const p of places) await touch('touchMove', p);
     };
     await touch('touchStart', await under(at.x, at.y));
@@ -1392,6 +1393,8 @@ const tests = [
   () => shelf(),
   () => panels(),
   () => handOffset(),
+  () => clinic('fingerSkin', 'skin', 1180, 820, '&seed=8', 'pimple,wart', parade, true),
+  () => clinic('fingerTrauma', 'trauma', 844, 390, '&seed=6', 'fracture', undefined, true),
   () => reach(),
   () => greetings(),
   () => techniques(),

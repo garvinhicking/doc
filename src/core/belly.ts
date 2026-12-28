@@ -58,7 +58,8 @@ export type BellyCommand =
   | { type: 'start'; level: 'easy' | 'tricky' }
   | { type: 'takeTool'; tool: BellyTool }
   | { type: 'returnTool' }
-  | { type: 'pointer'; x: number; y: number; down: boolean }
+  /** Where the tip works; `finger` is where it is held, if that is somewhere else. */
+  | { type: 'pointer'; x: number; y: number; down: boolean; finger?: Point }
   /** `steady` is the help that is always on. */
   | { type: 'help'; steady?: boolean }
   /** Three people for the waiting room; the choice comes with the next patient. */
@@ -117,6 +118,8 @@ const FUNNY_SECONDS = 2;
 const PULL = 170;
 
 export const onBelly = (x: number, y: number, grow = 1): boolean => ((x - BELLY.x) / (BELLY.rx * grow)) ** 2 + ((y - BELLY.y) / (BELLY.ry * grow)) ** 2 <= 1;
+/** Where rubbing in circles works. */
+const onRing = (x: number, y: number): boolean => { const far = Math.hypot((x - BELLY.x) / BELLY.rx, (y - BELLY.y) / BELLY.ry); return far >= 0.2 && far <= 1.15; };
 export const stepOf = (t: DeepReadonly<Trouble>): TroubleStep | null => (t.solved ? null : CURES[t.id].steps[t.step] ?? null);
 export const fireAt = (i: number): Point => ({ x: STOMACH.x + FIRES[i]!.x, y: STOMACH.y + FIRES[i]!.y });
 /** Where a step is done. */
@@ -143,6 +146,9 @@ export class Belly {
   private heardAt = -9;
   private pressed: Point | null = null;
   private carrying = false;
+  /** The finger beside the tip, and whether it does the work because the tip hits nothing. */
+  private finger: Point | null = null;
+  private byFinger = false;
   private readonly wanted: readonly TroubleId[] | undefined;
 
   constructor(seed: number, options: { troubles?: readonly TroubleId[]; alone?: boolean } = {}) {
@@ -211,7 +217,7 @@ export class Belly {
         s.tool = { ...s.tool, active: null, down: false, working: false };
         this.lift();
         return this.emit({ type: 'toolReturned' });
-      case 'pointer': return this.point(command.x, command.y, command.down);
+      case 'pointer': return this.point(command.x, command.y, command.down, command.finger);
       case 'help':
         if (s.phase !== 'treat' && s.phase !== 'prep') return;
         if (command.steady) return void (s.helpUntil = Math.max(s.helpUntil, s.time + STEADY_SECONDS));
@@ -250,12 +256,13 @@ export class Belly {
     this.carrying = false;
   }
 
-  private point(x: number, y: number, down: boolean): void {
+  private point(x: number, y: number, down: boolean, finger?: Point): void {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     const s = this.data;
     const { tool } = s;
     const fresh = down && !tool.down;
     Object.assign(tool, { x, y, down });
+    this.finger = down && finger && Number.isFinite(finger.x) && Number.isFinite(finger.y) ? { x: finger.x, y: finger.y } : null;
     if (!down) {
       tool.working = false;
       // What was let go on the way to the mouth sinks back.
@@ -265,7 +272,7 @@ export class Belly {
     }
     if (fresh) {
       this.pressed = { x, y };
-      if (s.phase === 'treat') this.touch(x, y);
+      if (s.phase === 'treat') { const at = this.pick(); this.touch(at.x, at.y); }
       else if (s.phase === 'prep' && PREP[s.prep.step] === 'light' && Math.hypot(x - SWITCH.x, y - SWITCH.y) < 130) this.prepared();
     }
     if (s.phase === 'prep' && PREP[s.prep.step] === 'cheeks' && this.pressed) {
@@ -277,6 +284,24 @@ export class Belly {
   private current(): { trouble: Trouble; step: TroubleStep }[] {
     const { troubles, tool } = this.data;
     return troubles.flatMap((trouble) => { const step = stepOf(trouble); return step && step.tool === tool.active ? [{ trouble, step }] : []; });
+  }
+
+  /** The tip, or the finger if only that is where something has to be done. What is under way stays with the same one. */
+  private pick(): Point {
+    const { tool } = this.data;
+    if (!this.finger) this.byFinger = false;
+    else if (!this.carrying && this.angle === null) this.byFinger = !this.hits(tool) && this.hits(this.finger);
+    return this.byFinger ? this.finger! : tool;
+  }
+
+  private hits({ x, y }: Point): boolean {
+    return this.current().some(({ trouble, step }) => {
+      const near = (p: Point, reach: number): boolean => Math.hypot(x - p.x, y - p.y) < reach;
+      if (step.way === 'circle') return onRing(x, y);
+      if (step.way === 'spots') return trouble.spots.some((left, k) => left > 0 && near(fireAt(k), SPOT_REACH));
+      if (step.way === 'feed') return near(MOUTH, MOUTH_REACH);
+      return near(step.way === 'lift' ? CURES[trouble.id].at : placeOf(trouble), HOLD_REACH);
+    });
   }
 
   /** Things that happen once per touch. */
@@ -316,7 +341,8 @@ export class Belly {
     if (s.phase === 'relief' && !s.alone && s.time - s.since > RELIEF_SECONDS) this.enter('prep');
     else if (s.phase === 'prep') this.prepare();
     else if (s.phase === 'treat' && s.tool.down && s.tool.active) {
-      s.tool.working = this.work(s.tool.active, s.tool.x, s.tool.y);
+      const at = this.pick();
+      s.tool.working = this.work(s.tool.active, at.x, at.y);
       if (s.tool.working) this.idle = 0;
       else if (s.tool.active && (this.idle += STEP) > 0.7 && s.time > this.quietUntil && (onBelly(s.tool.x, s.tool.y) || Math.hypot(s.tool.x - MOUTH.x, s.tool.y - MOUTH.y) < MOUTH_REACH)) {
         this.quietUntil = s.time + FUNNY_SECONDS;
@@ -357,11 +383,10 @@ export class Belly {
   /** Clockwise, as the bowel goes. */
   private rub(x: number, y: number): boolean {
     const [dx, dy] = [(x - BELLY.x) / BELLY.rx, (y - BELLY.y) / BELLY.ry];
-    const far = Math.hypot(dx, dy);
     const before = this.angle;
     this.angle = Math.atan2(dy, dx);
     // Too close to the navel every direction is a circle.
-    if (far < 0.2 || far > 1.15) this.angle = null;
+    if (!onRing(x, y)) this.angle = null;
     if (before === null || this.angle === null) return false;
     const change = (((this.angle - before + Math.PI * 3) % (Math.PI * 2)) - Math.PI) / (Math.PI * 2);
     if (change === 0) return false;

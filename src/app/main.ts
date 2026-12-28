@@ -628,8 +628,14 @@ async function boot(): Promise<void> {
     speaker.update(state.phase === 'title' || state.wallOpen || document.hidden || (scene.tone === 'silent' && !state.announcing) ? '' : state.announcing ? callText(state) : scene.hint, now, state.announcing || scene.tone === 'urgent');
     sound.duckForVoice(speaker.speaking);
   });
+  /** Where a finger has to be for the tip to work at this place of the screen. */
+  const fingerFor = (x: number, y: number): [number, number] => {
+    let low = -300;
+    for (let high = 1400; high - low > 0.5;) { const mid = (low + high) / 2; if (mid + aim(mid).y < y) low = mid; else high = mid; }
+    return [x - aim(low).x, low];
+  };
   // Read-only access for the browser smoke test.
-  const basics = { game, germAt, aim, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null) };
+  const basics = { game, germAt, aim, fingerFor, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null) };
   if (params.has('debug')) Object.assign(window, { debug: basics });
   document.getElementById('build')!.textContent = __BUILD__;
   startButton.textContent = '1 Spieler';

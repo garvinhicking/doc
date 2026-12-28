@@ -111,7 +111,7 @@ export function attachInput(target: HTMLElement, host: InputHost): { follow(): v
   const point = (x: number, y: number, touch: boolean, pressed: boolean): void => {
     finger = { x, y };
     const aim = touch ? host.aim(y) : { x: 0, y: 0, lift: 0 };
-    game.dispatch({ type: 'pointer', ...host.camera.toWorld({ x: x + aim.x, y: y + aim.y }), lift: aim.lift / host.camera.zoom, down: pressed });
+    game.dispatch({ type: 'pointer', ...host.camera.toWorld({ x: x + aim.x, y: y + aim.y }), lift: aim.lift / host.camera.zoom, down: pressed, ...(touch && { finger: host.camera.toWorld({ x, y }) }) });
   };
 
   /** With a chosen side: the tip is exactly where the tool in the hand is needed, wherever the finger is. */
@@ -149,9 +149,9 @@ export function attachInput(target: HTMLElement, host: InputHost): { follow(): v
   };
 
   const swapTool = (tool: ToolId): void => {
-    const { tip, lift, down: pressed } = structuredClone(game.state.tool);
+    const { tip, lift, finger: under, down: pressed } = structuredClone(game.state.tool);
     game.dispatch(game.state.tool.active === tool ? { type: 'returnTool' } : { type: 'takeTool', tool });
-    game.dispatch({ type: 'pointer', ...tip, lift, down: pressed });
+    game.dispatch({ type: 'pointer', ...tip, lift, down: pressed, ...(under && { finger: under }) });
   };
 
   const down = (e: PointerEvent): void => {
@@ -345,8 +345,8 @@ export function attachInput(target: HTMLElement, host: InputHost): { follow(): v
         const layout = host.layout();
         // With a chosen side the finger may well be over the tools while the tip works beside them.
         const aim = gesture.touch ? host.aim(y) : null;
-        const [px, py] = aim && !aim.near ? [x + aim.x, y + aim.y] : [x, y];
-        const overTray = (onTray(layout, px, py) || contains(layout.bubble, px, py)) && game.state.closeup === null;
+        const blocked = (px: number, py: number): boolean => onTray(layout, px, py) || contains(layout.bubble, px, py);
+        const overTray = blocked(x, y) && (!aim || aim.near || blocked(x + aim.x, y + aim.y)) && game.state.closeup === null;
         if (gesture.tap) {
           if (Math.hypot(x - gesture.tap.x, y - gesture.tap.y) < SCROLL_PIXELS / host.scale()) continue;
           delete gesture.tap;

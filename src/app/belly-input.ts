@@ -20,9 +20,10 @@ export function attachBellyInput(target: HTMLElement, host: BellyInputHost): voi
   let finger: { id: number; touch: boolean } | null = null;
   const point = (x: number, y: number, touch: boolean, down: boolean): void => {
     // Without a tool the finger itself does the work.
-    const aim = touch && belly.state.tool.active ? host.aim(y) : { x: 0, y: 0 };
+    const apart = touch && belly.state.tool.active !== null;
+    const aim = apart ? host.aim(y) : { x: 0, y: 0 };
     const tip = { x: x + aim.x, y: y + aim.y };
-    belly.dispatch({ type: 'pointer', ...tip, down: down && (belly.state.phase !== 'treat' || tip.y < host.layout().tray.y - 10) });
+    belly.dispatch({ type: 'pointer', ...tip, down: down && (belly.state.phase !== 'treat' || Math.min(tip.y, y) < host.layout().tray.y - 10), ...(apart && { finger: { x, y } }) });
   };
   target.addEventListener('pointerdown', (e) => {
     if (!host.active()) return;

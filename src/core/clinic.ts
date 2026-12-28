@@ -101,7 +101,8 @@ export type ClinicCommand =
   | { type: 'leave' }
   | { type: 'takeTool'; tool: string }
   | { type: 'returnTool' }
-  | { type: 'pointer'; x: number; y: number; down: boolean }
+  /** Where the tip works; `finger` is where it is held, if that is somewhere else. */
+  | { type: 'pointer'; x: number; y: number; down: boolean; finger?: Point }
   /** `steady` is the help that is always on: called again and again, it lasts as long as that. */
   | { type: 'help'; steady?: boolean }
   /** Three people for the waiting room, or nobody if somebody urgent comes first; the choice comes with the next patient. */
@@ -191,6 +192,16 @@ const DANCE_SECONDS = 3;
 export const PARTY_SECONDS = 1;
 const REACH = 80;
 const SNAP = 62;
+/** So far the hand has to go on before tip and finger take turns. */
+const MOVED = 40;
+/** Close to the middle nothing can be turned. */
+const HUB = 24;
+const onSlider = (from: Point, to: Point, reach: number, x: number, y: number): boolean => {
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  const len = Math.hypot(dx, dy);
+  const far = ((x - from.x) * dx + (y - from.y) * dy) / len;
+  return Math.abs((x - from.x) * dy - (y - from.y) * dx) / len <= reach && far >= -reach && far <= len + reach;
+};
 const DIAL_EXACT = 0.07;
 const SAMPLE = 14;
 
@@ -204,6 +215,12 @@ export class Clinic {
   private events: ClinicEvent[] = [];
   /** The thing under the finger, by place. */
   private held = -1;
+  /** The finger beside the tip, and whether it does the work because the tip hits nothing. */
+  private finger: Point | null = null;
+  private byFinger = false;
+  /** Where the last place was finished; nobody finishes the next one without moving. */
+  private spot: Point = { x: 0, y: 0 };
+  private doneAt: Point | null = null;
   private idle = 0;
   /** The place a tapping tool is on, and since when. */
   private over = -1;
@@ -311,7 +328,7 @@ export class Clinic {
         this.drop();
         s.tool.active = null;
         return this.emit({ type: 'toolReturned' });
-      case 'pointer': return this.point(command.x, command.y, command.down);
+      case 'pointer': return this.point(command.x, command.y, command.down, command.finger);
       case 'help':
         if (s.phase !== 'over' && s.phase !== 'near') return;
         if (command.steady) {
@@ -461,8 +478,12 @@ export class Clinic {
     if (move.way === 'pull') c.parts = c.parts.map((p) => (p < 1 ? 0 : p));
   }
 
-  private point(x: number, y: number, down: boolean): void {
+  private point(x: number, y: number, down: boolean, finger?: Point): void {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    const under = finger && Number.isFinite(finger.x) && Number.isFinite(finger.y) ? { x: finger.x, y: finger.y } : null;
+    const before = this.finger ?? under;
+    this.finger = down ? under : null;
+    if (!down || !this.data.tool.down) this.doneAt = null;
     const { tool, phase } = this.data;
     const from = { x: tool.x, y: tool.y };
     const fresh = down && !tool.down;
@@ -480,14 +501,19 @@ export class Clinic {
     if (!c) return;
     if (fresh) {
       this.meant = `${c.id}${c.step}`;
-      return this.touch(c, x, y);
+      const at = this.pick(c, { x, y }, under);
+      return this.touch(c, at.x, at.y);
     }
     // Quick fingers skip nothing.
-    const n = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / SAMPLE));
+    const way = under && before ? Math.hypot(under.x - before.x, under.y - before.y) : 0;
+    const n = Math.max(1, Math.ceil(Math.max(way, Math.hypot(x - from.x, y - from.y)) / SAMPLE));
+    const between = (a: Point, b: Point, k: number): Point => ({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n });
     const { step } = c;
     for (let i = 1; i <= n && c.step === step && !c.solved && tool.down; i++) {
-      const [ax, ay] = [from.x + ((x - from.x) * (i - 1)) / n, from.y + ((y - from.y) * (i - 1)) / n];
-      this.drag(c, ax, ay, from.x + ((x - from.x) * i) / n, from.y + ((y - from.y) * i) / n);
+      const own = under && before ? between(before, under, i) : null;
+      const to = this.pick(c, between(from, { x, y }, i), own);
+      const last = this.byFinger ? between(before!, under!, i - 1) : between(from, { x, y }, i - 1);
+      this.drag(c, last.x, last.y, to.x, to.y);
     }
   }
 
@@ -495,6 +521,34 @@ export class Clinic {
   private ready(c: Case): Move | null {
     const move = this.moveOf(c);
     return move && (move.tool === null || move.tool === this.data.tool.active) ? move : null;
+  }
+
+  /** The tip, or the finger if only that is where something has to be done. What is held stays with the same one. */
+  private pick(c: Case, tip: Point, finger: Point | null): Point {
+    const move = this.ready(c);
+    if (!finger || !move) this.byFinger = false;
+    else if (this.held < 0 && !(this.doneAt && dist(this.doneAt, (this.byFinger ? finger : tip).x, (this.byFinger ? finger : tip).y) < MOVED)) {
+      this.doneAt = null;
+      this.byFinger = !this.hits(c, move, tip) && this.hits(c, move, finger);
+    }
+    const { x, y } = this.byFinger ? finger! : tip;
+    return (this.spot = { x, y });
+  }
+
+  private hits(c: Case, move: Move, { x, y }: Point): boolean {
+    const reach = move.reach ?? REACH;
+    const [first] = move.at;
+    switch (move.way) {
+      case 'tap': case 'rub': case 'hold': case 'pull': case 'fit': case 'press': return this.placeAt(c, move, x, y) >= 0;
+      case 'sequence': case 'trace': {
+        const next = move.at[c.parts.findIndex((p) => p < 1)];
+        return next !== undefined && dist(next, x, y) <= reach;
+      }
+      case 'beat': return dist(first!, x, y) <= reach;
+      case 'choose': case 'guess': return move.at.some((p) => dist(p, x, y) <= reach);
+      case 'turn': { const far = dist(first!, x, y); return far >= HUB && far <= (move.reach ?? 300); }
+      case 'dial': return onSlider(first!, move.to![0]!, reach, x, y);
+    }
   }
 
   /** The nearest unfinished place under the finger. */
@@ -603,7 +657,7 @@ export class Clinic {
       case 'turn': {
         const { x: cx, y: cy } = move.at[0]!;
         // Close to the middle every direction is a circle.
-        if (Math.hypot(x - cx, y - cy) < 24 || Math.hypot(x - cx, y - cy) > (move.reach ?? 300)) return;
+        if (Math.hypot(x - cx, y - cy) < HUB || Math.hypot(x - cx, y - cy) > (move.reach ?? 300)) return;
         const change = Math.atan2(y - cy, x - cx) - Math.atan2(ay - cy, ax - cx);
         const turn = Math.abs(((change + Math.PI * 3) % (Math.PI * 2)) - Math.PI) / (Math.PI * 2);
         if (turn === 0) return;
@@ -641,9 +695,9 @@ export class Clinic {
         const [from, to] = [move.at[0]!, move.to![0]!];
         const [dx, dy] = [to.x - from.x, to.y - from.y];
         const len = Math.hypot(dx, dy);
-        const [far, off] = [((x - from.x) * dx + (y - from.y) * dy) / len, Math.abs((x - from.x) * dy - (y - from.y) * dx) / len];
+        const far = ((x - from.x) * dx + (y - from.y) * dy) / len;
         // Wandering off the slider a little is fine once it is held.
-        if (this.held < 0 && (off > reach || far < -reach || far > len + reach)) return;
+        if (this.held < 0 && !onSlider(from, to, reach, x, y)) return;
         this.held = 0;
         tool.working = true;
         this.idle = 0;
@@ -673,6 +727,7 @@ export class Clinic {
     if (c.parts[i]! < 1 - 1e-6) return;
     c.parts[i] = 1;
     this.held = -1;
+    this.doneAt = this.spot;
     c.value = move.way === 'dial' ? c.target : 0;
     const at = move.to?.[i] ?? move.at[Math.min(i, move.at.length - 1)]!;
     this.emit({ type: 'partDone', id: c.id, way: move.way, tool: move.tool, index: i, at: { x: at.x, y: at.y } });
@@ -731,18 +786,19 @@ export class Clinic {
     const c = this.current;
     if (!c || !tool.down) return;
     const move = this.ready(c);
+    const at = this.pick(c, tool, this.finger);
     if (move?.way === 'hold') {
-      const i = this.placeAt(c, move, tool.x, tool.y);
+      const i = this.placeAt(c, move, at.x, at.y);
       tool.working = i >= 0;
       if (i >= 0) { this.idle = 0; return this.grow(c, move, i, STEP / move.amount); }
     } else if (move?.way === 'tap' && move.tool !== null && this.over >= 0) {
-      if (s.time - this.tappedAt > TAP_AGAIN && this.placeAt(c, move, tool.x, tool.y) === this.over) this.tap(c, move, this.over);
+      if (s.time - this.tappedAt > TAP_AGAIN && this.placeAt(c, move, at.x, at.y) === this.over) this.tap(c, move, this.over);
     } else if (move?.way === 'press' && this.held >= 0) {
       tool.working = true;
       c.value += STEP / move.amount;
       if (c.value < 1) return;
-      const at = move.at[this.held]!;
-      this.emit({ type: 'splashed', id: c.id, at: { x: at.x, y: at.y } });
+      const spot = move.at[this.held]!;
+      this.emit({ type: 'splashed', id: c.id, at: { x: spot.x, y: spot.y } });
       return this.grow(c, move, this.held, 1);
     } else if (!move && tool.active) {
       // The wrong tool: nothing breaks, but there is something to laugh about.
