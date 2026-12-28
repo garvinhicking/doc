@@ -167,16 +167,25 @@ export async function bootstrap(): Promise<AppRuntime> {
   });
 
   engine.events.on('patient:spawned', () => {
+    stage.setTreatmentZoomActive(false);
     syncStageBackground();
     renderScene(engine.getElapsedMs());
   });
 
   engine.events.on('room:reset', () => {
+    stage.setTreatmentZoomActive(false);
     renderScene(engine.getElapsedMs());
   });
 
-  engine.events.on('engine:tick', ({ elapsedMs }) => {
+  engine.events.on('engine:tick', ({ dtMs, elapsedMs }) => {
     const phase = engine.getPhase();
+    const room = engine.getPracticeRoomSnapshot();
+    const zoomActive =
+      phase === 'playing' &&
+      room.readiness.lightsOn &&
+      room.readiness.lightsAimed;
+    stage.setTreatmentZoomActive(zoomActive);
+    stage.updateCamera(dtMs);
     if (phase === 'handoff' || phase === 'playing' || phase === 'victory') {
       renderScene(elapsedMs);
     }

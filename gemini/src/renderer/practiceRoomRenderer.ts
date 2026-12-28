@@ -96,13 +96,22 @@ export class PracticeRoomRenderer {
       );
     }
 
-    for (const lamp of snapshot.lamps) {
-      this.drawLampArmAndBeam(lamp, elapsedMs);
-      this.drawLampHead(lamp, elapsedMs, pulse);
-      this.drawLampControl(lamp, elapsedMs, pulse);
+    const lampsFinished =
+      snapshot.readiness.lightsOn && snapshot.readiness.lightsAimed;
+
+    // Hide lamps & beams cleanly once all 3 lamps are aimed so the zoomed-in face stays crisp
+    if (!lampsFinished) {
+      for (const lamp of snapshot.lamps) {
+        this.drawLampArmAndBeam(lamp, elapsedMs);
+        this.drawLampHead(lamp, elapsedMs, pulse);
+        this.drawLampControl(lamp, elapsedMs, pulse);
+      }
     }
 
-    this.drawBib(snapshot.bib, pulse);
+    // Hide bib cleanly once attached so the focused patient view stays uncluttered
+    if (!snapshot.bib.attached) {
+      this.drawBib(snapshot.bib, pulse);
+    }
   }
 
   private drawLampArmAndBeam(lamp: LampState, elapsedMs: number): void {
@@ -144,7 +153,7 @@ export class PracticeRoomRenderer {
       const perpY = Math.cos(angle);
       const spread = lamp.aimedAtMouth ? 168 : 138;
 
-      // Soft outer warm beam + brighter inner core beam
+      // Gentle comic light cones so the face never gets washed out
       this.conesGraphics
         .poly([
           hx + perpX * 28,
@@ -156,7 +165,7 @@ export class PracticeRoomRenderer {
           hx - perpX * 28,
           hy - perpY * 28,
         ])
-        .fill({ color: 0xfff3b0, alpha: 0.17 * lamp.brightness });
+        .fill({ color: 0xfff3b0, alpha: 0.08 * lamp.brightness });
 
       this.conesGraphics
         .poly([
@@ -169,11 +178,11 @@ export class PracticeRoomRenderer {
           hx - perpX * 14,
           hy - perpY * 14,
         ])
-        .fill({ color: 0xffffff, alpha: 0.1 * lamp.brightness });
+        .fill({ color: 0xffffff, alpha: 0.04 * lamp.brightness });
 
       this.conesGraphics
         .circle(tx, ty, lamp.aimedAtMouth ? 155 : 100)
-        .fill({ color: 0xfff8d6, alpha: 0.14 * lamp.brightness });
+        .fill({ color: 0xfff8d6, alpha: 0.05 * lamp.brightness });
     }
   }
 

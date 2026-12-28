@@ -230,13 +230,10 @@ describe('Comic Juice: Onomatopoeia Popups, Squash-Bounce & Live Polaroids', () 
       true,
     );
 
-    // Let popups expire, toggle lamp 0 off & back on -> HELL! fires via lamp-control too
+    // Let popups expire; if lamp 0 is off while already aimed, toggling its switch on triggers HELL! via lamp-control
     advanceMs(1100);
     const lamp0 = engine.getPracticeRoomSnapshot().lamps[0]!;
-    engine.handlePointerSamples([
-      { pointerId: 1, x: lamp0.controlAnchor.x, y: lamp0.controlAnchor.y, phase: 'down', timestampMs: 10 },
-      { pointerId: 1, x: lamp0.controlAnchor.x, y: lamp0.controlAnchor.y, phase: 'up', timestampMs: 30 },
-    ]);
+    engine.practiceRoom.activateLampControl(lamp0.slot);
     engine.handlePointerSamples([
       { pointerId: 1, x: lamp0.controlAnchor.x, y: lamp0.controlAnchor.y, phase: 'down', timestampMs: 50 },
       { pointerId: 1, x: lamp0.controlAnchor.x, y: lamp0.controlAnchor.y, phase: 'up', timestampMs: 70 },

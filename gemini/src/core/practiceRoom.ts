@@ -66,13 +66,13 @@ export const LAMP_ON_BRIGHTNESS_THRESHOLD = 0.65;
  */
 export const LAMP_ANCHORS: Record<LampSlot, Vec2> = {
   left: { x: 295, y: 340 },
-  top: { x: 960, y: 125 },
+  top: { x: 960, y: 72 },
   right: { x: 1625, y: 255 },
 };
 
 export const LAMP_CONTROL_ANCHORS: Record<LampSlot, Vec2> = {
   left: { x: 125, y: 340 },
-  top: { x: 1135, y: 118 },
+  top: { x: 1160, y: 72 },
   right: { x: 1790, y: 255 },
 };
 
@@ -558,32 +558,36 @@ export class PracticeRoomState {
    * Hit-tests a tap in 1920x1080 world coordinates against lamp controls, lamp heads, and the bib.
    */
   handleWorldTap(point: Vec2): RoomInteractionResult | null {
-    for (const lamp of this.lamps) {
-      if (distanceBetween(point, lamp.controlAnchor) <= LAMP_CONTROL_HIT_RADIUS) {
-        return {
-          kind: 'lamp-control',
-          lamp: this.activateLampControl(lamp.slot),
-          stateChanged: true,
-        };
-      }
-    }
+    const lampsFinished = this.lamps.every((l) => l.isOn && l.aimedAtMouth);
 
-    for (const lamp of this.lamps) {
-      if (distanceBetween(point, lamp.anchor) <= LAMP_HEAD_HIT_RADIUS) {
-        if (!lamp.isOn) {
+    if (!lampsFinished) {
+      for (const lamp of this.lamps) {
+        if (distanceBetween(point, lamp.controlAnchor) <= LAMP_CONTROL_HIT_RADIUS) {
           return {
             kind: 'lamp-control',
             lamp: this.activateLampControl(lamp.slot),
             stateChanged: true,
           };
         }
-        const prevAimed = lamp.aimedAtMouth;
-        const updated = this.snapLampToMouth(lamp.slot);
-        return {
-          kind: 'lamp-aim',
-          lamp: updated,
-          stateChanged: !prevAimed && updated.aimedAtMouth,
-        };
+      }
+
+      for (const lamp of this.lamps) {
+        if (distanceBetween(point, lamp.anchor) <= LAMP_HEAD_HIT_RADIUS) {
+          if (!lamp.isOn) {
+            return {
+              kind: 'lamp-control',
+              lamp: this.activateLampControl(lamp.slot),
+              stateChanged: true,
+            };
+          }
+          const prevAimed = lamp.aimedAtMouth;
+          const updated = this.snapLampToMouth(lamp.slot);
+          return {
+            kind: 'lamp-aim',
+            lamp: updated,
+            stateChanged: !prevAimed && updated.aimedAtMouth,
+          };
+        }
       }
     }
 
@@ -609,7 +613,9 @@ export class PracticeRoomState {
     startPoint: Vec2,
     currentPoint: Vec2,
   ): RoomInteractionResult | null {
-    if (!this.draggingLampSlot) {
+    const lampsFinished = this.lamps.every((l) => l.isOn && l.aimedAtMouth);
+
+    if (!lampsFinished && !this.draggingLampSlot) {
       for (const lamp of this.lamps) {
         if (
           distanceBetween(startPoint, lamp.controlAnchor) <=
