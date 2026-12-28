@@ -26,6 +26,5 @@ Entscheidungen, die ich selbst getroffen habe, stehen mit meiner Annahme dabei.
 3. **Schwierigkeit des Rennens:** Ankommen klappt immer, drei Sterne gibt es nur mit Lenken. Passt das für Siebenjährige?
 4. **Sammelheft und Album** auch für Frisör und Gastroenterologe? Angenommen: später, eigener Change.
 5. **Wiederbelebung:** 30 Mal drücken dauert gut 16 Sekunden. Angenommen: bleibt, weil die Zahl stimmt.
-6. **Zusammenführen:** `ass-zero` ist in `main`. Darauf bauen auf: `unfallchirurg`, `hno`, `hautarzt`, `augen-werkstatt`. Soll `augen-werkstatt` (enthält alle vier) nach `main`?
-7. **Minispiele:** Popel-Bergwerk, Plopp-Parade und Brillen-Alarm kommen nach jedem Besuch. Angenommen: gut so. Alternative: nur nach jedem zweiten. Der Unfallchirurg hat stattdessen den Notfall.
-8. **Klänge:** Tierstimmen, Nieser und neue Werkzeuge sind nur gemessen, nicht angehört. Klingt etwas daneben?
+6. **Minispiele:** Popel-Bergwerk, Plopp-Parade und Brillen-Alarm kommen nach jedem Besuch. Angenommen: gut so. Alternative: nur nach jedem zweiten. Der Unfallchirurg hat stattdessen den Notfall.
+7. **Klänge:** Tierstimmen, Nieser und neue Werkzeuge sind nur gemessen, nicht angehört. Klingt etwas daneben?
