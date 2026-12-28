@@ -263,6 +263,15 @@ describe('help', () => {
     expect(t.s.hint.step).toEqual({ type: 'tooth', tooth: t.s.teeth.findIndex((x) => x.problem), tool: neededTool(t.s.teeth.find((x) => x.problem)!) });
     expect(t.s.hint.until).toBeGreaterThan(t.s.time + 2);
   });
+  it('that is always on follows every step without a word and goes at once', () => {
+    const d = new Driver().do({ type: 'start' }, { type: 'help', steady: true });
+    expect(d.s.hint.step).toEqual({ type: 'lamp', lamp: 0, action: 'switch' });
+    d.do({ type: 'toggleLamp', lamp: 0 }).wait(0.25).do({ type: 'help', steady: true });
+    expect(d.s.hint.step).toEqual({ type: 'lamp', lamp: 1, action: 'switch' });
+    expect(d.s.hint.until).toBeLessThan(d.s.time + 0.5);
+    d.wait(0.5);
+    expect(d.s.hint.until).toBeLessThan(d.s.time);
+  });
 });
 
 describe('whole treatment', () => {

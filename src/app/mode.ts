@@ -37,6 +37,8 @@ export interface Mode {
   resize(width: number, compact: boolean): void;
   /** Called whenever options change. */
   apply(settings: { readable: boolean; handSide: 1 | -1; calm: boolean }): void;
+  /** Keeps the help visible; called for every frame while it is always on. */
+  help(): void;
   /** One frame; `paused` while the options are open. */
   frame(steps: number, dt: number, paused: boolean): void;
   /** For the browser test. */

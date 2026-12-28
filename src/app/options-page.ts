@@ -46,6 +46,7 @@ export function setupOptionsPage(options: Options, openers: readonly HTMLElement
   const page = document.getElementById('options')!;
   const [hands, tones] = [...page.querySelectorAll<HTMLElement>('[role=radiogroup]')] as [HTMLElement, HTMLElement];
   const screenSwitch = page.querySelector<HTMLButtonElement>('.screen [role=switch]')!;
+  const helpSwitch = page.querySelector<HTMLButtonElement>('.help [role=switch]')!;
   const calmSwitch = page.querySelector<HTMLButtonElement>('.calm [role=switch]')!;
   const choice = (html: string, data: Record<string, string>, pick: () => void): HTMLButtonElement => {
     const card = Object.assign(document.createElement('button'), { type: 'button', innerHTML: html });
@@ -79,6 +80,8 @@ export function setupOptionsPage(options: Options, openers: readonly HTMLElement
     }
     calmSwitch.setAttribute('aria-checked', String(options.calm));
     calmSwitch.textContent = options.calm ? 'An' : 'Aus';
+    helpSwitch.setAttribute('aria-checked', String(options.help));
+    helpSwitch.textContent = options.help ? 'Immer an' : 'Nur mit ?';
     screenSwitch.hidden = !document.fullscreenEnabled;
     // Started from the home screen it already fills everything.
     (screenSwitch.nextElementSibling as HTMLElement).hidden = document.fullscreenEnabled;
@@ -94,6 +97,11 @@ export function setupOptionsPage(options: Options, openers: readonly HTMLElement
   });
   calmSwitch.addEventListener('click', () => {
     options.calm = !options.calm;
+    refresh();
+    host.changed();
+  });
+  helpSwitch.addEventListener('click', () => {
+    options.help = !options.help;
     refresh();
     host.changed();
   });

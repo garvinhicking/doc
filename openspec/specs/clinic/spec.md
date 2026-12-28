@@ -52,7 +52,7 @@ Jede Beschwerde MUST lösbar bleiben. Falsche Werkzeuge MUST NOT schaden und SHA
 - **THEN** sind bei jedem Zufallswert alle Beschwerden gelöst
 
 ### Requirement: Schwierigkeit
-Bei „Leicht“ SHALL die Leiste nur Werkzeuge zeigen, die für die Stelle gebraucht werden, und der Zettel den nächsten Schritt nennen. Bei „Knifflig“ SHALL die Leiste zusätzliche Werkzeuge enthalten und der Zettel das passende Werkzeug nur auf Wunsch oder beim Steckenbleiben verraten. Ist das richtige Werkzeug in der Hand, MUST auch bei „Knifflig“ zu sehen sein, was damit zu tun ist.
+Bei „Leicht“ SHALL die Leiste nur Werkzeuge zeigen, die für die Stelle gebraucht werden, und der Zettel den nächsten Schritt nennen. Bei „Knifflig“ SHALL die Leiste zusätzliche Werkzeuge enthalten und der Zettel das passende Werkzeug nur auf Wunsch verraten. Ist das richtige Werkzeug in der Hand, MUST auch bei „Knifflig“ zu sehen sein, was damit zu tun ist.
 
 #### Scenario: Knifflige Leiste
 - **WHEN** eine Stelle bei „Knifflig“ geöffnet wird
@@ -89,10 +89,3 @@ Ein Schritt MAY verlangen, unter mehreren Bildern das richtige zu erraten, über
 #### Scenario: Falsch geraten
 - **WHEN** ein falsches Bild angetippt wird
 - **THEN** bleibt die Runde offen, und der Hinweis kommt noch einmal
-
-### Requirement: Nicht steckenbleiben
-Geht es in der Nahansicht 15 Sekunden lang nicht voran, MUST die Hilfe von selbst erscheinen und Werkzeug und Stelle zeigen. Das SHALL sich wiederholen, solange nichts vorangeht. Wer gerade arbeitet, MUST NOT unterbrochen werden. Bei Rätseln und freier Auswahl MUST NOT diese Hilfe die Lösung verraten.
-
-#### Scenario: Niemand weiß weiter
-- **WHEN** eine Stelle offen ist und 15 Sekunden lang kein Fortschritt gelingt
-- **THEN** zeigt die Hilfe das richtige Werkzeug und die Stelle

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { type HandOffset, OFFSETS, TONES, aimFor, loadOptions, saveOptions } from '../../src/app/options';
 
-const USUAL = { handOffset: 'auto', tone: 'all', fullscreen: true, calm: false } as const;
+const USUAL = { handOffset: 'auto', tone: 'all', fullscreen: true, calm: false, help: false } as const;
 
 describe('options', () => {
-  it.each(OFFSETS.flatMap((handOffset) => TONES.map((tone) => ({ handOffset, tone, fullscreen: tone === 'off', calm: tone === 'quiet' }))))('remembers %j', (options) => {
+  it.each(OFFSETS.flatMap((handOffset) => TONES.map((tone) => ({ handOffset, tone, fullscreen: tone === 'off', calm: tone === 'quiet', help: tone === 'effects' }))))('remembers %j', (options) => {
     let text: string | null = null;
     const store = () => ({ getItem: () => text, setItem: (_: string, v: string) => { text = v; } });
     saveOptions(store, options);

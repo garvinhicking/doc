@@ -40,6 +40,7 @@ export class ClinicMode implements Mode {
     this.clinic.dispatch({ type: 'start', level, ...(players && { players }) });
   }
   resize(width: number, compact: boolean): void { this.scene.resize(width, compact); }
+  help(): void { this.clinic.dispatch({ type: 'help', steady: true }); }
   apply({ readable, handSide, calm }: { readable: boolean; handSide: 1 | -1; calm: boolean }): void { Object.assign(this.scene, { readable, handSide, calm }); }
 
   frame(steps: number, dt: number, paused: boolean): void {

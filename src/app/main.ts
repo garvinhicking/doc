@@ -474,6 +474,7 @@ async function boot(): Promise<void> {
     const steps = stepper.advance(t.elapsedMS / 1000);
     if (mode) {
       // Nothing goes on behind the options or behind "please turn your device".
+      if (options.help && !optionsPage?.open && !portrait.matches) mode.help();
       mode.frame(steps, Math.min(t.elapsedMS / 1000, 0.1), Boolean(optionsPage?.open) || portrait.matches);
       if (gearButton.hidden !== mode.calling) gearButton.hidden = mode.calling;
       if (placed !== mode.layout) placeButtons();
@@ -482,6 +483,7 @@ async function boot(): Promise<void> {
       sound.duckForVoice(speaker.speaking);
       return;
     }
+    if (options.help && !optionsPage?.open && game.state.phase !== 'title') game.dispatch({ type: 'help', steady: true });
     for (let i = steps; i > 0; i--) if (!optionsPage?.open) game.tick();
     for (const event of game.drainEvents()) {
       if (event.type === 'gameStarted') {

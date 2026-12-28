@@ -44,6 +44,7 @@ export class SalonMode implements Mode {
   get calling(): boolean { return this.salon.state.announcing; }
   get debug(): object { return { salon: this.salon, salonLayout: () => this.scene.layout, nextTask, choiceCells }; }
 
+  help(): void { this.salon.dispatch({ type: 'help', steady: true }); }
   apply({ readable, handSide }: { readable: boolean; handSide: 1 | -1 }): void {
     this.scene.readable = readable;
     this.scene.handSide = handSide;

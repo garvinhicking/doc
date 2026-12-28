@@ -13,6 +13,8 @@ export interface Options {
   fullscreen: boolean;
   /** Less shaking and turning in the race. */
   calm: boolean;
+  /** Help is always there, without tapping the question mark. */
+  help: boolean;
 }
 
 const KEY = 'wackelzahn.options';
@@ -31,6 +33,7 @@ export function loadOptions(store: () => Store, gentle = false): Options {
     tone: TONES.find((t) => t === raw.tone) ?? 'all',
     fullscreen: raw.fullscreen !== false,
     calm: typeof raw.calm === 'boolean' ? raw.calm : gentle,
+    help: raw.help === true,
   };
 }
 

@@ -14,7 +14,7 @@ import { BURST_PULL, OBSTACLES, type Obstacle, type ObstacleId, createObstacle, 
 import { CALL_SECONDS, MAX_PHOTOS, type Photo, cleanNames, patientName } from './round';
 import { BIB_HOME, BIB_STYLES, BIB_WORN, type Bib, type BibStyle, LAMP_MODELS, type LampModel, isAtNeck } from './practice';
 import { Rng } from './rng';
-import { STEP } from './stepper';
+import { STEADY_SECONDS, STEP } from './stepper';
 
 export type Phase = 'title' | 'lights' | 'treat' | 'party';
 export type Mood = 'calm' | 'scared' | 'relieved' | 'sad' | 'angry' | 'tickled' | 'jubilant';
@@ -56,7 +56,8 @@ export type Command =
   | { type: 'pullObstacle'; dx: number; dy: number }
   | { type: 'releaseObstacle' }
   | { type: 'tapObstacle' }
-  | { type: 'help' }
+  /** `steady` is the help that is always on. */
+  | { type: 'help'; steady?: boolean }
   /** A bare finger on the face, in scene coordinates. */
   | { type: 'examine'; x: number; y: number }
   | { type: 'nextPatient' };
@@ -575,11 +576,12 @@ export class Game {
       case 'tapObstacle':
         return this.tapObstacle();
       case 'help': {
+        if (command.steady && s.hint.until > s.time + STEADY_SECONDS / 2) return;
         const step = nextStep(s);
         if (step.type === 'none') return;
-        s.hint = { step, until: s.time + HINT_SECONDS };
+        s.hint = { step, until: s.time + (command.steady ? STEADY_SECONDS : HINT_SECONDS) };
         if ((step.type === 'tooth' || step.type === 'tray') && step.tooth !== null) s.teeth[step.tooth]!.untold = false;
-        this.emit({ type: 'helpShown', step });
+        if (!command.steady) this.emit({ type: 'helpShown', step });
         return;
       }
       case 'examine':

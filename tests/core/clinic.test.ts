@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEAT, Clinic, HELP_SECONDS, STUCK_SECONDS, type ClinicEvent, type Move, type Plan, TRAY_LIMIT } from '../../src/core/clinic';
+import { BEAT, Clinic, HELP_SECONDS, type ClinicEvent, type Move, type Plan, TRAY_LIMIT } from '../../src/core/clinic';
 import { follow, healAll, stroke, touch, wait } from '../support/clinic-play';
 
 const p = (x: number, y: number): { x: number; y: number } => ({ x, y });
@@ -212,16 +212,6 @@ describe('nobody gets stuck', () => {
     for (const x of [0, 200, 0, 200, 0]) touch(clinic, p(x, 300));
     expect(clinic.state.cases[0]!.parts).toEqual([0.5]);
   });
-  it('trying in vain is being stuck, too', () => {
-    const clinic = single('dial');
-    const { target } = clinic.state.cases[0]!;
-    const wrong = target > 0.5 ? -180 : 180;
-    for (let i = 0; i < 9; i++) { stroke(clinic, [clinic.next()!.at, p(wrong, 500)]); wait(clinic, 2); }
-    expect(types(clinic.drainEvents())).toContain('helpShown');
-    expect(clinic.state.asked).toBe(false);
-    clinic.dispatch({ type: 'help' });
-    expect(clinic.state.asked).toBe(true);
-  });
   it('the bare finger still has to tap', () => {
     const clinic = new Clinic(plan({ it: { zone: 'arm', moves: [{ ...MOVES.tap, tool: null }, END] } }), 3, { ailments: ['it'] });
     clinic.dispatch({ type: 'start', level: 'easy' });
@@ -231,24 +221,25 @@ describe('nobody gets stuck', () => {
     wait(clinic, 2);
     expect(clinic.state.cases[0]!.parts).toEqual([0]);
   });
-  it.each(['easy', 'tricky'] as const)('help comes by itself, again and again (%s)', (level) => {
+  it.each(['easy', 'tricky'] as const)('help never comes by itself (%s)', (level) => {
     const clinic = single('hold', level);
-    wait(clinic, STUCK_SECONDS - 0.5);
+    wait(clinic, 90);
     expect(types(clinic.drainEvents())).not.toContain('helpShown');
-    wait(clinic, 1);
-    expect(types(clinic.drainEvents())).toContain('helpShown');
-    expect(clinic.state.helpUntil).toBeGreaterThan(clinic.state.time);
-    wait(clinic, HELP_SECONDS + STUCK_SECONDS);
-    expect(types(clinic.drainEvents())).toContain('helpShown');
+    expect(clinic.state.helpUntil).toBeLessThan(clinic.state.time);
   });
-  it('whoever gets on is left alone', () => {
-    const clinic = single('hold', 'tricky');
-    wait(clinic, STUCK_SECONDS - 1);
-    touch(clinic, p(0, 300));
-    wait(clinic, 0.2);
-    touch(clinic, p(0, 300), false);
-    wait(clinic, STUCK_SECONDS - 1);
-    expect(types(clinic.drainEvents())).not.toContain('helpShown');
+  it('help that is always on stays, gives no riddle away and goes at once', () => {
+    const clinic = single('guess', 'tricky');
+    const steady = (seconds: number): void => { for (let i = 0; i < seconds * 60; i++) { clinic.dispatch({ type: 'help', steady: true }); wait(clinic, 1 / 60); expect(clinic.state.helpUntil).toBeGreaterThan(clinic.state.time); } };
+    steady(10);
+    expect(clinic.state.asked).toBe(false);
+    expect(types(clinic.drainEvents())).toEqual([]);
+    clinic.dispatch({ type: 'help' });
+    steady(HELP_SECONDS - 1);
+    expect(clinic.state.asked).toBe(true);
+    steady(2);
+    expect(clinic.state.asked).toBe(false);
+    wait(clinic, 0.4);
+    expect(clinic.state.helpUntil).toBeLessThan(clinic.state.time);
   });
 });
 

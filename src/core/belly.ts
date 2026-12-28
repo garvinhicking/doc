@@ -1,7 +1,7 @@
 import type { Look } from './look';
 import { Rng } from './rng';
 import { type Head, createHead } from './salon-head';
-import { STEP } from './stepper';
+import { STEADY_SECONDS, STEP } from './stepper';
 
 /** The practice for tummy troubles. Coordinates are those of the scene, the belly is round `BELLY`. */
 export const BELLY = { x: 0, y: 560, rx: 330, ry: 262 } as const;
@@ -59,7 +59,8 @@ export type BellyCommand =
   | { type: 'takeTool'; tool: BellyTool }
   | { type: 'returnTool' }
   | { type: 'pointer'; x: number; y: number; down: boolean }
-  | { type: 'help' }
+  /** `steady` is the help that is always on. */
+  | { type: 'help'; steady?: boolean }
   | { type: 'nextPatient' };
 
 export type BellyEvent =
@@ -195,6 +196,7 @@ export class Belly {
       case 'pointer': return this.point(command.x, command.y, command.down);
       case 'help':
         if (s.phase !== 'treat' && s.phase !== 'prep') return;
+        if (command.steady) return void (s.helpUntil = Math.max(s.helpUntil, s.time + STEADY_SECONDS));
         s.helpUntil = s.time + HELP_SECONDS;
         return this.emit({ type: 'helpShown' });
     }

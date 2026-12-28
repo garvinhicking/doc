@@ -522,12 +522,16 @@ async function album() {
   await page.waitForTimeout(300);
   check((await count()).length === 0, 'photo kept without being asked');
   await page.evaluate(() => window.debug.game.dispatch({ type: 'openWall' }));
+  await page.waitForFunction(() => window.debug.game.state.wallOpen);
   await page.waitForTimeout(150);
+  // Saving takes as long as it takes, on a busy computer longer.
+  const saved = async () => { for (let i = 0; i < 50 && (await count()).length === 0; i++) await page.waitForTimeout(100); };
+  await keep();
+  await saved();
+  await keep();
   await keep();
   await page.waitForTimeout(500);
-  await keep();
-  await keep();
-  await page.waitForTimeout(500);
+  await saved();
   const kept = await count();
   check(kept.length === 1 && kept[0] === 'background,id,image,name,problems,time', `album holds ${JSON.stringify(kept)}`);
   await page.reload();
@@ -943,6 +947,20 @@ async function homePhotos() {
   check(/Fotos weg/.test(await page.textContent('#options .home')), 'homePhotos: no warning about the photos');
 }
 
+/** The help never comes by itself, and stays once it is switched on in the options. */
+async function steadyHelp(profession) {
+  const name = `steadyHelp ${profession}`;
+  const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, '', async (p) => { await p.click(`[data-profession=${profession}]`); await p.click('#start'); });
+  const helped = () => page.evaluate(() => { const d = window.debug; const s = (d.clinic ?? d.salon ?? d.belly ?? d.game).state; return s.time < (s.helpUntil ?? s.hint.until); });
+  await page.waitForTimeout(1200);
+  check(!(await helped()), `${name}: help without being asked`);
+  const toggle = async () => { await page.click('#gear'); await page.click('.help [role=switch]'); await page.click('#options .close'); await page.waitForTimeout(700); };
+  await toggle();
+  for (let i = 0; i < 5; i++) { check(await helped(), `${name}: help is not always on`); await page.waitForTimeout(130); }
+  await toggle();
+  check(!(await helped()), `${name}: help stays after switching it off`);
+}
+
 /** Back to the start page from the options: only after a second tap, with profession and level still chosen. */
 async function home(profession, width, height) {
   const name = `home ${profession}`;
@@ -962,7 +980,9 @@ async function home(profession, width, height) {
   check(!(await page.isVisible('#title')), `${name}: a double tap already leaves`);
   // Nothing may lie on top of each other or stick out, not even the longer question.
   const clash = await page.evaluate(() => {
-    const boxes = ['h2', '.hand', '.home', '.close'].map((s) => [s, document.querySelector(`#options ${s}`).getBoundingClientRect()]);
+    // As wide as it gets: with the card for devices that can read aloud.
+    document.querySelectorAll('#options .tone').forEach((card) => { card.hidden = false; });
+    const boxes = ['h2', '.hand', '.tones', '.screen', '.calm', '.help', '.home', '.close'].map((s) => [s, document.querySelector(`#options ${s}`).getBoundingClientRect()]);
     return boxes.flatMap(([a, r], i) => [...(r.left < 0 || r.right > innerWidth || r.bottom > innerHeight + 1 ? [`${a} sticks out`] : []), ...boxes.slice(i + 1).filter(([b, q]) => !(a === 'h2' && innerHeight > 500) && b !== 'h2' && r.left < q.right && q.left < r.right && r.top < q.bottom - 4 && q.top < r.bottom - 4).map(([b]) => `${a} on ${b}`)]);
   });
   check(!clash.length, `${name}: ${clash.join(', ')}`);
@@ -1240,6 +1260,7 @@ const tests = [
   () => home('optics', 1180, 820),
   () => home('dentist', 667, 375),
   () => homePhotos(),
+  () => Promise.all(['dentist', 'salon', 'race', 'optics'].map(steadyHelp)),
   () => sliderWithTool(),
   () => clinic('entPhone', 'ent', 844, 390, '&seed=9', 'hearing,bug', mine),
   () => sizes('ent'),

@@ -52,6 +52,7 @@ export class GastroMode implements Mode {
     this.race.resize(width, compact);
   }
 
+  help(): void { this.belly.dispatch({ type: 'help', steady: true }); }
   apply(settings: { readable: boolean; handSide: 1 | -1; calm: boolean }): void {
     this.scene.readable = settings.readable;
     this.scene.handSide = settings.handSide;

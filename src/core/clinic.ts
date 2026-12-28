@@ -1,7 +1,7 @@
 import { type Look, isChild } from './look';
 import { Rng } from './rng';
 import { type Head, createHead } from './salon-head';
-import { STEP } from './stepper';
+import { STEADY_SECONDS, STEP } from './stepper';
 
 /**
  * What all doctors with a body to look after have in common: an overview, a close-up of one place, and a handful of
@@ -102,7 +102,8 @@ export type ClinicCommand =
   | { type: 'takeTool'; tool: string }
   | { type: 'returnTool' }
   | { type: 'pointer'; x: number; y: number; down: boolean }
-  | { type: 'help' }
+  /** `steady` is the help that is always on: called again and again, it lasts as long as that. */
+  | { type: 'help'; steady?: boolean }
   | { type: 'nextPatient' };
 
 export type ClinicEvent =
@@ -155,7 +156,7 @@ export interface ClinicState {
   interrupted: string | null;
   leaveAt: number;
   helpUntil: number;
-  /** Somebody asked for the help; if it came by itself it does not give riddles away. */
+  /** Somebody tapped the question mark; the help that is always on does not give riddles away. */
   asked: boolean;
   seen: Record<string, number>;
 }
@@ -164,8 +165,6 @@ export type ReadonlyClinicState = DeepReadonly<ClinicState>;
 export type ReadonlyCase = DeepReadonly<Case>;
 
 export const HELP_SECONDS = 6;
-/** Whoever gets nowhere for this long is helped without asking. */
-export const STUCK_SECONDS = 15;
 /** A tool that is kept on a place taps again and again. */
 const TAP_AGAIN = 0.55;
 export const TRAY_LIMIT = 8;
@@ -200,8 +199,6 @@ export class Clinic {
   private over = -1;
   private tapped = -1;
   private tappedAt = 0;
-  /** When something last went on. */
-  private movedAt = 0;
   /** The step the finger came down for; what comes after it is nobody's mistake. */
   private meant = '';
   private quietUntil = 0;
@@ -290,15 +287,16 @@ export class Clinic {
       case 'pointer': return this.point(command.x, command.y, command.down);
       case 'help':
         if (s.phase !== 'over' && s.phase !== 'near') return;
-        return this.help(true);
+        if (command.steady) {
+          if (s.helpUntil > s.time + STEADY_SECONDS / 2) return;
+          s.helpUntil = s.time + STEADY_SECONDS;
+          s.asked = false;
+          return;
+        }
+        s.helpUntil = s.time + HELP_SECONDS;
+        s.asked = true;
+        return this.emit({ type: 'helpShown' });
     }
-  }
-
-  private help(asked: boolean): void {
-    const s = this.data;
-    s.helpUntil = s.time + HELP_SECONDS;
-    s.asked = asked;
-    this.emit({ type: 'helpShown' });
   }
 
   private call(): void {
@@ -368,7 +366,6 @@ export class Clinic {
     this.drop();
     s.tool.active = null;
     s.leaveAt = -1;
-    this.movedAt = s.time;
     this.enter('near');
     this.emit({ type: 'entered', zone });
   }
@@ -635,7 +632,6 @@ export class Clinic {
 
   private grow(c: Case, move: Move, i: number, by: number): void {
     const s = this.data;
-    this.movedAt = s.time;
     c.parts[i] = Math.min(1, c.parts[i]! + by);
     if (c.parts[i]! < 1 - 1e-6) return;
     c.parts[i] = 1;
@@ -695,9 +691,6 @@ export class Clinic {
       return;
     }
     const { tool } = s;
-    if (s.time < s.helpUntil) this.movedAt = s.time;
-    // Trying hard without getting anywhere is being stuck as well, but nobody is interrupted.
-    else if (!tool.working && s.time - this.movedAt > STUCK_SECONDS) this.help(false);
     const c = this.current;
     if (!c || !tool.down) return;
     const move = this.ready(c);

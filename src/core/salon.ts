@@ -1,5 +1,5 @@
 import { Rng } from './rng';
-import { STEP } from './stepper';
+import { STEADY_SECONDS, STEP } from './stepper';
 import { BLUSHES, CHOICES, choiceOf, DYES, LIPS, SALON_TOOLS, SALON_TRAYS, SHADOWS, type SalonTool, trayOf } from './salon-content';
 import {
   BEARD_SHAPES, type BeardShape, FACE_PARTS, type FacePart, type Hairdo, type Head, LEAST_FOR_HAIRDO, LOCK_REACH, type Lock, type Paint, SPOTS, type Spot, STUBBLE,
@@ -21,7 +21,8 @@ export type SalonCommand =
   | { type: 'turnTray'; direction: 1 | -1 }
   | { type: 'look'; view: View }
   | { type: 'pointer'; x: number; y: number; down: boolean }
-  | { type: 'help' }
+  /** `steady` is the help that is always on. */
+  | { type: 'help'; steady?: boolean }
   | { type: 'finish' }
   | { type: 'nextCustomer' };
 
@@ -181,6 +182,7 @@ export class Salon {
         return this.emit({ type: 'viewTurned', view: command.view });
       case 'pointer': return this.point(command.x, command.y, command.down);
       case 'help':
+        if (command.steady) return void (s.helpUntil = Math.max(s.helpUntil, s.time + STEADY_SECONDS));
         s.helpUntil = s.time + HELP_SECONDS;
         return this.emit({ type: 'helpShown' });
       case 'finish': return this.finish();
