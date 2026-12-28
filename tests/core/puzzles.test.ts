@@ -59,6 +59,13 @@ describe('all puzzles', () => {
       expect([d.s.phase, d.s.photos.length]).toEqual(['party', 0]);
     }
   });
+  it('healing the tooth does not count as mastering a surprise', () => {
+    const d = new Driver(7).do({ type: 'practice', level: 'easy', surprise: 'hiccups' }).wait(0.5);
+    const i = d.s.teeth.findIndex((t) => t.problem);
+    Object.assign(d.s.teeth[i]!, { step: 2, progress: 0.98 });
+    for (let k = 0; k < 8 && d.s.teeth[i]!.step === 2; k++) d.do({ type: 'order', order: 'aah' }).wait(0.4).hold('shower', () => d.tooth(i), 0.6);
+    expect([d.s.teeth[i]!.step, d.s.partyAt]).toEqual([0, Infinity]);
+  });
   it('a surprise that ends by itself comes back until it is dealt with', () => {
     const d = new Driver(7).do({ type: 'practice', level: 'easy', surprise: 'germs' }).wait(17);
     expect([d.s.partyAt, d.s.surprise?.stage]).toEqual([Infinity, 'running']);

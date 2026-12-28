@@ -44,7 +44,7 @@ const NEEDED: Record<ToolId, string> = {
   xray: 'Erst mal röntgen, was da los ist!', syringe: 'Erst betäuben, dann tut nichts weh!', spreader: 'Erst mit der Weitungszange Platz machen!',
   pliers: 'Jetzt hilft nur die Zahnzange!', spareTooth: 'Hier fehlt ein Ersatzzahn!', mouthwash: 'Keime weg: antibakteriell spülen!',
   loupe: 'Da stimmt was nicht. Nimm die Keimlupe!', glue: 'Erst Kleber drauf!', crown: 'Jetzt krönen!', bridge: 'Da muss eine Brücke drüber!', braces: 'Die Zahnspange zieht ihn gerade!',
-  lipBalm: 'Mundcreme macht die Lippen weich!', razor: 'Erst muss der Bart weg!',
+  lipBalm: 'Mundcreme macht die Lippen weich!', razor: 'Erst muss der Bart weg!', whitener: 'Hier hilft nur Bleaching!',
 };
 const ORDER_CAPTIONS: Record<Order, string> = {
   aah: '„Aaaaaah!“', tongueIn: '„Schlupp!“', tongueOut: '„Bäääh!“', swallow: '„Glucks!“', mouthClose: '„Mmpf!“',
@@ -55,7 +55,7 @@ export const PROBLEM_NAMES: Record<ProblemId, string> = {
   cavity: 'Ein Loch mit Untermieter', plaque: 'Klebriger Belag', rotten: 'Der Zahn ist faul', broken: 'Zahn abgebrochen', missing: 'Hier fehlt ein Zahn',
   stuck: 'Da klemmt Essen', wobbly: 'Ein Wackelzahn', gums: 'Entzündetes Zahnfleisch', tartar: 'Steinharter Zahnstein', root: 'Aua, die Wurzel',
   crooked: 'Ein schräger Zahn', blueberry: 'Blaubeerflecken', microbes: 'Der Zahn kribbelt', coatedTongue: 'Pelzige Zunge', dryLips: 'Staubtrockene Lippen', carrot: 'Eine ganze Möhre klemmt fest', fishbone: 'Da steckt eine Fischgräte', icicle: 'Eiszapfen am Zahn',
-  goldTooth: 'Weg mit dem Holzzahn', brokenFang: 'Der Eckzahn ist abgebrochen', chappedLips: 'Spröde Lippen',
+  goldTooth: 'Weg mit dem Holzzahn', brokenFang: 'Der Eckzahn ist abgebrochen', chappedLips: 'Spröde Lippen', dull: 'Alle Zähne putzen', yellow: 'Alle Zähne bleichen',
 };
 
 export const OBSTACLE_TEXT: Record<ObstacleId, { hint: string; mumble: string; gone: string }> = {
@@ -79,7 +79,7 @@ export const COMPLAINTS: Record<ProblemId, string> = {
   missing: '„Da pfeift der Wind durch!“', stuck: '„Da hängt noch was vom Mittagessen.“', wobbly: '„Der wackelt, wenn ich puste!“', gums: '„Rundherum ist es rot und brennt!“',
   tartar: '„Der ist rau wie ein Felsen.“', root: '„Autsch! Ganz tief drin pocht es.“', crooked: '„Der steht den anderen im Weg.“', blueberry: '„Ich hab nur EINE Blaubeere gegessen. Oder hundert.“', microbes: '„Es kribbelt! Siehst du da was?“',
   coatedTongue: '„Meine Zunge trägt Pelz!“', dryLips: '„Meine Lippen sind trocken wie Wüstensand.“', carrot: '„Ich hab zu gierig geknabbert!“', fishbone: '„Etwas Spitzes piekst mich!“', icicle: '„B-b-brrr, ist der kalt!“',
-  goldTooth: '„Arrr, da nagt der Holzwurm!“', brokenFang: '„Meine schöne Spitze ist weg!“', chappedLips: '„Meine Lippen haben Fetzen!“',
+  goldTooth: '„Arrr, da nagt der Holzwurm!“', brokenFang: '„Meine schöne Spitze ist weg!“', chappedLips: '„Meine Lippen haben Fetzen!“', dull: '„Und jetzt noch blitzblank, bitte!“', yellow: '„Strahlen will ich wie ein Filmstar!“',
 };
 /** What is still wrong before the later steps. */
 const CLUES: Record<ToolId, string> = {
@@ -87,7 +87,7 @@ const CLUES: Record<ToolId, string> = {
   suction: 'Hier steht das Wasser.', toothpaste: 'Glatt, aber noch nicht blitzblank.', brush: 'Da klebt noch etwas dran.', floss: 'Im Zwischenraum hängt noch ein Rest.', pick: 'Da steckt noch etwas fest.', scraper: 'Da sitzt noch etwas Hartes.',
   tongueCleaner: 'Der Pelz ist noch da.', xray: 'Von außen sieht man nichts.', syringe: 'Gefunden! Aber ohne Vorbereitung tut das weh.', spreader: 'Hier ist es viel zu eng.', pliers: 'Jetzt spürt er nichts mehr. Der Zahn muss raus!',
   spareTooth: 'Hier ist jetzt eine Lücke.', mouthwash: 'Hier schwimmen noch Keime herum.', loupe: 'Da ist etwas winzig Kleines.', glue: 'Alles trocken! Aber wie soll das Neue halten?', crown: 'Klebt! Jetzt fehlt der Hut.', bridge: 'Klebt! Aber die Lücke ist noch da.',
-  braces: 'Platz ist da. Aber schief ist er noch.', lipBalm: 'Glatt, aber noch trocken.', razor: 'Da sind Haare im Weg.',
+  braces: 'Platz ist da. Aber schief ist er noch.', lipBalm: 'Glatt, aber noch trocken.', razor: 'Da sind Haare im Weg.', whitener: 'Gesund, aber noch ganz gelb.',
 };
 
 /** Where the general sentence would be wrong. */
@@ -148,6 +148,8 @@ export const FACTS: Record<ProblemId, readonly [string, string]> = {
   microbes: ['In deinem Mund leben mehr Bakterien als Menschen auf der Erde!', 'Viele Bakterien im Mund sind nützlich. Nur zu viel Zucker macht sie gemein!'],
   coatedTongue: ['Auch auf der Zunge wohnen Bakterien!', 'Eine saubere Zunge hilft gegen Mundgeruch!'],
   dryLips: ['Ablecken macht Lippen noch trockener!', 'Wasser trinken hilft auch den Lippen!'],
+  dull: ['Putzen: erst Kauflächen, dann außen, dann innen!', 'Abends putzen ist am wichtigsten, nachts schläft die Spucke!'],
+  yellow: ['Kaffee und Tee färben Zähne. Putzen hilft vorbeugen!', 'Bleaching ist nur etwas für Erwachsene und den Zahnarzt!'],
   chappedLips: ['Kälte und Wind machen Lippen spröde!', 'Nicht an den Lippen knabbern, lieber eincremen!'],
 };
 
@@ -589,6 +591,10 @@ export class Scene {
         if (event.tool === 'drill') this.germs.escape(x, y);
         break;
       }
+      case 'finishing':
+        this.say(event.problem === 'dull' ? 'Alles heil! Zum Schluss alle Zähne putzen.' : 'Alles heil! Aber noch ganz gelb: Zeit fürs Bleaching.', state, 3.5);
+        this.factUntil = this.captionUntil;
+        break;
       case 'toothHealed': {
         const [x, y] = this.toothPoint(state, event.tooth);
         this.fx.burst('star', 16, x, y, { speed: 520, gravity: 260, life: 0.95, scale: 1.25 });

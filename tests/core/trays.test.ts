@@ -4,8 +4,8 @@ import { isAwayFromTray, neededTool, nextStep } from '../../src/core/game';
 import { Driver } from '../support/play';
 
 describe('trays', () => {
-  it('hold all 25 tools', () => {
-    expect(Object.keys(TOOLS)).toHaveLength(25);
+  it('hold all 26 tools', () => {
+    expect(Object.keys(TOOLS)).toHaveLength(26);
     expect(new Set([...PINNED, ...TRAYS.flat()])).toEqual(new Set(Object.keys(TOOLS)));
     for (const tray of TRAYS) expect(new Set(tray).size).toBe(tray.length);
   });

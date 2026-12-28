@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIP_PROBLEMS, PROBLEMS, SPECIAL_SPOTS, TONGUE_PROBLEMS } from '../../src/core/content';
+import { LIP_PROBLEMS, type ProblemId, MOUTH_PROBLEMS, PROBLEMS, SPECIAL_SPOTS, TONGUE_PROBLEMS } from '../../src/core/content';
 import { LIPS, TONGUE, TOOTH_COUNT, isUpper } from '../../src/core/geometry';
 import { Driver } from '../support/play';
 
@@ -24,6 +24,6 @@ describe('problems of the patients', () => {
     }
   });
   it('uses every problem', () => {
-    for (const problem of Object.keys(PROBLEMS)) if (!(problem in SPECIAL_SPOTS)) expect(seen).toContain(problem);
+    for (const problem of Object.keys(PROBLEMS)) if (!(problem in SPECIAL_SPOTS) && !MOUTH_PROBLEMS.includes(problem as ProblemId)) expect(seen).toContain(problem);
   });
 });

@@ -14,11 +14,19 @@ Das Hauptmenü MUST unten rechts ein kleines Sternsymbol haben, das den Modus �
 - **THEN** erscheint ein Puzzle, das sofort gespielt werden kann
 
 ### Requirement: Alle Aufgaben
-Der Modus MUST jede einzelne Aufgabe jedes Berufs enthalten: Zahnprobleme, Hindernisse im Mund, Frisörwünsche, Bauchbeschwerden, alle Fälle der übrigen Berufe, das Rennen und die Minispiele. Jedes Puzzle MUST für sich allein lösbar sein und nur diese Aufgabe stellen.
+Kein Minispiel und keine Aktion mit eigenem Ziel MUST in dieser Übersicht fehlen: Zahnprobleme, jedes Minispiel unter der Lupe, Hindernisse im Mund, Lampen, Lätzchen, Begrüßungen, Überraschungen, Frisörwünsche, Bauchbeschwerden, alle Fälle der übrigen Berufe, das Rennen und die Schlussspiele. Jedes Puzzle MUST für sich allein lösbar sein und nur diese Aufgabe stellen.
 
 #### Scenario: Neue Aufgabe
 - **WHEN** ein Beruf eine Aufgabe dazubekommt
-- **THEN** erscheint sie ohne weiteres Zutun auch hier
+- **THEN** erscheint sie auch hier, sonst schlägt ein Test fehl
+
+#### Scenario: Minispiel öffnen
+- **WHEN** ein Minispiel in der Liste angetippt wird
+- **THEN** öffnet es sich sofort unter der Lupe, ohne die Schritte davor
+
+#### Scenario: Überraschung endet von allein
+- **WHEN** die Keime in der Übung entkommen
+- **THEN** kommen sie wieder, bis sie gefangen sind
 
 ### Requirement: Leiste
 Unter dem Spiel MUST eine Leiste Beruf und Name des Puzzles zeigen und dabei nichts vom Spiel verdecken. Das Spiel MUST wie beim jeweiligen Beruf aussehen und sich so bedienen lassen. Pfeile unten links und unten rechts MUST zum vorigen und nächsten Puzzle wechseln, am Ende geht es vorn weiter.

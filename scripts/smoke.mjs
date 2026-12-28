@@ -179,6 +179,16 @@ async function pair() {
       }
       game.dispatch({ type: 'pointer', x: 0, y: 300, down: false });
     }
+    // Clean teeth for everybody at the end.
+    const last = s.teeth[18];
+    game.dispatch({ type: 'takeTool', tool: last.problem === 'dull' ? 'brush' : 'whitener' });
+    for (let k = 0; k < 9000 && !last.healed; k++) {
+      if (!s.patient.mouthWanted || s.patient.tongueWanted) game.dispatch({ type: 'order', order: 'aah' });
+      const hint = window.debug.gameHint();
+      const p = hint ? { x: (hint.to ?? hint.at).x, y: (hint.to ?? hint.at).y + 490 } : { x: s.patient.head.x, y: 600 + s.patient.head.y };
+      game.dispatch({ type: 'pointer', ...p, down: k % 240 > 4 });
+      game.tick();
+    }
   });
   await state('(s) => s.canContinue && s.photos.length === 1');
   await tap('wall');
@@ -784,10 +794,10 @@ async function collection() {
   await page.waitForFunction(() => localStorage.getItem('wackelzahn.book'), null, { timeout: 5000 });
   await page.reload();
   await page.waitForSelector('html[data-ready=true]');
-  check((await page.textContent('#open-book')).includes('3/32'), `book says ${await page.textContent('#open-book')}`);
+  check((await page.textContent('#open-book')).includes('3/34'), `book says ${await page.textContent('#open-book')}`);
   await page.click('#open-book');
   await page.waitForFunction(() => { const all = [...document.querySelectorAll('#book img')]; return all.length === 13 && all.every((i) => i.naturalWidth > 100); }, null, { timeout: 20000 });
-  check(await page.locator('#book .unknown').count() === 29, 'wrong number of unknown entries');
+  check(await page.locator('#book .unknown').count() === 31, 'wrong number of unknown entries');
   await page.click('#book button.case');
   check(await page.isVisible('#book .turned li'), 'no fact on the back');
   await page.click('#book .close');
@@ -867,7 +877,7 @@ async function sounds() {
     return { tools: tools.map(({ id, rms, peak }) => ({ id, rms, peak })), pairs: pairs.slice(0, 8), effects, music, mute, ducked, rest, loops };
   });
   const { tools, pairs, effects, music, mute, ducked, rest, loops } = result;
-  check(tools.length === 68, 'a tool has no sound');
+  check(tools.length === 69, 'a tool has no sound');
   for (const { id, rms, peak } of [...tools, ...music]) check(rms > 0.004 && peak < 1, `sound ${id}: level ${rms.toFixed(4)}, peak ${peak.toFixed(2)}`);
   // Short sounds are judged by their peak, the mean over a second says nothing about them.
   for (const { id, peak } of effects) check(peak > 0.08 && peak < 1, `sound ${id}: peak ${peak.toFixed(2)}`);
@@ -1820,6 +1830,8 @@ const tests = [
   () => gamesFromList(['Zahn ziehen', 'Holzzahn', 'Wackelzahn'], 1180, 820, { handOffset: 'left' }),
   () => gamesFromList(['Passende', 'Ersatzzahn', 'Eckzahn'], 844, 390, { trigger: true }),
   () => gamesFromList(['Zange', 'Essensrest'], 844, 390, { level: 'tricky' }),
+  () => gamesFromList(['Alle Zähne putzen'], 844, 390, { handOffset: 'left' }),
+  () => gamesFromList(['Alle Zähne bleichen'], 1180, 820, { trigger: true }),
   () => gamesFromList(['Eiszapfen'], 844, 390, { level: 'tricky' }),
   () => gamesFromList(['Wackelzahn', 'Zange', 'Passende', 'Zahn ziehen'], 667, 375, { level: 'simple' }),
   () => aiming('salon', 1180, 820),

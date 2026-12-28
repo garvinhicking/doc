@@ -1,6 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import { type ListEntry, type ReadonlyGameState, treatmentList } from '../core/game';
-import { LIPS, TONGUE, TOOTH_COUNT } from '../core/geometry';
+import { LIPS, MOUTH, TONGUE, TOOTH_COUNT } from '../core/geometry';
 import { label } from './controls';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, wonkyBox } from './ink';
 import { type Layout, type Rect, contains } from './layout';
@@ -22,6 +22,7 @@ function mouthMap(g: Graphics, spot: number, x: number, y: number, color: number
     const bend = Math.abs(column - 3.5) ** 2 * 0.7;
     const [cx, cy] = [x + (column - 3.5) * 11.5, i < 8 ? y - 14 + bend : y + 14 - bend];
     const sick = i === spot;
+    if (spot === MOUTH) { g.poly(flat(wonkyBox(cx - 5.5, cy - 9, 11, 18, 3, 0.5))).fill(color).stroke({ color: INK, width: 3 }); continue; }
     g.poly(flat(wonkyBox(cx - (sick ? 9 : 5.5), cy - (sick ? 12 : 8), sick ? 18 : 11, sick ? 24 : 16, 3, 0.5))).fill(sick ? color : 0xffffff).stroke({ color: INK, width: sick ? 4 : 2 });
   }
 }

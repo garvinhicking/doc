@@ -92,6 +92,20 @@ export interface EyeBox {
   ry: number;
 }
 
+/** A number that belongs to these looks. It follows from them alone, so nothing has to be drawn by lot for it. */
+export function looksSeed(look: Look): number {
+  let seed = 17;
+  for (const v of [look.skin, look.hairColor, look.eyeColor, look.background]) seed = (Math.imul(seed, 31) + v) >>> 0;
+  return seed;
+}
+/** How discoloured the teeth are, 0 to 1. Milk teeth are whiter. */
+export function stainOf(look: Look): number {
+  const luck = (looksSeed(look) % 1000) / 1000;
+  return isChild(look.kind) ? 0.15 + luck * 0.4 : 0.35 + luck * 0.65;
+}
+/** From here on brushing is not enough. Never reached by children, whose teeth are not bleached. */
+export const BLEACH_FROM = 0.65;
+
 /** Eyes before the head leans. Drawing and hit test share these numbers. */
 export function eyeBoxes(look: Pick<Look, 'shape' | 'eyeShape'>): readonly [EyeBox, EyeBox] {
   const { shape, eyeShape } = look;

@@ -1,7 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 import type { ProblemId } from '../core/content';
 import type { ReadonlyGameState } from '../core/game';
-import { toFace, toothBox } from '../core/geometry';
+import { MOUTH, toFace, toothBox } from '../core/geometry';
 import type { Look } from '../core/look';
 import { type Enamel, drawEnamel } from './enamel';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, outline, smooth, starPoly, wonkyBox } from './ink';
@@ -63,6 +63,8 @@ export class ToothView {
   private readonly critter = new Graphics();
   private readonly tilt: number;
   private key = '';
+  /** 0 discoloured as they came, 1 brushed or bleached. */
+  private clean = 0;
 
   constructor(readonly index: number, private readonly shape: Look['teeth'], private readonly enamel: Enamel) {
     this.tilt = shape === 'crooked' ? [0.3, -0.24, 0.2, -0.32, 0.26, -0.18, 0.34, -0.28][index % 8]! : 0;
@@ -96,7 +98,10 @@ export class ToothView {
     this.over.rotation = attached ? turn : 0;
     this.over.position.y = attached ? this.turned.position.y : 0;
 
-    const key = `${problem}|${step}|${Math.round(progress * 90)}|${healed}|${party}`;
+    // The last step of a visit makes all teeth white.
+    const all = state.teeth[MOUTH]!;
+    this.clean = all.healed ? 1 : all.progress;
+    const key = `${Math.round(this.clean * 12)}|${problem}|${step}|${Math.round(progress * 90)}|${healed}|${party}`;
     if (key !== this.key) {
       this.key = key;
       this.draw(box.width, box.height, box.upper, step, progress, problem, healed, healed || party, at.body);
@@ -178,7 +183,9 @@ export class ToothView {
       [-x * 0.8, -y * f], [0, -y * 1.04 * f], [x * 0.8, -y * f], [x, -y * 0.2 * f], [x * outer, y * 0.78 * f],
       [x * tip, (y + lean * 0.5) * f], [-x * tip, (y - lean * 0.5) * f], [-x * outer, y * 0.8 * f], [-x, -y * 0.2 * f],
     ].map(([a, b]): Pt => [a! * slim + shift, b! * f > 0 ? b! * long : b!]), true, shape === 'square' ? 3 : 5);
-    let [fill, shade] = [ENAMEL, ENAMEL_SHADE];
+    // Discoloured all over, whatever shape the teeth have; a healed one is a bit brighter already.
+    const stain = Math.max(0, this.enamel.strength * (1 - this.clean) - 0.3) * (shiny ? 0.45 : 0.9);
+    let [fill, shade] = [mix(ENAMEL, mix(this.enamel.neck, 0xf2c94c, 0.6), stain), mix(ENAMEL_SHADE, 0xb98f4a, stain)];
     if (sick === 'cavity') [fill, shade] = [mix(0xffe58a, ENAMEL, step / 4), mix(0xd9a441, ENAMEL_SHADE, step / 4)];
     else if (sick === 'rotten' && step < 2) [fill, shade] = [0x9a7b3f, 0x5f4524];
     else if (sick === 'blueberry') [fill, shade] = step === 0 ? [0xb9a4ee, 0x7f63cf] : [0xe2d8fb, 0xb3a2e6];
@@ -191,7 +198,7 @@ export class ToothView {
     // Gold and rot have no enamel, and odd shapes would not fit the drawing.
     if (shape !== 'pointy' && shape !== 'dino' && !fang && sick !== 'gold' && sick !== 'goldTooth' && (sick !== 'rotten' || step > 1)) {
       const base = new Graphics();
-      drawEnamel(base, x * slim, y * (long < 1 ? long : 1), f, shiny ? { ...this.enamel, strength: this.enamel.strength * 0.4 } : this.enamel, false, this.index);
+      drawEnamel(base, x * slim, y * (long < 1 ? long : 1), f, { ...this.enamel, strength: this.enamel.strength * (shiny ? 0.4 : 1) * (1 - this.clean * 0.92) }, false, this.index);
       this.gloss.addChild(base);
       base.position.x = shift;
     }

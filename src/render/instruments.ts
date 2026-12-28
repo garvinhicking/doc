@@ -99,6 +99,14 @@ export const INSTRUMENTS: Partial<Record<ToolId, (g: Graphics) => void>> = {
     inkShape(g, wonkyBox(-17, 74, 34, 30, 7, 2), { fill: 0x3b2d70, line: 6 });
     handle(g, 0xff3d8b, 0xffd21f, 100);
   },
+  whitener: (g) => {
+    // A blue lamp with a tooth on it that is much too white.
+    inkShape(g, smooth([[-46, 4], [46, 4], [34, 62], [-34, 62]], true, 4), { fill: 0x3a7bff, line: 8, shade: true, lit: 0.8 });
+    inkShape(g, ellipse(0, 6, 44, 15), { fill: 0xbfe6ff, line: 6 });
+    inkShape(g, wonkyBox(-36, 60, 72, 64, 14, 2), { fill: 0xffffff, line: 7, shade: 0xb9c5f5, lit: 0.85 });
+    inkShape(g, tooth(0, 90, 0.52), { fill: 0xffffff, line: 4 });
+    handle(g, 0x3a7bff, 0xffffff, 122);
+  },
   syringe: (g) => {
     inkStroke(g, [[0, 0], [1, 26], [0, 52]], 8, INK, 0.4);
     inkShape(g, wonkyBox(-15, 46, 30, 22, 6, 1), { fill: 0xff8a1f, line: 5 });

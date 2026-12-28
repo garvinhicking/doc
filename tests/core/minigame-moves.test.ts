@@ -3,12 +3,12 @@ import { LOUPE_RADIUS } from '../../src/core/fine';
 import type { Point } from '../../src/core/geometry';
 import { DIFFICULTIES, type Difficulty } from '../../src/core/level';
 import { type GameNote, type MiniGame, createGame, gameHint, gameStars, playGame } from '../../src/core/minigame';
-import { type Extract, type MoveGame, type MoveKind, type Noose, PLIERS, type Pull, SPREADER, STUMP, type Screw, type Shade, type Spread, THREAD, TUG, type Thaw, type Thing, crownHome, iceTip, isMoment, loopSpot, onWay, wayLength } from '../../src/core/minigame-moves';
+import { type Extract, type MoveGame, type MoveKind, type Noose, PLIERS, type Pull, SPREADER, STUMP, type Screw, type Shade, type Spread, type Sweep, THREAD, TUG, type Thaw, type Thing, crownHome, iceTip, isMoment, loopSpot, onWay, sweepSpot, wayLength } from '../../src/core/minigame-moves';
 import { STEP } from '../../src/core/stepper';
 import { follow } from '../support/play';
 
 const GAMES: readonly (readonly [MoveKind, Thing | undefined])[] = [
-  ['pull', 'food'], ['pull', 'carrot'], ['pull', 'bone'], ['extract', 'rotten'], ['extract', 'wood'], ['noose', undefined], ['shade', undefined], ['screw', 'tooth'], ['screw', 'fang'], ['spread', undefined], ['thaw', undefined],
+  ['pull', 'food'], ['pull', 'carrot'], ['pull', 'bone'], ['extract', 'rotten'], ['extract', 'wood'], ['noose', undefined], ['shade', undefined], ['screw', 'tooth'], ['screw', 'fang'], ['spread', undefined], ['thaw', undefined], ['polish', undefined], ['bleach', undefined],
 ];
 const make = <T extends MoveGame>(kind: T['kind'], level: Difficulty = 'easy', thing?: Thing, seed = 3): T => createGame(kind, seed, level, thing) as MiniGame as T;
 let last: Point | null = null;
@@ -73,6 +73,24 @@ describe('pulling something out', () => {
       expect(g.way).toHaveLength(n);
       for (const p of g.way) expect(Math.hypot(p.x, p.y)).toBeLessThan(LOUPE_RADIUS - 60);
     }
+  });
+  it('does not come along when the finger goes straight to the end, but waits there without a slip', () => {
+    const g = make<Pull>('pull', 'tricky', 'food');
+    grab(g);
+    stay(g, g.way.at(-1)!, 12);
+    expect([g.out < wayLength(g) / 2, g.slips]).toEqual([true, 0]);
+  });
+  it('is out when the finger stops right at the end', () => {
+    const g = make<Pull>('pull', 'simple', 'food');
+    const p = grab(g);
+    expect([...glide(g, p, g.way.at(-1)!, 3), ...stay(g, g.way.at(-1)!, 1)]).toContain('snapped');
+  });
+  it('a finger that stays on the glass after a slip can take hold again', () => {
+    const g = make<Pull>('pull', 'easy', 'carrot');
+    const p = grab(g);
+    stay(g, { x: p.x, y: p.y + 110 }, 1);
+    expect(g.grip).toBe(null);
+    expect(stay(g, p, 0.1)).toContain('taken');
   });
   it('a carrot only comes after wiggling, pulling before makes the hand slip', () => {
     const g = make<Pull>('pull', 'easy', 'carrot');
@@ -171,6 +189,15 @@ describe('screwing in a tooth', () => {
     expect(g.turned).toBeCloseTo(turned, 1);
     expect(g.slips).toBe(0);
   });
+  it('stopping at once is never a slip, however fast it was turned', () => {
+    const g = make<Screw>('screw', 'tricky', 'tooth');
+    last = null;
+    let a = 0;
+    const p = (): Point => ({ x: Math.cos(a) * 150, y: -20 + Math.sin(a) * 150 });
+    while (g.turned < g.turns) { a += 0.09; touch(g, p()); }
+    stay(g, p(), 3);
+    expect(g.slips).toBe(0);
+  });
   it('turning on and on after the mark is one slip, and it still sits', () => {
     const g = make<Screw>('screw', 'easy', 'tooth');
     last = null;
@@ -196,6 +223,34 @@ describe('spreading', () => {
     last = null;
     stay(g, SPREADER, 8);
     expect(touch(g, null)).toContain('clicked');
+  });
+});
+
+describe('all teeth at the end', () => {
+  it('resting cleans as well, only more slowly, and never the tooth beside it', () => {
+    const g = make<Sweep>('polish');
+    last = null;
+    stay(g, sweepSpot(0), 1.4);
+    expect(g.stain[0]).toBeGreaterThan(0.4);
+    expect(g.stain[0]).toBeLessThan(0.75);
+    expect(g.stain[1]).toBe(1);
+  });
+  it('the lamp only starts once there is gel on every tooth', () => {
+    const g = make<Sweep>('bleach');
+    last = null;
+    for (let i = 0; i < 11; i++) stay(g, sweepSpot(i), 0.5);
+    expect(g.stain.every((v) => v === 1)).toBe(true);
+    stay(g, sweepSpot(11), 1);
+    expect(g.stain[11]).toBeLessThan(0.7);
+  });
+  it('brushing a clean tooth on and on tickles, but not on the simplest level', () => {
+    for (const [level, slips] of [['easy', 1], ['simple', 0]] as const) {
+      const g = make<Sweep>('polish', level);
+      g.stain.splice(0, 6, 0, 0, 0, 0, 0, 0);
+      last = null;
+      stay(g, sweepSpot(0), 3);
+      expect(g.slips).toBe(slips);
+    }
   });
 });
 

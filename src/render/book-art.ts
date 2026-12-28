@@ -1,5 +1,6 @@
+import { BLEACH_FROM, type Look, stainOf } from '../core/look';
 import { Rectangle } from 'pixi.js';
-import { LIP_PROBLEMS, type ProblemId, TONGUE_PROBLEMS } from '../core/content';
+import { LIP_PROBLEMS, MOUTH_PROBLEMS, type ProblemId, TONGUE_PROBLEMS } from '../core/content';
 import { Game, type GameState } from '../core/game';
 import { spotBox } from '../core/geometry';
 import { GUISES, GUISE_IDS, type GuiseId } from '../core/guises';
@@ -28,7 +29,11 @@ export function guisePicture(guise: GuiseId, snap: Snap): Picture {
 /** The sick spot from close by, as the child sees it in the game. */
 export function problemPicture(problem: ProblemId, snap: Snap): Picture {
   const guise = GUISE_IDS.find((id) => GUISES[id].problems.includes(problem));
-  const state = new Game(5, { problems: [problem], ...(guise && { guise }) }).state as GameState;
+  // For the whole mouth somebody whose teeth look like it.
+  const fits = (seed: number): boolean => !MOUTH_PROBLEMS.includes(problem) || (stainOf(new Game(seed, { problems: [problem] }).state.patient.look as Look) >= BLEACH_FROM) === (problem === 'yellow');
+  let seed = 5;
+  while (!fits(seed)) seed++;
+  const state = new Game(seed, { problems: [problem], ...(guise && { guise }) }).state as GameState;
   const spot = state.teeth.findIndex((t) => t.problem === problem);
   const tongue = TONGUE_PROBLEMS.includes(problem);
   Object.assign(state, { obstacle: null, greetings: [], phase: 'treat', time: 5 });
@@ -38,6 +43,6 @@ export function problemPicture(problem: ProblemId, snap: Snap): Picture {
   if (problem === 'wobbly') state.time = 4.65;
   const lips = LIP_PROBLEMS.includes(problem);
   const box = spotBox(spot, 1);
-  const [w, h] = tongue ? [580, 440] : lips ? [330, 250] : [240, 182];
+  const [w, h] = MOUTH_PROBLEMS.includes(problem) ? [480, 364] : tongue ? [580, 440] : lips ? [330, 250] : [240, 182];
   return portrait(state, new Rectangle((lips ? 110 : box.x) - w / 2, (tongue ? 640 : lips ? 740 : box.y) - h / 2, w, h), snap);
 }

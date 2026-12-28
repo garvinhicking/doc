@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Herausziehen
-Essensreste MUST an ihrem gebogenen Weg entlang herausgezogen werden. Eine Möhre MUST erst durch Hin- und Herruckeln gelockert, eine Gräte erst ein Stück hineingeschoben werden. Wer länger quer oder zu früh zieht, rutscht ab.
+Essensreste MUST an ihrem gebogenen Weg entlang herausgezogen werden. Eine Möhre MUST erst durch Hin- und Herruckeln gelockert, eine Gräte erst ein Stück hineingeschoben werden. Er kommt nur mit, wo der Finger dem Weg folgt. Wer zu früh zieht oder den Weg länger verlässt, rutscht ab.
 
 #### Scenario: Widerhaken
 - **WHEN** an der Gräte gezogen wird, ohne sie vorher hineinzuschieben
@@ -15,10 +15,10 @@ Beim Ziehen MUST abwechselndes Wackeln nach links und rechts die Fasern lösen. 
 - **THEN** löst sich nur eine Faser, bis er einmal links war
 
 ### Requirement: Wackelzahn-Schlinge
-Der Faden MUST Punkt für Punkt um den Zahn gelegt werden, in beliebiger Richtung und mit Pausen. Danach MUST dreimal gezupft werden, solange der Ring grün ist. Der grüne Moment SHALL immer wiederkommen.
+Der Faden MUST Punkt für Punkt um den Zahn gelegt werden, in beliebiger Richtung und mit Pausen. Danach MUST dreimal gezupft werden, solange Zahn und Faden grün sind. Es zählt der Beginn des Zupfens. Der grüne Moment SHALL immer wiederkommen.
 
 #### Scenario: Zu früh gezupft
-- **WHEN** gezupft wird, während der Ring nicht grün ist
+- **WHEN** gezupft wird, während nichts grün ist
 - **THEN** zählt der Zug nicht und gilt als Patzer
 
 ### Requirement: Passende Krone

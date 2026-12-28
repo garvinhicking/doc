@@ -1,14 +1,14 @@
 import { type GameKind, type GameNote, type MiniGame, createGame, gameStars, playGame } from './minigame';
-import { atHand, EASY_PROBLEMS, PINNED, LIP_PROBLEMS, type Order, PROBLEMS, TONGUE_PROBLEMS, SPECIAL_SPOTS, TOOTH_PROBLEMS, type ProblemId, TOOLS, TRAYS, type ToolId, trayDirection } from './content';
+import { atHand, EASY_PROBLEMS, PINNED, LIP_PROBLEMS, MOUTH_PROBLEMS, type Order, PROBLEMS, TONGUE_PROBLEMS, SPECIAL_SPOTS, TOOTH_PROBLEMS, type ProblemId, TOOLS, TRAYS, type ToolId, trayDirection } from './content';
 import { FULL_ROUTINE, type Greeting, type GreetingId, type LampChore, type Setup, PULL_OFF, STROKES, STROKE_LENGTH, TAP_PROGRESS, createGreeting, isPulled, prepare } from './greetings';
 import { FACT_PAUSE, HICCUP_BEAT, SURPRISE_SECONDS, type Surprise, type SurpriseId, createSurprise, drawSurprise, hiccup } from './surprises';
 import { type Helper, type HelperId, HELPER_CALL, HELPER_HOME, HELPER_SECONDS, HELPER_STROKE, TEAM_BONUS, createHelpers, helps } from './assistant';
 import { FINE_START, type Fine, type FineNote, LOUPE, aimOf, createFine, fineHit, starsOf, workFine } from './fine';
 import { Motion, STICKY_REACH, pace, techniqueOf } from './techniques';
 import {
-  type Contact, type EyeArea, type HeadPose, LIPS, MOUTH_TARGET, OPEN_ENOUGH, type Point, SPOT_COUNT, TONGUE, TOOTH_COUNT, contactAt, isUpper, spotBox, toFace, type Side, hookSpot } from './geometry';
+  type Contact, type EyeArea, type HeadPose, LIPS, MOUTH_TARGET, OPEN_ENOUGH, type Point, SPOT_COUNT, TONGUE, TOOTH_COUNT, contactAt, isUpper, MOUTH, spotBox, toFace, type Side, hookSpot } from './geometry';
 import type { Difficulty } from './level';
-import { type Look, createLook, eyeBoxes, leanX, isChild, type Kind } from './look';
+import { type Look, createLook, eyeBoxes, leanX, isChild, type Kind, BLEACH_FROM, stainOf } from './look';
 import { GUISE_IDS, GUISES, type GuiseId } from './guises';
 import { type Mess, type Target, type Trinket, createMess, findTarget, isHair } from './mess';
 import { BURST_PULL, OBSTACLES, type Obstacle, type ObstacleId, createObstacle, isOnObstacle, pickObstacle } from './obstacles';
@@ -113,6 +113,8 @@ export type GameEvent =
   | { type: 'obstacleTugged'; obstacle: ObstacleId }
   | { type: 'obstacleGone'; obstacle: ObstacleId; pull: Point }
   | { type: 'suckerHooked'; side: Side }
+  /** Everything is healed, only the last step for all teeth is left. */
+  | { type: 'finishing'; problem: ProblemId }
   | { type: 'gameNote'; note: Exclude<GameNote, 'done'>; game: GameKind }
   /** The mouth has closed, or it was taken back. */
   | { type: 'suckerGone'; side: Side; fell: boolean }
@@ -423,8 +425,9 @@ export function nextStep(state: ReadonlyGameState): NextStep {
   const t = state.teeth[i]!;
   const { mouthWanted, tongueWanted } = state.patient;
   if (i === TONGUE && !tongueWanted) return { type: 'order', order: 'tongueOut' };
-  if (i < TOOTH_COUNT && !mouthWanted) return { type: 'order', order: 'aah' };
-  if (i < TOOTH_COUNT && tongueWanted && !isUpper(i)) return { type: 'order', order: 'tongueIn' };
+  const inside = i < TOOTH_COUNT || i === MOUTH;
+  if (inside && !mouthWanted) return { type: 'order', order: 'aah' };
+  if (inside && tongueWanted && !isUpper(i)) return { type: 'order', order: 'tongueIn' };
   if (isSoaked(state, i)) return { type: 'order', order: 'swallow' };
   const tool = neededTool(t)!;
   return trayStep(state, tool, i) ?? { type: 'tooth', tooth: i, tool };
@@ -815,7 +818,7 @@ export class Game {
         teeth[own]!.problem = problem;
         continue;
       }
-      const spot = TONGUE_PROBLEMS.includes(problem) ? TONGUE : LIP_PROBLEMS.includes(problem) ? LIPS : (next++ % 2 ? upper : lower).pop()!;
+      const spot = TONGUE_PROBLEMS.includes(problem) ? TONGUE : LIP_PROBLEMS.includes(problem) ? LIPS : MOUTH_PROBLEMS.includes(problem) ? MOUTH : (next++ % 2 ? upper : lower).pop()!;
       teeth[spot]!.problem = problem;
     }
     return teeth;
@@ -906,7 +909,7 @@ export class Game {
     const guise = obstacle === 'bone' ? 'dino' : GUISE_IDS.find((id) => GUISES[id].problems.includes(problem)) ?? null;
     const number = s.patientNumber + 1;
     const fits = (kind: Kind): boolean => fitting([problem], kind).length > 0 && (!obstacle || guise !== null || OBSTACLES[obstacle].fits(kind));
-    do s.patient = this.createPatient(s.time, number, s.patient.look, guise); while (!fits(s.patient.look.kind));
+    do s.patient = this.createPatient(s.time, number, s.patient.look, guise); while (!fits(s.patient.look.kind) || (MOUTH_PROBLEMS.includes(problem) && (stainOf(s.patient.look) >= BLEACH_FROM) !== (problem === 'yellow')));
     Object.assign(s, {
       phase: greeting || setup ? 'lights' : 'treat', level, patientNumber: number, teeth: this.createTeeth([problem]), obstacle: obstacle ? createObstacle(obstacle) : null,
       lamps: this.createLamps(setup === 'lamps' ? FULL_ROUTINE.lamps : ['none', 'none', 'none']), greetings: greeting ? [createGreeting(this.rng, greeting)] : [],
@@ -1644,11 +1647,22 @@ export class Game {
     this.emit({ type: 'stepDone', tooth: index, tool });
     if (s.practice === 'task' && this.oneStep) return this.finishTask();
     if (tooth.step < chain.length) return;
+    if (s.practice === 'task' && s.surprise) {
+      // Only the surprise is practised; the tooth is there to work on meanwhile.
+      tooth.step = 0;
+      return;
+    }
     tooth.healed = true;
     this.healedAt = s.time;
     s.patient.fear = clamp01(s.patient.fear - 0.2);
     this.setMood('relieved', 2);
     this.emit({ type: 'toothHealed', tooth: index });
+    if (remainingTeeth(s) === 0 && s.practice === 'none' && index !== MOUTH) {
+      // Nobody leaves without clean teeth: all of them are brushed or, if that is not enough, bleached.
+      const problem = stainOf(s.patient.look as Look) < BLEACH_FROM ? 'dull' : 'yellow';
+      s.teeth[MOUTH]!.problem = problem;
+      this.emit({ type: 'finishing', problem });
+    }
     if (remainingTeeth(s) === 0) {
       s.partyAt = s.time + PARTY_DELAY;
       s.patient.tongueWanted = false;

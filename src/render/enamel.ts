@@ -1,5 +1,5 @@
 import type { Graphics } from 'pixi.js';
-import { type Look, isChild } from '../core/look';
+import { type Look, looksSeed, stainOf } from '../core/look';
 import { type Pt, flat, inkStroke, mix } from './ink';
 
 /** How the teeth of one person look close up: everybody has their own. */
@@ -16,12 +16,8 @@ const EDGES = [0x9fb6ef, 0xa9c4ea, 0xb7b3e6, 0x9cc7e6] as const;
 
 /** Follows from the looks alone, so nothing has to be drawn by lot for it. */
 export function enamelOf(look: Look): Enamel {
-  let seed = 17;
-  for (const v of [look.skin, look.hairColor, look.eyeColor, look.background]) seed = (Math.imul(seed, 31) + v) >>> 0;
-  const luck = (seed % 1000) / 1000;
-  // Milk teeth are smooth and white.
-  const strength = isChild(look.kind) ? 0.15 + luck * 0.4 : 0.35 + luck * 0.65;
-  return { strength, neck: NECKS[seed % NECKS.length]!, edge: EDGES[(seed >>> 4) % EDGES.length]!, seed: seed % 9973 };
+  const seed = looksSeed(look);
+  return { strength: stainOf(look), neck: NECKS[seed % NECKS.length]!, edge: EDGES[(seed >>> 4) % EDGES.length]!, seed: seed % 9973 };
 }
 
 /**

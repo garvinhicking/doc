@@ -1,6 +1,6 @@
 import { type Container, Graphics } from 'pixi.js';
 import { LOUPE_RADIUS } from '../core/fine';
-import { CROWN_TAPS, type Extract, LOOP, type MoveGame, type Noose, PLIERS, type Pull, SCREW, SCREW_RADIUS, SPREADER, STUMP, type Screw, type Shade, type Spread, THREAD, TUG, TUGS, type Thaw, crownHome, iceTip, isMoment, loopSpot, onWay, swingOf, wayLength } from '../core/minigame-moves';
+import { CROWN_TAPS, isGelling, ROW, sweepSpot, type Sweep, type Extract, LOOP, type MoveGame, type Noose, PLIERS, type Pull, SCREW, SCREW_RADIUS, SPREADER, STUMP, type Screw, type Shade, type Spread, THREAD, TUG, TUGS, type Thaw, crownHome, iceTip, isMoment, loopSpot, onWay, swingOf, wayLength } from '../core/minigame-moves';
 import { type Enamel, drawEnamel } from './enamel';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, smooth, starPoly, wonkyBox } from './ink';
 
@@ -82,6 +82,29 @@ export function buildMove(b: Graphics, teeth: Container, game: DeepReadonly<Move
     case 'spread':
       gumAbove(b);
       return;
+    case 'polish':
+    case 'bleach':
+      gumAbove(b, -170);
+      b.poly(flat(smooth([[-340, 150], [-200, 158], [-100, 144], [0, 160], [100, 144], [200, 158], [340, 150], [340, 340], [-340, 340]], true, 5))).fill(GUM);
+      // A tongue that keeps still for once.
+      inkShape(b, smooth([[-120, 30], [-60, -6], [0, 6], [60, -6], [120, 30], [90, 90], [-90, 90]], true, 6), { fill: 0xe8527c, line: 6, shade: true, lit: 0.85 });
+      for (let i = 0; i < ROW * 2; i++) {
+        const { x, y } = sweepSpot(i);
+        const upper = i < ROW;
+        const [w, h] = upper ? [44, 74] : [42, 66];
+        const g = new Graphics();
+        inkShape(g, toothShape(w, h).map(([a, c]): Pt => [a, upper ? c : -c]), { fill: 0xffffff, line: 7, shade: 0xd4dcf9, lit: 0.9, anchor: [0.3, 0.3] });
+        g.position.set(x, y);
+        // What has to go lies on top and fades.
+        const stain = new Graphics();
+        stain.poly(flat(toothShape(w - 4, h - 4).map(([a, c]): Pt => [a, upper ? c : -c]))).fill({ color: mix(enamel.neck, 0xf2c94c, 0.6), alpha: 0.25 + enamel.strength * 0.5 });
+        for (const [a, c, r] of [[-0.4, -0.3, 9], [0.35, 0.2, 12], [-0.1, 0.55, 7]] as const) stain.ellipse(a * w, c * h * (upper ? 1 : -1), r, r * 0.8).fill({ color: mix(enamel.neck, 0x9a6a1c, 0.5), alpha: 0.4 });
+        drawEnamel(stain, w, h, upper ? 1 : -1, enamel, false, i);
+        stain.position.set(x, y);
+        stain.label = `stain${i}`;
+        teeth.addChild(g, stain);
+      }
+      return;
     case 'thaw':
       gumAbove(b);
       for (const s of [-1, 1]) stands(teeth, s * 196, -100, 84, 92, enamel, s + 1);
@@ -90,8 +113,10 @@ export function buildMove(b: Graphics, teeth: Container, game: DeepReadonly<Move
 }
 
 /** The moving part, painted for every picture. `at` is where the held thing hangs. */
-export function drawMove(g: Graphics, game: DeepReadonly<MoveGame>, at: Pt | null, time: number): void {
+export function drawMove(g: Graphics, teeth: Container, game: DeepReadonly<MoveGame>, at: Pt | null, time: number): void {
   switch (game.kind) {
+    case 'polish':
+    case 'bleach': return drawSweep(g, teeth, game, at, time);
     case 'pull': return drawPull(g, game, time);
     case 'extract': return drawExtract(g, game, time);
     case 'noose': return drawNoose(g, game, time);
@@ -180,12 +205,14 @@ function drawNoose(g: Graphics, game: DeepReadonly<Noose>, time: number): void {
   const lean = all ? (now ? Math.sin((swingOf(game) / window) * Math.PI) : -0.25 * Math.sin(((swingOf(game) - window) / (1 - window)) * Math.PI)) : Math.sin(time * 3) * 0.3;
   const flight = game.ending * 420;
   const at = turned(0, -200 + game.tugs * 12 + game.pull * 10 + flight, lean * (0.12 + game.tugs * 0.05) + game.ending * 3);
+  // Right where nobody's finger is: the whole tooth glows green in the right moment.
+  if (now && game.ending === 0) g.poly(flat(at(toothShape(86, 100).map(([x, y]): Pt => [x, y + 104])))).fill({ color: GREEN, alpha: 0.9 }).stroke({ color: INK, width: 5 });
   inkShape(g, at(toothShape(66, 84).map(([x, y]): Pt => [x, y + 104])), { fill: 0xfffdf2, line: 8, shade: 0xc9d3f7, lit: 0.88 });
   eyes(g, at, 96, now || game.ending > 0 ? 'glad' : 'plain');
   if (game.ending > 0) return sparkle(g, 0, -150, 34 + Math.sin(time * 9) * 8, time);
   const spots = game.laid.map((_, i): Pt => { const p = loopSpot(game, i); return [p.x, p.y]; });
   const n = spots.length;
-  const thread = (points: readonly Pt[]): void => { for (const [width, color] of [[17, INK], [8, 0xff3d8b]] as const) g.poly(flat(points), false).stroke({ color, width, join: 'round', cap: 'round' }); };
+  const thread = (points: readonly Pt[]): void => { for (const [width, color] of [[17, INK], [8, now ? GREEN : 0xff3d8b]] as const) g.poly(flat(points), false).stroke({ color, width, join: 'round', cap: 'round' }); };
   if (!all) {
     for (let i = 0; i < n; i++) if (game.laid[i] && game.laid[(i + 1) % n]) thread([spots[i]!, spots[(i + 1) % n]!]);
     const begun = game.laid.includes(true);
@@ -281,6 +308,50 @@ function drawSpread(g: Graphics, game: DeepReadonly<Spread>, time: number): void
   inkStroke(g, [[cx, cy], [cx + Math.cos(angle(game.open)) * (r - 4), cy + Math.sin(angle(game.open)) * (r - 4)]], 11, INK, 0.5);
   inkShape(g, ellipse(cx, cy, 13, 13), { fill: good ? GREEN : 0xffc21a, line: 5 });
   knob(g, SPREADER.x, SPREADER.y, game.held ? 40 : 46, game.held, time, good ? GREEN : 0xff3d8b);
+}
+
+function drawSweep(g: Graphics, teeth: Container, game: DeepReadonly<Sweep>, at: Pt | null, time: number): void {
+  const gelling = isGelling(game);
+  game.stain.forEach((left, i) => {
+    const layer = teeth.getChildByLabel(`stain${i}`);
+    if (layer) layer.alpha = left;
+    const { x, y } = sweepSpot(i);
+    const gel = game.gel[i]!;
+    if (game.kind === 'bleach' && gel > 0 && left > 0) {
+      // Blue jelly, glows under the lamp.
+      const lit = game.tooth === i && !gelling;
+      g.poly(flat(smooth([[-36, -46], [0, -54], [36, -46], [38, 40], [12, 56], [-14, 48], [-38, 52]], true, 5).map(([a, b]): Pt => [x + a * gel, y + b * gel]))).fill({ color: lit ? 0x9fe8ff : 0x4fb4ff, alpha: 0.35 + 0.35 * left }).stroke({ color: 0x2a6bd8, width: 4, alpha: 0.8 * left });
+      g.ellipse(x - 14 * gel, y - 22 * gel, 7, 12).fill({ color: 0xffffff, alpha: 0.8 * left });
+    }
+    if (left === 0) {
+      // Clean ones twinkle one after the other.
+      const t = (time * 0.7 + i * 0.37) % 2.4;
+      if (t < 0.5) { const r = 24 * Math.sin((t / 0.5) * Math.PI); g.poly(flat(starPoly(x + 16, y - 30, 4, r, r * 0.3, 0))).fill(0xffe14a).stroke({ color: 0xffffff, width: 3 }); }
+      if (game.ending > 0) eyes(g, turned(x, y, 0, 0.72), -4, 'glad', 20);
+    }
+  });
+  if (!at || game.ending > 0) return;
+  const [x, y] = at;
+  if (game.kind === 'polish') {
+    const c = turned(x, y, -0.35 + Math.sin(time * 22) * (game.tooth >= 0 ? 0.08 : 0));
+    // Foam where it is brushed.
+    if (game.tooth >= 0) for (let i = 0; i < 9; i++) { const a = i * 2.4; const r = 26 + ((i * 7 + time * 40) % 30); g.circle(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8, 8 + (i % 3) * 4).fill(0xffffff).stroke({ color: 0x9fb6ef, width: 3 }); }
+    for (let i = 0; i < 5; i++) inkShape(g, c(wonkyBox(-40 + i * 16, -20, 13, 26, 4, 0)), { fill: i % 2 ? 0xffffff : 0x57c8ff, line: 4 });
+    inkShape(g, c(wonkyBox(-46, 4, 92, 24, 11, 1)), { fill: 0xa5e52d, line: 6, shade: true, lit: 0.84 });
+    return inkShape(g, c(wonkyBox(38, 6, 128, 20, 9, 1)), { fill: 0xa5e52d, line: 6, shade: true, lit: 0.84 });
+  }
+  if (gelling) {
+    const c = turned(x, y, -0.7);
+    inkShape(g, c(ellipse(0, 0, 13, 13)), { fill: 0x4fb4ff, line: 5 });
+    inkShape(g, c([[8, -8], [40, -15], [40, 15], [8, 8]]), { fill: 0xffffff, line: 5 });
+    return inkShape(g, c(wonkyBox(40, -21, 104, 42, 12, 1)), { fill: 0x3a7bff, line: 6, shade: true, lit: 0.84 });
+  }
+  // The light is a wide blue cone.
+  g.circle(x, y, 74 + Math.sin(time * 9) * 3).fill({ color: 0x8fd8ff, alpha: 0.34 }).stroke({ color: 0xffffff, width: 5, alpha: 0.85 });
+  g.circle(x, y, 40).fill({ color: 0xffffff, alpha: 0.25 });
+  const c = turned(x + 66, y + 74, 0.84);
+  inkShape(g, c([[-26, -34], [12, -22], [12, 22], [-26, 34]]), { fill: 0x3a7bff, line: 6, shade: true, lit: 0.82 });
+  inkShape(g, c(wonkyBox(10, -19, 92, 38, 12, 1)), { fill: 0xffffff, line: 6, shade: 0xb9c5f5, lit: 0.84 });
 }
 
 function drawThaw(g: Graphics, game: DeepReadonly<Thaw>, at: Pt | null, time: number): void {

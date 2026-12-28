@@ -4,10 +4,12 @@ export type ToolId =
   | 'drill' | 'shower' | 'dryer' | 'filling' | 'sealant' | 'suction'
   | 'toothpaste' | 'brush' | 'floss' | 'pick' | 'scraper' | 'tongueCleaner'
   | 'xray' | 'syringe' | 'spreader' | 'pliers' | 'spareTooth' | 'mouthwash'
-  | 'loupe' | 'glue' | 'crown' | 'bridge' | 'braces' | 'lipBalm' | 'razor';
+  | 'loupe' | 'glue' | 'crown' | 'bridge' | 'braces' | 'lipBalm' | 'razor' | 'whitener';
 export type ProblemId =
   | 'cavity' | 'plaque' | 'rotten' | 'broken' | 'missing' | 'stuck' | 'wobbly' | 'gums' | 'tartar' | 'root' | 'crooked' | 'blueberry'
-  | 'microbes' | 'coatedTongue' | 'dryLips' | 'chappedLips' | 'carrot' | 'fishbone' | 'icicle' | 'goldTooth' | 'brokenFang';
+  | 'microbes' | 'coatedTongue' | 'dryLips' | 'chappedLips' | 'carrot' | 'fishbone' | 'icicle' | 'goldTooth' | 'brokenFang'
+  /** All teeth at once, at the end of every visit: a little discoloured or a lot. */
+  | 'dull' | 'yellow';
 export type Order = 'aah' | 'tongueIn' | 'tongueOut' | 'swallow' | 'mouthClose' | 'eyesClose' | 'calm';
 
 export interface ToolSpec {
@@ -43,13 +45,14 @@ export const TOOLS: Record<ToolId, ToolSpec> = {
   braces: {},
   lipBalm: {},
   razor: {},
+  whitener: {},
 };
 
 /** Tools per tray, in display order. Frequently used tools may lie on several trays. */
 export const TRAYS: readonly (readonly ToolId[])[] = [
   ['xray', 'syringe', 'drill', 'filling', 'sealant'],
   ['toothpaste', 'brush', 'floss', 'pick', 'scraper', 'tongueCleaner'],
-  ['syringe', 'spreader', 'pliers', 'spareTooth', 'mouthwash'],
+  ['syringe', 'spreader', 'pliers', 'spareTooth', 'mouthwash', 'whitener'],
   ['glue', 'crown', 'bridge', 'braces', 'lipBalm', 'razor'],
 ];
 
@@ -115,6 +118,8 @@ export const PROBLEMS: Record<ProblemId, readonly TreatmentStep[]> = {
   icicle: [play('dryer', 10, 'thaw')],
   goldTooth: [play('pliers', 15, 'extract', 'wood'), fine('glue', 8, 'cover', 'socket'), CROWN],
   brokenFang: [RINSE, fine('glue', 8, 'cover', 'stump'), play('spareTooth', 12, 'screw', 'fang')],
+  dull: [play('brush', 20, 'polish')],
+  yellow: [play('whitener', 25, 'bleach')],
   chappedLips: [fine('brush', 12, 'scrub', 'flakes'), BALM],
 };
 
@@ -124,7 +129,8 @@ export const SPECIAL_SPOTS: Partial<Record<ProblemId, readonly number[]>> = {
 };
 export const TONGUE_PROBLEMS: readonly ProblemId[] = ['coatedTongue'];
 export const LIP_PROBLEMS: readonly ProblemId[] = ['dryLips', 'chappedLips'];
-export const TOOTH_PROBLEMS = (Object.keys(PROBLEMS) as ProblemId[]).filter((p) => !(p in SPECIAL_SPOTS) && !TONGUE_PROBLEMS.includes(p) && !LIP_PROBLEMS.includes(p));
+export const MOUTH_PROBLEMS: readonly ProblemId[] = ['dull', 'yellow'];
+export const TOOTH_PROBLEMS = (Object.keys(PROBLEMS) as ProblemId[]).filter((p) => !(p in SPECIAL_SPOTS) && !TONGUE_PROBLEMS.includes(p) && !LIP_PROBLEMS.includes(p) && !MOUTH_PROBLEMS.includes(p));
 /** Third problem of the very first patient. */
 export const EASY_PROBLEMS: readonly ProblemId[] = ['stuck', 'wobbly', 'gums', 'coatedTongue', 'dryLips'];
 

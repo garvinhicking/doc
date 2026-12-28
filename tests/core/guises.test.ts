@@ -6,18 +6,26 @@ const guest = (guise: GuiseId, seed = 1): Driver => new Driver(seed, undefined, 
 
 describe('fun characters', () => {
   it('visit between humans and never return before all were there', () => {
-    const d = new Driver(5);
-    const visits: (GuiseId | null)[] = [];
-    for (let i = 0; i < 45; i++) {
-      visits.push(d.s.patient.look.guise);
-      d.autoplay();
-      d.wait(3.1).do({ type: 'nextPatient' });
+    let [fun, plain] = [0, 0];
+    for (let seed = 1; seed <= 8; seed++) {
+      const d = new Driver(seed);
+      const visits: (GuiseId | null)[] = [];
+      for (let i = 0; i < 45; i++) {
+        visits.push(d.s.patient.look.guise);
+        // Only who comes matters here; whole visits are played in the long rounds.
+        Object.assign(d.s, { phase: 'party', partyAt: d.s.time - 9, canContinue: true });
+        d.do({ type: 'nextPatient' });
+        expect(d.s.patientNumber).toBe(i + 2);
+      }
+      expect(visits[0]).toBe(null);
+      const guests = visits.filter((g) => g !== null);
+      expect(new Set(guests.slice(0, 11)).size).toBe(Math.min(11, guests.length));
+      fun += guests.length;
+      plain += visits.length - guests.length;
     }
-    expect(visits[0]).toBe(null);
-    const guests = visits.filter((g) => g !== null);
-    expect(new Set(guests.slice(0, 11)).size).toBe(Math.min(11, guests.length));
-    expect(guests.length).toBeGreaterThan(10);
-    expect(visits.filter((g) => g === null).length).toBeGreaterThan(10);
+    // A fifth to a half of all visits, whatever the dice say.
+    expect(fun / (fun + plain)).toBeGreaterThan(0.2);
+    expect(fun / (fun + plain)).toBeLessThan(0.5);
   });
 
   it.each(GUISE_IDS)('%s brings its own problems and is healed by following the help', (guise) => {

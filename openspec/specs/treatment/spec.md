@@ -237,3 +237,10 @@ Spröde und trockene Stellen MUST genau auf den Lippen liegen, bei offenem und g
 #### Scenario: Mund geht auf
 - **WHEN** der Mund mit spröden Lippen auf- oder zugeht
 - **THEN** wandern die Hautfetzen mit den Lippen mit
+
+### Requirement: Besondere Zahnprobleme
+Diese Probleme lustiger Patienten MUST mit festen Ketten geheilt werden. Möhre: herausziehen, bürsten. Gräte: herausziehen, spülen. Eiszapfen: auftauen. Holzzahn: ziehen, Kleber, Goldkrone. Eckzahn: abspülen, Kleber, neue Spitze eindrehen.
+
+#### Scenario: Eiszapfen
+- **WHEN** der Eiszapfen ganz aufgetaut ist
+- **THEN** ist der Zahn geheilt

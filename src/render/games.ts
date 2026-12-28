@@ -118,8 +118,9 @@ export class GameView {
     const g = this.moving.clear();
     if (game.kind === 'bands') this.drawBands(g, game, dt);
     else if (game.kind === 'build') this.drawBuild(g, game, dt);
-    else drawMove(g, game, this.at, time);
-    if (state.time < state.hint.until || game.level === 'simple') this.drawHint(g, game);
+    else drawMove(g, this.teeth, game, this.at, time);
+    // Which crown fits is the whole riddle, so only the question mark tells.
+    if (state.time < state.hint.until || (game.level === 'simple' && !(game.kind === 'shade' && game.placed === null))) this.drawHint(g, game);
     this.drawBeads(game);
     this.drawFace(look, game);
     this.close.scale.set(1 + Math.sin(time * 2) * 0.02);
@@ -281,7 +282,7 @@ export class GameView {
     const ring = ({ x, y }: P, r: number): void => { for (const [width, color] of [[15, INK], [7, pulse > 0.5 ? 0xffffff : 0xffd21f]] as const) g.circle(x, y, r + pulse * 7).stroke({ color, width }); };
     if (hint.lift) {
       // Up with the finger.
-      const { x, y } = hint.at;
+      const [x, y] = [hint.at.x + 104, hint.at.y + 74];
       for (const [width, color] of [[24, INK], [13, 0x3fdc5a]] as const) for (const line of [[[x, y - 60 - pulse * 14], [x, y - 124 - pulse * 14]], [[x - 26, y - 100 - pulse * 14], [x, y - 128 - pulse * 14], [x + 26, y - 100 - pulse * 14]]] as const) g.poly(line.flat(), false).stroke({ color, width, cap: 'round', join: 'round' });
       return;
     }
