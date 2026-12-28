@@ -12,7 +12,7 @@ import { SalonHeadView } from './salon-head';
 import { HandView, TRAY_COLORS } from './tools';
 
 export const TROUBLE_NAMES: Record<TroubleId, string> = { bloat: 'Blähbauch', swallowed: 'Etwas verschluckt', heartburn: 'Sodbrennen', blocked: 'Verstopfung', rumble: 'Bauchgrummeln' };
-const COMPLAINTS: Record<TroubleId, string> = {
+export const COMPLAINTS: Record<TroubleId, string> = {
   bloat: '„Mein Bauch ist ein Ballon!“', swallowed: '„Ups. Runtergeschluckt statt gespielt!“', heartburn: '„In mir wohnt ein Drache!“', blocked: '„Das Klo hat mich vergessen.“', rumble: '„Da drin knurrt ein Bär!“',
 };
 const FOUND: Record<TroubleId, string> = {

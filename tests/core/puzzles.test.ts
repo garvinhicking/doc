@@ -5,6 +5,8 @@ import { Game } from '../../src/core/game';
 import { isChild } from '../../src/core/look';
 import { CLINIC_PLANS, PUZZLES, PUZZLE_PROFESSIONS, markOf } from '../../src/core/puzzles';
 import { Salon } from '../../src/core/salon';
+import type { Head } from '../../src/core/salon-head';
+import { suits } from '../../src/core/salon-wishes';
 import { cureAll } from '../support/belly-play';
 import { healAll } from '../support/clinic-play';
 import { Driver } from '../support/play';
@@ -39,6 +41,9 @@ describe('all puzzles', () => {
     expect(d.s.obstacle?.id).toBe(obstacle);
     d.autoplay();
     expect(d.s.obstacle).toBe(null);
+    // Nothing else is asked for, and no photo is taken of an exercise.
+    d.wait(4);
+    expect([d.s.phase, d.s.canContinue, d.s.photos.length]).toEqual(['party', true, 0]);
   });
   it('one after the other in the same chair, also from the middle of something', () => {
     const game = new Game(3);
@@ -59,6 +64,9 @@ describe('all puzzles', () => {
       followHelp(salon);
       expect(salon.state.wishes[0]!.progress).toBe(1);
     }
+  });
+  it('there is somebody for every wish, whatever the dice say', () => {
+    for (const [id, { wish }] of of('wish')) for (let seed = 1; seed <= 60; seed++) expect(suits(wish, new Salon(seed * 7919, { wishes: [wish], fitting: true }).state.head as Head), `${id} ${seed}`).toBe(true);
   });
   it.each(of('case'))('%s can be solved', (_, task, { profession }) => {
     if (profession === 'race') {

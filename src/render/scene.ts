@@ -52,7 +52,7 @@ export const PROBLEM_NAMES: Record<ProblemId, string> = {
   goldTooth: 'Weg mit dem Holzzahn', brokenFang: 'Der Eckzahn ist abgebrochen', chappedLips: 'Spröde Lippen',
 };
 
-const OBSTACLE_TEXT: Record<ObstacleId, { hint: string; mumble: string; gone: string }> = {
+export const OBSTACLE_TEXT: Record<ObstacleId, { hint: string; mumble: string; gone: string }> = {
   cigarette: { hint: 'Igitt, eine Zigarette! Zieh sie raus!', mumble: '„Mpf hust mpf!“', gone: 'Weg damit! Rauchen macht Zähne gelb und krank.' },
   pipe: { hint: 'Eine Blubberpfeife! Nimm sie weg!', mumble: '„Blubb blubb!“', gone: 'Seifenblasen gehören in die Luft, nicht in den Mund!' },
   longBeard: { hint: 'Wo ist der Mund? Bart abrasieren!', mumble: '„Mmmf?“ – unter dem Bart hört man nichts.', gone: 'Da ist ja ein Mund! Lange nicht gesehen.' },
@@ -68,7 +68,7 @@ const OBSTACLE_TEXT: Record<ObstacleId, { hint: string; mumble: string; gone: st
 };
 
 /** What the patient feels or a child sees, without giving the tool away. */
-const COMPLAINTS: Record<ProblemId, string> = {
+export const COMPLAINTS: Record<ProblemId, string> = {
   cavity: '„Au, da zieht es bei Süßem!“', plaque: '„Der fühlt sich ganz klebrig an.“', rotten: '„Der tut nur noch weh und müffelt!“', broken: '„Knacks! Ich hab auf einen Stein gebissen.“',
   missing: '„Da pfeift der Wind durch!“', stuck: '„Da hängt noch was vom Mittagessen.“', wobbly: '„Der wackelt, wenn ich puste!“', gums: '„Rundherum ist es rot und brennt!“',
   tartar: '„Der ist rau wie ein Felsen.“', root: '„Autsch! Ganz tief drin pocht es.“', crooked: '„Der steht den anderen im Weg.“', blueberry: '„Ich hab nur EINE Blaubeere gegessen. Oder hundert.“', microbes: '„Es kribbelt! Siehst du da was?“',

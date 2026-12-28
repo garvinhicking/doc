@@ -123,7 +123,7 @@ async function pair() {
   await tap('wallClose');
   await state('(s) => !s.wallOpen');
   await tap('next');
-  await tap('next');
+  await callIn(page, 'pair');
   await state('(s) => s.announcing && s.player === 1');
 }
 
@@ -762,6 +762,7 @@ async function salon(name, width, height) {
   if (await page.evaluate(() => window.debug.salon.state.phase === 'style')) await tap((await layout()).finish);
   await until('(s) => s.phase === "party" && s.time > s.partyAt + 1.8');
   await tap((await layout()).next);
+  await callIn(page, name);
   await until('(s) => s.phase === "style" && s.customer === 2 && s.view === "front"');
 }
 
@@ -888,7 +889,18 @@ async function clinic(name, profession, width, height, query, cases, after) {
   await touch('touchStart', button);
   await touch('touchEnd');
   await after?.({ page, touch, client, wait, name });
+  await callIn(page, name);
   await page.waitForFunction(() => window.debug.clinic.state.patient === 2, null, { timeout: 5000 });
+}
+
+/** The waiting room: three guests, a tap calls one in. */
+async function callIn(page, name) {
+  const places = await page.waitForFunction(() => window.debug.waiting(), null, { timeout: 6000 }).then((h) => h.jsonValue()).catch(() => { throw new Error(`${name}: no waiting room`); });
+  check(places.length === 3, `${name}: ${places.length} guests`);
+  await page.waitForTimeout(900);
+  const at = await page.evaluate(([x, y]) => window.debug.toClient(x, y), places[1]);
+  await page.touchscreen.tap(at.x, at.y);
+  await page.waitForFunction(() => !window.debug.waiting(), null, { timeout: 6000 });
 }
 
 /** The tool comes from the shelf and is drawn over the eyes with one finger, as children do. */
@@ -961,6 +973,24 @@ async function steadyHelp(profession) {
   check(!(await helped()), `${name}: help stays after switching it off`);
 }
 
+/** The dentist's waiting room rests behind the options, and the one who is tapped sits in the chair. */
+async function lobby(width, height) {
+  const name = `lobby ${width}`;
+  const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, '', async (p) => { await p.setViewportSize({ width, height }); await p.click('#start'); });
+  await page.evaluate(() => { const g = window.debug.game; const s = g.state; s.obstacle = null; s.phase = 'party'; s.partyAt = s.time; for (let i = 0; i < 420; i++) g.tick(); });
+  await page.waitForTimeout(300);
+  const next = await page.evaluate(() => { const r = window.debug.layout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  await page.touchscreen.tap(next.x, next.y);
+  await page.waitForFunction(() => window.debug.waiting());
+  const names = await page.evaluate(() => window.debug.game.state.guests.map((g) => g.patient.name));
+  await page.click('#gear');
+  await page.click('#options .close');
+  await page.setViewportSize({ width: width - 40, height });
+  await callIn(page, name);
+  const state = await page.evaluate(() => { const s = window.debug.game.state; return { name: s.patient.name, number: s.patientNumber, left: s.guests.length }; });
+  check(state.name === names[1] && state.number === 2 && state.left === 0, `${name}: ${JSON.stringify(state)} instead of ${names[1]}`);
+}
+
 /** Back to the start page from the options: only after a second tap, with profession and level still chosen. */
 async function home(profession, width, height) {
   const name = `home ${profession}`;
@@ -1021,7 +1051,7 @@ async function leafThrough(part, parts) {
     const bad = await page.evaluate(async () => {
       const d = window.debug;
       const id = d.puzzles().id;
-      const s = () => (d.playing?.() ? { time: performance.now() } : d.clinic ?? d.salon ?? (d.belly ? d.belly : d.race) ?? d.game).state ?? { time: performance.now() };
+      const s = () => (d.playing?.() ? (d.mine ?? d.parade ?? d.hunt)().state : d.clinic ?? d.salon ?? (d.belly ? d.belly : d.race) ?? d.game).state ?? { time: performance.now() };
       const at = s().time;
       // A busy computer draws late, a dead picture never.
       for (let n = 0; n < 40 && !(s().time > at); n++) await new Promise((ok) => setTimeout(ok, 50));
@@ -1039,9 +1069,14 @@ async function puzzleTicks(width, height) {
   const { page, jump, ticked } = await puzzleMode(name, width, height);
   const tap = async (point) => { const at = await page.evaluate(([x, y]) => window.debug.toClient(x, y), point); await page.touchscreen.tap(at.x, at.y); };
   await jump('Riesenlutscher');
+  const early = await page.evaluate(() => { const r = window.debug.layout().next; return [r.x + r.w / 2, r.y + r.h / 2]; });
   check(!(await ticked()), `${name}: solved before anything was done`);
   for (let i = 0; i < 4; i++) { const at = await page.evaluate(() => { const { head } = window.debug.game.state.patient; return [head.x, head.y + 565]; }); await tap(at); await page.waitForTimeout(80); }
   await page.waitForFunction(() => document.querySelector('#puzzlebar .tick').classList.contains('done'), null, { timeout: 3000 }).catch(() => check(false, `${name}: no tick for the lollipop`));
+  // Tapping on after the last tug does not skip the party.
+  await page.waitForFunction(() => window.debug.game.state.phase === 'party', null, { timeout: 5000 });
+  await tap(early);
+  check(await page.evaluate(() => window.debug.puzzles().id) === 'dentist/mouth-lollipop', `${name}: an early tap skips the party`);
   await jump('Sehtest');
   await page.evaluate(() => { const { clinic: c } = window.debug; c.dispatch({ type: 'enter', zone: 'sight' }); while (!c.current.solved) c.grow(c.current, c.moveOf(c.current), c.current.parts.findIndex((p) => p < 1), 1); });
   await page.waitForFunction(() => document.querySelector('#puzzlebar .tick').classList.contains('done'), null, { timeout: 3000 }).catch(() => check(false, `${name}: no tick for the eye test`));
@@ -1251,6 +1286,7 @@ async function race(name, width, height) {
   const next = await mid('next');
   await touch('touchStart', next);
   await touch('touchEnd');
+  await callIn(page, name);
   await page.waitForFunction(() => !window.debug.racing() && window.debug.belly.state.patient === 2, null, { timeout: 5000 });
   await toRace(page);
   await until('(s) => s.phase === "ready" && s.round === 2');
@@ -1334,6 +1370,8 @@ const tests = [
   () => leafThrough(3, 4),
   () => puzzleTicks(1180, 820),
   () => puzzleTicks(667, 375),
+  () => lobby(1180, 820),
+  () => lobby(844, 390),
   () => homePhotos(),
   () => Promise.all(['dentist', 'salon', 'race', 'optics'].map(steadyHelp)),
   () => sliderWithTool(),

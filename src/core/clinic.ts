@@ -104,7 +104,16 @@ export type ClinicCommand =
   | { type: 'pointer'; x: number; y: number; down: boolean }
   /** `steady` is the help that is always on: called again and again, it lasts as long as that. */
   | { type: 'help'; steady?: boolean }
-  | { type: 'nextPatient' };
+  /** Three people for the waiting room; the choice comes with the next patient. */
+  | { type: 'invite' }
+  | { type: 'nextPatient'; guest?: number };
+
+/** Somebody in the waiting room and what they come for. */
+export interface ClinicGuest {
+  head: Head;
+  ids: string[];
+}
+export const WAITING = 3;
 
 export type ClinicEvent =
   | { type: 'turnAnnounced' }
@@ -159,6 +168,7 @@ export interface ClinicState {
   /** Somebody tapped the question mark; the help that is always on does not give riddles away. */
   asked: boolean;
   seen: Record<string, number>;
+  guests: ClinicGuest[];
 }
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
 export type ReadonlyClinicState = DeepReadonly<ClinicState>;
@@ -203,6 +213,7 @@ export class Clinic {
   private meant = '';
   private quietUntil = 0;
   private done = 0;
+  private chosen: ClinicGuest | null = null;
   private readonly wanted: readonly string[] | undefined;
 
   constructor(readonly plan: Plan, seed: number, options: { ailments?: readonly string[] } = {}) {
@@ -214,7 +225,7 @@ export class Clinic {
     while (adult && isChild(head.look.kind)) head = createHead(rng);
     this.data = {
       rngState: holder.rngState, time: 0, phase: 'title', since: 0, level: 'easy', players: [], player: 0, patient: 1, head, cases: [], zone: null, tray: [],
-      tool: { active: null, x: 0, y: 0, down: false, working: false }, beat: { at: -9, good: false, inTime: 0 }, calm: 0, faintAfter: -1, interrupted: null, leaveAt: -1, helpUntil: -1, asked: false, seen: {},
+      tool: { active: null, x: 0, y: 0, down: false, working: false }, beat: { at: -9, good: false, inTime: 0 }, calm: 0, faintAfter: -1, interrupted: null, leaveAt: -1, helpUntil: -1, asked: false, seen: {}, guests: [],
     };
     this.rng = new Rng(this.data);
   }
@@ -269,8 +280,17 @@ export class Clinic {
         if (s.phase !== 'party' || s.time - s.since < PARTY_SECONDS) return;
         s.patient++;
         if (s.players.length === 2) s.player = 1 - s.player;
-        s.head = createHead(this.rng, s.head.look as Look);
+        this.chosen = s.guests[command.guest ?? -1] ?? null;
+        s.guests = [];
+        s.head = this.chosen?.head ?? createHead(this.rng, s.head.look as Look);
         return this.call();
+      case 'invite':
+        if (s.phase !== 'party' || s.time - s.since < PARTY_SECONDS || s.guests.length) return;
+        for (let previous = s.head.look as Look; s.guests.length < WAITING; previous = s.guests.at(-1)!.head.look) {
+          const head = createHead(this.rng, previous);
+          s.guests.push({ head, ids: this.wanted ? [...this.wanted] : this.complaints(head, this.count(s.patient + 1), s.guests.flatMap((g) => g.ids)) });
+        }
+        return;
       case 'enter':
         if (s.phase === 'over' && s.cases.some((c) => c.zone === command.zone && !c.solved)) this.approach(command.zone);
         return;
@@ -325,7 +345,7 @@ export class Clinic {
 
   private welcome(): void {
     const s = this.data;
-    const { ailments, urgent } = this.plan;
+    const { urgent } = this.plan;
     s.zone = null;
     s.interrupted = null;
     s.leaveAt = -1;
@@ -338,21 +358,15 @@ export class Clinic {
     const rescue = !this.wanted && urgent !== undefined && s.patient > 1 && (s.calm >= 2 || this.rng.chance(0.3));
     const delivered = rescue && this.rng.chance(0.5);
     s.calm = delivered ? 0 : s.calm + 1;
-    let count = s.level === 'easy' ? Math.min(2, s.patient) : this.rng.int(2, 3);
+    const guest = this.chosen;
+    this.chosen = null;
+    let count = guest?.ids.length ?? this.count(s.patient);
     if (delivered) count = Math.max(1, count - 1);
     const ids: string[] = [];
     if (this.wanted) ids.push(...this.wanted);
     else {
       if (delivered) ids.push(urgent);
-      const zones = new Set<string>();
-      // What has not been here for the longest time comes first.
-      const order = this.rng.shuffle(Object.keys(ailments).filter((id) => id !== urgent && !(ailments[id]!.grownUps && isChild(s.head.look.kind)))).sort((a, b) => (s.seen[a] ?? 0) - (s.seen[b] ?? 0));
-      for (const id of order) {
-        if (zones.size === count) break;
-        if (zones.has(ailments[id]!.zone)) continue;
-        zones.add(ailments[id]!.zone);
-        ids.push(id);
-      }
+      ids.push(...(guest?.ids.slice(0, count) ?? this.complaints(s.head, count)));
     }
     for (const id of ids) s.seen[id] = s.patient;
     s.cases = ids.map((id) => this.createCase(id));
@@ -360,6 +374,20 @@ export class Clinic {
     this.enter('over');
     this.emit({ type: 'patientArrived', urgent: this.urgentOpen });
     if (this.urgentOpen) this.enter('alarm');
+  }
+
+  private count(patient: number): number {
+    return this.data.level === 'easy' ? Math.min(2, patient) : this.rng.int(2, 3);
+  }
+
+  /** Complaints at different places. What has not been here for the longest time comes first, `taken` ones last. */
+  private complaints(head: Head, count: number, taken: readonly string[] = []): string[] {
+    const { ailments, urgent } = this.plan;
+    const { seen } = this.data;
+    const age = (id: string): number => (taken.includes(id) ? Infinity : seen[id] ?? 0);
+    const order = this.rng.shuffle(Object.keys(ailments).filter((id) => id !== urgent && !(ailments[id]!.grownUps && isChild(head.look.kind)))).sort((a, b) => (age(a) === age(b) ? 0 : age(a) - age(b)));
+    const zones = new Set<string>();
+    return order.filter((id) => zones.size < count && !zones.has(ailments[id]!.zone) && zones.add(ailments[id]!.zone));
   }
 
   private approach(zone: string): void {

@@ -2,6 +2,7 @@ import type { Container } from 'pixi.js';
 import type { Sound } from '../audio/sound';
 import type { Rect } from '../render/layout';
 import type { Snap } from '../render/gallery';
+import type { WaitingGuest } from '../render/waiting-scene';
 import type { Aim } from './options';
 
 /** What a profession gets from the application around it. */
@@ -18,6 +19,8 @@ export interface ModeHost {
   signal: AbortSignal;
   /** One single puzzle instead of whole visits; `finale` is the race or the little game at the end. */
   practice?: { finale: boolean; next(): void };
+  /** Lets a child choose who comes next. */
+  wait(guests: readonly WaitingGuest[], player: string | undefined, done: (choice: number) => void): void;
   aim(fingerY: number): Aim;
   /** The note was tapped; returns whether it can be read aloud. */
   onNote(): boolean;

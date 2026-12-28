@@ -89,7 +89,7 @@ export abstract class FinaleMode extends ClinicMode {
     if (this.host.practice) return this.host.practice.next();
     this.playing = false;
     this.show(this.scene.view);
-    this.clinic.dispatch({ type: 'nextPatient' });
+    this.invite();
   }
 
   private attach(canvas: HTMLElement): void {

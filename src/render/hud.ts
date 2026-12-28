@@ -389,7 +389,7 @@ export class Hud {
     this.side.visible = this.corner.visible = state.phase !== 'title';
     this.tray.visible = !party;
     this.next.visible = party && state.canContinue;
-    this.wall.visible = this.next.visible;
+    this.wall.visible = this.next.visible && state.practice === 'none';
     this.updateName(state);
     if (this.next.visible) this.next.children[0]!.scale.set(1 + Math.sin(time * 5) * 0.035);
 

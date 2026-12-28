@@ -1,6 +1,9 @@
 import type { Container } from 'pixi.js';
 import { isLoopTool } from '../audio/tool-sounds';
 import { Salon, type SalonEvent, type SalonLevel, nextTask } from '../core/salon';
+import type { Head } from '../core/salon-head';
+import { wishSpeech } from '../render/salon-text';
+import { headPuppet } from '../render/waiting-scene';
 import type { Wish } from '../core/salon-wishes';
 import { type SalonLayout, choiceCells } from '../render/salon-layout';
 import { SalonScene } from '../render/salon-scene';
@@ -24,7 +27,7 @@ export class SalonMode implements Mode {
       aim: host.aim,
       onNote: host.onNote,
       onRest: (resting) => { this.scene.resting = resting; },
-      onNext: () => { if (host.practice) host.practice.next(); else this.salon.dispatch({ type: 'nextCustomer' }); },
+      onNext: () => { if (host.practice) host.practice.next(); else this.invite(); },
       onQuit: () => {
         host.sound.nope();
         if (this.scene.confirmQuit()) location.reload();
@@ -46,6 +49,13 @@ export class SalonMode implements Mode {
   get background(): number { return this.salon.state.head.look.background; }
   get calling(): boolean { return this.salon.state.announcing; }
   get debug(): object { return { salon: this.salon, salonLayout: () => this.scene.layout, nextTask, choiceCells }; }
+
+  private invite(): void {
+    const { salon } = this;
+    salon.dispatch({ type: 'invite' });
+    const { guests, players, player } = salon.state;
+    if (guests.length) this.host.wait(guests.map(({ head, wishes }) => ({ puppet: headPuppet(head as Head), says: wishSpeech(wishes[0]!) })), players[1 - player], (guest) => salon.dispatch({ type: 'nextCustomer', guest }));
+  }
 
   help(): void { this.salon.dispatch({ type: 'help', steady: true }); }
   apply({ readable, handSide }: { readable: boolean; handSide: 1 | -1 }): void {

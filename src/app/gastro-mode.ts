@@ -2,7 +2,8 @@ import { Container } from 'pixi.js';
 import { isLoopTool } from '../audio/tool-sounds';
 import { Belly, type BellyEvent, type TroubleId, nextCure } from '../core/belly';
 import type { Head } from '../core/salon-head';
-import { BellyScene } from '../render/belly-scene';
+import { headPuppet } from '../render/waiting-scene';
+import { BellyScene, COMPLAINTS } from '../render/belly-scene';
 import type { Rect } from '../render/layout';
 import { attachBellyInput } from './belly-input';
 import type { Mode, ModeHost } from './mode';
@@ -65,7 +66,9 @@ export class GastroMode implements Mode {
     this.racing = false;
     this.view.removeChildren();
     this.view.addChild(this.scene.view);
-    this.belly.dispatch({ type: 'nextPatient' });
+    const { belly } = this;
+    belly.dispatch({ type: 'invite' });
+    this.host.wait(belly.state.guests.map(({ head, ids }) => ({ puppet: headPuppet(head as Head), says: COMPLAINTS[ids[0]!] })), undefined, (guest) => belly.dispatch({ type: 'nextPatient', guest }));
   }
 
   private enter(): void {

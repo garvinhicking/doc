@@ -31,8 +31,9 @@ export interface Puzzle {
 }
 
 /**
- * Raise the number of a puzzle whenever it works differently without its data showing it, for example after a change in
- * a little game. Changes in tools, movements and their order are noticed without it.
+ * Raise the number of a puzzle whenever it works differently without its data showing it. Changes in tools, movements
+ * and their order are noticed by themselves; little games, the race, obstacles and the work in the hair salon are not.
+ * How long or how often something is done is fine tuning and does not count.
  */
 const REVISIONS: Readonly<Record<string, number>> = {};
 
@@ -67,7 +68,7 @@ export const PUZZLES: readonly Puzzle[] = [
   puzzle('race', 'race', { kind: 'finale' }, null),
   ...Object.entries(CLINIC_PLANS as Record<keyof typeof CLINIC_PLANS, Plan>).flatMap(([name, plan]) => {
     const profession = name as keyof typeof CLINIC_PLANS;
-    const cases = Object.entries(plan.ailments).map(([id, { moves }]) => puzzle(profession, id, { kind: 'case', case: id }, moves.map((m) => [m.tool, m.way, m.amount, m.at.length, m.free ?? false, m.look ?? false])));
+    const cases = Object.entries(plan.ailments).map(([id, { moves }]) => puzzle(profession, id, { kind: 'case', case: id }, moves.map((m) => [m.tool, m.way, m.at.length, m.free ?? false, m.look ?? false])));
     // The emergency room has its emergency instead of a little game.
     return profession === 'trauma' ? cases : [...cases, puzzle(profession, 'finale', { kind: 'finale' }, null)];
   }),

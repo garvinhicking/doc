@@ -1,5 +1,7 @@
 import type { Container } from 'pixi.js';
-import { Clinic, type ClinicEvent, type Plan } from '../core/clinic';
+import { Clinic, type ClinicEvent, type Plan, type ReadonlyCase } from '../core/clinic';
+import type { Head } from '../core/salon-head';
+import { headPuppet } from '../render/waiting-scene';
 import type { ClinicLayout } from '../render/clinic-layout';
 import { type ClinicArt, ClinicScene } from '../render/clinic-scene';
 import { attachClinicInput } from './clinic-input';
@@ -25,7 +27,14 @@ export class ClinicMode implements Mode {
   }
 
   /** Everybody is healthy again; a profession may have something else in store first. */
-  protected next(): void { if (this.host.practice) this.host.practice.next(); else this.clinic.dispatch({ type: 'nextPatient' }); }
+  protected next(): void { if (this.host.practice) this.host.practice.next(); else this.invite(); }
+  /** Off to the waiting room. */
+  protected invite(): void {
+    const { clinic, art } = this;
+    clinic.dispatch({ type: 'invite' });
+    const { guests, players, player } = clinic.state;
+    if (guests.length) this.host.wait(guests.map(({ head, ids }) => ({ puppet: headPuppet(head as Head), says: art.complaint({ id: ids[0]! } as ReadonlyCase), cactus: ids.includes('cactus') })), players[1 - player], (guest) => clinic.dispatch({ type: 'nextPatient', guest }));
+  }
   /** Fingers belong to the clinic. */
   protected get active(): boolean { return true; }
   get view(): Container { return this.scene.view; }

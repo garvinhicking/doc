@@ -61,7 +61,9 @@ export type BellyCommand =
   | { type: 'pointer'; x: number; y: number; down: boolean }
   /** `steady` is the help that is always on. */
   | { type: 'help'; steady?: boolean }
-  | { type: 'nextPatient' };
+  /** Three people for the waiting room; the choice comes with the next patient. */
+  | { type: 'invite' }
+  | { type: 'nextPatient'; guest?: number };
 
 export type BellyEvent =
   | { type: 'patientArrived' }
@@ -99,6 +101,8 @@ export interface BellyState {
   helpUntil: number;
   /** A single complaint for practice; no race follows. */
   alone: boolean;
+  /** Who sits in the waiting room. */
+  guests: { head: Head; ids: TroubleId[] }[];
 }
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
 export type ReadonlyBellyState = DeepReadonly<BellyState>;
@@ -147,7 +151,7 @@ export class Belly {
     const head = createHead(new Rng(holder));
     this.data = {
       rngState: holder.rngState, time: 0, phase: 'title', since: 0, level: 'easy', patient: 1, head, item: 0, troubles: [],
-      tool: { active: null, x: 0, y: 0, down: false, working: false }, prep: { step: 0, progress: 0 }, helpUntil: -1, alone: options.alone ?? false,
+      tool: { active: null, x: 0, y: 0, down: false, working: false }, prep: { step: 0, progress: 0 }, helpUntil: -1, alone: options.alone ?? false, guests: [],
     };
     this.rng = new Rng(this.data);
   }
@@ -182,9 +186,21 @@ export class Belly {
         if (s.phase !== 'done') return;
         s.patient++;
         const before = s.troubles.map((t) => t.id);
-        s.head = createHead(this.rng, s.head.look as Look);
-        return this.welcome(before);
+        const guest = s.guests[command.guest ?? -1];
+        s.guests = [];
+        s.head = guest?.head ?? createHead(this.rng, s.head.look as Look);
+        return this.welcome(before, guest?.ids);
       }
+      case 'invite':
+        if (s.phase !== 'done' || s.guests.length) return;
+        for (let previous = s.head.look as Look; s.guests.length < 3; previous = s.guests.at(-1)!.head.look) {
+          const ids = this.complaints(s.troubles.map((t) => t.id), s.patient + 1);
+          // Everybody has another main complaint.
+          const fresh = TROUBLES.find((id) => !s.guests.some((g) => g.ids[0] === id) && !ids.includes(id));
+          if (fresh && s.guests.some((g) => g.ids[0] === ids[0])) ids[0] = fresh;
+          s.guests.push({ head: createHead(this.rng, previous), ids });
+        }
+        return;
       case 'takeTool':
         if (s.phase !== 'treat' || !BELLY_TOOLS.includes(command.tool) || s.tool.active === command.tool) return;
         s.tool = { ...s.tool, active: command.tool, down: false, working: false };
@@ -204,12 +220,17 @@ export class Belly {
     }
   }
 
-  private welcome(before: readonly TroubleId[]): void {
-    const s = this.data;
-    const count = s.level === 'easy' ? Math.min(2, s.patient) : this.rng.int(2, 3);
-    let ids = this.wanted ?? this.rng.shuffle(TROUBLES).slice(0, count);
+  private complaints(before: readonly TroubleId[], patient: number): TroubleId[] {
+    const count = this.data.level === 'easy' ? Math.min(2, patient) : this.rng.int(2, 3);
+    let ids = [...(this.wanted ?? this.rng.shuffle(TROUBLES).slice(0, count))];
     // Not the same complaints twice in a row.
     if (!this.wanted && ids.length === before.length && ids.every((id) => before.includes(id))) ids = [TROUBLES.find((id) => !before.includes(id))!, ...ids.slice(1)];
+    return ids;
+  }
+
+  private welcome(before: readonly TroubleId[], chosen?: readonly TroubleId[]): void {
+    const s = this.data;
+    const ids = chosen ?? this.complaints(before, s.patient);
     s.troubles = ids.map((id) => ({ id, step: 0, progress: 0, spots: id === 'heartburn' ? FIRES.map(() => 1) : [], solved: false }));
     s.item = this.rng.int(0, ITEMS.length - 1);
     s.tool = { active: null, x: 0, y: 0, down: false, working: false };

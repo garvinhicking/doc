@@ -62,7 +62,9 @@ export type Command =
   | { type: 'help'; steady?: boolean }
   /** A bare finger on the face, in scene coordinates. */
   | { type: 'examine'; x: number; y: number }
-  | { type: 'nextPatient' };
+  /** Three people for the waiting room; the choice comes with the next patient. */
+  | { type: 'invite' }
+  | { type: 'nextPatient'; guest?: number };
 
 /** The next sensible action. Used by the help button and by the automatic test player. */
 export type NextStep =
@@ -264,6 +266,9 @@ export interface GameState {
   /** Healed patients of this round, oldest first. */
   photos: Photo[];
   wallOpen: boolean;
+  guests: Guest[];
+  /** A single puzzle: no photos, and an obstacle is all there is to do. */
+  practice: 'none' | 'problem' | 'obstacle';
 }
 
 export const LAMP_SNAP = 95;
@@ -381,6 +386,13 @@ export function eyeAreas(look: Look): EyeArea[] {
   return eyeBoxes(look).map((e) => ({ ...e, x: e.x + leanX(look.shape, e.y) }));
 }
 
+/** Somebody in the waiting room. */
+export interface Guest {
+  patient: Patient;
+  teeth: Tooth[];
+  obstacle: Obstacle | null;
+}
+
 /** A human patient who may come back. */
 interface Regular {
   look: Look;
@@ -449,6 +461,8 @@ export class Game {
       announcedAt: 0,
       photos: [] as Photo[],
       wallOpen: false,
+      guests: [] as Guest[],
+      practice: 'none' as GameState['practice'],
     });
   }
 
@@ -591,14 +605,19 @@ export class Game {
         return this.examine(command);
       case 'nextPatient':
         if (s.phase !== 'party' || !s.canContinue) return;
-        return this.nextPatient();
+        return this.nextPatient(command.guest);
+      case 'invite':
+        if (s.phase !== 'party' || !s.canContinue || s.guests.length) return;
+        this.remember();
+        for (let previous = s.patient.look; s.guests.length < 3; previous = s.guests.at(-1)!.patient.look) s.guests.push(this.createGuest(previous, s.guests));
+        return;
     }
   }
 
   tick(): void {
     const s = this.s;
     s.time += STEP;
-    if (s.phase === 'party' && s.time >= s.partyAt + PHOTO_AT && s.photos.at(-1)?.patientNumber !== s.patientNumber) this.takePhoto();
+    if (s.phase === 'party' && s.practice === 'none' && s.time >= s.partyAt + PHOTO_AT && s.photos.at(-1)?.patientNumber !== s.patientNumber) this.takePhoto();
     this.updateBody();
     if (s.phase === 'treat') {
       this.updateSurprise();
@@ -619,10 +638,10 @@ export class Game {
 
   // --- setup -------------------------------------------------------------------------------------------------------
 
-  private createPatient(now: number, patientNumber: number, previous?: Look, guise: GuiseId | null = null, regular?: Regular): Patient {
+  private createPatient(now: number, patientNumber: number, previous?: Look, guise: GuiseId | null = null, regular?: Regular, others: readonly Guest[] = []): Patient {
     const look = regular?.look ?? createLook(this.rng, previous, guise);
     return {
-      name: regular?.name ?? patientName(look, patientNumber, look.guise ? [] : this.regulars.map((p) => p.name)),
+      name: regular?.name ?? patientName(look, patientNumber, look.guise ? [] : [...this.regulars, ...others.map((g) => g.patient)].map((p) => p.name)),
       returning: regular !== undefined,
       hard: false,
       look,
@@ -723,18 +742,30 @@ export class Game {
     else this.regulars.push({ look: patient.look, name: patient.name, problems, seen: patientNumber });
   }
 
-  private nextPatient(): void {
+  /** Whoever comes next, with everything that is wrong. `others` already sit there. */
+  private createGuest(previous: Look, others: readonly Guest[] = []): Guest {
+    const { s, rng } = this;
+    const number = s.patientNumber + 1;
+    const rested = this.regulars.filter((p) => number - p.seen > REGULAR_REST && !others.some((g) => g.patient.name === p.name));
+    const regular = rested.length && rng.chance(REGULAR_CHANCE) ? rng.pick(rested) : undefined;
+    const guise = !regular && rng.chance(GUISE_CHANCE) ? this.drawGuise() : null;
+    const patient = this.createPatient(s.time, number, previous, guise, regular, others);
+    patient.hard = !regular && !guise && number >= HARD_FROM && number - this.lastHard >= HARD_REST && !others.some((g) => g.patient.hard) && rng.chance(HARD_CHANCE);
+    const teeth = this.createTeeth(this.diagnose(patient.look.kind, guise, regular?.problems, patient.hard));
+    const obstacle = guise === null ? pickObstacle(rng, patient.look.kind, others.at(-1)?.obstacle?.id ?? this.lastObstacle) : guise === 'dino' ? createObstacle('bone') : null;
+    return { patient, teeth, obstacle };
+  }
+
+  private nextPatient(choice = -1): void {
     const s = this.s;
     const number = s.patientNumber + 1;
     this.remember();
-    const rested = this.regulars.filter((p) => number - p.seen > REGULAR_REST);
-    const regular = rested.length && this.rng.chance(REGULAR_CHANCE) ? this.rng.pick(rested) : undefined;
-    const guise = !regular && this.rng.chance(GUISE_CHANCE) ? this.drawGuise() : null;
-    s.patient = this.createPatient(s.time, number, s.patient.look, guise, regular);
-    s.patient.hard = !regular && !guise && number >= HARD_FROM && number - this.lastHard >= HARD_REST && this.rng.chance(HARD_CHANCE);
+    const guest = s.guests[choice] ?? this.createGuest(s.patient.look);
+    // Characters nobody called in come back later.
+    for (const { patient } of s.guests) if (patient !== guest.patient && patient.look.guise) this.guises.unshift(patient.look.guise);
+    s.guests = [];
+    Object.assign(s, guest);
     if (s.patient.hard) this.lastHard = number;
-    s.teeth = this.createTeeth(this.diagnose(s.patient.look.kind, guise, regular?.problems, s.patient.hard));
-    s.obstacle = guise === null ? pickObstacle(this.rng, s.patient.look.kind, this.lastObstacle) : guise === 'dino' ? createObstacle('bone') : null;
     this.lastObstacle = s.obstacle?.id ?? null;
     s.lampModel = this.rng.pick(LAMP_MODELS.filter((m) => m !== s.lampModel));
     const { lamps, greetings } = prepare(this.rng, s.patient.look, s.greetings);
@@ -773,7 +804,7 @@ export class Game {
       phase: 'treat', level, patientNumber: number, teeth: this.createTeeth([problem]), obstacle: obstacle ? createObstacle(obstacle) : null,
       lamps: this.createLamps(['none', 'none', 'none']), greetings: [], bib: { ...this.createBib(s.bib.style), worn: true, wornAt: s.time, pos: { ...BIB_WORN } }, tool: this.createTool(),
       tray: 0, lastTooth: null, examined: null, stars: [], helpers: [], surprise: null, closeup: null, hint: { step: { type: 'none' }, until: 0 },
-      partyAt: Infinity, canContinue: false, players: [], player: 0, announcing: false, wallOpen: false,
+      partyAt: Infinity, canContinue: false, players: [], player: 0, announcing: false, wallOpen: false, guests: [], practice: obstacle ? 'obstacle' : 'problem',
     } satisfies Partial<GameState>);
     this.justDone = null;
     this.spent = this.justRemoved = false;
@@ -799,7 +830,7 @@ export class Game {
 
   /** Nobody returns before all characters have been here. */
   private drawGuise(): GuiseId {
-    if (this.guises.length === 0) this.guises = this.rng.shuffle([...GUISE_IDS]);
+    if (this.guises.length === 0) this.guises = this.rng.shuffle(GUISE_IDS.filter((id) => !this.s.guests.some((g) => g.patient.look.guise === id)));
     return this.guises.pop()!;
   }
 
@@ -994,6 +1025,9 @@ export class Game {
     this.setMood(id === 'longBeard' ? 'tickled' : 'relieved', 1.4);
     this.trayDue = true;
     this.emit({ type: 'obstacleGone', obstacle: id, pull });
+    if (s.practice !== 'obstacle') return;
+    for (const tooth of s.teeth) tooth.healed = tooth.problem !== null;
+    s.partyAt = s.time + PARTY_DELAY + 0.8;
   }
 
   private scheduleFidget(): void {

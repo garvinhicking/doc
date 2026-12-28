@@ -24,7 +24,9 @@ export type SalonCommand =
   /** `steady` is the help that is always on. */
   | { type: 'help'; steady?: boolean }
   | { type: 'finish' }
-  | { type: 'nextCustomer' };
+  /** Three people for the waiting room; the choice comes with the next customer. */
+  | { type: 'invite' }
+  | { type: 'nextCustomer'; guest?: number };
 
 export type SalonEvent =
   | { type: 'started' }
@@ -74,6 +76,8 @@ export interface SalonState {
   warnedUntil: number;
   stars: number;
   partyAt: number;
+  /** Who sits in the waiting room. */
+  guests: { head: Head; wishes: Wish[] }[];
 }
 
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
@@ -115,7 +119,7 @@ export class Salon {
     this.data = {
       rngState: holder.rngState, time: 0, phase: 'title', level: 'easy', players: [], player: 0, announcing: false, announcedAt: 0,
       customer: 1, arrivedAt: 0, head, wishes: [], view: 'front', tray: 0, choices: {}, stencil: null,
-      tool: { active: null, x: 0, y: 0, down: false, working: false }, mood: 'calm', moodUntil: 0, helpUntil: -1, warnedUntil: -1, stars: 0, partyAt: 0,
+      tool: { active: null, x: 0, y: 0, down: false, working: false }, mood: 'calm', moodUntil: 0, helpUntil: -1, warnedUntil: -1, stars: 0, partyAt: 0, guests: [],
     };
     this.rng = new Rng(this.data);
   }
@@ -151,7 +155,11 @@ export class Salon {
       return this.emit({ type: 'customerArrived' });
     }
     if (s.phase === 'party') {
-      if (command.type === 'nextCustomer' && s.time - s.partyAt > 1) this.nextCustomer();
+      if (command.type === 'nextCustomer' && s.time - s.partyAt > 1) this.nextCustomer(command.guest);
+      if (command.type === 'invite' && s.time - s.partyAt > 1 && !s.guests.length) for (let previous = s.head.look; s.guests.length < 3; previous = s.guests.at(-1)!.head.look) {
+        const head = createHead(this.rng, previous);
+        s.guests.push({ head, wishes: this.wanted ? [...this.wanted] : createWishes(this.rng, head, this.count(s.customer + 1)) });
+      }
       return;
     }
     if (s.phase !== 'style') return;
@@ -192,12 +200,13 @@ export class Salon {
     }
   }
 
-  private welcome(): void {
+  private count(customer: number): number { return this.data.level === 'easy' ? Math.min(3, 1 + customer) : Math.min(5, 3 + customer); }
+
+  private welcome(chosen?: readonly Wish[]): void {
     const s = this.data;
     s.phase = 'style';
     s.arrivedAt = s.time;
-    const count = s.level === 'easy' ? Math.min(3, 1 + s.customer) : Math.min(5, 3 + s.customer);
-    s.wishes = (this.wanted ?? createWishes(this.rng, s.head, count)).map((wish) => ({ wish, progress: fulfilled(wish, s.head) }));
+    s.wishes = (this.wanted ?? chosen ?? createWishes(this.rng, s.head, this.count(s.customer))).map((wish) => ({ wish, progress: fulfilled(wish, s.head) }));
     this.autoTray();
     if (s.players.length === 2) {
       s.announcing = true;
@@ -206,12 +215,13 @@ export class Salon {
     } else this.emit({ type: 'customerArrived' });
   }
 
-  private nextCustomer(): void {
+  private nextCustomer(guest = -1): void {
     const s = this.data;
+    const chosen = s.guests[guest];
     s.customer++;
     if (s.players.length === 2) s.player = 1 - s.player;
-    Object.assign(s, { head: createHead(this.rng, s.head.look), view: 'front', stencil: null, mood: 'calm', moodUntil: 0, helpUntil: -1, warnedUntil: -1, choices: {} });
-    this.welcome();
+    Object.assign(s, { guests: [], head: chosen?.head ?? createHead(this.rng, s.head.look), view: 'front', stencil: null, mood: 'calm', moodUntil: 0, helpUntil: -1, warnedUntil: -1, choices: {} });
+    this.welcome(chosen?.wishes);
   }
 
   private finish(): void {
