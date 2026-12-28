@@ -5,7 +5,7 @@ import { button, centre, label, helpButton } from './controls';
 import { Fx } from './fx';
 import { INK, inkShape, starPoly, wonkyBox } from './ink';
 import { type MineLayout, createMineLayout } from './mine-layout';
-import { SalonHeadView } from './salon-head';
+import { SalonHeadView, type Warp } from './salon-head';
 
 /** Frame of the little games that end a visit: points, note, help and options on top, time and stars below, and the happy patient at the end. */
 export abstract class FinaleFrame {
@@ -20,6 +20,8 @@ export abstract class FinaleFrame {
   protected score = 0;
   /** Puts on the patient what the visit has changed. */
   dress: ((g: Graphics, time: number) => void) | null = null;
+  /** What the visit has made of the face. */
+  reshape: (() => Warp | null) | null = null;
   /** The patient, for the colours of the scenery. */
   protected head: Head | null = null;
   /** How far the end has unfolded, 0 to 1. */
@@ -130,6 +132,7 @@ export abstract class FinaleFrame {
     if (!over) { this.wide = 0; return; }
     this.wide = Math.min(1, this.wide + dt * 1.4);
     const k = 1 - (1 - this.wide) ** 3;
+    if (this.face) this.face.warp = this.reshape?.() ?? null;
     this.face?.update({ ...this.model, phase: 'style', mood: this.wide < 0.4 ? 'shocked' : 'happy' }, this.time, dt, 'front');
     if (this.face) this.dress?.(this.face.worn.clear(), this.time);
     this.trophy(this.front, k * 380, 530 + k * 190 - Math.sin(k * Math.PI) * 330, 1 + k * 0.9);

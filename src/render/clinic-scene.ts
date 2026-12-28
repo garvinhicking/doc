@@ -13,7 +13,7 @@ import { TurnCall } from './gallery';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, progressRing, starPoly, wonkyBox } from './ink';
 import type { Rect } from './layout';
 import { PartyView } from './party';
-import { SalonHeadView } from './salon-head';
+import { SalonHeadView, type Warp } from './salon-head';
 import { type Press, type Art, HandView, TRAY_COLORS } from './tools';
 
 /** What pictures need to know about the moment. */
@@ -70,6 +70,10 @@ export interface ClinicArt {
   /** Behind and in front of the head. */
   overview(back: Graphics, front: Graphics, m: Moment): void;
   near(back: Graphics, front: Graphics, c: ReadonlyCase, m: Moment): void;
+  /** What the treatment has made of the face, taken from the cases; `null` leaves it alone. */
+  warp?(state: ReadonlyClinicState): Warp | null;
+  /** The same for somebody who has not been treated yet. */
+  waiting?(head: ReadonlyClinicState['head'], ids: readonly string[]): { warp: Warp | null; wear(g: Graphics, time: number): void };
   /** Glasses and the like, in the coordinates of the head. */
   wear?(g: Graphics, m: Moment): void;
   /** Guessing wrong here is nobody's mistake: no buzzer, no giggle. */
@@ -401,6 +405,7 @@ export class ClinicScene {
 
     const place = this.art.headPlace(c ? state.zone : null, m);
     this.headSlot.visible = place !== null;
+    this.head!.warp = this.art.warp?.(state) ?? null;
     if (place) {
       this.head!.view.scale.set(place.scale);
       this.head!.view.rotation = place.tilt ?? 0;

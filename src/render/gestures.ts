@@ -24,6 +24,8 @@ const GESTURES: Readonly<Record<string, readonly [Gesture, string]>> = {
   cream: g('rub', 'Cremen'), wrap: g('hold', 'Wickeln'), tickcard: g('hold', 'Schieben'), pen: g('hold', 'Malen'), sunscreen: g('rub', 'Cremen'), gel: g('squeeze', 'Drücken'), lens: g('shine', 'Gucken'), footbath: g('pour', 'Baden'), powder: g('squeeze', 'Pudern'), laser: g('shine', 'Lasern'),
   // Eyes
   rinse: g('squeeze', 'Spülen'), puffer: g('plunge', 'Pusten'), drops: g('squeeze', 'Tropfen'), slitlamp: g('shine', 'Leuchten'), grinder: g('buzz', 'Schleifen'), screwdriver: g('buzz', 'Schrauben'), heater: g('buzz', 'Wärmen'), uvlamp: g('shine', 'Leuchten'),
+  // Beauty
+  wrench: g('hold', 'Drehen'), putty: g('rub', 'Kneten'), stamp: g('plunge', 'Stempeln'), rollingpin: g('rub', 'Rollen'), net: g('swing', 'Fangen'), remover: g('rub', 'Wischen'), stapler: g('plunge', 'Tackern'), waxer: g('rub', 'Streichen'), strip: g('hold', 'Andrücken'), lotion: g('rub', 'Cremen'), wand: g('hold', 'Malen'),
   // Emergency room
   sponge: g('rub', 'Tupfen'), needle: g('stab', 'Nähen'), plaster: g('rub', 'Gipsen'), saw: g('buzz', 'Sägen'), water: g('pour', 'Kühlen'), ice: g('hold', 'Kühlen'), salve: g('rub', 'Cremen'),
   bandage: g('hold', 'Wickeln'), tape: g('hold', 'Kleben'), strap: g('hold', 'Wickeln'), tube: g('stab', 'Abnehmen'), hammer: g('swing', 'Klopfen'), soap: g('rub', 'Seifen'), bag: g('plunge', 'Pumpen'),

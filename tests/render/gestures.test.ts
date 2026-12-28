@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BEAUTY_TOOLS } from '../../src/core/beauty';
 import { BELLY_TOOLS } from '../../src/core/belly';
 import { TOOLS } from '../../src/core/content';
 import { ENT_TOOLS } from '../../src/core/ent';
@@ -8,7 +9,7 @@ import { SKIN_TOOLS } from '../../src/core/skin';
 import { TRAUMA_TOOLS } from '../../src/core/trauma';
 import { armFor, gestureOf, isKnown, poseOf, verbOf } from '../../src/render/gestures';
 
-const tools = [...new Set<string>([...Object.keys(TOOLS), ...SALON_TOOLS, ...BELLY_TOOLS, ...ENT_TOOLS, ...SKIN_TOOLS, ...OPTICS_TOOLS, ...TRAUMA_TOOLS])];
+const tools = [...new Set<string>([...Object.keys(TOOLS), ...SALON_TOOLS, ...BELLY_TOOLS, ...ENT_TOOLS, ...SKIN_TOOLS, ...OPTICS_TOOLS, ...TRAUMA_TOOLS, ...BEAUTY_TOOLS])];
 
 describe('arm', () => {
   it('is the left one in the left half and the right one in the right half', () => {

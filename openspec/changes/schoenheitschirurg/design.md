@@ -18,6 +18,7 @@ Fünfter Beruf auf dem gemeinsamen Kern `clinic` (Motivation: proposal.md). Ein 
 - **Höchstens eine Aufgabe je Körperstelle gilt weiter.** Straffen, Verrutschen, Grimasse und Original teilen sich das Gesicht, Brauen-Flucht und Monobraue die Stirn. So widersprechen sich keine zwei Umbauten.
 - **Monobraue setzt die Brauenform.** Der abgeleitete `Look` zeigt vorher immer die Monobraue, danach zwei buschige Brauen.
 - **Falten-Flucht mit eigenem Kern `src/core/wrinkles.ts`.** Falten haben Ort und Richtung, Streichen wird als Strecke ausgewertet wie im Kern `clinic`. Mops statt Mensch, weil die Falten dort dazugehören und das Ende den Witz auflöst.
+- **Finger mit Kennung in `Finale`.** Zwei Finger müssen zwei Falten schieben können. Die Kennung ist ein zusätzliches Argument, vorhandene Schlussspiele bleiben unverändert.
 - **Sperrliste als Test** über alle Texte des Berufs. Sie ersetzt kein Lesen, fängt aber Rückfälle ab. Der Rest wird im Review geprüft.
 
 ## Risks / Trade-offs

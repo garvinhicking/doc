@@ -18,7 +18,9 @@ export interface Finale {
   tick(steps: number): void;
   update(dt: number): void;
   /** A finger comes down, or moves while down. */
-  touch(x: number, y: number, moving: boolean, byFinger: boolean): void;
+  touch(x: number, y: number, moving: boolean, byFinger: boolean, id: number): void;
+  /** One finger is gone, whether others are left or not. */
+  release?(id: number): void;
   /** The last finger is gone. */
   lift?(): void;
   key?(key: string): boolean;
@@ -47,7 +49,7 @@ export abstract class FinaleMode extends ClinicMode {
   override get hint(): string { return this.playing ? this.finale.frame.hint : super.hint; }
   override get spoken(): string { return this.playing ? this.finale.frame.hint : super.spoken; }
   get urgent(): boolean { return this.playing && Boolean(this.finale.urgent); }
-  override get debug(): object { return { ...super.debug, playing: () => this.playing, finaleLayout: () => this.finale.frame.layout }; }
+  override get debug(): object { return { ...super.debug, playing: () => this.playing, over: () => this.playing && this.finale.done, finaleLayout: () => this.finale.frame.layout }; }
 
   override start(level: 'easy' | 'tricky', players?: readonly string[]): void {
     this.level = level;
@@ -108,16 +110,20 @@ export abstract class FinaleMode extends ClinicMode {
       if (on(frame.layout.caption) && this.host.onNote()) return;
       if (this.finale.done) { if (on(frame.layout.next) && frame.ready) this.back(); return; }
       // A thumb resting on the edge locks nobody out: the latest finger counts.
-      if (fingers.size >= this.finale.fingers) fingers.clear();
+      if (fingers.size >= this.finale.fingers) { for (const id of fingers) this.finale.release?.(id); fingers.clear(); }
       fingers.add(e.pointerId);
-      this.finale.touch(x, y, false, e.pointerType === 'touch');
+      this.finale.touch(x, y, false, e.pointerType === 'touch', e.pointerId);
     });
     canvas.addEventListener('pointermove', (e) => {
       if (!this.playing || !fingers.has(e.pointerId)) return;
       const { x, y } = this.host.toScene(e.clientX, e.clientY);
-      this.finale.touch(x, y, true, e.pointerType === 'touch');
+      this.finale.touch(x, y, true, e.pointerType === 'touch', e.pointerId);
     });
-    for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, (e) => { if (fingers.delete(e.pointerId) && !fingers.size && this.playing) this.finale.lift?.(); });
+    for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, (e) => {
+      if (!fingers.delete(e.pointerId) || !this.playing) return;
+      this.finale.release?.(e.pointerId);
+      if (!fingers.size) this.finale.lift?.();
+    });
     document.addEventListener('keydown', (e) => { if (this.playing && this.finale.key?.(e.key)) e.preventDefault(); }, { signal: this.host.signal });
   }
 

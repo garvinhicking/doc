@@ -81,7 +81,7 @@ describe('all puzzles', () => {
     for (const id of SURPRISE_IDS) expect(ids).toContain(`dentist/surprise-${id}`);
     for (const id of TROUBLES) expect(ids).toContain(`race/${id}`);
     for (const [name, plan] of Object.entries(CLINIC_PLANS)) for (const id of Object.keys(plan.ailments)) expect(ids).toContain(`${name}/${id}`);
-    for (const who of ['race/race', 'ent/finale', 'skin/finale', 'optics/finale']) expect(ids).toContain(who);
+    for (const who of ['race/race', 'ent/finale', 'skin/finale', 'optics/finale', 'beauty/finale']) expect(ids).toContain(who);
     // Whatever customers of the hair salon ask for.
     const known = new Set(of('wish').map(([, { wish }]) => keyOf(wish)));
     for (let seed = 1; seed <= 400; seed++) { const salon = new Salon(seed); salon.dispatch({ type: 'start', level: 'tricky' }); for (const { wish } of salon.state.wishes) expect(known).toContain(keyOf(wish as Wish)); }

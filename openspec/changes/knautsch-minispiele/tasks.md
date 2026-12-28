@@ -2,7 +2,7 @@
 
 ## 1. Grundlage
 
-- [ ] 1.1 Finger mit Kennung in `Finale`; Test: zwei Finger werden getrennt gemeldet, Browsertest der vorhandenen Schlussspiele bleibt grün
+- [ ] 1.1 Prüfen, dass die Fingerkennung aus `schoenheitschirurg` für Gummigesicht und Spiegel-Schnitt reicht; Test: zwei Finger werden getrennt gemeldet, Browsertest der vorhandenen Schlussspiele bleibt grün
 
 ## 2. Schlauchboot-Lippen
 

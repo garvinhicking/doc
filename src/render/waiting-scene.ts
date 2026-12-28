@@ -9,7 +9,7 @@ import { Fx } from './fx';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, shadeOf, smooth, starPoly, wonkyBox } from './ink';
 import type { Rect } from './layout';
 import { PatientView } from './patient';
-import { SalonHeadView } from './salon-head';
+import { SalonHeadView, type Warp } from './salon-head';
 
 /** What somebody does to pass the time. */
 export const ANTICS = ['legs', 'sleep', 'sneeze', 'paper', 'bounce', 'balloon', 'fly'] as const;
@@ -29,10 +29,12 @@ export interface WaitingGuest {
   cactus?: boolean;
 }
 
-export function headPuppet(head: Head): Puppet {
+/** `dress` shows what brings them here, if that can be seen in the face. */
+export function headPuppet(head: Head, dress?: { warp: Warp | null; wear(g: Graphics, time: number): void }): Puppet {
   const view = new SalonHeadView(head, true);
   const model = new Salon(1).state;
-  return { view: view.view, look: head.look, update: (time, dt, mood) => view.update({ ...model, phase: 'style', mood: mood === 'asleep' ? 'wet' : mood, tool: { ...model.tool, x: 0, y: 420 } }, time, dt, 'front') };
+  view.warp = dress?.warp ?? null;
+  return { view: view.view, look: head.look, update: (time, dt, mood) => { view.update({ ...model, phase: 'style', mood: mood === 'asleep' ? 'wet' : mood, tool: { ...model.tool, x: 0, y: 420 } }, time, dt, 'front'); dress?.wear(view.worn.clear(), time); } };
 }
 export function patientPuppet(guest: Guest, state: ReadonlyGameState): Puppet {
   const view = new PatientView(guest.patient.look);

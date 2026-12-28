@@ -27,6 +27,13 @@ Wird eine Falte nur gedrückt statt gestrichen, MUST sie verschwinden und an ein
 - **WHEN** eine Falte angetippt wird, ohne zu streichen
 - **THEN** ploppt sie an einer anderen Stelle des Gesichts wieder auf
 
+### Requirement: Falten zusammenschieben
+Treffen sich zwei Falten beim Schieben, MUST daraus eine größere werden, höchstens dreifach. Sie MUST mehr zählen als ihre Teile einzeln. Losgelassene Falten SHALL langsam an ihren Platz zurückrutschen.
+
+#### Scenario: Doppelfalte
+- **WHEN** eine Falte in eine andere geschoben und dann hinters Ohr gebracht wird
+- **THEN** gibt es mehr Punkte als für beide einzeln
+
 ### Requirement: Mehrere Finger
 Mehrere Finger gleichzeitig MUST zählen, damit zwei Kinder zusammen spielen können.
 

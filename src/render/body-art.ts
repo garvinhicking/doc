@@ -21,9 +21,9 @@ export function paintMark(g: Graphics, painting: number, x: number, y: number, k
 }
 
 /** The whole patient from the front, arms down or dancing. The head is not included. */
-export function drawBody(back: Graphics, g: Graphics, m: Moment, options: { barefoot?: boolean; painting?: number | null } = {}): void {
+export function drawBody(back: Graphics, g: Graphics, m: Moment, options: { barefoot?: boolean; painting?: number | null; plasters?: boolean } = {}): void {
   const { look } = m.state.head;
-  const { barefoot = false, painting = null } = options;
+  const { barefoot = false, painting = null, plasters = true } = options;
   const skin = paintedSkin(look.skin, painting);
   const party = m.dancing;
   const beat = party ? Math.sin(m.time * 6) : 0;
@@ -55,6 +55,7 @@ export function drawBody(back: Graphics, g: Graphics, m: Moment, options: { bare
     for (let i = 0; i < 4; i++) paintMark(g, painting, -96 + i * 64, 400 + (i % 2) * 24, 0.95, i);
     for (const [i, [x, y]] of ([[-40, 526], [40, 530], [-14, 584], [34, 580]] as const).entries()) paintMark(g, painting, x, y, 0.6, i);
   }
+  if (!plasters) return;
   // What has been done can be seen from afar.
   for (const c of m.state.cases) {
     const at = ({ head: [30, 80], shoulder: [130, 400], elbow: [226, 500], finger: [300, 615], arm: [-226, 500], hand: [-300, 620], belly: [0, 548], knee: [-94, 745], calf: [-102, 845], foot: [110, 890] } as Record<string, Pt>)[c.zone];

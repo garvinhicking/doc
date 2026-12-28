@@ -1,4 +1,4 @@
-export type Profession = 'dentist' | 'salon' | 'race' | 'trauma' | 'ent' | 'skin' | 'optics';
+export type Profession = 'dentist' | 'salon' | 'race' | 'trauma' | 'ent' | 'skin' | 'optics' | 'beauty';
 
 const FACES: Record<Profession, { title: [string, string]; slogan: string; mascot: string; gags: readonly string[]; names: [string, string]; levels: [string, string, string] }> = {
   dentist: {
@@ -30,6 +30,11 @@ const FACES: Record<Profession, { title: [string, string]; slogan: string; masco
     title: ['Augen-', 'Werkstatt'], slogan: 'Hier blickt jeder durch', mascot: 'Brille antippen',
     gags: ['Scharf!', 'Wer hat meine Brille gesehen?', 'Ich seh dich doppelt!', 'Zwinker!', 'Bitte einmal blinzeln!'],
     names: ['Dr. Adlerauge', 'Dr. Brillenschlange'], levels: ['Nur was du gerade brauchst', 'Nur passende Geräte', 'Mehr Wünsche, weniger Tipps'],
+  },
+  beauty: {
+    title: ['Dr.', 'Knautsch'], slogan: 'Salon für neue Nasen. Umtausch jederzeit.', mascot: 'Schnute antippen',
+    gags: ['Ich sehe überrascht aus? Das bleibt so.', 'Heute zwei Nasen zum Preis von zwei!', 'Bitte recht straff!', 'Ich bin ein Original. Von dreien.', 'Die Beratung ist gratis. Das Zuhören kostet.'],
+    names: ['Dr. Knautsch', 'Dr. Straff'], levels: ['Nur was du gerade brauchst', 'Nur passende Geräte', 'Mehr Wünsche, weniger Tipps'],
   },
   race: {
     title: ['Ass', 'Zero'], slogan: 'Das Rennen von hinten nach vorn', mascot: 'Kamera antippen',

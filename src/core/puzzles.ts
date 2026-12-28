@@ -1,3 +1,4 @@
+import { BEAUTY } from './beauty';
 import { CURES, TROUBLES } from './belly';
 import type { Plan } from './clinic';
 import { PROBLEMS, type ProblemId } from './content';
@@ -13,7 +14,7 @@ import { SURPRISE_IDS, type SurpriseId } from './surprises';
 import { TRAUMA } from './trauma';
 
 /** Every single task of every profession, to be leafed through one by one. */
-export const PUZZLE_PROFESSIONS = ['dentist', 'salon', 'race', 'trauma', 'ent', 'skin', 'optics'] as const;
+export const PUZZLE_PROFESSIONS = ['dentist', 'salon', 'race', 'trauma', 'ent', 'skin', 'optics', 'beauty'] as const;
 export type PuzzleProfession = (typeof PUZZLE_PROFESSIONS)[number];
 
 export type PuzzleTask =
@@ -55,7 +56,7 @@ const WISHES: Readonly<Record<string, Wish>> = {
   shadow: { type: 'shadow', color: 0 }, liner: { type: 'liner' }, mascara: { type: 'mascara' }, blush: { type: 'blush', color: 0 }, lipstick: { type: 'lipstick', color: 0 },
   ring: { type: 'jewel', spot: 'nose', kind: 'ring', style: 0 }, stud: { type: 'jewel', spot: 'earLeft', kind: 'stud', style: 1 },
 };
-export const CLINIC_PLANS = { trauma: TRAUMA, ent: ENT, skin: SKIN, optics: OPTICS } as const satisfies Record<string, Plan>;
+export const CLINIC_PLANS = { trauma: TRAUMA, ent: ENT, skin: SKIN, optics: OPTICS, beauty: BEAUTY } as const satisfies Record<string, Plan>;
 
 /** Short and always the same for the same rules. */
 export function markOf(rules: unknown): string {

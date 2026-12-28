@@ -1,6 +1,6 @@
 # Dr. Wackelzahn
 
-Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt oder in der Augen-Werkstatt seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
+Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt, Schönheitschirurg oder in der Augen-Werkstatt seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
 
 Nach jedem Besuch sucht ihr im Wartezimmer aus, wer als Nächstes drankommt. Der kleine Stern unten rechts im Hauptmenü öffnet „Alle Puzzles“: jede Aufgabe aller Berufe einzeln, mit Häkchen, die auf dem Gerät bleiben.
 
@@ -78,6 +78,14 @@ Echte Pickel bitte nicht selbst drücken.
 3. Beim Brillen-Alarm macht die Lupe das unscharfe Zimmer klar. Brille entdeckt? Lupe kurz still halten.
 
 Das ist kein echter Sehtest.
+
+## So wird gespielt: Schönheitschirurg mit „Falten-Flucht“
+
+1. Bei Dr. Knautsch bestellt die Kundschaft Quatsch: Rüssel statt Nase, Fledermausohren, ein Popo-Kinn. Andere haben sich beim Niesen das Gesicht verrutscht. Was ihr umbaut, bleibt bis zum Ende des Besuchs, danach ist alles wieder wie vorher.
+2. Beim Straffen zieht ihr die Haut nach hinten, lasst im grünen Feld los und tackert die Gummihaut fest. Wachsstreifen in einem Zug abziehen, sonst kleben sie wieder an.
+3. Bei der Falten-Flucht schiebt ihr die Falten von Mops Sir Knautsch hinter seine Ohren, gern mit mehreren Fingern. Nur gedrückt hüpfen sie woanders hin. Zwei zusammengeschoben zählen mehr. Am Ende will er alle zurück.
+
+Echte Tacker sind nur für Papier, und kein Gesicht muss repariert werden.
 
 ## Noch nicht überall
 

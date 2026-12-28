@@ -858,7 +858,7 @@ async function sounds() {
     const distance = (a, b) => a.colour.reduce((s, v, i) => s + Math.abs(v - b.colour[i]), 0) + 2 * a.rhythm.reduce((s, v, i) => s + Math.abs(v - b.rhythm[i]), 0);
     const tools = await Promise.all(Object.keys(TOOL_SOUNDS).map(async (id) => { const data = await render(1.6, (s) => s.tool(id, 1)); return { id, ...level(data), print: print(data) }; }));
     const pairs = tools.flatMap((a, i) => tools.slice(i + 1).map((b) => ({ pair: `${a.id}/${b.id}`, d: distance(a.print, b.print) }))).sort((a, b) => a.d - b.d);
-    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], clap: [], powerCut: [], hic: [], tweet: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], snip: [], fart: [], nope: [], step: [], healed: [], party: [], siren: [], heart: [true], key: [0], sneeze: [220], drum: [], animal: [1], funnyVoice: [0, 220], plopAt: [3] };
+    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], clap: [], powerCut: [], hic: [], tweet: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], snip: [], fart: [], nope: [], step: [], healed: [], party: [], siren: [], heart: [true], key: [0], sneeze: [220], drum: [], animal: [1], funnyVoice: [0, 220], plopAt: [3], staple: [], twang: [], rip: [] };
     const effects = await Promise.all(Object.entries(once).map(async ([id, args]) => ({ id, ...level(await render(1, (s) => s[id](...args))) })));
     const music = await Promise.all(['sneak', 'dance', 'race', 'pulse'].map(async (id) => ({ id, ...level(await render(6, (s) => s.play(id, 6))) })));
     const mute = level(await render(6, (s) => { s.play('sneak', 6); s.setMode('effects'); s.tool(null, 0); })).rms;
@@ -1508,7 +1508,7 @@ async function leafThrough(part, parts) {
     const bad = await page.evaluate(async () => {
       const d = window.debug;
       const id = d.puzzles().id;
-      const s = () => (d.playing?.() ? (d.mine ?? d.parade ?? d.hunt)().state : d.clinic ?? d.salon ?? (d.belly ? d.belly : d.race) ?? d.game).state ?? { time: performance.now() };
+      const s = () => (d.playing?.() ? (d.mine ?? d.parade ?? d.hunt ?? d.chase)().state : d.clinic ?? d.salon ?? (d.belly ? d.belly : d.race) ?? d.game).state ?? { time: performance.now() };
       const at = s().time;
       // A busy computer draws late, a dead picture never.
       for (let n = 0; n < 40 && !(s().time > at); n++) d.skip(50, false);
@@ -1639,6 +1639,29 @@ async function hunt({ page, touch, client, wait, name }) {
   check(!(await page.evaluate(() => window.debug.hunt().state.lens.down)), `${name}: the lens looks on without a finger`);
   await page.evaluate(() => { window.debug.hunt().state.since -= 45; });
   await page.waitForFunction(() => window.debug.hunt().state.phase === 'done', null, { timeout: 5000 });
+  await wait(1200);
+  const button = await page.evaluate(() => { const r = window.debug.finaleLayout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  await touch('touchStart', button);
+  await touch('touchEnd');
+}
+
+/** The wrinkle chase: two fingers tuck two wrinkles behind two ears, a tap makes one hop, and the visit ends. */
+async function chase({ page, touch, client, wait, name }) {
+  await page.waitForFunction(() => window.debug.playing() && window.debug.chase().state.phase === 'play', null, { timeout: 5000 });
+  await page.evaluate(() => { const { wrinkles } = window.debug.chase().state; wrinkles.splice(3); [[-180, 420], [180, 420], [0, 640]].forEach(([x, y], i) => Object.assign(wrinkles[i], { x, y, homeX: x, homeY: y, size: 1, gold: false, hidden: 0 })); });
+  const cdp = await page.context().newCDPSession(page);
+  const both = async (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [{ ...(await client(-x, y)), id: 1 }, { ...(await client(x, y)), id: 2 }] });
+  await both('touchStart', 180, 420);
+  await both('touchMove', 280, 390);
+  await both('touchMove', 400, 350);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForFunction(() => window.debug.chase().state.points >= 2, null, { timeout: 5000 }).catch(() => { throw new Error(`${name}: two fingers do not tuck two wrinkles`); });
+  const last = await page.evaluate(() => { const w = window.debug.chase().state.wrinkles[0]; return { id: w.id, x: w.x, y: w.y }; });
+  await touch('touchStart', await client(last.x, last.y));
+  await touch('touchEnd');
+  check(await page.evaluate(({ id, x, y }) => { const w = window.debug.chase().state.wrinkles.find((e) => e.id === id); return Math.hypot(w.x - x, w.y - y) > 40; }, last), `${name}: a pressed wrinkle stays where it is`);
+  await page.evaluate(() => { window.debug.chase().state.since -= 45; });
+  await page.waitForFunction(() => window.debug.chase().state.phase === 'done', null, { timeout: 5000 });
   await wait(1200);
   const button = await page.evaluate(() => { const r = window.debug.finaleLayout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
   await touch('touchStart', button);
@@ -1824,6 +1847,12 @@ const tests = [
   () => clinic('optics', 'optics', 1180, 820, '&seed=8', 'chart,build', hunt),
   () => clinic('opticsPhone', 'optics', 844, 390, '&seed=9', 'fundus,bent', hunt),
   () => sizes('optics'),
+  () => clinic('beauty', 'beauty', 1180, 820, '&seed=8', 'lift,armpits', chase),
+  () => clinic('beautyFace', 'beauty', 1180, 820, '&seed=3', 'nose,brows,scar', chase),
+  () => clinic('beautyPhone', 'beauty', 844, 390, '&seed=9', 'original,ears', chase),
+  () => clinic('fingerBeauty', 'beauty', 844, 390, '&seed=4', 'slipped,chin,legs', chase, true),
+  () => clinic('aimBeauty', 'beauty', 1180, 820, '&seed=5', 'grimace,monobrow', chase, false, true),
+  () => sizes('beauty'),
   () => drawn('drawnTorch', 'colour', 1, 'easy'),
   () => drawn('drawnDrops', 'fundus', 0, 'tricky'),
   () => home('optics', 1180, 820),
