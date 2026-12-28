@@ -18,7 +18,7 @@ export type Way =
   | 'rub'
   /** Drag each thing from `at` to `to`; let go too early and it slips back. */
   | 'pull'
-  /** Tap each place `amount` times. */
+  /** Tap each place `amount` times; a tool may also be drawn over it or kept there. */
   | 'tap'
   /** Tap the places one after the other. */
   | 'sequence'
@@ -155,6 +155,8 @@ export interface ClinicState {
   interrupted: string | null;
   leaveAt: number;
   helpUntil: number;
+  /** Somebody asked for the help; if it came by itself it does not give riddles away. */
+  asked: boolean;
   seen: Record<string, number>;
 }
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
@@ -162,6 +164,10 @@ export type ReadonlyClinicState = DeepReadonly<ClinicState>;
 export type ReadonlyCase = DeepReadonly<Case>;
 
 export const HELP_SECONDS = 6;
+/** Whoever gets nowhere for this long is helped without asking. */
+export const STUCK_SECONDS = 15;
+/** A tool that is kept on a place taps again and again. */
+const TAP_AGAIN = 0.55;
 export const TRAY_LIMIT = 8;
 /** Let go between here and 1. */
 export const GREEN_FROM = 0.55;
@@ -190,6 +196,12 @@ export class Clinic {
   /** The thing under the finger, by place. */
   private held = -1;
   private idle = 0;
+  /** The place a tapping tool is on, and since when. */
+  private over = -1;
+  private tapped = -1;
+  private tappedAt = 0;
+  /** When something last went on. */
+  private movedAt = 0;
   /** The step the finger came down for; what comes after it is nobody's mistake. */
   private meant = '';
   private quietUntil = 0;
@@ -202,7 +214,7 @@ export class Clinic {
     const head = createHead(new Rng(holder));
     this.data = {
       rngState: holder.rngState, time: 0, phase: 'title', since: 0, level: 'easy', players: [], player: 0, patient: 1, head, cases: [], zone: null, tray: [],
-      tool: { active: null, x: 0, y: 0, down: false, working: false }, beat: { at: -9, good: false, inTime: 0 }, calm: 0, faintAfter: -1, interrupted: null, leaveAt: -1, helpUntil: -1, seen: {},
+      tool: { active: null, x: 0, y: 0, down: false, working: false }, beat: { at: -9, good: false, inTime: 0 }, calm: 0, faintAfter: -1, interrupted: null, leaveAt: -1, helpUntil: -1, asked: false, seen: {},
     };
     this.rng = new Rng(this.data);
   }
@@ -278,9 +290,15 @@ export class Clinic {
       case 'pointer': return this.point(command.x, command.y, command.down);
       case 'help':
         if (s.phase !== 'over' && s.phase !== 'near') return;
-        s.helpUntil = s.time + HELP_SECONDS;
-        return this.emit({ type: 'helpShown' });
+        return this.help(true);
     }
+  }
+
+  private help(asked: boolean): void {
+    const s = this.data;
+    s.helpUntil = s.time + HELP_SECONDS;
+    s.asked = asked;
+    this.emit({ type: 'helpShown' });
   }
 
   private call(): void {
@@ -350,6 +368,7 @@ export class Clinic {
     this.drop();
     s.tool.active = null;
     s.leaveAt = -1;
+    this.movedAt = s.time;
     this.enter('near');
     this.emit({ type: 'entered', zone });
   }
@@ -381,6 +400,7 @@ export class Clinic {
   private begin(c: Case): void {
     const move = this.moveOf(c);
     if (!move) return;
+    this.over = this.tapped = -1;
     c.parts = ['turn', 'beat', 'dial', 'choose'].includes(move.way) ? [0] : move.way === 'guess' ? Array.from({ length: move.amount }, () => 0) : move.at.map(() => 0);
     c.answers = move.way === 'guess' ? c.parts.map(() => (move.look ? c.variant : this.rng.int(0, move.at.length - 1))) : [];
     c.pieces = move.way === 'fit' ? move.at.map((p) => ({ x: p.x, y: p.y })) : [];
@@ -398,6 +418,7 @@ export class Clinic {
     tool.down = false;
     tool.working = false;
     this.held = -1;
+    this.over = -1;
     this.idle = 0;
     const c = this.current;
     const move = c && this.moveOf(c);
@@ -464,9 +485,7 @@ export class Clinic {
     switch (way) {
       case 'tap': {
         const i = this.placeAt(c, move, x, y);
-        if (i < 0) return;
-        touched(move.at[i]!);
-        return this.grow(c, move, i, 1 / move.amount);
+        return i < 0 ? undefined : this.tap(c, move, i);
       }
       case 'sequence': {
         const i = c.parts.findIndex((p) => p < 1);
@@ -505,6 +524,14 @@ export class Clinic {
     }
   }
 
+  private tap(c: Case, move: Move, i: number): void {
+    this.over = this.tapped = i;
+    this.tappedAt = this.data.time;
+    const { x, y } = move.at[i]!;
+    this.emit({ type: 'touched', id: c.id, way: move.way, tool: move.tool, at: { x, y } });
+    this.grow(c, move, i, 1 / move.amount);
+  }
+
   private drag(c: Case, ax: number, ay: number, x: number, y: number): void {
     const move = this.ready(c);
     if (!move) return;
@@ -512,6 +539,18 @@ export class Clinic {
     const reach = move.reach ?? REACH;
     const { held } = this;
     switch (move.way) {
+      case 'tap': {
+        // Whoever brings a lamp or a bottle from the shelf does not lift the finger first.
+        if (move.tool === null) return;
+        const i = this.placeAt(c, move, x, y);
+        if (i < 0) this.over = -1;
+        else if (i !== this.over) {
+          // Trembling at the edge is not tapping.
+          if (i !== this.tapped || this.data.time - this.tappedAt > TAP_AGAIN) this.tap(c, move, i);
+          else this.over = i;
+        }
+        return;
+      }
       case 'rub': {
         const i = this.placeAt(c, move, (ax + x) / 2, (ay + y) / 2);
         if (i < 0) return;
@@ -596,6 +635,7 @@ export class Clinic {
 
   private grow(c: Case, move: Move, i: number, by: number): void {
     const s = this.data;
+    this.movedAt = s.time;
     c.parts[i] = Math.min(1, c.parts[i]! + by);
     if (c.parts[i]! < 1 - 1e-6) return;
     c.parts[i] = 1;
@@ -655,6 +695,9 @@ export class Clinic {
       return;
     }
     const { tool } = s;
+    if (s.time < s.helpUntil) this.movedAt = s.time;
+    // Trying hard without getting anywhere is being stuck as well, but nobody is interrupted.
+    else if (!tool.working && s.time - this.movedAt > STUCK_SECONDS) this.help(false);
     const c = this.current;
     if (!c || !tool.down) return;
     const move = this.ready(c);
@@ -662,6 +705,8 @@ export class Clinic {
       const i = this.placeAt(c, move, tool.x, tool.y);
       tool.working = i >= 0;
       if (i >= 0) { this.idle = 0; return this.grow(c, move, i, STEP / move.amount); }
+    } else if (move?.way === 'tap' && move.tool !== null && this.over >= 0) {
+      if (s.time - this.tappedAt > TAP_AGAIN && this.placeAt(c, move, tool.x, tool.y) === this.over) this.tap(c, move, this.over);
     } else if (move?.way === 'press' && this.held >= 0) {
       tool.working = true;
       c.value += STEP / move.amount;

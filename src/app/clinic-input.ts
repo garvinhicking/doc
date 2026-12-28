@@ -22,8 +22,10 @@ export function attachClinicInput(target: HTMLElement, host: ClinicInputHost): v
   const { clinic } = host;
   let finger: { id: number; touch: boolean } | null = null;
   const point = (x: number, y: number, touch: boolean, down: boolean): void => {
-    // Without a tool the finger itself does the work.
-    const aim = touch && clinic.state.tool.active ? host.aim(y) : { x: 0, y: 0 };
+    // The finger itself does the work without a tool, or if the step needs none.
+    const c = clinic.current;
+    const bare = !clinic.state.tool.active || (c !== null && clinic.moveOf(c)?.tool === null);
+    const aim = touch && !bare ? host.aim(y) : { x: 0, y: 0 };
     const tip = { x: x + aim.x, y: y + aim.y };
     clinic.dispatch({ type: 'pointer', ...tip, down: down && tip.y < host.layout().tray.y - 10 });
   };

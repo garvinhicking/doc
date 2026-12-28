@@ -320,7 +320,7 @@ function drawHeadCase(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): vo
     // The pupil shrinks in the light, everybody can see it.
     const box = partBox(m.state.head.look, part, 'front');
     if (!box) return;
-    const lit = Math.max(c.parts[i]!, m.state.tool.active === 'torch' && Math.hypot(m.state.tool.x - box.x, m.state.tool.y - box.y) < 90 ? 1 : 0);
+    const lit = c.parts[i] === 1;
     if (lit) g.poly(flat(ellipse(box.x, box.y, box.rx * 1.5, box.ry * 1.4, 30))).fill({ color: 0xfff27a, alpha: 0.45 });
     inkShape(g, ellipse(box.x, box.y, box.rx, box.ry, 34), { fill: 0xffffff, line: 7 });
     g.circle(box.x, box.y, 36).fill(INK).circle(box.x, box.y, 31).fill(m.state.head.look.eyeColor).circle(box.x, box.y, lit ? 8 : 24).fill(INK).circle(box.x - 11, box.y - 12, 8).fill(0xffffff);

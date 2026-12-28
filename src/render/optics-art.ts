@@ -286,7 +286,7 @@ export const OPTICS_ART: ClinicArt = {
     if (c.id === 'colour') {
       if (c.step === 0 && !c.solved) return drawDots(back, c, m);
       // Pupils that shrink in the light
-      (['eyeLeft', 'eyeRight'] as const).forEach((part, i) => { const box = partBox(m.state.head.look, part, 'front'); if (!box || c.solved) return; const lit = c.parts[i] === 1 || (m.state.tool.active === 'torch' && Math.hypot(m.state.tool.x - box.x, m.state.tool.y - box.y) < 90); inkShape(front, ellipse(box.x, box.y, box.rx, box.ry, 34), { fill: lit ? 0xfffbd0 : 0xffffff, line: 7 }); drawIris(front, null, m.state.head.look.eyeColor, box.x, box.y, 34, lit ? 8 : 25, m.time); });
+      (['eyeLeft', 'eyeRight'] as const).forEach((part, i) => { const box = partBox(m.state.head.look, part, 'front'); if (!box || c.solved) return; const lit = c.parts[i] === 1; inkShape(front, ellipse(box.x, box.y, box.rx, box.ry, 34), { fill: lit ? 0xfffbd0 : 0xffffff, line: 7 }); drawIris(front, null, m.state.head.look.eyeColor, box.x, box.y, 34, lit ? 8 : 25, m.time); });
       return c.solved ? sparkles(front, 0, 420, m.time, 300) : undefined;
     }
     if (c.id === 'lazy') {

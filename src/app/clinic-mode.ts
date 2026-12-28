@@ -34,7 +34,7 @@ export class ClinicMode implements Mode {
   }
   get background(): number { return this.clinic.state.head.look.background; }
   get calling(): boolean { return this.clinic.state.phase === 'call'; }
-  get debug(): object { return { clinic: this.clinic, clinicLayout: () => this.scene.layout, clinicSlots: () => this.scene.slots }; }
+  get debug(): object { return { clinic: this.clinic, clinicLayout: () => this.scene.layout, clinicSlots: () => this.scene.slots, hint: () => this.scene.hint }; }
 
   start(level: 'easy' | 'tricky', players?: readonly string[]): void {
     this.clinic.dispatch({ type: 'start', level, ...(players && { players }) });

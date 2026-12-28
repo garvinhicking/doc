@@ -59,6 +59,18 @@ const MODES: Record<Exclude<Profession, 'dentist'>, (host: ModeHost) => Mode> = 
 let profession: Profession = 'dentist';
 setupProfessions((chosen) => { profession = chosen; });
 
+/** Where the start page goes on after leaving a visit; without storage it starts afresh. */
+const RETURN_KEY = 'wackelzahn.return';
+function remembered(): { profession?: string; level?: string } {
+  try {
+    const found = sessionStorage.getItem(RETURN_KEY);
+    sessionStorage.removeItem(RETURN_KEY);
+    return (JSON.parse(found ?? '{}') as { profession?: string; level?: string } | null) ?? {};
+  } catch {
+    return {};
+  }
+}
+
 function requestFullscreen(): void {
   document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => undefined);
 }
@@ -236,6 +248,7 @@ async function boot(): Promise<void> {
   window.setInterval(fit, 300);
   layout();
 
+  let level: Level = 'easy';
   const options = loadOptions(() => localStorage, matchMedia('(prefers-reduced-motion: reduce)').matches);
   const speaker = new Speaker();
   let optionsPage: OptionsPage | null = null;
@@ -309,6 +322,13 @@ async function boot(): Promise<void> {
       if (on) requestFullscreen();
       else if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     },
+    get losing() { return !mode && scene.gallery.losing; },
+    leave: () => {
+      const lossAccepted = scene.gallery.losing;
+      try { sessionStorage.setItem(RETURN_KEY, JSON.stringify({ profession, level })); } catch { /* the start page begins afresh */ }
+      // Photos on their way into the album arrive first; if one fails, the button asks again.
+      void saving.then(() => { if (mode || lossAccepted || scene.gallery.keeping !== 'broken') location.reload(); else optionsPage?.again(); });
+    },
   });
   const aim = (fingerY: number): Aim => aimFor(options.handOffset, viewport.scale, game.state.closeup !== null, fingerY);
   const readNote = (): boolean => {
@@ -381,11 +401,15 @@ async function boot(): Promise<void> {
   }, dentist.signal);
 
   const levels = [...document.querySelectorAll<HTMLButtonElement>('#level button')];
-  let level: Level = 'easy';
   for (const button of levels) button.addEventListener('click', () => {
     level = button.dataset.level as Level;
     for (const other of levels) other.setAttribute('aria-checked', String(other === button));
   });
+  const last = remembered();
+  for (const button of document.querySelectorAll<HTMLButtonElement>('#profession button, #level button')) {
+    const { profession: p, level: l } = button.dataset;
+    if ((p && p === last.profession) || (l && l === last.level)) button.click();
+  }
   /** The practice closes, its place on the screen belongs to the other profession. */
   const open = (create: (host: ModeHost) => Mode, players?: string[]): void => {
     if (mode) return;

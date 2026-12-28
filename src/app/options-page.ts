@@ -27,12 +27,18 @@ export interface OptionsHost {
   /** Whether the game already runs; before that the switch only decides about the start. */
   readonly playing: boolean;
   setFullscreen(on: boolean): void;
+  /** Ends the visit and shows the start page. */
+  leave(): void;
+  /** Photos that are in no album would be gone. */
+  readonly losing: boolean;
 }
 
 export interface OptionsPage {
   readonly open: boolean;
   /** Something outside has changed: a voice arrived or the whole screen was left. */
   refresh(): void;
+  /** Asks once more before leaving. */
+  again(): void;
 }
 
 /** Options on the start page and during the game. */
@@ -91,12 +97,27 @@ export function setupOptionsPage(options: Options, openers: readonly HTMLElement
     refresh();
     host.changed();
   });
+  const home = page.querySelector<HTMLButtonElement>('.home')!;
+  /** The visit is over afterwards, so one tap is not enough. */
+  let askedAt = 0;
+  const ask = (sure: boolean): void => {
+    askedAt = performance.now();
+    home.hidden = !host.playing;
+    home.classList.toggle('sure', sure);
+    home.textContent = sure ? (host.losing ? 'Echt? Fotos weg!' : 'Echt? Schluss?') : 'Hauptmenü';
+  };
+  home.addEventListener('click', () => {
+    if (!home.classList.contains('sure')) return ask(true);
+    // A double tap is not an answer.
+    if (performance.now() - askedAt > 1000) host.leave();
+  });
   document.addEventListener('fullscreenchange', refresh);
   for (const opener of openers) opener.addEventListener('click', () => {
     refresh();
+    ask(false);
     page.hidden = false;
   });
   page.querySelector('.close')!.addEventListener('click', () => { page.hidden = true; });
   refresh();
-  return { get open() { return !page.hidden; }, refresh };
+  return { get open() { return !page.hidden; }, refresh, again: () => ask(true) };
 }

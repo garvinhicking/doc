@@ -26,7 +26,7 @@ export const OPTICS_AILMENTS: Record<OpticsId, Ailment> = {
   chart: { zone: 'sight', moves: [slide, slide, pick('guess', 2)] },
   colour: { zone: 'sight', moves: [
     pick('guess', 3),
-    { tool: 'torch', way: 'tap', at: [p(-94, 322), p(94, 322)], amount: 1, reach: 84 },
+    { tool: 'torch', way: 'tap', at: [p(-94, 322), p(94, 322)], amount: 1, reach: 130 },
   ] },
   lash: { zone: 'eye', moves: [
     { tool: 'rinse', way: 'hold', at: [p(0, 400)], amount: 2.2, reach: 170 },

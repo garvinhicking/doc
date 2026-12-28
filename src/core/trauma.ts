@@ -86,7 +86,7 @@ export const AILMENTS: Record<InjuryId, Plan['ailments'][string]> = {
   bump: {
     zone: 'head', moves: [
       { tool: 'ice', way: 'hold', at: [p(30, 190)], amount: 2, reach: 105 },
-      { tool: 'torch', way: 'tap', at: [p(-94, 322), p(94, 322)], amount: 1, reach: 84 },
+      { tool: 'torch', way: 'tap', at: [p(-94, 322), p(94, 322)], amount: 1, reach: 130 },
       motif,
     ],
   },

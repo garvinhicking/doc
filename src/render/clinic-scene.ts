@@ -348,7 +348,7 @@ export class ClinicScene {
     const c = this.clinic.current;
     if (!c || c.solved) return this.fact || 'Geschafft!';
     const urgent = c.id === this.clinic.plan.urgent;
-    if (state.level === 'tricky' && state.time >= state.helpUntil && !urgent && m.move?.tool) return this.art.trickyHint;
+    if (state.level === 'tricky' && state.time >= state.helpUntil && !urgent && m.move?.tool && m.move.tool !== state.tool.active) return this.art.trickyHint;
     return this.art.clue?.(c) ?? this.art.steps(c.id)[c.step] ?? '';
   }
 
@@ -454,8 +454,9 @@ export class ClinicScene {
     this.beatText.visible = false;
     const { move, time, state } = m;
     if (!c || !move) return;
-    const helped = state.level === 'easy' || state.time < state.helpUntil;
     const held = move.tool === null || move.tool === state.tool.active;
+    // Finding the right tool is tricky enough; what to do with it is always shown.
+    const helped = state.level === 'easy' || state.time < state.helpUntil || move.tool !== null;
     const pulse = 0.5 + 0.5 * Math.sin(time * 6);
     switch (move.way) {
       case 'choose': case 'guess':
@@ -546,6 +547,8 @@ export class ClinicScene {
     const next = this.clinic.next();
     if (!next) return;
     const spots: [Pt, number][] = [[[next.at.x, next.at.y], next.kind === 'enter' ? this.clinic.plan.zones[next.zone]!.r : 58]];
+    // Where there is a choice every picture is right, and a riddle is only given away on request.
+    if (next.kind === 'move' && (next.move.way === 'choose' || (next.move.way === 'guess' && !state.asked))) spots.splice(0, 1, ...next.move.at.map((p): [Pt, number] => [[p.x, p.y], 58]));
     if (next.kind === 'move' && next.move.tool && state.tool.active !== next.move.tool) { const slot = this.slots.find((e) => e.tool === next.move.tool); if (slot) spots.push([centre(slot.rect), 62]); }
     for (const [[x, y], r] of spots) {
       const size = r + pulse * 14;

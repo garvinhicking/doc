@@ -84,7 +84,7 @@ export class GalleryView {
   }
 
   /** Whether ending the round loses a photo. */
-  private get losing(): boolean {
+  get losing(): boolean {
     return this.keeping !== 'on' && this.keeping !== 'saving' && this.photos.some(({ photo }) => !this.saved.has(photo));
   }
 

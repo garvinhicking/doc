@@ -887,6 +887,101 @@ async function clinic(name, profession, width, height, query, cases, after) {
   await page.waitForFunction(() => window.debug.clinic.state.patient === 2, null, { timeout: 5000 });
 }
 
+/** The tool comes from the shelf and is drawn over the eyes with one finger, as children do. */
+async function drawn(name, id, step, level) {
+  const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, `&cases=${id}`, async (p) => { await p.click('[data-profession=optics]'); await p.click(`[data-level=${level}]`); await p.click('#start'); });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+  await page.waitForTimeout(900);
+  await page.evaluate((n) => { const { clinic: c } = window.debug; c.dispatch({ type: 'enter', zone: c.state.cases[0].zone }); while (c.current.step < n) { c.current.step++; c.begin(c.current); } }, step);
+  await page.waitForFunction(() => window.debug.clinicSlots().length > 0);
+  const [from, ...way] = await page.evaluate(() => {
+    const { clinic: c, clinicSlots, toClient, aim } = window.debug;
+    const { tool, at } = c.next().move;
+    const { x, y, w, h } = clinicSlots().find((s) => s.tool === tool).rect;
+    return [toClient(x + w / 2, y + h / 2), ...at.map((p) => { let o = { x: 0, y: 0 }; for (let i = 0; i < 4; i++) o = aim(p.y - o.y); return toClient(p.x - o.x, p.y - o.y); })];
+  });
+  await touch('touchStart', from);
+  for (const p of way) { await touch('touchMove', p); await page.waitForTimeout(100); }
+  await page.waitForFunction((n) => { const c = window.debug.clinic.state.cases[0]; return c.solved || c.step > n; }, step, { timeout: 4000 }).catch(() => check(false, `${name}: drawing the tool over the place does nothing`));
+  await touch('touchEnd');
+}
+
+/** A lamp in the hand does not keep the finger from moving the slider; the right tool explains itself even when it is tricky. */
+async function sliderWithTool() {
+  const page = await open('slider', () => { Element.prototype.requestFullscreen = undefined; }, '&cases=fundus', async (p) => { await p.click('[data-profession=optics]'); await p.click('[data-level=tricky]'); await p.click('#start'); });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+  await page.waitForTimeout(900);
+  const [from, to] = await page.evaluate(() => {
+    const { clinic: c, toClient } = window.debug;
+    c.dispatch({ type: 'enter', zone: 'eye' });
+    c.current.step = 1;
+    c.begin(c.current);
+    c.dispatch({ type: 'takeTool', tool: 'slitlamp' });
+    const { at, move } = c.next();
+    return [toClient(at.x, at.y), toClient(move.at[0].x + (move.to[0].x - move.at[0].x) * c.current.target, at.y)];
+  });
+  await touch('touchStart', from);
+  await touch('touchMove', to);
+  await touch('touchEnd');
+  await page.waitForFunction(() => window.debug.clinic.current?.step === 2, null, { timeout: 2000 }).catch(() => check(false, 'slider: does not move with a lamp in the hand'));
+  // Only the right tool brings the explanation.
+  const words = async (tool) => { await page.evaluate((t) => window.debug.clinic.dispatch({ type: 'takeTool', tool: t }), tool); await page.waitForTimeout(3300); return page.evaluate(() => window.debug.hint()); };
+  const wrong = await words(await page.evaluate(() => window.debug.clinic.state.tray.find((t) => t !== 'slitlamp')));
+  const right = await words('slitlamp');
+  check(/Welches Gerät/.test(wrong) && /Spaltlampe/.test(right), `slider: notes are "${wrong}" and "${right}"`);
+}
+
+/** Leaving the dentist with photos on the wall says that they will be gone. */
+async function homePhotos() {
+  const page = await open('homePhotos');
+  await page.evaluate(() => { const g = window.debug.game; const s = g.state; s.obstacle = null; s.phase = 'party'; s.partyAt = s.time; for (let i = 0; i < 420; i++) g.tick(); });
+  await page.waitForTimeout(300);
+  await page.click('#gear');
+  await page.click('#options .home');
+  check(/Fotos weg/.test(await page.textContent('#options .home')), 'homePhotos: no warning about the photos');
+}
+
+/** Back to the start page from the options: only after a second tap, with profession and level still chosen. */
+async function home(profession, width, height) {
+  const name = `home ${profession}`;
+  const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, '', async (p) => {
+    await p.setViewportSize({ width, height });
+    await p.click('#open-options');
+    check(!(await p.isVisible('#options .home')), `${name}: leads home from home`);
+    await p.click('#options .close');
+    await p.click(`[data-profession=${profession}]`);
+    await p.click('[data-level=tricky]');
+    await p.click('#start');
+  });
+  await page.click('#gear');
+  await page.click('#options .home');
+  await page.click('#options .home');
+  await page.waitForTimeout(400);
+  check(!(await page.isVisible('#title')), `${name}: a double tap already leaves`);
+  // Nothing may lie on top of each other or stick out, not even the longer question.
+  const clash = await page.evaluate(() => {
+    const boxes = ['h2', '.hand', '.home', '.close'].map((s) => [s, document.querySelector(`#options ${s}`).getBoundingClientRect()]);
+    return boxes.flatMap(([a, r], i) => [...(r.left < 0 || r.right > innerWidth || r.bottom > innerHeight + 1 ? [`${a} sticks out`] : []), ...boxes.slice(i + 1).filter(([b, q]) => !(a === 'h2' && innerHeight > 500) && b !== 'h2' && r.left < q.right && q.left < r.right && r.top < q.bottom - 4 && q.top < r.bottom - 4).map(([b]) => `${a} on ${b}`)]);
+  });
+  check(!clash.length, `${name}: ${clash.join(', ')}`);
+  await page.click('#options .close');
+  await page.click('#gear');
+  check(await page.textContent('#options .home') === 'Hauptmenü', `${name}: the question is not forgotten`);
+  await page.click('#options .home');
+  await page.waitForTimeout(1100);
+  await Promise.all([page.waitForEvent('load'), page.click('#options .home')]);
+  await page.waitForSelector('html[data-ready=true]');
+  check(await page.isVisible('#title'), `${name}: no start page`);
+  for (const chosen of [`#profession [data-profession=${profession}]`, '[data-level=tricky]']) check(await page.getAttribute(chosen, 'aria-checked') === 'true', `${name}: ${chosen} is not remembered`);
+  await page.click('[data-level=easy]');
+  await page.click('#start');
+  await page.waitForSelector('#title', { state: 'hidden', timeout: 5000 });
+  const level = await page.evaluate(() => (window.debug.clinic ?? window.debug.game).state.level);
+  check(level === 'easy', `${name}: level is ${level}`);
+}
+
 /** Down the booger mine after a visit: dig with real touches and arrow keys, change the size, see the end and come back. */
 async function mine({ page, touch, client, wait, name }) {
   const until = (test) => page.waitForFunction(`(${test})(window.debug.mine().state)`, null, { timeout: 9000 }).catch(() => { throw new Error(`${name}: never ${test}`); });
@@ -1140,6 +1235,12 @@ const tests = [
   () => clinic('optics', 'optics', 1180, 820, '&seed=8', 'chart,build', hunt),
   () => clinic('opticsPhone', 'optics', 844, 390, '&seed=9', 'fundus,bent', hunt),
   () => sizes('optics'),
+  () => drawn('drawnTorch', 'colour', 1, 'easy'),
+  () => drawn('drawnDrops', 'fundus', 0, 'tricky'),
+  () => home('optics', 1180, 820),
+  () => home('dentist', 667, 375),
+  () => homePhotos(),
+  () => sliderWithTool(),
   () => clinic('entPhone', 'ent', 844, 390, '&seed=9', 'hearing,bug', mine),
   () => sizes('ent'),
   () => clinic('traumaUrgent', 'trauma', 667, 375, '&seed=7', 'cpr'),
