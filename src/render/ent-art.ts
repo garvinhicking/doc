@@ -308,6 +308,7 @@ function voice(g: Graphics, i: number, x: number, y: number): void {
 export const ENT_ART: ClinicArt = {
   shelf: 'HNO-Praxis', listTitle: 'Kopf-Sachen', cheers: ['Nase vorn!', 'Ganz Ohr!', 'Hals- und Spitzenklasse!', 'Popelstark!'], nextLabel: 'Ab ins Popel-Bergwerk!',
   callAbove: 'Jetzt untersucht', callBelow: (other) => `${other} hält die Taschentücher`,
+  rings: ['thing:0', 'septum:0', 'drum:0', 'grommet:0', 'tonsils:0', 'smell:1'],
   toolNames: ENT_TOOL_NAMES, sounds: ENT_SOUNDS, tool: createEntTool,
   name: (c) => NAMES[c.id as EntId], complaint: (c) => COMPLAINTS[c.id as EntId], steps: (id) => STEPS[id as EntId], fact: (id) => FACTS[id as EntId],
   clue: (c) => {
@@ -373,7 +374,9 @@ export const ENT_ART: ClinicArt = {
         if (event.id === 'wax' && event.step === 2) { fx.burst('dust', 20, 0, 760, { speed: 480, life: 0.8, tint: 0xffa92e }); return 'PLOPP! Oh, ich höre ja wieder!'; }
         if (event.id === 'snot' && event.step === 1) fx.burst('water', 30, 0, 420, { speed: 700, life: 0.9 });
         return null;
-      case 'beat': return event.good && c?.id === 'water' && event.count % 4 === 0 ? 'Hüpf! Platsch! Weiter so!' : null;
+      case 'beat':
+        if (event.good && c?.id === 'water') for (const s of [-1, 1]) fx.burst('star', 3, s * 250, 330, { speed: 380, gravity: 200, life: 0.5 });
+        return event.good && c?.id === 'water' && event.count % 4 === 0 ? 'Hüpf! Platsch! Weiter so!' : null;
       case 'touched':
         if (event.tool === 'feather') return ['Ha…', 'Haaa…', 'Haaaaa…'][Math.min(2, Math.round((c?.parts[0] ?? 0) * 3))]!;
         if (event.tool === 'glove') fx.burst('star', 5, event.at.x, event.at.y + 40, { speed: 380, life: 0.5 });

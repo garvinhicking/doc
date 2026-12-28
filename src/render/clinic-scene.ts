@@ -7,7 +7,7 @@ import { type ClinicLayout, createClinicLayout, toolSlots } from './clinic-layou
 import { button, centre, label } from './controls';
 import { Fx } from './fx';
 import { TurnCall } from './gallery';
-import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, starPoly, wonkyBox } from './ink';
+import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, progressRing, starPoly, wonkyBox } from './ink';
 import type { Rect } from './layout';
 import { PartyView } from './party';
 import { SalonHeadView } from './salon-head';
@@ -77,9 +77,12 @@ export interface ClinicArt {
   react(event: ClinicEvent, fx: Fx, m: Moment): string | null;
   /** Steps that show their own marks instead of the common ones. */
   quiet?(c: ReadonlyCase, move: Move): boolean;
+  /** Steps like `drum:0` whose picture does not show how far they are; they get a ring that fills up. */
+  rings: readonly string[];
 }
 
 const ZOOM_SECONDS = 0.32;
+const RING = 116;
 
 /** A clinic on the screen: frame, note, list, tools and hand. Bodies and tools are drawn by the profession. */
 export class ClinicScene {
@@ -497,6 +500,7 @@ export class ClinicScene {
       }
       default: break;
     }
+    if (this.art.rings.includes(`${c.id}:${c.step}`)) c.parts.forEach((part, i) => { if (part < 1) progressRing(g, move.at[i]!.x, move.at[i]!.y, RING, part); });
     if (!helped || !held || this.art.quiet?.(c, move)) return;
     if (move.way === 'trace') {
       const first = c.parts.findIndex((p) => p < 1);

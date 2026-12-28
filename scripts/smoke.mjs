@@ -211,6 +211,8 @@ async function shelf() {
   check((await drilled()) >= before + 0.15, 'drilling under the glass gets nowhere on a phone');
   // A resting finger keeps the tip while the camera moves back.
   const off = async () => page.evaluate(() => { const { game, camera } = window.debug; const p = camera.toScreen(game.state.tool.tip); return [p.x, p.y + game.state.tool.lift * camera.zoom]; });
+  // Browsers hand over the last move with the next picture.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const rest = await off();
   await page.evaluate(() => { const l = window.debug.game.state.lamps[0]; l.on = false; l.level = 0; });
   await page.waitForFunction(() => window.debug.camera.zoom === 1, null, { timeout: 5000 });
@@ -1211,7 +1213,7 @@ async function belly(name, width, height, seed) {
   const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
   const client = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
   /** Where the finger has to be so that the tip is here. */
-  const under = (x, y) => page.evaluate(([a, b]) => { const o = window.debug.aim(b + 70); return window.debug.toClient(a - o.x, b - o.y); }, [x, y]);
+  const under = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(...window.debug.fingerFor(a, b)), [x, y]);
   const wait = (ms) => page.waitForTimeout(ms);
   await wait(800);
   for (let n = 0; n < 24; n++) {
@@ -1222,7 +1224,12 @@ async function belly(name, width, height, seed) {
     await touch('touchStart', await under(at.x, at.y));
     if (step.way === 'circle') for (let i = 1; i <= 66; i++) { const a = -Math.PI / 2 + (i / 24) * Math.PI * 2; await touch('touchMove', await under(Math.cos(a) * 200, 560 + Math.sin(a) * 155)); await wait(9); }
     else if (step.way === 'lift') for (let i = 1; i <= 12; i++) { await touch('touchMove', await under(at.x, at.y + (236 - at.y) * (i / 12))); await wait(20); }
-    else await wait(step.way === 'feed' ? 60 : step.way === 'spots' ? 620 : step.amount * 1000 + 250);
+    else if (step.tool === 'stethoscope') {
+      await wait(900);
+      const heard = await page.evaluate(() => window.debug.belly.state.hears);
+      check(heard?.trouble && heard.near > 0.8, `${name}: the stethoscope shows nothing: ${JSON.stringify(heard)}`);
+      await wait(step.amount * 1000 - 500);
+    } else await wait(step.way === 'feed' ? 60 : step.way === 'spots' ? 620 : step.amount * 1000 + 250);
     await touch('touchEnd');
   }
   const until = (test) => page.waitForFunction(`(${test})(window.debug.belly.state)`, null, { timeout: 9000 }).catch(() => { throw new Error(`${name}: never ${test}`); });

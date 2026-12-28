@@ -27,11 +27,11 @@ export interface TroubleStep {
 const STOMACH = { x: 80, y: 470 };
 /** Where each trouble sits, and what helps, in order. */
 export const CURES: Record<TroubleId, { at: Point; steps: readonly TroubleStep[] }> = {
-  bloat: { at: { x: -150, y: 540 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 0.9 }, { tool: 'massage', way: 'circle', amount: 2.5 }, { tool: 'meter', way: 'hold', amount: 1.4 }] },
+  bloat: { at: { x: -150, y: 540 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 2 }, { tool: 'massage', way: 'circle', amount: 2.5 }, { tool: 'meter', way: 'hold', amount: 1.4 }] },
   swallowed: { at: STOMACH, steps: [{ tool: 'xray', way: 'hold', amount: 1.2 }, { tool: 'rod', way: 'lift', amount: 1 }] },
-  heartburn: { at: STOMACH, steps: [{ tool: 'stethoscope', way: 'hold', amount: 0.9 }, { tool: 'foam', way: 'spots', amount: 0.45 }] },
-  blocked: { at: { x: 160, y: 650 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 0.9 }, { tool: 'plum', way: 'feed', amount: 3 }, { tool: 'massage', way: 'circle', amount: 2 }] },
-  rumble: { at: { x: -30, y: 680 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 0.9 }, { tool: 'tea', way: 'feed', amount: 1 }, { tool: 'bottle', way: 'hold', amount: 2.4 }] },
+  heartburn: { at: STOMACH, steps: [{ tool: 'stethoscope', way: 'hold', amount: 2 }, { tool: 'foam', way: 'spots', amount: 0.45 }] },
+  blocked: { at: { x: 160, y: 650 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 2 }, { tool: 'plum', way: 'feed', amount: 3 }, { tool: 'massage', way: 'circle', amount: 2 }] },
+  rumble: { at: { x: -30, y: 680 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 2 }, { tool: 'tea', way: 'feed', amount: 1 }, { tool: 'bottle', way: 'hold', amount: 2.4 }] },
 };
 /** The wind comes out below. */
 export const EXIT: Point = { x: 0, y: 790 };
@@ -86,6 +86,19 @@ export type BellyEvent =
   | { type: 'raceReady' }
   | { type: 'helpShown' };
 
+export interface Hearing {
+  /** Only within earshot. */
+  trouble: TroubleId | null;
+  /** Rises to 1 at the source. */
+  near: number;
+  /** Staying here finds it; otherwise it is known already or needs another tool. */
+  findable: boolean;
+  /** How long it has been listened to, 0 to 1; runs empty beside the source. */
+  heard: number;
+  /** Where the listening is done: the tip, or the finger that goes on for it. */
+  x: number;
+  y: number;
+}
 export interface BellyState {
   rngState: number;
   time: number;
@@ -97,6 +110,8 @@ export interface BellyState {
   item: number;
   troubles: Trouble[];
   tool: { active: BellyTool | null; x: number; y: number; down: boolean; working: boolean };
+  /** What the stethoscope hears right now, for eyes. */
+  hears: Hearing | null;
   /** Getting ready for the race. */
   prep: { step: number; progress: number };
   helpUntil: number;
@@ -112,6 +127,12 @@ export const HELP_SECONDS = 6;
 /** Time to be glad before the preparation. */
 const RELIEF_SECONDS = 2.6;
 const HOLD_REACH = 92;
+/** Listening wants to be exact. */
+export const LISTEN_REACH = { easy: 56, tricky: 42 } as const;
+/** Seconds until everything heard is lost again beside the source; hands tremble. */
+const FORGET_SECONDS = 1.5;
+const EARSHOT = 340;
+const AUDIBLE = 0.3;
 const SPOT_REACH = 52;
 const MOUTH_REACH = 95;
 const FUNNY_SECONDS = 2;
@@ -157,7 +178,7 @@ export class Belly {
     const head = createHead(new Rng(holder));
     this.data = {
       rngState: holder.rngState, time: 0, phase: 'title', since: 0, level: 'easy', patient: 1, head, item: 0, troubles: [],
-      tool: { active: null, x: 0, y: 0, down: false, working: false }, prep: { step: 0, progress: 0 }, helpUntil: -1, alone: options.alone ?? false, guests: [],
+      tool: { active: null, x: 0, y: 0, down: false, working: false }, hears: null, prep: { step: 0, progress: 0 }, helpUntil: -1, alone: options.alone ?? false, guests: [],
     };
     this.rng = new Rng(this.data);
   }
@@ -290,17 +311,23 @@ export class Belly {
   private pick(): Point {
     const { tool } = this.data;
     if (!this.finger) this.byFinger = false;
-    else if (!this.carrying && this.angle === null) this.byFinger = !this.hits(tool) && this.hits(this.finger);
+    else if (!this.carrying && this.angle === null) this.byFinger = !this.hits(tool) && this.hits(this.finger, true);
     return this.byFinger ? this.finger! : tool;
   }
 
-  private hits({ x, y }: Point): boolean {
+  private reachOf(tool: BellyTool): number {
+    return tool === 'stethoscope' ? LISTEN_REACH[this.data.level] : HOLD_REACH;
+  }
+
+  private hits({ x, y }: Point, finger = false): boolean {
     return this.current().some(({ trouble, step }) => {
       const near = (p: Point, reach: number): boolean => Math.hypot(x - p.x, y - p.y) < reach;
+      // Searching is up to the stethoscope; the finger only goes on with what it has heard.
+      if (finger && step.tool === 'stethoscope' && trouble.progress === 0) return false;
       if (step.way === 'circle') return onRing(x, y);
       if (step.way === 'spots') return trouble.spots.some((left, k) => left > 0 && near(fireAt(k), SPOT_REACH));
       if (step.way === 'feed') return near(MOUTH, MOUTH_REACH);
-      return near(step.way === 'lift' ? CURES[trouble.id].at : placeOf(trouble), HOLD_REACH);
+      return near(step.way === 'lift' ? CURES[trouble.id].at : placeOf(trouble), this.reachOf(step.tool));
     });
   }
 
@@ -338,6 +365,8 @@ export class Belly {
   tick(): void {
     const s = this.data;
     s.time += STEP;
+    s.hears = null;
+    const heard = s.troubles.map((t) => t.progress);
     if (s.phase === 'relief' && !s.alone && s.time - s.since > RELIEF_SECONDS) this.enter('prep');
     else if (s.phase === 'prep') this.prepare();
     else if (s.phase === 'treat' && s.tool.down && s.tool.active) {
@@ -350,6 +379,9 @@ export class Belly {
         if (s.tool.active !== 'stethoscope') this.emit({ type: 'funny', tool: s.tool.active });
       }
     }
+    s.troubles.forEach((t, i) => { if (t.progress > 0 && t.progress === heard[i] && stepOf(t)?.tool === 'stethoscope') t.progress = Math.max(0, t.progress - STEP / FORGET_SECONDS); });
+    const hears = s.hears as Hearing | null;
+    if (hears) hears.heard = Math.max(0, ...s.troubles.filter((t) => stepOf(t)?.tool === 'stethoscope').map((t) => t.progress));
   }
 
   private work(tool: BellyTool, x: number, y: number): boolean {
@@ -357,7 +389,7 @@ export class Belly {
     if (tool === 'massage') return this.rub(x, y);
     for (const { trouble, step } of this.current()) {
       const at = placeOf(trouble);
-      if (step.way === 'hold' && Math.hypot(x - at.x, y - at.y) < HOLD_REACH) {
+      if (step.way === 'hold' && Math.hypot(x - at.x, y - at.y) < this.reachOf(tool)) {
         if (tool === 'meter' && Math.floor(trouble.progress * 3) !== Math.floor((trouble.progress + STEP / step.amount) * 3)) this.emit({ type: 'farted', strength: 1 });
         this.advance(trouble, STEP / step.amount);
         return true;
@@ -411,11 +443,18 @@ export class Belly {
 
   private listen(x: number, y: number): void {
     const s = this.data;
-    if (s.time - this.heardAt < 0.55 || !onBelly(x, y, 1.05)) return;
+    if (!onBelly(x, y, 1.05)) return;
+    const all = s.troubles.filter((t) => !t.solved).map((t) => ({ t, near: Math.max(0, 1 - Math.hypot(CURES[t.id].at.x - x, CURES[t.id].at.y - y) / EARSHOT) }));
+    // What has been found already keeps quiet as long as there is something new.
+    const fresh = all.filter(({ t }) => t.step === 0);
+    // Two in the same place: the one that can be found by listening.
+    const [first] = (fresh.length ? fresh : all).sort((a, b) => b.near - a.near || Number(stepOf(b.t)?.tool === 'stethoscope') - Number(stepOf(a.t)?.tool === 'stethoscope'));
+    const near = first?.near ?? 0;
+    const trouble = first && near > AUDIBLE ? first.t.id : null;
+    s.hears = { trouble, near, findable: Boolean(first && stepOf(first.t)?.tool === 'stethoscope'), heard: 0, x, y };
+    if (s.time - this.heardAt < 0.55) return;
     this.heardAt = s.time;
-    const near = s.troubles.filter((t) => !t.solved).map((t) => ({ id: t.id, d: Math.hypot(CURES[t.id].at.x - x, CURES[t.id].at.y - y) })).sort((a, b) => a.d - b.d)[0];
-    const close = near ? Math.max(0, 1 - near.d / 340) : 0;
-    this.emit({ type: 'heard', trouble: near && close > 0.3 ? near.id : null, near: close });
+    this.emit({ type: 'heard', trouble, near });
   }
 
   private prepare(): void {

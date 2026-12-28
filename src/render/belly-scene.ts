@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
-import { BELLY, type BellyEvent, type BellyTool, CURES, EXIT, MOUTH, PREP, RIM, type ReadonlyBellyState, SWITCH, type TroubleId, fireAt, nextCure, stepOf } from '../core/belly';
+import { type Hearing, BELLY, type BellyEvent, type BellyTool, CURES, EXIT, MOUTH, PREP, RIM, type ReadonlyBellyState, SWITCH, type TroubleId, fireAt, nextCure, stepOf } from '../core/belly';
 import { Salon } from '../core/salon';
 import type { SalonMood } from '../core/salon';
 import type { Head } from '../core/salon-head';
@@ -7,7 +7,7 @@ import { type BellyLayout, createBellyLayout } from './belly-layout';
 import { BELLY_TOOL_NAMES, BellyToolArt, drawFire, drawItem, sparkle } from './belly-tools';
 import { button, centre, label } from './controls';
 import { Fx } from './fx';
-import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, shadeOf, smooth, starPoly, wonkyBox } from './ink';
+import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, progressRing, shadeOf, smooth, starPoly, wonkyBox } from './ink';
 import { SalonHeadView } from './salon-head';
 import { HandView, TRAY_COLORS } from './tools';
 
@@ -23,13 +23,15 @@ const FACTS: Record<TroubleId, string> = {
   blocked: 'Plumps! Trinken, Obst und Bewegung halten den Darm in Schwung.', rumble: 'Ruhe im Bauch! Beim Knurren wandern Luft und Saft durch den Darm.',
 };
 export const CURE_TEXT: Record<BellyTool, string> = {
-  stethoscope: 'Horch den Bauch ab! Wo ist es am lautesten?', xray: 'Röntgen: Halt das Gerät über den Magen!', massage: 'Reib im Uhrzeigersinn um den Nabel!', meter: 'Pupsometer unten hinhalten!', rod: 'Angeln: Haken ansetzen und bis zum Mund ziehen!',
+  stethoscope: 'Horch den Bauch ab! Wo sind die Wellen am wildesten?', xray: 'Röntgen: Halt das Gerät über den Magen!', massage: 'Reib im Uhrzeigersinn um den Nabel!', meter: 'Pupsometer unten hinhalten!', rod: 'Angeln: Haken ansetzen und bis zum Mund ziehen!',
   foam: 'Lösch jede Flamme im Magen!', plum: 'Drei Pflaumen in den Mund! Die flutschen.', tea: 'Ein Schluck Kamillentee in den Mund!', bottle: 'Wärmflasche ruhig auflegen!',
 };
 const FUNNY = ['„Hihi, das kitzelt!“', '„Was wird das denn?“', '„Das ist mein Bauch, kein Spielplatz!“', '„Huch, ist das kalt!“'] as const;
 const PREP_TEXT = { cheeks: 'Vorhang auf! Zieh die Po-Backen auseinander.', gel: 'Gleitgel drauf, dann flutscht es. Halt gedrückt!', light: 'Kameralicht an! Tipp auf die Kamera.' } as const;
 const COLUMN_TITLE = 'Mir geht es so …';
 const HEAD_SIZE = 0.42;
+/** What is to be heard, for eyes. */
+const SOUND_WORDS: Record<TroubleId, string> = { bloat: 'Blubb!', swallowed: 'Klonk!', heartburn: 'Zisch!', blocked: 'Knarz!', rumble: 'Grrrr!' };
 
 /** The tummy practice on the screen. */
 export class BellyScene {
@@ -37,6 +39,8 @@ export class BellyScene {
   layout: BellyLayout;
   handSide: 1 | -1 = 1;
   resting = false;
+  /** Less shaking wanted. */
+  calm = false;
   private readonly room = new Graphics();
   private readonly patient = new Container();
   private readonly body = new Graphics();
@@ -57,6 +61,8 @@ export class BellyScene {
   private lines = 0;
   private rest = 0;
   private jelly = 0;
+  private wave = 0;
+  private readonly soundWord = label('', 78, 'Bangers', 0xffffff);
   private listKey = '';
   private readonly list = new Container();
   private rows: { bar: Graphics; done: Graphics; w: number }[] = [];
@@ -71,7 +77,8 @@ export class BellyScene {
   constructor(width: number, compact: boolean) {
     this.layout = createBellyLayout(width, compact);
     this.patient.addChild(this.headSlot, this.body, this.skin, this.inside);
-    this.view.addChild(this.room, this.patient, this.behind, this.hud, this.hand.view, this.fx.view, this.pointer);
+    this.soundWord.style.stroke = { color: INK, width: 15, join: 'round' };
+    this.view.addChild(this.room, this.patient, this.behind, this.hud, this.hand.view, this.soundWord, this.fx.view, this.pointer);
     this.buildHud();
   }
 
@@ -107,7 +114,7 @@ export class BellyScene {
         const t = state.troubles.find((entry) => entry.id === event.trouble);
         if (!t || event.near <= 0.3) break;
         if (event.near <= 0.72) this.say('Da war was! Such weiter.', 1.2);
-        else if (stepOf(t)?.tool === 'stethoscope') this.say('Hier ist es ganz laut! Dranbleiben …', 1.2);
+        else if (stepOf(t)?.tool === 'stethoscope') this.say(state.tool.working ? 'Genau hier! Bleib drauf, bis der Ring voll ist.' : 'Ganz nah! Nur noch ein kleines Stück …', 1.2);
         else this.say(t.step === 0 ? 'Da klappert etwas! Das muss man sehen, nicht hören.' : `${TROUBLE_NAMES[t.id]}, das wissen wir schon. Was hilft?`, 2.4);
         break;
       }
@@ -321,6 +328,39 @@ export class BellyScene {
       }
     }
     if (tool.active === 'xray') this.drawXray(state);
+    if (state.hears) this.drawWaves(state.hears, this.earRadius(state));
+    if (tool.active === 'xray' && tool.working) progressRing(g, tool.x, tool.y, 124, state.troubles.find((t) => stepOf(t)?.tool === 'xray')?.progress ?? 0);
+  }
+
+  /** A finger that listens hides more than the stethoscope does. */
+  private earRadius({ hears, tool }: ReadonlyBellyState): number {
+    return hears && Math.hypot(hears.x - tool.x, hears.y - tool.y) > 1 ? 112 : 72;
+  }
+
+  /** From cold to hot and faster the closer it is; never where to go. Pale if staying here is of no use. */
+  private drawWaves({ x, y, near, findable, heard }: Hearing, r: number): void {
+    const color = findable ? mix(0x3a7bff, 0xff3030, near) : 0x8f8aa8;
+    for (let i = 0; i < 3; i++) {
+      const t = (this.wave + i / 3) % 1;
+      this.inside.circle(x, y, r - 20 + t * (50 + near * 70)).stroke({ color, width: (6 + near * 9) * (1 - t), alpha: (0.6 + near * 0.4) * (1 - t) });
+    }
+    progressRing(this.inside, x, y, r, heard);
+  }
+
+  private showSound(state: ReadonlyBellyState, dt: number): void {
+    const { hears } = state;
+    const near = hears?.near ?? 0;
+    this.wave += dt * (0.5 + near * near * (this.calm ? 1 : 2.6));
+    const word = hears?.trouble ? SOUND_WORDS[hears.trouble] : '';
+    this.soundWord.visible = word !== '';
+    if (!word || !hears) return;
+    this.soundWord.tint = hears.findable ? 0xffffff : 0xc4c0d6;
+    if (this.soundWord.text !== word) this.soundWord.text = word;
+    // The belly quivers as a whole, or it would give the place away.
+    if (!this.calm) this.jelly = Math.max(this.jelly, (near - 0.3) * 0.5);
+    this.soundWord.scale.set(0.35 + near * 0.75 + (this.calm ? 0 : Math.sin(this.wave * Math.PI * 2) * 0.05));
+    this.soundWord.rotation = -0.1;
+    this.soundWord.position.set(hears.x, hears.y - this.earRadius(state) - 40 - near * 24);
   }
 
   private drawXray(state: ReadonlyBellyState): void {
@@ -419,6 +459,7 @@ export class BellyScene {
     const arrive = Math.min(1, state.phase === 'treat' ? (state.time - state.since) / 0.7 : 1);
     this.patient.x = (1 - arrive) ** 3 * (this.layout.width / 2 + 600);
     const inPrep = state.phase === 'prep' || state.phase === 'done';
+    this.showSound(state, dt);
     this.patient.visible = !inPrep;
     if (!inPrep) this.drawPatient(state, dt);
     this.drawBehind(state);

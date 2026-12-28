@@ -22,7 +22,7 @@ export function cureAll(belly: Belly, limit = 60): number {
     belly.dispatch({ type: 'takeTool', tool: next.step.tool });
     if (next.step.way === 'circle') stroke(belly, circle(1.5));
     else if (next.step.way === 'lift') stroke(belly, [next.at, ...[0.25, 0.5, 0.75, 1].map((t) => ({ x: next.at.x, y: next.at.y + (MOUTH.y - next.at.y) * t }))]);
-    else stroke(belly, [next.at], next.step.way === 'feed' ? 4 : 130);
+    else stroke(belly, [next.at], next.step.way === 'feed' ? 4 : next.step.tool === 'stethoscope' ? 260 : 130);
   }
   return limit;
 }

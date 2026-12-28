@@ -67,9 +67,12 @@ describe('clinics', () => {
 });
 
 describe('belly', () => {
-  it.each(TROUBLES)('%s is cured with the finger alone', (id) => {
-    const belly = fingerOnly(new Belly(1, { troubles: [id] }));
+  it.each(TROUBLES)('%s, once found, is cured with the finger alone', (id) => {
+    const belly = new Belly(1, { troubles: [id] });
     belly.dispatch({ type: 'start', level: 'tricky' });
+    // Listening is a search and up to the stethoscope.
+    if (CURES[id].steps[0]!.tool === 'stethoscope') cureAll(belly, 1);
+    fingerOnly(belly);
     cureAll(belly);
     expect(belly.state.phase).toBe('relief');
   });
