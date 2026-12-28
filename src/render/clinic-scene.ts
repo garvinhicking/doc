@@ -106,6 +106,7 @@ export class ClinicScene {
   private note = { text: '', until: 0, own: false };
   private fact = '';
   private laughs = 0;
+  private splashed = -9;
   private rest = 0;
   private jelly = 0;
   private listKey = '';
@@ -164,7 +165,10 @@ export class ClinicScene {
   handle(event: ClinicEvent): void {
     const { state } = this.clinic;
     const { x, y } = state.tool;
-    const own = this.art.react(event, this.fx, this.moment());
+    const m = this.moment();
+    // After a splash the common praise for the same place keeps quiet.
+    const own = this.art.react(event, this.fx, m) ?? (event.type === 'slipped' && m.move?.way === 'press' ? 'Noch nicht! Halt länger gedrückt, bis der Pfeil im Grünen ist.' : null);
+    if (event.type === 'splashed') this.splashed = this.time;
     switch (event.type) {
       case 'turnAnnounced': this.call.announce(state.players[state.player]!, state.player, this.art.callBelow(state.players[1 - state.player]!), this.art.callAbove); break;
       case 'patientArrived': this.fact = ''; this.say(this.art.complaint(state.cases[0]!), 3.6); break;
@@ -197,7 +201,7 @@ export class ClinicScene {
       case 'collapsed': this.jelly = 1; break;
       default: break;
     }
-    if (own) { this.say(own, event.type === 'collapsed' ? 3.4 : event.type === 'touched' ? 1.2 : 2); this.note.own = true; }
+    if (own && !(event.type === 'partDone' && this.splashed === this.time)) { this.say(own, event.type === 'collapsed' ? 3.4 : event.type === 'touched' ? 1.2 : 2); this.note.own = true; }
   }
 
   private caption(text: string): void {

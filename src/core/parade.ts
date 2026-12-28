@@ -10,6 +10,8 @@ export const RIPE = 0.55;
 export const STREAK = 5;
 export const PARADE_GOALS = { easy: [22, 57], tricky: [34, 80] } as const;
 const REST = [0.4, 2.2] as const;
+/** At the end everything ripens at once. */
+export const WAVE_SECONDS = 8;
 
 export interface Bubble {
   /** 0 just begun to 1 about to burst; negative while the place rests. */
@@ -24,6 +26,7 @@ export type ParadeEvent =
   | { type: 'squeaked'; index: number }
   | { type: 'flew'; index: number }
   | { type: 'burst'; index: number }
+  | { type: 'wave' }
   | { type: 'finished'; stars: number };
 export interface ParadeState {
   rngState: number;
@@ -52,6 +55,9 @@ export class Parade {
   }
 
   get state(): ReadonlyParadeState { return this.data; }
+  private told = false;
+  /** The big finish has begun. */
+  private get wave(): boolean { return this.data.time - this.data.since > PARADE_SECONDS - WAVE_SECONDS; }
 
   drainEvents(): ParadeEvent[] {
     const out = this.events;
@@ -101,8 +107,10 @@ export class Parade {
     const s = this.data;
     s.time += STEP;
     if (s.phase !== 'play') return;
+    const wave = this.wave;
+    if (wave && !this.told) { this.told = true; this.events.push({ type: 'wave' }); }
     s.bubbles.forEach((b, i) => {
-      b.size += b.speed * STEP;
+      b.size += b.speed * STEP * (wave ? 2 : 1);
       if (b.size < 1) return;
       const { kind } = b;
       s.bubbles[i] = this.fresh();

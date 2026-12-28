@@ -20,7 +20,7 @@ export function follow(clinic: Clinic, hint: Hint): void {
     case 'tap': case 'sequence': case 'choose': case 'guess': stroke(clinic, [at]); return wait(clinic, 0.1);
     case 'beat': stroke(clinic, [at]); return wait(clinic, BEAT.ideal - 2 / 120);
     case 'press': touch(clinic, at); wait(clinic, move.amount * 0.8); return touch(clinic, at, false);
-    case 'pull': case 'fit': return stroke(clinic, [at, move.to![index]!]);
+    case 'pull': case 'fit': return stroke(clinic, move.free ? [at, move.to![index]!, at, move.to![index]!, at, move.to![index]!] : [at, move.to![index]!]);
     case 'trace': return stroke(clinic, move.at.slice(index));
     case 'turn': return stroke(clinic, Array.from({ length: 28 }, (_, i) => ({ x: at.x + Math.cos(i / 4) * 120, y: at.y + Math.sin(i / 4) * 120 })));
     case 'dial': {

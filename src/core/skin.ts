@@ -17,7 +17,11 @@ const hold = (tool: SkinTool | null, at: readonly Point[], amount: number, reach
 export const PIMPLES: readonly Point[] = [p(-170, 330), p(130, 280), p(20, 540)];
 export const PORES: readonly Point[] = [p(-150, 350), p(-40, 260), p(90, 320), p(10, 440)];
 export const WARTS: readonly Point[] = [p(-110, 360), p(90, 330), p(0, 540)];
+/** A calendar to tear leaves off. */
+export const CALENDAR: Point = p(255, 660);
 export const MUSHROOMS: readonly Point[] = [p(-190, 400), p(-60, 430), p(70, 430), p(190, 400)];
+/** Beside and on the nose of a head at half size. */
+export const FRECKLES: readonly Point[] = [p(-64, 216), p(0, 238), p(64, 216)];
 export const PATCHES: readonly Point[] = [p(-160, 340), p(150, 340), p(0, 520)];
 
 export const SKIN_AILMENTS: Record<SkinId, Ailment> = {
@@ -28,17 +32,19 @@ export const SKIN_AILMENTS: Record<SkinId, Ailment> = {
   ] },
   blackhead: { zone: 'face', moves: [
     hold('steam', [p(0, 350)], 1.8, 200),
-    { tool: 'loop', way: 'pull', at: PORES, to: PORES.map(({ x }) => p(Math.sign(x) * 320, 90)), amount: 1, reach: 72 },
+    { tool: 'loop', way: 'pull', at: PORES, to: PORES.map(({ x }) => p(Math.sign(x) * 320, 90)), amount: 640, reach: 72, free: true },
     rub('tonic', [p(-90, 330), p(90, 350)]),
   ] },
   wart: { zone: 'foot', moves: [
     rub('file', WARTS, 320),
     hold('freezer', WARTS, 1.1, 90),
-    { tool: 'tweezers', way: 'pull', at: WARTS, to: WARTS.map(({ x, y }) => p(x + (x < 0 ? -190 : 190), Math.max(90, y - 180))), amount: 1, reach: 90 },
+    // They fall off by themselves, in their own time; nobody pulls.
+    { tool: null, way: 'tap', at: [CALENDAR], amount: 3, reach: 105 },
   ] },
   tan: { zone: 'shoulder', moves: [
-    rub('bronzer', [p(-180, 320), p(0, 420), p(180, 520)], 480),
+    rub('bronzer', [p(-180, 430), p(0, 560), p(180, 690)], 480),
     pick('choose'),
+    { tool: 'pen', way: 'tap', at: FRECKLES, amount: 1, reach: 46 },
   ] },
   paint: { zone: 'belly', moves: [
     pick('choose'),
@@ -66,9 +72,9 @@ export const SKIN_AILMENTS: Record<SkinId, Ailment> = {
     { tool: 'gel', way: 'tap', at: [p(-60, 400), p(70, 470)], amount: 2, reach: 90 },
     pick('choose'),
   ] },
-  mole: { zone: 'belly', moves: [
+  mole: { zone: 'belly', variants: 4, moves: [
     { tool: 'lens', way: 'trace', at: [p(-210, 330), p(-70, 260), p(80, 330), p(210, 260)], amount: 1, reach: 80 },
-    pick('guess'),
+    { ...pick('guess'), look: true },
     { tool: 'pen', way: 'turn', at: [p(0, 400)], amount: 1.2, reach: 300 },
   ] },
   callus: { zone: 'foot', moves: [
@@ -81,7 +87,7 @@ export const SKIN_AILMENTS: Record<SkinId, Ailment> = {
     rub('powder', [p(-125, 430), p(5, 440), p(130, 430)]),
     { tool: null, way: 'fit', at: [p(240, 710)], to: [p(0, 480)], amount: 1, reach: 120 },
   ] },
-  tattoo: { zone: 'arm', variants: 2, moves: [
+  tattoo: { zone: 'arm', variants: 2, grownUps: true, moves: [
     { tool: null, way: 'fit', at: [p(240, 700)], to: [p(-200, 160)], amount: 1, reach: 115 },
     rub('laser', [p(-100, 380), p(100, 380), p(0, 500)], 480),
     pick('choose'),

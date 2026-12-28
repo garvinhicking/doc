@@ -10,5 +10,7 @@ describe('skin care', () => {
   it('itchy skin: busy hands first, then cool, cream and a wrap', () => expect(tools('eczema')).toEqual([null, 'cloth', 'cream', 'wrap']));
   it('a tick is pulled with the card, cleaned, and the place is marked', () => expect(tools('tick')).toEqual(['lens', 'tickcard', 'spray', 'pen']));
   it('the laser waits for the goggles', () => expect(SKIN_AILMENTS.tattoo.moves[0]).toMatchObject({ way: 'fit', tool: null }));
+  it('warts are frozen and then left alone until they fall off', () => expect(tools('wart')).toEqual(['file', 'freezer', null]));
+  it('nobody lasers children', () => expect(SKIN_AILMENTS.tattoo.grownUps).toBe(true));
   it('shade comes before sunscreen', () => expect(tools('sun')).toEqual([null, 'sunscreen']));
 });

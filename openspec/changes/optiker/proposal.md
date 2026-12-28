@@ -18,18 +18,17 @@ Brillen verwandeln Gesichter sofort. Das passt zu den schrägen Köpfen des Spie
 
 ### New Capabilities
 
-- `optics-exam`: Sehtest und Messgeräte
-- `optics-glasses`: Brillen, Gläser und Kontaktlinsen
-- `optics-round`: Kundschaft, Wünsche und Abschluss
+- `optics-care`: Sehtest, Messgeräte, Augenpflege und Brillenbau
+- `glasses-hunt`: Minispiel Brillen-Alarm als Höhepunkt jedes Besuchs
 
 ### Modified Capabilities
 
-- `professions`: weiterer Beruf zur Wahl
+- `professions`: siebter Beruf zur Wahl
 
 ## Impact
 
-Kopf und Schminkstellen aus dem Frisörsalon lassen sich wiederverwenden. Neu ist der Unschärfe-Effekt, der auf schwachen Tablets flüssig bleiben muss.
+Untersuchungen und Brillenbau laufen auf dem gemeinsamen Kern `clinic`, der Kopf kommt aus dem Frisörsalon. Die Unschärfe wird als Doppelbild gezeichnet, ohne Bildfilter, damit sie auf schwachen Tablets flüssig bleibt.
 
-Entschieden: Der Beruf heißt „Augen-Werkstatt“, weil Augendruck und Augenhintergrund eher Sache der Augenärztin sind. Umsetzung erst nach „Ass Zero“.
+Entschieden: Der Beruf heißt „Augen-Werkstatt“, weil Augendruck und Augenhintergrund eher Sache der Augenärztin sind.
 
 Nicht enthalten: Anprobe mit der Kamera des Geräts, Augenoperationen.

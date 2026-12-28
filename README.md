@@ -1,6 +1,6 @@
 # Dr. Wackelzahn
 
-Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt, Frisör, Gastroenterologe, Unfallchirurg, HNO oder Hautarzt seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
+Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt, Frisör, Gastroenterologe, Unfallchirurg, HNO, Hautarzt oder in der Augen-Werkstatt seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
 
 ## Starten
 
@@ -65,9 +65,17 @@ Das Spiel ersetzt keinen Erste-Hilfe-Kurs.
 
 1. Pickel mit dem warmen Tuch reif machen, drücken und im grünen Feld loslassen. Zu viel Druck landet an der Scheibe.
 2. Mitesser, Warzen, Zecken, Pilze und Tattoos haben eigene Handgriffe. Wer bemalt wird, tanzt am Ende bemalt.
-3. In der Plopp-Parade nur die reifen, leuchtenden Blasen antippen, gern mit mehreren Fingern. Fünf hintereinander geben Bonus.
+3. In der Plopp-Parade auf der Knallblasen-Matte nur die reifen Blasen mit weißem Ring antippen, gern mit mehreren Fingern. Fünf hintereinander geben Bonus.
 
 Echte Pickel bitte nicht selbst drücken.
+
+## So wird gespielt: Augen-Werkstatt mit „Brillen-Alarm“
+
+1. Beim Sehtest ist die Tafel so unscharf, wie das Glas falsch ist. Schiebt den Knopf, bis er grün wird, für jedes Auge einzeln.
+2. An der Werkbank baut, putzt, biegt und tönt ihr Brillen. Was fertig ist, sitzt danach auf der Nase.
+3. Beim Brillen-Alarm macht die Lupe das unscharfe Zimmer klar. Brille entdeckt? Lupe kurz still halten.
+
+Das ist kein echter Sehtest.
 
 ## Noch nicht überall
 

@@ -36,7 +36,7 @@ export function checkPlan(name: string, plan: Plan, ids: readonly string[]): voi
       expect(plan.tools.filter((t) => !used.has(t))).toEqual([]);
       const seen = new Set<string>();
       const clinic = begin(5, undefined, 'tricky');
-      for (let visit = 0; visit < 14; visit++) { clinic.state.cases.forEach((c) => seen.add(c.id)); healAll(clinic); clinic.state.cases.forEach((c) => seen.add(c.id)); wait(clinic, 1.1); clinic.dispatch({ type: 'nextPatient' }); }
+      for (let visit = 0; visit < 30; visit++) { clinic.state.cases.forEach((c) => seen.add(c.id)); healAll(clinic); clinic.state.cases.forEach((c) => seen.add(c.id)); wait(clinic, 1.1); clinic.dispatch({ type: 'nextPatient' }); }
       expect(ids.filter((id) => !seen.has(id))).toEqual([]);
     });
   });

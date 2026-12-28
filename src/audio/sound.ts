@@ -328,6 +328,8 @@ export class Sound {
     src.stop(t + seconds + 0.02);
   }
   plop(): void { this.note(140, 620, 0.09, 'sine', 0.6); this.note(900, 300, 0.12, 'triangle', 0.25, 0.09); }
+  /** Higher and higher in a row. */
+  plopAt(streak: number): void { const k = 2 ** ((Math.min(streak - 1, 12) * 2) / 12); this.note(140 * k, 620 * k, 0.09, 'sine', 0.6); this.note(900 * k, 300 * k, 0.12, 'triangle', 0.2, 0.09); }
   slurp(): void { this.note(240, 1500, 0.55, 'sawtooth', 0.09); this.note(1500, 700, 0.1, 'sine', 0.35, 0.56); }
   bang(): void {
     const ctx = this.ctx;

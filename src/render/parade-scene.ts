@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, type Text } from 'pixi.js';
 import { PARADE_COLS, PARADE_GOALS, PARADE_ROWS, PARADE_SECONDS, type ParadeEvent, RIPE, type ReadonlyParadeState, STREAK } from '../core/parade';
 import type { Head } from '../core/salon-head';
 import { FinaleFrame } from './finale-frame';
@@ -22,6 +22,8 @@ export class ParadeScene extends FinaleFrame {
   private readonly life = new Graphics();
   private readonly streakText = label('', 60, 'Bangers', 0xffd21f);
   private matKey = '';
+  private readonly tags: { text: Text; x: number; y: number; at: number }[] = [];
+  private nextTag = 0;
   /** Moments of the last pop and squeak of each place, for wobbling. */
   private readonly popped = new Map<number, number>();
   private readonly squeaked = new Map<number, number>();
@@ -30,7 +32,8 @@ export class ParadeScene extends FinaleFrame {
   constructor(width: number, compact: boolean) {
     super(width, compact, PARADE_VERDICTS);
     this.streakText.style.stroke = { color: INK, width: 11, join: 'round' };
-    this.game.addChild(this.mat, this.life, this.streakText);
+    for (let i = 0; i < 8; i++) { const text = label('', 58, 'Bangers', 0xffd21f); text.style.stroke = { color: INK, width: 11, join: 'round' }; this.tags.push({ text, x: 0, y: 0, at: -9 }); }
+    this.game.addChild(this.mat, this.life, this.streakText, ...this.tags.map((t) => t.text));
     this.stage.addChild(this.game);
   }
 
@@ -42,18 +45,28 @@ export class ParadeScene extends FinaleFrame {
 
   handle(event: ParadeEvent): void {
     if (event.type === 'finished') return this.finish(event.stars);
+    if (event.type === 'wave') return this.say('Plopp-Welle! Alles, was geht!', 3);
     const { x, y } = placeOfBubble(event.index);
     switch (event.type) {
       case 'popped':
         this.popped.set(event.index, this.time);
+        this.count(`+${event.points}`, x, y, event.gold);
         this.fx.burst('foam', event.gold ? 20 : 11, x, y, { speed: 460, life: 0.6, tint: event.gold ? 0xffe066 : 0xfff3b0 });
         if (event.gold) this.fx.burst('star', 9, x, y, { speed: 380, life: 0.7 });
         if (event.streak % STREAK === 0) { this.say(`${event.streak} in Serie! Plus 2 extra!`, 1.6); this.fx.burst('confetti', 20, x, y, { speed: 520, life: 1.2 }); }
         break;
-      case 'squeaked': this.squeaked.set(event.index, this.time); this.say('Quietsch! Die ist noch nicht reif. Warte aufs Leuchten!', 1.8); break;
+      case 'squeaked': this.squeaked.set(event.index, this.time); this.say('Quietsch! Die ist noch nicht reif. Warte auf den weißen Ring!', 1.8); break;
       case 'flew': this.fx.burst('star', 4, x, y, { speed: 240, life: 0.5 }); break;
       case 'burst': this.popped.set(event.index, this.time); this.fx.burst('puff', 5, x, y, { speed: 160, life: 0.5 }); break;
     }
+  }
+
+  /** Points that rise from the place where they were won. */
+  private count(text: string, x: number, y: number, big: boolean): void {
+    const tag = this.tags[this.nextTag++ % this.tags.length]!;
+    tag.text.text = text;
+    tag.text.scale.set(big ? 1.5 : 1);
+    Object.assign(tag, { x, y, at: this.time });
   }
 
   private drawMat(): void {
@@ -64,8 +77,12 @@ export class ParadeScene extends FinaleFrame {
     const half = this.layout.width / 2 + 60;
     g.rect(-half, -200, half * 2, 1500).fill(0x3a7bff);
     for (let i = 0; i < 40; i++) g.circle(-half + ((i * 197) % (half * 2)), (i * 131) % 1000, 13 + (i % 4) * 7).fill({ color: 0xffffff, alpha: 0.1 });
-    inkShape(g, wonkyBox(-560, 138, 1120, 684, 54, 6), { fill: 0xffd9ec, line: 12, shade: true, lit: 0.97 });
-    for (let i = 0; i < PARADE_COLS * PARADE_ROWS; i++) { const { x, y } = placeOfBubble(i); g.poly(flat(ellipse(x, y, 66, 66, 32))).fill(0xf2b8d4); }
+    inkShape(g, wonkyBox(-560, 138, 1120, 684, 54, 6), { fill: 0x7fe0d0, line: 12, shade: true, lit: 0.97 });
+    // Clearly a mat to play on: a seam all around and a label to pull
+    for (let i = 0; i < 26; i++) for (const y of [156, 804]) g.poly(flat(wonkyBox(-528 + i * 41, y - 3, 22, 7, 3, 0))).fill(0xffffff);
+    for (let i = 0; i < 15; i++) for (const x of [-542, 542]) g.poly(flat(wonkyBox(x - 3, 180 + i * 41, 7, 22, 3, 0))).fill(0xffffff);
+    inkShape(g, wonkyBox(556, 420, 74, 130, 14, 3), { fill: 0xffd21f, line: 9 });
+    for (let i = 0; i < PARADE_COLS * PARADE_ROWS; i++) { const { x, y } = placeOfBubble(i); g.poly(flat(ellipse(x, y, 66, 66, 32))).fill(0x55c4b2); }
   }
 
   private drawBubble(g: Graphics, b: ReadonlyParadeState['bubbles'][number], i: number): void {
@@ -79,15 +96,15 @@ export class ParadeScene extends FinaleFrame {
     const squeak = Math.max(0, 1 - (time - (this.squeaked.get(i) ?? -9)) * 3);
     const wob = Math.sin(time * (ripe ? 10 : 3) + i) * (ripe ? 3 : 1) + Math.sin(time * 45) * (over * 5 + squeak * 7);
     const r = 16 + Math.min(1, b.size / RIPE) * 38 + over * 9;
-    if (ripe) g.circle(x, y, r + 11 + Math.sin(time * 8 + i) * 4).fill({ color: 0xffffff, alpha: 0.75 });
-    const fill = b.kind === 'gold' ? 0xffc62a : ripe ? COLORS[i % 4]! : mix(COLORS[i % 4]!, 0xffffff, 0.45);
+    // Ripe means a bright ring that nobody can miss, whatever the colour.
+    if (ripe) { const glow = r + 13 + Math.sin(time * 8 + i) * 3; g.circle(x, y, glow + 5).fill(INK).circle(x, y, glow).fill(0xffffff); }
+    const fill = b.kind === 'gold' ? (ripe ? 0xffc62a : 0xfff0b8) : ripe ? COLORS[i % 4]! : mix(COLORS[i % 4]!, 0xffffff, 0.45);
     inkShape(g, ellipse(x, y, r + wob, r - wob, 30), { fill, line: 7, shade: true, lit: 0.86 });
     inkStroke(g, at([[-0.6, -0.2], [-0.4, -0.6], [0, -0.7]], x, y, r), r * 0.2, 0xffffff, 0.2);
-    if (ripe && b.kind !== 'beetle') inkShape(g, ellipse(x + 2, y - r * 0.55, r * 0.34, r * 0.28, 18), { fill: 0xfffbe0, line: 4 });
     const k = r / 54;
     for (const s of [-1, 1]) { g.circle(x + s * 17 * k, y, (over > 0.3 ? 11 : 8) * k).fill(0xffffff).stroke({ color: INK, width: 4 * k }).circle(x + s * 17 * k, y + 1, 3.6 * k).fill(INK); }
     if (ripe) g.ellipse(x, y + 21 * k, 8 * k, (6 + over * 6) * k).fill(INK); else inkStroke(g, [[x - 9 * k, y + 18 * k], [x, y + 23 * k], [x + 9 * k, y + 18 * k]], 5 * k, INK, 0.4);
-    if (b.kind === 'gold') g.poly(flat(starPoly(x + r * 0.7, y - r * 0.7, 4, 21 + Math.sin(time * 9) * 5, 6))).fill(0xffffff).stroke({ color: INK, width: 3 });
+    if (b.kind === 'gold' && ripe) g.poly(flat(starPoly(x + r * 0.7, y - r * 0.7, 4, 21 + Math.sin(time * 9) * 5, 6))).fill(0xffffff).stroke({ color: INK, width: 3 });
     if (b.kind === 'beetle') this.drawBeetle(g, x, y - r * 0.5);
   }
 
@@ -120,8 +137,9 @@ export class ParadeScene extends FinaleFrame {
       this.streakText.text = `${s.streak}×`;
       this.streakText.position.set(-340, 912);
       this.streakText.scale.set(1 + (s.streak % STREAK) * 0.07);
+      for (const tag of this.tags) { const t = (this.time - tag.at) / 0.8; tag.text.visible = t < 1; if (t < 1) { tag.text.position.set(tag.x, tag.y - 30 - t * 70); tag.text.alpha = Math.min(1, 2 - t * 2); } }
       this.progress(s.points, PARADE_GOALS[s.level], 1 - (s.time - s.since) / PARADE_SECONDS);
     }
-    this.finishFrame(s.points, s.time - s.since < 5 ? 'Plopp-Parade! Tipp die reifen Blasen an. Alle Finger dürfen!' : 'Leuchtet sie weiß? Dann ist sie reif!');
+    this.finishFrame(s.points, s.time - s.since < 5 ? 'Plopp-Parade auf der Knallblasen-Matte! Alle Finger dürfen.' : 'Weißer Ring? Dann ist sie reif!');
   }
 }

@@ -6,7 +6,8 @@ Reihenfolge der Berufe. Vorschläge liegen in `openspec/changes/`.
 2. Gastroenterologe mit „Ass Zero“: fertig
 3. Unfallchirurg: fertig
 4. HNO mit „Popel-Bergwerk“: fertig
-5. In Arbeit, in dieser Reihenfolge: Hautarzt (`hautarzt`), Augen-Werkstatt (`optiker`)
+5. Hautarzt mit „Plopp-Parade“: fertig
+6. In Arbeit: Augen-Werkstatt (`optiker`)
 
 ## Später
 

@@ -663,7 +663,7 @@ async function sounds() {
     const distance = (a, b) => a.colour.reduce((s, v, i) => s + Math.abs(v - b.colour[i]), 0) + 2 * a.rhythm.reduce((s, v, i) => s + Math.abs(v - b.rhythm[i]), 0);
     const tools = await Promise.all(Object.keys(TOOL_SOUNDS).map(async (id) => { const data = await render(1.6, (s) => s.tool(id, 1)); return { id, ...level(data), print: print(data) }; }));
     const pairs = tools.flatMap((a, i) => tools.slice(i + 1).map((b) => ({ pair: `${a.id}/${b.id}`, d: distance(a.print, b.print) }))).sort((a, b) => a.d - b.d);
-    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], clap: [], powerCut: [], hic: [], tweet: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], snip: [], fart: [], nope: [], step: [], healed: [], party: [], siren: [], heart: [true], key: [0], sneeze: [220], drum: [], animal: [1], funnyVoice: [0, 220] };
+    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], clap: [], powerCut: [], hic: [], tweet: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], snip: [], fart: [], nope: [], step: [], healed: [], party: [], siren: [], heart: [true], key: [0], sneeze: [220], drum: [], animal: [1], funnyVoice: [0, 220], plopAt: [3] };
     const effects = await Promise.all(Object.entries(once).map(async ([id, args]) => ({ id, ...level(await render(1, (s) => s[id](...args))) })));
     const music = await Promise.all(['sneak', 'dance', 'race', 'pulse'].map(async (id) => ({ id, ...level(await render(6, (s) => s.play(id, 6))) })));
     const mute = level(await render(6, (s) => { s.play('sneak', 6); s.setMode('effects'); s.tool(null, 0); })).rms;
@@ -682,7 +682,7 @@ async function sounds() {
     return { tools: tools.map(({ id, rms, peak }) => ({ id, rms, peak })), pairs: pairs.slice(0, 8), effects, music, mute, ducked, rest, loops };
   });
   const { tools, pairs, effects, music, mute, ducked, rest, loops } = result;
-  check(tools.length === 63, 'a tool has no sound');
+  check(tools.length === 68, 'a tool has no sound');
   for (const { id, rms, peak } of [...tools, ...music]) check(rms > 0.004 && peak < 1, `sound ${id}: level ${rms.toFixed(4)}, peak ${peak.toFixed(2)}`);
   // Short sounds are judged by their peak, the mean over a second says nothing about them.
   for (const { id, peak } of effects) check(peak > 0.08 && peak < 1, `sound ${id}: peak ${peak.toFixed(2)}`);
@@ -870,6 +870,7 @@ async function clinic(name, profession, width, height, query, cases, after) {
     else if (move.way === 'press') await wait(move.amount * 760);
     else if (move.way === 'rub') await line(Array.from({ length: 9 }, (_, i) => ({ x: at.x + (i % 2 ? -62 : 62), y: at.y })));
     else if (move.way === 'turn') await line(Array.from({ length: 12 }, (_, i) => ({ x: at.x + Math.cos(i * 0.9) * 120, y: at.y + Math.sin(i * 0.9) * 100 })));
+    else if (move.free) await line([0, 1, 2, 3].map((i) => (i % 2 ? at : move.to[index])));
     else if (move.way === 'pull' || move.way === 'fit') await line([{ x: (at.x + move.to[index].x) / 2, y: (at.y + move.to[index].y) / 2 }, move.to[index]]);
     else if (move.way === 'trace') await line(move.at.slice(index));
     else if (move.way === 'dial') { const [a, b] = [move.at[0], move.to[0]]; await line([{ x: a.x + (b.x - a.x) * next.target, y: a.y + (b.y - a.y) * next.target }]); }
@@ -944,6 +945,23 @@ async function parade({ page, touch, client, wait, name }) {
   await page.waitForFunction(() => window.debug.parade().state.points >= 2, null, { timeout: 5000 }).catch(() => { throw new Error(`${name}: two fingers do not pop two bubbles`); });
   await page.evaluate(() => { window.debug.parade().state.since -= 40; });
   await page.waitForFunction(() => window.debug.parade().state.phase === 'done', null, { timeout: 5000 });
+  await wait(1200);
+  const button = await page.evaluate(() => { const r = window.debug.finaleLayout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  await touch('touchStart', button);
+  await touch('touchEnd');
+}
+
+/** The hunt for lost glasses: the lens rests on one of them, finds it, and the visit ends. */
+async function hunt({ page, touch, client, wait, name }) {
+  await page.waitForFunction(() => window.debug.playing() && window.debug.hunt().state.phase === 'play', null, { timeout: 5000 });
+  const at = await page.evaluate(() => { const { x, y } = window.debug.hunt().state.items.find((i) => i.glasses); return { x, y }; });
+  await touch('touchStart', await client(at.x > 0 ? at.x - 160 : at.x + 160, at.y));
+  await touch('touchMove', await client(at.x, at.y));
+  await page.waitForFunction(() => window.debug.hunt().state.points === 1, null, { timeout: 5000 }).catch(() => { throw new Error(`${name}: the lens finds nothing`); });
+  await touch('touchEnd');
+  check(!(await page.evaluate(() => window.debug.hunt().state.lens.down)), `${name}: the lens looks on without a finger`);
+  await page.evaluate(() => { window.debug.hunt().state.since -= 45; });
+  await page.waitForFunction(() => window.debug.hunt().state.phase === 'done', null, { timeout: 5000 });
   await wait(1200);
   const button = await page.evaluate(() => { const r = window.debug.finaleLayout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
   await touch('touchStart', button);
@@ -1118,6 +1136,9 @@ const tests = [
   () => clinic('skin', 'skin', 1180, 820, '&seed=8', 'pimple,wart', parade),
   () => clinic('skinPhone', 'skin', 844, 390, '&seed=9', 'mole,sun', parade),
   () => sizes('skin'),
+  () => clinic('optics', 'optics', 1180, 820, '&seed=8', 'chart,build', hunt),
+  () => clinic('opticsPhone', 'optics', 844, 390, '&seed=9', 'fundus,bent', hunt),
+  () => sizes('optics'),
   () => clinic('entPhone', 'ent', 844, 390, '&seed=9', 'hearing,bug', mine),
   () => sizes('ent'),
   () => clinic('traumaUrgent', 'trauma', 667, 375, '&seed=7', 'cpr'),

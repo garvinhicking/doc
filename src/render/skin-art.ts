@@ -1,6 +1,6 @@
 import type { Graphics } from 'pixi.js';
 import type { ReadonlyCase } from '../core/clinic';
-import { MUSHROOMS, PATCHES, PIMPLES, PORES, type SkinId, WARTS } from '../core/skin';
+import { CALENDAR, FRECKLES, MUSHROOMS, PATCHES, PIMPLES, PORES, type SkinId, WARTS } from '../core/skin';
 import { drawBody, paintMark, paintedSkin, shirtOf } from './body-art';
 import { MOTIF_COLORS, at, drawBandage, drawMotif, drawPalm, drawPlaster, limb, sparkles, turned } from './clinic-draw';
 import { type ClinicArt, type Moment, tiledRoom } from './clinic-scene';
@@ -15,10 +15,10 @@ const COMPLAINTS: Record<SkinId, string> = {
   sun: '„Ich will an den Strand!“', mosquito: '„Ich bin ein Büfett auf zwei Beinen.“', mole: '„Zähl mal meine Punkte!“', callus: '„Mit den Füßen kann ich Nüsse knacken.“', fungus: '„Es müffelt. Und es wächst.“', tattoo: '„Das war mal ein Delfin. Glaub ich.“',
 };
 const STEPS: Record<SkinId, readonly string[]> = {
-  pimple: ['Mach die Pickel reif! Halt das warme Tuch auf jeden.', 'Von beiden Seiten drücken! Im grünen Feld loslassen, dann macht es Plopp.', 'Sauber machen: Tonic auf jede Stelle reiben!'],
-  blackhead: ['Poren auf! Halt den Dampf vor die Nase.', 'Zieh jeden Mitesser mit der Schlinge ganz lang raus!', 'Mit Tonic abreiben!'],
-  wart: ['Rau wie Schmirgel! Feil jede Warze glatt.', 'Vereisen! Halt das Eisspray auf jede Warze.', 'Knack! Zieh die gefrorenen Warzen ab.'],
-  tan: ['Gleich die Streifen aus! Reib den Bräuner überall ein.', 'Welches Bild soll hell bleiben?'],
+  pimple: ['Mach die Pickel reif! Halt das warme Tuch auf jeden.', 'Drücken und halten! Ist der Pfeil im Grünen, lass los: Plopp!', 'Sauber machen: Tonic auf jede Stelle reiben!'],
+  blackhead: ['Poren auf! Halt den Dampf vor die Nase.', 'Greif mit der Schlinge zu und zieh, zieh, zieh! Egal wohin.', 'Mit Tonic abreiben!'],
+  wart: ['Rau wie Schmirgel! Feil jede Warze glatt.', 'Vereisen! Halt das Eisspray auf jede Warze.', 'Abwarten! Reiß drei Kalenderblätter ab, dann fallen sie von allein.'],
+  tan: ['Gleich die Streifen aus! Reib den Bräuner überall ein.', 'Welches Bild soll hell bleiben?', 'Noch Sommersprossen dazu? Tupf drei auf die Nase!'],
   paint: ['Tiger, Galaxie, Dino oder Blumen? Such dir was aus!', 'Mal das Muster von Punkt zu Punkt auf!', 'Glitzer drüber, drei Mal schütteln!'],
   eczema: ['Die Kratzhand braucht Beschäftigung! Gib ihr den Teddy.', 'Kühl jede juckende Stelle mit dem feuchten Tuch!', 'Dick eincremen! Alle drei Stellen.', 'Kreise um den Arm: feuchter Verband!'],
   tick: ['Schau mit der Leuchtlupe hin! Wer sitzt da?', 'Schieb die Zeckenkarte drunter und zieh sie langsam raus!', 'Sauber machen: Spray verreiben!', 'Kreis die Stelle mit dem Stift ein!'],
@@ -30,7 +30,7 @@ const STEPS: Record<SkinId, readonly string[]> = {
   tattoo: ['Schutzbrille auf, vorher kein Laser!', 'Radier das alte Tattoo mit dem Laser weg!', 'Welches neue Klebe-Tattoo soll drauf?'],
 };
 const FACTS: Record<SkinId, string> = {
-  pimple: 'Plopp und weg! Zu Hause bitte nicht drücken, sonst entzündet es sich.', blackhead: 'Spaghetti satt! Mitesser sind Hauttalg, kein Dreck. Zu Hause lieber nicht drücken.', wart: 'Abgefallen! Warzen kommen von Viren. Im Schwimmbad helfen Badelatschen.', tan: 'Ausgeglichen! Bräuner ist nur Farbe und schützt nicht. Schatten, Hut und Creme bleiben Pflicht.',
+  pimple: 'Plopp und weg! Zu Hause bitte nicht drücken, sonst entzündet es sich.', blackhead: 'Spaghetti satt! Mitesser sind Hauttalg, kein Dreck. Zu Hause lieber nicht drücken.', wart: 'Von allein abgefallen! Warzen nie abreißen. Im Schwimmbad helfen Badelatschen.', tan: 'Ausgeglichen! Bräuner ist nur Farbe und schützt nicht. Schatten, Hut und Creme bleiben Pflicht.',
   paint: 'Raaar! Körperfarbe geht mit Wasser und Seife wieder ab.', eczema: 'Viel besser! Neurodermitis ist nicht ansteckend, und niemand ist schuld daran.', tick: 'Raus! Ohne Öl und Kleber. Wird die Stelle später rot und größer: zum Arzt.', sun: 'Strandfertig! Mittags in den Schatten und alle zwei Stunden nachcremen.',
   mosquito: 'Ruhe im Büfett! Kühlen hilft gegen Jucken, Kratzen macht es schlimmer.', mole: 'Gut geschaut! Verändert sich ein Muttermal, zeig es einer Ärztin.', callus: 'Zart wie ein Pfirsich! Hornhaut schützt den Fuß, wo Schuhe drücken.', fungus: 'Alles trocken! Fußpilz mag es feucht, darum zwischen den Zehen abtrocknen.', tattoo: 'Weg damit! Echte Tattoos gehen nur langsam und mit viel Laser ab.',
 };
@@ -124,8 +124,11 @@ function drawBlackheads(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): 
     if (far >= 1) { eaten++; g.circle(p.x, p.y, r).fill(shadeOf(skin, 0.45)); return; }
     if (far > 0) {
       // The longest noodle in the world
-      const to = m.move!.to![i]!;
-      const line = smooth(Array.from({ length: 9 }, (_, k): Pt => { const t = k / 8; const wave = Math.sin(t * 9 + time * 8) * 26 * t * (1 - t) * 3; return [p.x + (to.x - p.x) * far * t + wave, p.y + (to.y - p.y) * far * t + Math.abs(wave) * 0.5]; }), false, 6);
+      const { tool } = m.state;
+      const to = { x: tool.x, y: tool.y };
+      // It hangs on the loop and gets longer in more and more curls.
+      const curls = 1 + far * 4;
+      const line = smooth(Array.from({ length: 41 }, (_, k): Pt => { const t = k / 40; const a = t * curls * Math.PI * 2 + time * 3; const swell = Math.sin(t * Math.PI) * (14 + far * 62); return [p.x + (to.x - p.x) * t + Math.cos(a) * swell, p.y + (to.y - p.y) * t + Math.sin(a) * swell * 0.8 + swell * 0.5]; }), false, 3);
       for (const [w, color] of [[23, INK], [13, 0xfff0c4]] as const) { g.moveTo(...line[0]!); for (const q of line.slice(1)) g.lineTo(...q); g.stroke({ width: w, color, cap: 'round', join: 'round' }); }
       const [hx, hy] = line.at(-1)!;
       g.circle(hx, hy, 14).fill(0x3b2417).stroke({ color: INK, width: 4 });
@@ -163,8 +166,22 @@ function drawFootCase(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): vo
       for (const [dx, dy, r] of [[-20, -14, 8], [16, -24, 9], [8, 2, 6]] as const) g.circle(x + dx + w * 0.6, y + dy, r).fill(0xffffff);
       face(g, x, y + 28, 0.55, far > 0 ? 'scared' : 'calm', time + i);
     });
-    const q = c.solved ? { x: 0, y: 480 } : c.step === 2 ? c.pieces[0]! : null;
-    if (q) { const k = c.solved ? 3.3 : 1; const shape = at(smooth([[-70, -84], [70, -84], [96, -20], [84, 80], [0, 96], [-84, 80], [-96, -20]], true, 6), q.x, q.y, k); inkShape(g, shape, { fill: 0x57b8ff, line: 8, shade: true, lit: 0.93 }); for (const d of [-40, 0, 40]) inkStroke(g, at([[-86, d], [0, d + 10], [86, d]], q.x, q.y, k), 13 * k, d ? 0xffd21f : 0xffffff, 0.6); drawMotif(g, 1, q.x, q.y - 60 * (k > 1 ? 2 : 0.6), k > 1 ? 2.2 : 1); }
+if (c.solved) {
+      // Pulled over toes and heel, with a cuff at the ankle
+      inkShape(g, smooth([[-316, 420], [-270, 270], [-120, 220], [120, 220], [270, 270], [316, 420], [292, 640], [226, 800], [-226, 800], [-292, 640]], true, 8), { fill: 0x57b8ff, line: 13, shade: true, lit: 0.95 });
+      g.poly(flat(smooth([[-290, 330], [-250, 262], [-110, 230], [110, 230], [250, 262], [290, 330], [0, 372]], true, 7))).fill(0xffd21f);
+      for (const y of [470, 560, 650]) inkStroke(g, [[-296 + (y - 470) * 0.14, y - 16], [0, y + 14], [296 - (y - 470) * 0.14, y - 16]], 25, 0xffffff, 0.9);
+      inkShape(g, wonkyBox(-244, 770, 488, 96, 26, 3), { fill: 0xffd21f, line: 11, shade: true, lit: 0.94 });
+      for (let i = 0; i < 9; i++) inkStroke(g, [[-204 + i * 51, 782], [-206 + i * 51, 818], [-204 + i * 51, 854]], 8, 0xd99a1f, 0.8);
+      face(g, 0, 300, 1.7, 'glad');
+    } else if (c.step === 2) {
+      const q = c.pieces[0]!;
+      const sock = (pts: readonly Pt[]): Pt[] => at(pts, q.x, q.y);
+      inkShape(g, sock(smooth([[-34, -92], [40, -92], [42, 10], [36, 62], [-20, 88], [-92, 86], [-104, 46], [-70, 18], [-36, 4]], true, 6)), { fill: 0x57b8ff, line: 8, shade: true, lit: 0.92 });
+      inkShape(g, sock(wonkyBox(-42, -108, 90, 36, 10, 2)), { fill: 0xffd21f, line: 7 });
+      for (const y of [-44, -14]) inkStroke(g, sock([[-32, y], [4, y + 6], [40, y]]), 13, 0xffffff, 0.8);
+      g.poly(flat(sock(smooth([[-98, 48], [-72, 24], [-58, 82], [-92, 82]], true, 5)))).fill(0xffd21f);
+    }
     if (c.solved) sparkles(g, 0, 400, time, 300);
     return;
   }
@@ -172,9 +189,11 @@ function drawFootCase(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): vo
   if (c.id === 'wart') WARTS.forEach((p, i) => {
     const smoothed = share(c, 0, i);
     const cold = share(c, 1, i);
-    const far = share(c, 2, i);
-    if (far >= 1) { g.poly(flat(ellipse(p.x, p.y, 40, 34, 22))).fill({ color: 0xff8a9a, alpha: 0.5 }); return; }
-    const [x, y] = [p.x + (p.x < 0 ? -190 : 190) * far, p.y - 180 * far];
+    // One leaf, one wart
+    const gone = c.solved || (c.step === 2 && c.parts[0]! >= (i + 1) / 3 - 0.01);
+    if (gone) { g.poly(flat(ellipse(p.x, p.y, 40, 34, 22))).fill({ color: 0xff8a9a, alpha: 0.5 }); return; }
+    const loose = c.step === 2 ? Math.sin(time * 9 + i) * 5 : 0;
+    const [x, y] = [p.x + loose, p.y];
     const color = mix(mix(skin, 0xc9a06a, 0.7), 0x8fe4ff, cold);
     // A cauliflower that turns into an ice cube
     if (cold < 1) { for (let k = 0; k < 7; k++) { const a = k * 0.9; const r = (k ? 38 : 0) * (1 - cold * 0.3); inkShape(g, ellipse(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.85, 31 - smoothed * 6, 28 - smoothed * 6, 18), { fill: color, line: 6, shade: true, lit: 0.84 }); } }
@@ -182,7 +201,15 @@ function drawFootCase(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): vo
     face(g, x, y - 4, 1, cold === 1 ? 'scared' : 'cross', time + i);
     if (cold > 0) for (let k = 0; k < 3; k++) { const t = (time * 0.5 + k / 3) % 1; g.poly(flat(ellipse(x - 40 + k * 40, y + 50 + t * 34, 25 * (1 - t) + 6, 13, 14))).fill({ color: 0xffffff, alpha: 0.6 * (1 - t) }); }
   });
-  else {
+  if (c.id === 'wart' && (c.step === 2 || c.solved)) {
+    const torn = c.solved ? 3 : Math.round(c.parts[0]! * 3);
+    const { x, y } = CALENDAR;
+    inkShape(g, wonkyBox(x - 74, y - 84, 148, 168, 14, 3), { fill: 0xffffff, line: 8, shade: 0xe6ecff, lit: 0.95 });
+    inkShape(g, wonkyBox(x - 74, y - 84, 148, 44, 12, 2), { fill: 0xff3d5a, line: 6 });
+    for (const s of [-1, 1]) g.circle(x + s * 40, y - 88, 9).fill(0x4b3b7a).stroke({ color: INK, width: 4 });
+    for (let i = 0; i < 3; i++) { const cx = x - 42 + i * 42; g.circle(cx, y + 18, 16).fill(i < torn ? 0x3fdc5a : 0xe6ecff).stroke({ color: INK, width: 4 }); if (i < torn) inkStroke(g, [[cx - 8, y + 18], [cx - 2, y + 25], [cx + 9, y + 10]], 6, INK, 0.6); }
+  }
+  if (c.id === 'callus') {
     const soft = share(c, 0);
     const spots: Pt[] = [[-60, 620], [60, 620], [0, 330]];
     spots.forEach(([x, y], i) => {
@@ -217,7 +244,8 @@ function drawTorso(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void 
     bands.forEach(([y, i]) => { if (done[i]! < 1) g.poly(flat(smooth([[-268, y - 34], [0, y - 22], [268, y - 34], [270, y + 28], [0, y + 42], [-270, y + 28]], true, 6))).fill({ color: skin, alpha: 1 - done[i]! }).stroke({ color: shadeOf(base, 0.2), width: 5, alpha: 1 - done[i]! }); });
     inkShape(g, smooth([[-288, 760], [0, 790], [288, 760], [300, 1100], [-300, 1100]], true, 6), { fill: shirtOf(m.state.head.look), line: 9 });
     top();
-    if (c.solved) { const pick = c.picked[1] ?? 0; g.poly(flat(ellipse(0, 440, 62, 58, 30))).fill(mix(skin, 0xffffff, 0.2)); drawMotif(g, pick, 0, 440, 1.7); }
+    if (c.step === 2 || c.solved) { const pick = c.picked[1] ?? 0; g.poly(flat(ellipse(0, 440, 62, 58, 30))).fill(mix(skin, 0xffffff, 0.2)); drawMotif(g, pick, 0, 440, 1.7); }
+    if (c.step === 2 || c.solved) FRECKLES.forEach((p, i) => { if (c.solved || c.parts[i] === 1) for (const [dx, dy] of [[-9, -4], [5, 3], [-2, 10], [11, -7]] as const) g.circle(p.x + dx, p.y + dy, 4).fill(shadeOf(skin, 0.6)); });
   } else {
     // Swimwear, and a sun that can hardly wait
     inkShape(g, smooth([[-292, 700], [0, 730], [292, 700], [300, 1100], [-300, 1100]], true, 6), { fill: shirtOf(m.state.head.look), line: 9 });
@@ -265,8 +293,8 @@ function drawBellyCase(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): v
     return;
   }
   bigBelly(g, m, skin);
-  const odd = c.answers[0] ?? c.picked[1] ?? 0;
-  if (c.step === 0 && !c.solved) ([[-210, 330], [-70, 260], [80, 330], [210, 260]] as const).forEach(([x, y], i) => { drawMole(g, i === odd, x, y, 0.85, i, time); if (c.parts[i] === 1) g.circle(x, y, 62).stroke({ color: 0xffd21f, width: 8 }); });
+  const odd = c.variant;
+  if (c.step < 2 && !c.solved) ([[-210, 330], [-70, 260], [80, 330], [210, 260]] as const).forEach(([x, y], i) => { drawMole(g, i === odd, x, y, 0.85, i, time); if (c.step === 1 || c.parts[i] === 1) g.circle(x, y, 62).stroke({ color: 0xffd21f, width: 8 }); });
   else { drawMole(g, true, 0, 400, 2.1, 0, time); const ring = total(c, 2); if (ring > 0) g.moveTo(0, 245).arc(0, 400, 155, -Math.PI / 2, -Math.PI / 2 + ring * Math.PI * 2 - 0.001).stroke({ color: 0x9b59f0, width: 17 }); }
   if (c.solved) sparkles(g, 0, 420, time, 280);
 }
@@ -286,9 +314,9 @@ function drawArmCase(g: Graphics, front: Graphics, c: ReadonlyCase, m: Moment, s
     const left = 1 - total(c, 1);
     if (left > 0.01) {
       // Nobody knows what it was meant to be.
-      const color = mix(skin, c.variant ? 0x2f5fa0 : 0x2f7a5a, 0.72 * left);
-      for (const p of (c.variant ? [[[-120, 440], [-60, 360], [20, 350], [90, 400], [130, 370]], [[-120, 440], [-40, 470], [60, 450], [130, 480]], [[-20, 352], [0, 310], [30, 350]]] : [[[-100, 380], [-20, 330], [70, 360], [90, 450], [0, 500], [-90, 460], [-100, 380]], [[-40, 400], [0, 430], [50, 400]], [[-120, 520], [0, 540], [120, 520]]]) as Pt[][]) inkStroke(front, p, 24, color, 0.4);
-      for (const s of [-1, 1]) front.circle(s * 26, 400, 9).fill(color);
+      const color = mix(skin, c.variant ? 0x2f5fa0 : 0x2f7a5a, 0.9 * left);
+      for (const p of (c.variant ? [[[-120, 440], [-60, 360], [20, 350], [90, 400], [130, 370]], [[-120, 440], [-40, 470], [60, 450], [130, 480]], [[-20, 352], [0, 310], [30, 350]]] : [[[-100, 380], [-20, 330], [70, 360], [90, 450], [0, 500], [-90, 460], [-100, 380]], [[-40, 400], [0, 430], [50, 400]], [[-120, 520], [0, 540], [120, 520]]]) as Pt[][]) { inkStroke(front, p, 34, mix(skin, 0xffffff, 0.5 * left), 0.5); inkStroke(front, p, 21, color, 0.4); }
+      for (const s of [-1, 1]) front.circle(s * 26, 400, 13).fill(mix(skin, 0xffffff, 0.5 * left)).circle(s * 26, 400, 8).fill(color);
     }
     if (c.solved) { drawMotif(front, c.picked[2] ?? 0, 0, y - 6, 3.4); sparkles(front, 0, y, time, 220); }
     // Goggles for the patient
@@ -411,7 +439,7 @@ export const SKIN_ART: ClinicArt = {
   },
   tile: (g, c, i, x, y, m) => {
     if (c.id === 'paint') { g.poly(flat(ellipse(x, y, 50, 48, 28))).fill(paintedSkin(m.state.head.look.skin, i)).stroke({ color: INK, width: 6 }); for (let k = 0; k < 4; k++) paintMark(g, i, x + (k % 2 ? 19 : -19), y + (k > 1 ? 18 : -18), 0.62, k); return; }
-    if (c.id === 'mole') return drawMole(g, i === c.answers[0], x, y, 1.05, i, m.time);
+    if (c.id === 'mole') return drawMole(g, i === c.variant, x, y, 1.05, i, m.time);
     if (c.id === 'mosquito') return drawPlaster(g, i, x, y, 0.62);
     g.circle(x, y, 46).fill(MOTIF_COLORS[i % 4]!).stroke({ color: INK, width: 5 });
     return drawMotif(g, i, x, y, 1.4);
@@ -425,8 +453,8 @@ export const SKIN_ART: ClinicArt = {
       case 'partDone':
         if (event.way === 'press') { fx.burst('foam', 16, event.at.x, event.at.y - 40, { angle: -Math.PI / 2, spread: 0.9, speed: 720, life: 0.8, tint: 0xfff3a0 }); return 'PLOPP!'; }
         if (event.id === 'blackhead' && event.way === 'pull') return ['Schlüüürf!', 'Wie lang ist der denn?', 'Spaghetti-Alarm!', 'Noch ein Löffel Soße?'][event.index % 4]!;
-        if (event.id === 'wart' && event.way === 'pull') return 'Knack! Ab ist sie.';
         return null;
+      case 'touched': if (event.id === 'wart' && event.way === 'tap') { fx.burst('dust', 10, event.at.x, event.at.y, { speed: 320, life: 0.7, tint: 0xffffff }); return 'Ratsch! Plumps, eine fällt ab.'; } return null;
       case 'missed': return 'Der ist rund und einfarbig, alles gut. Welcher ist zackig?';
       case 'picked': return event.id === 'paint' ? ['Tiger! Raaar!', 'Galaxie! Bitte anschnallen!', 'Dino! Vorsicht, Schwanz!', 'Blumen! Achtung, Bienen!'][event.index]! : null;
       case 'stepDone': if (event.id === 'fungus' && event.step === 1) fx.burst('puff', 24, 0, 440, { speed: 420, gravity: -60, life: 1 }); return null;

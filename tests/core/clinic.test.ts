@@ -78,6 +78,25 @@ describe('movements', () => {
     stroke(clinic, [p(0, 300), p(0, 100)]);
     expect(clinic.state.cases[0]!.step).toBe(1);
   });
+  it('a free pull counts in every direction and still slips back', () => {
+    const free: Move = { ...MOVES.pull, amount: 300, free: true };
+    const clinic = new Clinic(plan({ it: { zone: 'arm', moves: [free, END] } }), 3, { ailments: ['it'] });
+    clinic.dispatch({ type: 'start', level: 'easy' });
+    clinic.dispatch({ type: 'enter', zone: 'arm' });
+    clinic.dispatch({ type: 'takeTool', tool: 'a' });
+    stroke(clinic, [p(0, 300), p(0, 500)]);
+    expect(clinic.state.cases[0]!.parts).toEqual([0]);
+    stroke(clinic, [p(0, 300), p(0, 500), p(160, 500)]);
+    expect(clinic.state.cases[0]!.step).toBe(1);
+  });
+  it('some things are not for children', () => {
+    const adult = plan({ q: { zone: 'a', moves: [MOVES.tap] }, r: { zone: 'b', moves: [MOVES.tap], grownUps: true } });
+    for (const seed of seeds) {
+      const clinic = new Clinic(adult, seed);
+      clinic.dispatch({ type: 'start', level: 'tricky' });
+      if (['boy', 'girl'].includes(clinic.state.head.look.kind)) expect(clinic.state.cases.map((c) => c.id)).toEqual(['q']);
+    }
+  });
   it('a line counts even if the finger is only seen at both ends', () => {
     const clinic = single('trace');
     stroke(clinic, [p(-200, 300), p(200, 300)]);

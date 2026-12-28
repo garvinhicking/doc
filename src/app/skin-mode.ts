@@ -33,8 +33,9 @@ export class SkinMode extends FinaleMode {
   private pop(event: ParadeEvent): void {
     const { sound } = this.host;
     switch (event.type) {
-      case 'popped': sound.plop(); return event.gold || event.points > 1 ? sound.stars(2) : undefined;
+      case 'popped': sound.plopAt(event.streak); return event.gold || event.points > 1 ? sound.stars(2) : undefined;
       case 'squeaked': return sound.squeak();
+      case 'wave': return sound.fanfare();
       case 'flew': return sound.tweet();
       case 'finished': return sound.party();
       default: return undefined;

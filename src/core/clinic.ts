@@ -1,4 +1,4 @@
-import type { Look } from './look';
+import { type Look, isChild } from './look';
 import { Rng } from './rng';
 import { type Head, createHead } from './salon-head';
 import { STEP } from './stepper';
@@ -47,6 +47,10 @@ export interface Move {
   to?: readonly Point[];
   amount: number;
   reach?: number;
+  /** Pulling in any direction counts, `amount` is the length of the way. */
+  free?: boolean;
+  /** When guessing, the look of the case is the answer. */
+  look?: boolean;
 }
 /** Fingers may miss a place in the overview by this much. */
 export const ZONE_SLACK = 34;
@@ -55,6 +59,8 @@ export interface Ailment {
   moves: readonly Move[];
   /** How many looks it has. */
   variants?: number;
+  /** Nothing for children. */
+  grownUps?: boolean;
 }
 export interface Plan {
   tools: readonly string[];
@@ -321,7 +327,7 @@ export class Clinic {
       if (delivered) ids.push(urgent);
       const zones = new Set<string>();
       // What has not been here for the longest time comes first.
-      const order = this.rng.shuffle(Object.keys(ailments).filter((id) => id !== urgent)).sort((a, b) => (s.seen[a] ?? 0) - (s.seen[b] ?? 0));
+      const order = this.rng.shuffle(Object.keys(ailments).filter((id) => id !== urgent && !(ailments[id]!.grownUps && isChild(s.head.look.kind)))).sort((a, b) => (s.seen[a] ?? 0) - (s.seen[b] ?? 0));
       for (const id of order) {
         if (zones.size === count) break;
         if (zones.has(ailments[id]!.zone)) continue;
@@ -376,7 +382,7 @@ export class Clinic {
     const move = this.moveOf(c);
     if (!move) return;
     c.parts = ['turn', 'beat', 'dial', 'choose'].includes(move.way) ? [0] : move.way === 'guess' ? Array.from({ length: move.amount }, () => 0) : move.at.map(() => 0);
-    c.answers = move.way === 'guess' ? c.parts.map(() => this.rng.int(0, move.at.length - 1)) : [];
+    c.answers = move.way === 'guess' ? c.parts.map(() => (move.look ? c.variant : this.rng.int(0, move.at.length - 1))) : [];
     c.pieces = move.way === 'fit' ? move.at.map((p) => ({ x: p.x, y: p.y })) : [];
     c.value = 0;
     if (move.way === 'beat') this.data.beat = { at: -9, good: false, inTime: 0 };
@@ -534,6 +540,11 @@ export class Clinic {
       }
       case 'pull': {
         if (held < 0) return;
+        if (move.free) {
+          tool.working = true;
+          this.idle = 0;
+          return this.grow(c, move, held, Math.hypot(x - ax, y - ay) / move.amount);
+        }
         const [from, to] = [move.at[held]!, move.to![held]!];
         const [dx, dy] = [to.x - from.x, to.y - from.y];
         const far = ((x - from.x) * dx + (y - from.y) * dy) / (dx * dx + dy * dy);
