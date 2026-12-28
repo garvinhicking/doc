@@ -1,5 +1,7 @@
 import '@fontsource/bangers';
 import '@fontsource/baloo-2/700.css';
+import type { Surroundings } from '../render/trigger-layout';
+import { Trigger, TriggerButton } from './trigger';
 import { Application, Container, type Texture } from 'pixi.js';
 import { Sound } from '../audio/sound';
 import { Speaker } from '../audio/speaker';
@@ -314,6 +316,8 @@ async function boot(): Promise<void> {
     });
   };
 
+  const trigger = new Trigger();
+  scene.trigger = trigger;
   const applyOptions = (): void => {
     const { handOffset, tone } = options;
     scene.handSide = handOffset === 'right' ? -1 : 1;
@@ -322,6 +326,7 @@ async function boot(): Promise<void> {
     speaker.auto = tone === 'all';
     speaker.silent = tone === 'off';
     if (tone !== 'all') speaker.stop();
+    trigger.on = options.trigger;
     speaker.onVoice();
   };
   applyOptions();
@@ -357,8 +362,10 @@ async function boot(): Promise<void> {
     const p = toScene(viewport, x, y);
     return { x: p.x - viewport.width / 2, y: p.y };
   };
+  const triggerButton = new TriggerButton(trigger, () => localStorage, { press: (stab) => { if (stab) sound.click(true); }, drop: () => sound.pop() });
   const input = attachInput(app.canvas, {
     game,
+    trigger,
     scale: () => viewport.scale,
     layout: () => scene.layout,
     rail: scene.rail,
@@ -416,6 +423,7 @@ async function boot(): Promise<void> {
     isOnPhoto: (x, y) => scene.gallery.isOnFresh(x, y),
     toScene: place,
   });
+  trigger.onPress = input.press;
 
   const lobby = waiting = new WaitingRoom({ stage, toScene: place, sound, show: (room) => {
     root.removeChildren();
@@ -454,7 +462,7 @@ async function boot(): Promise<void> {
     stage.append(pane);
     room = new AbortController();
     const wanted = wish.get('cases')?.split(',');
-    mode = create({ ...(wanted && { wanted }), ...extra, canvas: pane, signal: room.signal, width: viewport.width, compact: viewport.scale < 0.55, seed: extra.practice ? crypto.getRandomValues(new Uint32Array(1))[0]! : seed, sound, aim, wait, onNote: readNote, toScene: place, snap: snap(0.6) });
+    mode = create({ ...(wanted && { wanted }), ...extra, canvas: pane, signal: room.signal, width: viewport.width, compact: viewport.scale < 0.55, seed: extra.practice ? crypto.getRandomValues(new Uint32Array(1))[0]! : seed, sound, aim, trigger, wait, onNote: readNote, toScene: place, snap: snap(0.6) });
     root.addChild(mode.view);
     settle();
     mode.start(level, players);
@@ -470,6 +478,8 @@ async function boot(): Promise<void> {
     speaker.stop();
     const old = mode;
     mode = null;
+    trigger.press(false);
+    trigger.onPress = input.press;
     root.removeChildren();
     old?.view.destroy({ children: true });
   };
@@ -558,6 +568,9 @@ async function boot(): Promise<void> {
     if (quality.frame(t.elapsedMS)) app.renderer.resize(app.screen.width, app.screen.height, quality.resolution);
     const steps = stepper.advance(t.elapsedMS / 1000);
     const paused = Boolean(optionsPage?.open) || puzzles.open;
+    const { tool: held, phase, announcing, wallOpen } = game.state;
+    const tool = paused || lobby.open || portrait.matches || !title.hidden ? null : mode ? mode.tool ?? null : phase === 'treat' && !announcing && !wallOpen ? held.active : null;
+    triggerButton.update(tool === null ? null : { tool, bench: !mode ? 'dentist' : mode instanceof SalonMode ? 'salon' : 'clinic', layout: (mode?.layout ?? scene.layout) as Surroundings, screen: viewport });
     if (puzzles.current) puzzles.solved(puzzleDone());
     if (lobby.open) {
       const still = paused || portrait.matches;

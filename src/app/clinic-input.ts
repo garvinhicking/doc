@@ -2,6 +2,7 @@ import { type Clinic, PARTY_SECONDS, ZONE_SLACK } from '../core/clinic';
 import type { ClinicLayout } from '../render/clinic-layout';
 import { type Rect, contains } from '../render/layout';
 import type { Aim } from './options';
+import type { Trigger } from './trigger';
 
 export interface ClinicInputHost {
   clinic: Clinic;
@@ -10,6 +11,7 @@ export interface ClinicInputHost {
   layout(): ClinicLayout;
   slots(): readonly { tool: string; rect: Rect }[];
   aim(fingerY: number): Aim;
+  trigger: Trigger;
   onRest(resting: boolean): void;
   onNote(): boolean;
   /** The button after the party. */
@@ -19,8 +21,8 @@ export interface ClinicInputHost {
 
 /** One finger works on the patient, a second one may press buttons. */
 export function attachClinicInput(target: HTMLElement, host: ClinicInputHost): void {
-  const { clinic } = host;
-  let finger: { id: number; touch: boolean } | null = null;
+  const { clinic, trigger } = host;
+  let finger: { id: number; touch: boolean; x: number; y: number } | null = null;
   const point = (x: number, y: number, touch: boolean, down: boolean): void => {
     // The finger itself does the work without a tool, or if the step needs none.
     const c = clinic.current;
@@ -29,7 +31,18 @@ export function attachClinicInput(target: HTMLElement, host: ClinicInputHost): v
     const tip = { x: x + aim.x, y: y + aim.y };
     // Tip or finger, one of them has to be clear of the shelf. Without a distance both are the same.
     const work = Math.min(tip.y, y) < host.layout().tray.y - 10;
-    clinic.dispatch({ type: 'pointer', ...tip, down: down && work, ...(touch && !bare && { finger: { x, y } }) });
+    clinic.dispatch({ type: 'pointer', ...tip, down: down && work && trigger.allows(touch && !bare), ...(touch && !bare && !trigger.on && { finger: { x, y } }) });
+  };
+  /** Without a finger on the patient the tool stays where it was aimed. */
+  const leave = (): void => {
+    const { x, y, active } = clinic.state.tool;
+    const c = clinic.current;
+    clinic.dispatch({ type: 'pointer', x, y, down: trigger.alone && active !== null && c !== null && clinic.moveOf(c)?.tool !== null && y < host.layout().tray.y - 10 });
+  };
+  trigger.onPress = () => {
+    if (!host.active()) return;
+    if (finger) point(finger.x, finger.y, finger.touch, true);
+    else leave();
   };
   target.addEventListener('pointerdown', (e) => {
     if (!host.active()) return;
@@ -54,9 +67,11 @@ export function attachClinicInput(target: HTMLElement, host: ClinicInputHost): v
       clinic.dispatch(s.tool.active === slot.tool ? { type: 'returnTool' } : { type: 'takeTool', tool: slot.tool });
       if (finger || clinic.state.tool.active === null) return;
     } else if (finger) return;
-    finger = { id: e.pointerId, touch };
+    finger = { id: e.pointerId, touch, x, y };
     target.setPointerCapture(e.pointerId);
     host.onRest(false);
+    // Whoever comes down somewhere else with the button held begins afresh there.
+    if (trigger.alone) point(x, y, touch, false);
     point(x, y, touch, !slot);
   });
   target.addEventListener('pointermove', (e) => {
@@ -70,6 +85,7 @@ export function attachClinicInput(target: HTMLElement, host: ClinicInputHost): v
     const batch = e.getCoalescedEvents?.() ?? [];
     for (const sample of batch.length ? batch : [e]) {
       const { x, y } = host.toScene(sample.clientX, sample.clientY);
+      Object.assign(finger, { x, y });
       point(x, y, finger.touch, true);
     }
   });
@@ -78,7 +94,6 @@ export function attachClinicInput(target: HTMLElement, host: ClinicInputHost): v
     const { touch } = finger;
     finger = null;
     host.onRest(touch);
-    const { x, y } = clinic.state.tool;
-    clinic.dispatch({ type: 'pointer', x, y, down: false });
+    leave();
   });
 }

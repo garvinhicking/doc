@@ -1,6 +1,7 @@
 import { CHOICES, SALON_TRAYS, type SalonTool } from '../core/salon-content';
 import { VIEWS, type View } from '../core/salon-head';
 import type { Rect } from './layout';
+import { triggerSize } from './trigger-layout';
 
 /** Screen layout of the hair salon, in the same places as in the dentist's practice. */
 export interface SalonLayout {
@@ -27,7 +28,7 @@ export interface SalonLayout {
   after: Rect;
 }
 
-export function createSalonLayout(width: number, tray: number, compact = false): SalonLayout {
+export function createSalonLayout(width: number, tray: number, compact = false, trigger = false): SalonLayout {
   const half = width / 2;
   const edge = Math.min(half, 800) - 18;
   const outer = compact ? half - 18 : edge;
@@ -53,11 +54,14 @@ export function createSalonLayout(width: number, tray: number, compact = false):
   const order: View[] = ['front', 'back', 'left', 'right'];
   const lowH = compact ? 126 : 112;
   const photo = Math.min(270, column);
+  // Makes room for the button that sets off the tool: beside the choices if they are wide, otherwise below.
+  const spare = trigger ? triggerSize(compact, column) + 30 : 0;
+  const wide = column - spare > 250;
   return {
     width, compact, name, caption, finish,
     counter: { x: -outer, y: 16, w: icon * 1.5, h: icon },
     help: small(0), options: small(1),
-    choices: { x: -outer, y: top, w: column, h: caption.y - 14 - top },
+    choices: { x: -outer, y: top, w: wide ? column - spare : column, h: caption.y - 14 - top - (wide ? 0 : spare) },
     wishes: { x: inner, y: 16, w: column, h: viewY - 14 - 16 },
     views: order.filter((v) => VIEWS.includes(v)).map((view, i) => ({ view, rect: { x: inner + (i % 2) * (viewW + 8), y: viewY + Math.floor(i / 2) * (viewH + 8), w: viewW, h: viewH } })),
     tray: shelf,

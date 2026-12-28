@@ -20,8 +20,9 @@ export class ClinicMode implements Mode {
     if (host.practice) this.art = art = { ...art, nextLabel: NEXT_PUZZLE };
     this.clinic = new Clinic(plan, host.seed, host.wanted && { ailments: host.wanted });
     this.scene = new ClinicScene(this.clinic, art, host.width, host.compact);
+    this.scene.trigger = host.trigger;
     attachClinicInput(host.canvas, {
-      clinic: this.clinic, active: () => this.active, layout: () => this.scene.layout, slots: () => this.scene.slots, aim: host.aim, onNote: host.onNote, toScene: host.toScene, onNext: () => this.next(),
+      clinic: this.clinic, active: () => this.active, layout: () => this.scene.layout, slots: () => this.scene.slots, aim: host.aim, trigger: host.trigger, onNote: host.onNote, toScene: host.toScene, onNext: () => this.next(),
       onRest: (resting) => { this.scene.resting = resting; },
     });
   }
@@ -44,6 +45,12 @@ export class ClinicMode implements Mode {
   get spoken(): string {
     const { phase, players, player } = this.clinic.state;
     return phase === 'call' ? `${this.art.callAbove} ${players[player]}! ${this.art.callBelow(players[1 - player]!)}.` : this.scene.hint;
+  }
+  /** Steps for the bare finger need no button. */
+  get tool(): string | null {
+    const { clinic } = this;
+    const c = clinic.current;
+    return this.active && clinic.state.phase === 'near' && c && clinic.moveOf(c)?.tool !== null ? clinic.state.tool.active : null;
   }
   get solved(): boolean { const { cases } = this.clinic.state; return cases.length > 0 && cases.every((c) => c.solved); }
   get background(): number { return this.clinic.state.head.look.background; }

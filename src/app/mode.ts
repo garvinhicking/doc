@@ -4,6 +4,7 @@ import type { Rect } from '../render/layout';
 import type { Snap } from '../render/gallery';
 import type { WaitingGuest } from '../render/waiting-scene';
 import type { Aim } from './options';
+import type { Trigger } from './trigger';
 
 /** What a profession gets from the application around it. */
 export interface ModeHost {
@@ -22,6 +23,8 @@ export interface ModeHost {
   /** Lets a child choose who comes next. */
   wait(guests: readonly WaitingGuest[], player: string | undefined, done: (choice: number) => void): void;
   aim(fingerY: number): Aim;
+  /** Sets off a tool that has been aimed. */
+  trigger: Trigger;
   /** The note was tapped; returns whether it can be read aloud. */
   onNote(): boolean;
   /** Client pixels to scene coordinates with the origin at the top centre. */
@@ -32,6 +35,8 @@ export interface ModeHost {
 export interface Mode {
   readonly view: Container;
   readonly layout: { options: Rect };
+  /** The tool in the hand, if it can be used right now. */
+  readonly tool?: string | null;
   /** What the note says, and what is read aloud. */
   readonly hint: string;
   readonly spoken: string;

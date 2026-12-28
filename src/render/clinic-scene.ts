@@ -11,7 +11,7 @@ import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, progressRing, st
 import type { Rect } from './layout';
 import { PartyView } from './party';
 import { SalonHeadView } from './salon-head';
-import { type Art, HandView, TRAY_COLORS } from './tools';
+import { type Press, type Art, HandView, TRAY_COLORS } from './tools';
 
 /** What pictures need to know about the moment. */
 export interface Moment {
@@ -90,6 +90,8 @@ export class ClinicScene {
   layout: ClinicLayout;
   handSide: 1 | -1 = 1;
   resting = false;
+  /** The button that sets off the tool. */
+  set trigger(trigger: Press) { this.hand.trigger = trigger; }
   calm = false;
   /** Between two beats of the music, 0 to 1, if there is any. */
   pulse: number | null = null;
@@ -418,8 +420,9 @@ export class ClinicScene {
     this.hudState(state, m, c);
 
     this.hand.setTool(c ? tool.active : null);
-    this.rest += ((this.resting && !tool.down ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
-    this.hand.update(tool.x + this.rest * 120 * this.handSide, tool.y + this.rest * 260, time, tool.working, c ? Math.max(c.value, ...c.parts.filter((p) => p < 1), 0) : 0, this.handSide);
+    this.rest += ((this.resting && (!this.hand.trigger?.on || tool.y > this.layout.tray.y - 20) && !tool.down ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
+    this.hand.parked = this.rest > 0.05;
+    this.hand.update(tool.x + this.rest * 120 * this.hand.side, tool.y + this.rest * 260, time, tool.working, c ? Math.max(c.value, ...c.parts.filter((p) => p < 1), 0) : 0, this.handSide);
     this.hand.view.alpha = 1 - this.rest * 0.6;
 
     if (time > this.note.until) this.note.text = '';

@@ -3,12 +3,14 @@ import type { SalonTool } from '../core/salon-content';
 import { contains } from '../render/layout';
 import { type SalonLayout, choiceCells, choicePanel } from '../render/salon-layout';
 import type { Aim } from './options';
+import type { Trigger } from './trigger';
 
 export interface SalonInputHost {
   salon: Salon;
   layout(): SalonLayout;
   /** Where the tip is, seen from a finger at this height of the screen. */
   aim(fingerY: number): Aim;
+  trigger: Trigger;
   onRest(resting: boolean): void;
   /** The note was tapped; returns whether it can be read aloud. */
   onNote(): boolean;
@@ -24,7 +26,7 @@ const SLIP = 40;
 
 /** Translates pointer events into commands for the salon. One finger works, a second one may press buttons. */
 export function attachSalonInput(target: HTMLElement, host: SalonInputHost): { tick(now: number): void } {
-  const { salon } = host;
+  const { salon, trigger } = host;
   let finger: { id: number; touch: boolean; x: number; y: number; /** Still undecided: a tap on a button, or work beside it. */ tap: { x: number; y: number; at: number } | null } | null = null;
 
   const tipOf = (x: number, y: number, touch: boolean): { x: number; y: number } => {
@@ -40,7 +42,16 @@ export function attachSalonInput(target: HTMLElement, host: SalonInputHost): { t
     const tip = tipOf(x, y, touch);
     // Whoever drags a tool over the shelf is not cutting anything there.
     const limit = host.layout().tray.y - 20;
-    salon.dispatch({ type: 'pointer', ...tip, down: pressed && Math.min(tip.y, y) < limit, aside: tip.y >= limit, ...(touch && { finger: { x, y } }) });
+    salon.dispatch({ type: 'pointer', ...tip, down: pressed && trigger.allows(touch) && Math.min(tip.y, y) < limit, aside: tip.y >= limit, ...(touch && !trigger.on && { finger: { x, y } }) });
+  };
+  /** Without a finger on the head the tool stays where it was aimed. */
+  const leave = (): void => {
+    const { x, y } = salon.state.tool;
+    salon.dispatch({ type: 'pointer', x, y, down: trigger.alone && y < host.layout().tray.y - 20 });
+  };
+  trigger.onPress = () => {
+    if (finger && !finger.tap) point(finger.x, finger.y, finger.touch, true);
+    else if (!finger) leave();
   };
   const swap = (tool: SalonTool): void => salon.dispatch(salon.state.tool.active === tool ? { type: 'returnTool' } : { type: 'takeTool', tool });
 
@@ -103,6 +114,8 @@ export function attachSalonInput(target: HTMLElement, host: SalonInputHost): { t
     }
     if (!s.tool.active) return;
     hold(working);
+    // Whoever comes down somewhere else with the button held begins afresh there.
+    if (trigger.alone) point(x, y, touch, false);
     point(x, y, touch, !working);
   };
 
@@ -131,8 +144,7 @@ export function attachSalonInput(target: HTMLElement, host: SalonInputHost): { t
     const { tap, touch } = finger;
     finger = null;
     host.onRest(touch);
-    const { x, y } = salon.state.tool;
-    salon.dispatch({ type: 'pointer', x, y, down: false });
+    leave();
     if (tap && e.type === 'pointerup') press(tap.x, tap.y);
   };
 

@@ -47,6 +47,7 @@ export function setupOptionsPage(options: Options, openers: readonly HTMLElement
   const [hands, tones] = [...page.querySelectorAll<HTMLElement>('[role=radiogroup]')] as [HTMLElement, HTMLElement];
   const screenSwitch = page.querySelector<HTMLButtonElement>('.screen [role=switch]')!;
   const helpSwitch = page.querySelector<HTMLButtonElement>('.help [role=switch]')!;
+  const triggerSwitch = page.querySelector<HTMLButtonElement>('.aiming [role=switch]')!;
   const calmSwitch = page.querySelector<HTMLButtonElement>('.calm [role=switch]')!;
   const choice = (html: string, data: Record<string, string>, pick: () => void): HTMLButtonElement => {
     const card = Object.assign(document.createElement('button'), { type: 'button', innerHTML: html });
@@ -80,6 +81,8 @@ export function setupOptionsPage(options: Options, openers: readonly HTMLElement
     }
     calmSwitch.setAttribute('aria-checked', String(options.calm));
     calmSwitch.textContent = options.calm ? 'An' : 'Aus';
+    triggerSwitch.setAttribute('aria-checked', String(options.trigger));
+    triggerSwitch.textContent = options.trigger ? 'An' : 'Aus';
     helpSwitch.setAttribute('aria-checked', String(options.help));
     helpSwitch.textContent = options.help ? 'Immer an' : 'Nur mit ?';
     screenSwitch.hidden = !document.fullscreenEnabled;
@@ -97,6 +100,11 @@ export function setupOptionsPage(options: Options, openers: readonly HTMLElement
   });
   calmSwitch.addEventListener('click', () => {
     options.calm = !options.calm;
+    refresh();
+    host.changed();
+  });
+  triggerSwitch.addEventListener('click', () => {
+    options.trigger = !options.trigger;
     refresh();
     host.changed();
   });

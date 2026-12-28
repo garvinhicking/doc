@@ -28,8 +28,9 @@ export class GastroMode implements Mode {
     this.belly = new Belly(host.seed, host.practice && { alone: true, troubles: host.wanted as TroubleId[] });
     this.scene = new BellyScene(host.width, host.compact);
     this.race = new RaceMode(host, { active: () => this.racing, onAgain: () => this.visit() });
+    this.scene.trigger = host.trigger;
     attachBellyInput(host.canvas, {
-      belly: this.belly, active: () => !this.racing, layout: () => this.scene.layout, aim: host.aim, onNote: host.onNote, toScene: host.toScene,
+      belly: this.belly, active: () => !this.racing, layout: () => this.scene.layout, aim: host.aim, trigger: host.trigger, onNote: host.onNote, toScene: host.toScene,
       onRest: (resting) => { this.scene.resting = resting; },
     });
     this.view.addChild(this.scene.view);
@@ -38,6 +39,7 @@ export class GastroMode implements Mode {
   get layout(): { options: Rect } { return this.racing ? this.race.layout : this.scene.layout; }
   get hint(): string { return this.racing ? this.race.hint : this.scene.hint; }
   get spoken(): string { return this.racing ? this.race.spoken : this.scene.hint; }
+  get tool(): string | null { const { phase, tool } = this.belly.state; return !this.racing && phase === 'treat' ? tool.active : null; }
   get solved(): boolean { const { troubles } = this.belly.state; return troubles.length > 0 && troubles.every((t) => t.solved); }
   get background(): number { return this.racing ? this.race.background : this.belly.state.head.look.background; }
   get calling(): boolean { return this.racing && this.race.calling; }

@@ -1,5 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import type { ToolId } from '../core/content';
+import { gestureOf, poseOf } from './gestures';
 import { INSTRUMENTS } from './instruments';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
 
@@ -207,6 +208,16 @@ export class ToolArt implements Art {
   }
 }
 
+/** The button that sets off a tool which has been aimed before. */
+export interface Press {
+  readonly on: boolean;
+  readonly held: boolean;
+}
+/** Around the middle of the screen the arm stays on its side. */
+const FLANK = 40;
+/** From the tip to where the hand holds the tool. */
+const GRASP = 250;
+
 /** Gloved hand of the player holding the active tool. */
 export class HandView<Id extends string = ToolId> {
   readonly view = new Container();
@@ -214,6 +225,17 @@ export class HandView<Id extends string = ToolId> {
   private readonly front = new Graphics();
   private readonly slot = new Container();
   private art: Art | null = null;
+  private readonly arm = new Container();
+  /** Shows exactly where the tool will work. */
+  private readonly cross = new Graphics();
+  trigger: Press | null = null;
+  /** Put aside, so it does not aim at anything. */
+  parked = false;
+  private press = 0;
+  private pressedAt = -9;
+  private time = 0;
+  private flank: 1 | -1 = 1;
+  private turned = 1;
 
   constructor(private readonly make: (id: Id) => Art) {
     const b = this.behind;
@@ -229,7 +251,8 @@ export class HandView<Id extends string = ToolId> {
     finger(16, 256, 51, -0.14);
     finger(12, 218, 53, -0.2);
     finger(-34, 190, 42, 0.95);
-    this.view.addChild(this.behind, this.slot, this.front);
+    this.arm.addChild(this.behind, this.slot, this.front);
+    this.view.addChild(this.arm, this.cross);
     this.view.visible = false;
   }
 
@@ -250,13 +273,47 @@ export class HandView<Id extends string = ToolId> {
     this.behind.alpha = this.front.alpha += ((on ? 0.28 : 1) - this.front.alpha) * 0.15;
   }
 
-  /** `side` is -1 for a hand that comes from the left. */
+  /** Which side the arm comes from right now. */
+  get side(): 1 | -1 { return this.flank; }
+
+  /** `side` is -1 for a hand that comes from the left as long as it works there; in the right half it always comes from the right. */
   update(x: number, y: number, time: number, working: boolean, progress: number, side: 1 | -1 = 1): void {
     const shake = working && this.art?.id === 'drill' ? Math.sin(time * 85) * 2.2 : 0;
     this.view.position.set(x + shake, y);
-    this.view.rotation = (-0.42 + Math.sin(time * 1.7) * 0.015) * side;
-    this.view.scale.set(0.92 * side, 0.92);
-    this.art?.update(time, working, progress);
+    const dt = Math.min(0.1, Math.max(0, time - this.time));
+    this.time = time;
+    this.flank = x > (this.flank > 0 ? -FLANK : FLANK) ? 1 : side;
+    this.turned += (this.flank - this.turned) * (1 - Math.exp(-dt * 16));
+    this.view.rotation = (-0.42 + Math.sin(time * 1.7) * 0.015) * this.turned;
+    this.view.scale.set(0.92 * this.turned, 0.92);
+    const held = Boolean(this.trigger?.on && this.trigger.held);
+    this.perform(held, dt);
+    const plunge = held && this.art !== null && gestureOf(this.art.id) === 'plunge';
+    this.art?.update(time, working || held, plunge ? Math.max(progress, this.press) : progress);
+  }
+
+  /** While aiming the tool hovers over the place; the button lets it do what it is made for. */
+  private perform(held: boolean, dt: number): void {
+    const aimed = Boolean(this.trigger?.on) && this.art !== null && !this.parked;
+    this.cross.visible = aimed;
+    if (held && this.press < 0.02) this.pressedAt = this.time;
+    this.press += ((held ? 1 : 0) - this.press) * (1 - Math.exp(-dt * (held ? 34 : 14)));
+    const gesture = this.art ? gestureOf(this.art.id) : 'hold';
+    const pose = aimed ? poseOf(gesture, this.press, this.time - this.pressedAt) : { x: 0, y: 0, turn: 0, swing: 0, wide: 1 };
+    // A swing turns round the hand, everything else happens at the tip.
+    this.arm.pivot.set(0, GRASP);
+    this.arm.position.set(pose.x, GRASP + pose.y);
+    this.arm.rotation = pose.swing;
+    this.slot.rotation = pose.turn;
+    this.slot.scale.x = pose.wide;
+    if (!aimed) return;
+    const g = this.cross.clear();
+    const r = 25 - this.press * 8;
+    if (gesture === 'shine' && this.press > 0.05) g.poly(flat(starPoly(0, 0, 10, 92 * this.press, 50 * this.press, this.time))).fill({ color: 0xfff27a, alpha: 0.4 });
+    for (const [width, color] of [[11, INK], [5, this.press > 0.5 ? 0xffd21f : 0xffffff]] as const) {
+      g.circle(0, 0, r).stroke({ color, width });
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) g.moveTo(dx * (r - 9), dy * (r - 9)).lineTo(dx * (r + 13), dy * (r + 13)).stroke({ color, width, cap: 'round' });
+    }
+    g.circle(0, 0, 5).fill(0xff3d8b).stroke({ color: INK, width: 2 });
   }
 }
-

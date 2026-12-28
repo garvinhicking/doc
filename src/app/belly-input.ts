@@ -2,6 +2,7 @@ import type { Belly } from '../core/belly';
 import type { BellyLayout } from '../render/belly-layout';
 import { contains } from '../render/layout';
 import type { Aim } from './options';
+import type { Trigger } from './trigger';
 
 export interface BellyInputHost {
   belly: Belly;
@@ -9,6 +10,7 @@ export interface BellyInputHost {
   active(): boolean;
   layout(): BellyLayout;
   aim(fingerY: number): Aim;
+  trigger: Trigger;
   onRest(resting: boolean): void;
   onNote(): boolean;
   toScene(x: number, y: number): { x: number; y: number };
@@ -16,14 +18,24 @@ export interface BellyInputHost {
 
 /** One finger works on the belly, a second one may press buttons. */
 export function attachBellyInput(target: HTMLElement, host: BellyInputHost): void {
-  const { belly } = host;
-  let finger: { id: number; touch: boolean } | null = null;
+  const { belly, trigger } = host;
+  let finger: { id: number; touch: boolean; x: number; y: number } | null = null;
   const point = (x: number, y: number, touch: boolean, down: boolean): void => {
     // Without a tool the finger itself does the work.
     const apart = touch && belly.state.tool.active !== null;
     const aim = apart ? host.aim(y) : { x: 0, y: 0 };
     const tip = { x: x + aim.x, y: y + aim.y };
-    belly.dispatch({ type: 'pointer', ...tip, down: down && (belly.state.phase !== 'treat' || Math.min(tip.y, y) < host.layout().tray.y - 10), ...(apart && { finger: { x, y } }) });
+    belly.dispatch({ type: 'pointer', ...tip, down: down && trigger.allows(apart) && (belly.state.phase !== 'treat' || Math.min(tip.y, y) < host.layout().tray.y - 10), ...(apart && !trigger.on && { finger: { x, y } }) });
+  };
+  /** Without a finger on the belly the tool stays where it was aimed. */
+  const leave = (): void => {
+    const { x, y, active } = belly.state.tool;
+    belly.dispatch({ type: 'pointer', x, y, down: trigger.alone && active !== null && y < host.layout().tray.y - 10 });
+  };
+  trigger.onPress = () => {
+    if (!host.active()) return;
+    if (finger) point(finger.x, finger.y, finger.touch, true);
+    else leave();
   };
   target.addEventListener('pointerdown', (e) => {
     if (!host.active()) return;
@@ -39,9 +51,11 @@ export function attachBellyInput(target: HTMLElement, host: BellyInputHost): voi
       belly.dispatch(s.tool.active === slot.tool ? { type: 'returnTool' } : { type: 'takeTool', tool: slot.tool });
       if (finger || belly.state.tool.active === null) return;
     } else if (finger) return;
-    finger = { id: e.pointerId, touch };
+    finger = { id: e.pointerId, touch, x, y };
     target.setPointerCapture(e.pointerId);
     host.onRest(false);
+    // Whoever comes down somewhere else with the button held begins afresh there.
+    if (trigger.alone) point(x, y, touch, false);
     point(x, y, touch, !slot);
   });
   target.addEventListener('pointermove', (e) => {
@@ -55,6 +69,7 @@ export function attachBellyInput(target: HTMLElement, host: BellyInputHost): voi
     const batch = e.getCoalescedEvents?.() ?? [];
     for (const sample of batch.length ? batch : [e]) {
       const { x, y } = host.toScene(sample.clientX, sample.clientY);
+      Object.assign(finger, { x, y });
       point(x, y, finger.touch, true);
     }
   });
@@ -63,7 +78,6 @@ export function attachBellyInput(target: HTMLElement, host: BellyInputHost): voi
     const { touch } = finger;
     finger = null;
     host.onRest(touch);
-    const { x, y } = belly.state.tool;
-    belly.dispatch({ type: 'pointer', x, y, down: false });
+    leave();
   });
 }

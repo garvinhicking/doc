@@ -28,7 +28,7 @@ import { Camera } from './camera';
 import { RailScroll, trayAt, visibleSlots } from './rail';
 import { PartyView } from './party';
 import { PatientView } from './patient';
-import { HandView, TOOL_NAMES, ToolArt } from './tools';
+import { type Press, HandView, TOOL_NAMES, ToolArt } from './tools';
 
 const NEEDED: Record<ToolId, string> = {
   drill: 'Erst das Faule wegbohren!', shower: 'Jetzt gründlich ausspülen!', dryer: 'Der Zahn muss erst trocken werden!',
@@ -175,6 +175,8 @@ export class Scene {
   private fact = 0;
   /** Touch input: no finger down, the hand waits beside the mouth. */
   resting = false;
+  /** The button that sets off the tool. */
+  set trigger(trigger: Press) { this.hand.trigger = trigger; }
   private rest = 0;
   private shake = 0;
   private roar = 0;
@@ -598,7 +600,6 @@ export class Scene {
     const progress = (tool.working || state.closeup !== null) && touched ? touched.progress : null;
     this.hand.setTool(tool.active);
     this.hand.ghost = state.closeup !== null;
-    this.rest += ((this.resting ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
     const tip = this.visibleTip(state);
     const { rail, tray, loose } = this.layout;
     const overTools = (x: number, y: number, from: number): boolean => {
@@ -606,7 +607,9 @@ export class Scene {
       return rail || loose ? contains(tray, p.x, p.y) : y > from;
     };
     const parked = overTools(tool.tip.x, tool.tip.y, 780);
-    const home: Pt = parked ? [272, 690] : [tip[0] + 150 * this.handSide, tip[1] + 70];
+    this.rest += ((this.resting && (!this.hand.trigger?.on || parked) ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
+    this.hand.parked = this.rest > 0.05;
+    const home: Pt = parked ? [272, 690] : [tip[0] + 150 * this.hand.side, tip[1] + 70];
     const at = (k: 0 | 1): number => tip[k] + (home[k] - tip[k]) * this.rest;
     this.hand.update(at(0), at(1), time, tool.down, progress ?? 0, this.handSide);
     this.hand.view.alpha = parked ? 1 : 1 - this.rest * 0.35;
