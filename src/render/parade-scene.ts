@@ -13,7 +13,7 @@ export function bubbleAt(x: number, y: number): number | null {
   const [col, row] = [Math.round(x / CELL_W + (PARADE_COLS - 1) / 2), Math.round((y - TOP) / CELL_H)];
   return col < 0 || row < 0 || col >= PARADE_COLS || row >= PARADE_ROWS ? null : row * PARADE_COLS + col + 0;
 }
-export const PARADE_VERDICTS = ['', 'Geploppt ist geploppt! Ein Stern.', 'Plopp-Profi! Zwei Sterne.', 'Plopp-Weltmeister! Drei Sterne!'] as const;
+export const PARADE_VERDICTS = ['Gemütlich! Ein Stern fürs Zuschauen.', 'Geploppt ist geploppt! Ein Stern.', 'Plopp-Profi! Zwei Sterne.', 'Plopp-Weltmeister! Drei Sterne!'] as const;
 const COLORS = [0xff8ac6, 0x57b8ff, 0xa5e52d, 0xb18cff] as const;
 
 /** The popping parade on the screen. */

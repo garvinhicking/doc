@@ -955,8 +955,9 @@ async function parade({ page, touch, client, wait, name }) {
 async function hunt({ page, touch, client, wait, name }) {
   await page.waitForFunction(() => window.debug.playing() && window.debug.hunt().state.phase === 'play', null, { timeout: 5000 });
   const at = await page.evaluate(() => { const { x, y } = window.debug.hunt().state.items.find((i) => i.glasses); return { x, y }; });
-  await touch('touchStart', await client(at.x > 0 ? at.x - 160 : at.x + 160, at.y));
-  await touch('touchMove', await client(at.x, at.y));
+  await touch('touchStart', await client((at.x > 0 ? at.x - 160 : at.x + 160) + 108, at.y + 118));
+  // The finger holds the handle beside the lens.
+  await touch('touchMove', await client(at.x + 108, at.y + 118));
   await page.waitForFunction(() => window.debug.hunt().state.points === 1, null, { timeout: 5000 }).catch(() => { throw new Error(`${name}: the lens finds nothing`); });
   await touch('touchEnd');
   check(!(await page.evaluate(() => window.debug.hunt().state.lens.down)), `${name}: the lens looks on without a finger`);

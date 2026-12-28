@@ -17,6 +17,9 @@ export abstract class FinaleFrame {
   protected readonly front = new Graphics();
   protected readonly gauges = new Graphics();
   protected time = 0;
+  protected score = 0;
+  /** Puts on the patient what the visit has changed. */
+  dress: ((g: Graphics, time: number) => void) | null = null;
   /** The patient, for the colours of the scenery. */
   protected head: Head | null = null;
   /** How far the end has unfolded, 0 to 1. */
@@ -35,7 +38,8 @@ export abstract class FinaleFrame {
   private stars = 0;
   private over = false;
 
-  constructor(width: number, compact: boolean, private readonly verdicts: readonly string[]) {
+  constructor(width: number, compact: boolean, /** By stars; the first one is for nothing at all. */
+    private readonly verdicts: readonly string[]) {
     this.layout = this.arrange(width, compact);
     this.view.addChild(this.stage, this.headSlot, this.front, this.gauges, this.hud, this.fx.view);
     this.build();
@@ -128,6 +132,7 @@ export abstract class FinaleFrame {
     this.wide = Math.min(1, this.wide + dt * 1.4);
     const k = 1 - (1 - this.wide) ** 3;
     this.face?.update({ ...this.model, phase: 'style', mood: this.wide < 0.4 ? 'shocked' : 'happy' }, this.time, dt, 'front');
+    if (this.face) this.dress?.(this.face.worn.clear(), this.time);
     this.trophy(this.front, k * 380, 530 + k * 190 - Math.sin(k * Math.PI) * 330, 1 + k * 0.9);
     for (let i = 0; i < 3; i++) {
       const pop = Math.max(0, Math.min(1, this.wide * 3 - 0.8 - i * 0.6));
@@ -166,11 +171,12 @@ export abstract class FinaleFrame {
 
   /** Last thing in every frame: words and numbers. */
   protected finishFrame(points: number, hint: string): void {
+    this.score = points;
     this.points.text = String(points);
     this.nextButton.visible = this.over && this.ready;
     this.nextButton.rotation = Math.sin(this.time * 4) * 0.02;
     if (this.time > this.note.until) this.note.text = '';
-    const text = this.note.text || (this.over ? this.verdicts[this.stars] ?? '' : hint);
+    const text = this.note.text || (this.over ? this.verdicts[points ? this.stars : 0] ?? '' : hint);
     if (this.captionText.text === text) return;
     this.captionText.text = text;
     this.fitCaption();

@@ -26,6 +26,8 @@ export interface Moment {
   calm: boolean;
   /** Everybody is up and dancing. */
   dancing: boolean;
+  /** For pictures that stand still: behind everything, drawn again only when the key changes. */
+  still(key: string, draw: (g: Graphics) => void): void;
 }
 /** Where the head of the patient is, `null` for a place without it. */
 export interface HeadPlace {
@@ -65,6 +67,10 @@ export interface ClinicArt {
   /** Behind and in front of the head. */
   overview(back: Graphics, front: Graphics, m: Moment): void;
   near(back: Graphics, front: Graphics, c: ReadonlyCase, m: Moment): void;
+  /** Glasses and the like, in the coordinates of the head. */
+  wear?(g: Graphics, m: Moment): void;
+  /** Guessing wrong here is nobody's mistake: no buzzer, no giggle. */
+  gentle?: readonly string[];
   /** One of the pictures to choose from, about 100 wide. */
   tile(g: Graphics, c: ReadonlyCase, index: number, x: number, y: number, m: Moment): void;
   /** Extra stars, drops and words. */
@@ -87,6 +93,9 @@ export class ClinicScene {
   slots: { tool: string; rect: Rect }[] = [];
   private readonly room = new Graphics();
   private readonly stage = new Container();
+  private readonly fixed = new Graphics();
+  private fixedKey = '';
+  private fixedUsed = false;
   private readonly back = new Graphics();
   private readonly headSlot = new Container();
   private readonly front = new Graphics();
@@ -129,7 +138,7 @@ export class ClinicScene {
     this.party = new PartyView(art.cheers);
     this.hand = new HandView((id: string) => art.tool(id));
     this.beatText.style.stroke = { color: INK, width: 16, join: 'round' };
-    this.stage.addChild(this.back, this.headSlot, this.front);
+    this.stage.addChild(this.fixed, this.back, this.headSlot, this.front);
     this.view.addChild(this.room, this.party.back, this.stage, this.guides, this.beatText, this.party.front, this.hud, this.hand.view, this.fx.view, this.pointer, this.call.view);
     this.buildHud();
   }
@@ -150,6 +159,13 @@ export class ClinicScene {
     this.caption(hint);
   }
 
+  private readonly still = (key: string, draw: (g: Graphics) => void): void => {
+    this.fixedUsed = true;
+    if (key === this.fixedKey) return;
+    this.fixedKey = key;
+    draw(this.fixed.clear());
+  };
+
   private say(text: string, seconds = 3): void {
     this.note = { text, until: this.time + seconds, own: false };
   }
@@ -159,7 +175,7 @@ export class ClinicScene {
   private moment(): Moment {
     const { state } = this.clinic;
     const c = this.clinic.current;
-    return { state, time: this.time, jelly: this.jelly, layout: this.layout, move: c && this.clinic.moveOf(c), calm: this.calm, dancing: state.phase === 'party' || state.phase === 'dance' };
+    return { state, time: this.time, jelly: this.jelly, layout: this.layout, move: c && this.clinic.moveOf(c), calm: this.calm, dancing: state.phase === 'party' || state.phase === 'dance', still: this.still };
   }
 
   handle(event: ClinicEvent): void {
@@ -167,7 +183,7 @@ export class ClinicScene {
     const { x, y } = state.tool;
     const m = this.moment();
     // After a splash the common praise for the same place keeps quiet.
-    const own = this.art.react(event, this.fx, m) ?? (event.type === 'slipped' && m.move?.way === 'press' ? 'Noch nicht! Halt länger gedrückt, bis der Pfeil im Grünen ist.' : null);
+    const own = this.art.react(event, this.fx, m) ?? (event.type !== 'slipped' ? null : m.move?.way === 'press' ? 'Noch nicht! Halt länger gedrückt, bis der Pfeil im Grünen ist.' : m.move?.way === 'dial' ? 'Fast! Schieb weiter, bis der Knopf grün wird.' : null);
     if (event.type === 'splashed') this.splashed = this.time;
     switch (event.type) {
       case 'turnAnnounced': this.call.announce(state.players[state.player]!, state.player, this.art.callBelow(state.players[1 - state.player]!), this.art.callAbove); break;
@@ -182,7 +198,7 @@ export class ClinicScene {
         if (c.step === 0 && c.id !== this.clinic.plan.urgent) this.say(this.art.complaint(c), 2.2); else if (c.id !== this.clinic.plan.urgent) this.note.text = '';
         break;
       }
-      case 'missed': this.jelly = 0.6; this.feel('giggle', 0.8); break;
+      case 'missed': if (!this.art.gentle?.includes(event.id)) { this.jelly = 0.6; this.feel('giggle', 0.8); } break;
       case 'revived': this.zoom = { from: null, at: this.time, zone: null }; this.fx.burst('confetti', 40, 0, 300, { speed: 700, life: 1.8 }); break;
       case 'left': case 'allSolved': this.zoom = { from: null, at: this.time, zone: null }; if (event.type === 'allSolved') this.fx.burst('confetti', 60, 0, 300, { speed: 800, life: 2 }); break;
       case 'toolTaken': this.say(`${this.art.toolNames[event.tool]}!`, 1); break;
@@ -362,10 +378,13 @@ export class ClinicScene {
       this.head!.view.position.set(place.x, place.y);
       this.head!.update({ ...this.model, phase: partying ? 'party' : 'style', mood: this.art.mood(m) ?? (partying ? 'happy' : this.mood.is), tool: { ...this.model.tool, x: (tool.x - place.x) / place.scale, y: (tool.y - place.y) / place.scale } }, time, dt, 'front');
     }
+    if (place) this.art.wear?.(this.head!.worn.clear(), m);
+    this.fixedUsed = false;
     this.back.clear();
     this.front.clear();
     if (c) this.art.near(this.back, this.front, c, m);
     else if (state.phase !== 'title' && state.phase !== 'call') this.art.overview(this.back, this.front, m);
+    if (!this.fixedUsed && this.fixedKey) { this.fixedKey = ''; this.fixed.clear(); }
     this.stage.visible = state.phase !== 'call';
 
     // Arrive from the side, then grow out of the place that was tapped.

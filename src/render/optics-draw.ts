@@ -14,15 +14,15 @@ const SIGN_ART: readonly (readonly Piece[])[] = [
   [[smooth([[-36, 44], [-38, -14], [0, -52], [38, -14], [36, 44], [20, 28], [0, 46], [-20, 28]], true, 5), 0xb9a6ff], dot(-13, -10, 8, INK, 10), dot(13, -10, 8, INK, 10), dot(0, 12, 6, INK, 8)],
 ];
 /** `blur` 0 is sharp, 1 is what is left without glasses. */
-export function drawSign(g: Graphics, sign: number, x: number, y: number, k: number, blur: number, time = 0): void {
+export function drawSign(g: Graphics, sign: number, x: number, y: number, k: number, blur: number): void {
   const pieces = SIGN_ART[sign % SIGN_ART.length]!;
   if (blur < 0.05) { for (const [points, color] of pieces) inkShape(g, at(points, x, y, k), { fill: color, line: 5 * k }); return; }
-  // Many faint copies that drift apart
+  // A few faint copies that drift apart
   const far = 7 + blur * 46;
-  for (let i = 0; i < 9; i++) {
-    const a = i * 2.4 + time * 0.3;
-    const r = (i / 9) ** 0.6 * far * k;
-    for (const [points, color] of pieces) g.poly(flat(at(points, x + Math.cos(a) * r, y + Math.sin(a) * r, k * (1 + blur * 0.16)))).fill({ color, alpha: 0.13 + (1 - blur) * 0.09 });
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.4;
+    const r = (i / 5) ** 0.6 * far * k;
+    for (const [points, color] of pieces) g.poly(flat(at(points, x + Math.cos(a) * r, y + Math.sin(a) * r, k * (1 + blur * 0.16)))).fill({ color, alpha: 0.2 + (1 - blur) * 0.12 });
   }
 }
 

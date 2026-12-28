@@ -7,7 +7,7 @@ import { FinaleFrame } from './finale-frame';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, smooth, starPoly, wonkyBox } from './ink';
 import { drawGlasses } from './optics-draw';
 
-export const HUNT_VERDICTS = ['', 'Gefunden ist gefunden! Ein Stern.', 'Adlerauge! Zwei Sterne.', 'Du siehst alles! Drei Sterne!'] as const;
+export const HUNT_VERDICTS = ['Gut gesucht! Ein Stern.', 'Gefunden ist gefunden! Ein Stern.', 'Adlerauge! Zwei Sterne.', 'Du siehst alles! Drei Sterne!'] as const;
 const WALLS = [0xffb3c8, 0x9fd8ff, 0xc9e89a, 0xffd59a, 0xcbb8ff] as const;
 const COPIES = [[0, 0], [1, 0.2], [-0.9, 0.5], [0.2, -1], [-0.4, -0.8]] as const;
 
@@ -45,7 +45,7 @@ export class HuntScene extends FinaleFrame {
 
   constructor(width: number, compact: boolean) {
     super(width, compact, HUNT_VERDICTS);
-    this.game.addChild(this.wall, this.slot, this.walker, this.lens);
+    this.game.addChild(this.wall, this.walker, this.slot, this.lens);
     this.stage.addChild(this.game);
   }
 
@@ -70,7 +70,7 @@ export class HuntScene extends FinaleFrame {
   }
 
   protected override trophy(g: Graphics, x: number, y: number, k: number): void {
-    for (let i = 0; i < 3; i++) drawGlasses(g, { shape: i, color: i }, [x - 34 * k, y + (i * 34 - 40) * k], [x + 34 * k, y + (i * 34 - 40) * k], 25 * k, 0.6);
+    for (let i = 0; i < Math.min(3, this.score); i++) drawGlasses(g, { shape: i, color: i }, [x - 34 * k, y + (i * 34 - 40) * k], [x + 34 * k, y + (i * 34 - 40) * k], 25 * k, 0.6);
     inkShape(g, at(smooth([[-92, 34], [92, 30], [74, 84], [-74, 86]], true, 6), x, y, k), { fill: 0xb8703a, line: 7 * k, shade: true, lit: 0.9 });
   }
 
@@ -166,4 +166,6 @@ export class HuntScene extends FinaleFrame {
     this.finishFrame(s.points, s.time - s.since < 5 ? 'Brillen-Alarm! Zieh die Lupe durchs Zimmer und such drei Brillen.' : 'Brille entdeckt? Dann halt die Lupe kurz still!');
   }
 }
-export const insideRoom = (x: number, y: number): boolean => x > ROOM.left - 80 && x < ROOM.right + 80 && y > ROOM.top - 50 && y < ROOM.bottom + 60;
+export const insideRoom = (x: number, y: number): boolean => x > ROOM.left - 80 && x < ROOM.right + 150 && y > ROOM.top - 50 && y < ROOM.bottom + 160;
+/** The finger holds the handle, so it does not cover what the lens shows. */
+export const LENS_AWAY = { x: -108, y: -118 } as const;

@@ -42,7 +42,8 @@ export const OPTICS_AILMENTS: Record<OpticsId, Ailment> = {
     slide,
     { tool: 'slitlamp', way: 'trace', at: [p(-60, 400), p(40, 330), p(150, 260), p(60, 420), p(170, 520), p(-20, 500), p(-140, 560)], amount: 1, reach: 72 },
   ] },
-  lenses: { zone: 'eye', moves: [
+  // Coloured lenses are nothing for children.
+  lenses: { zone: 'eye', grownUps: true, moves: [
     pick('choose'),
     { tool: null, way: 'fit', at: [p(220, 700)], to: [p(0, 400)], amount: 1, reach: 110 },
     { tool: 'drops', way: 'tap', at: [p(0, 400)], amount: 1, reach: 170 },

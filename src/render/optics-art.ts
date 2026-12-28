@@ -12,66 +12,74 @@ const NAMES: Record<OpticsId, string> = {
   chart: 'Sehtest', colour: 'Farbtest', lash: 'Wimper im Auge', pressure: 'Augendruck messen', fundus: 'Blick ins Auge', lenses: 'Verrückte Linsen', lazy: 'Faules Auge', build: 'Neue Brille bauen', dirty: 'Brille voller Marmelade', bent: 'Brille verbogen', shades: 'Sonnenbrille tönen',
 };
 const COMPLAINTS: Record<OpticsId, string> = {
-  chart: '„Ist das ein Elefant oder ein Bus?“', colour: '„Welche Farbe hat mein Pulli?“', lash: '„Da schwimmt was in meinem Auge!“', pressure: '„Mein Auge fühlt sich so prall an.“', fundus: '„Siehst du mein Gehirn?“', lenses: '„Ich will Augen wie ein Kater!“', lazy: '„Mein linkes Auge macht Pause.“',
+  chart: '„Ist das ein Elefant oder ein Bus?“', colour: '„Welche Farbe hat mein Pulli?“', lash: '„Da schwimmt was in meinem Auge!“', pressure: '„Mein Auge fühlt sich so prall an.“', fundus: '„Siehst du mein Gehirn?“', lenses: '„Ich will Augen wie ein Kater!“', lazy: '„Ein Auge macht immer Pause.“',
   build: '„Ich brauche eine Brille, aber was für eine!“', dirty: '„Es ist neblig. Seit dem Frühstück.“', bent: '„Mein Hund hat drauf gesessen.“', shades: '„Die Sonne ist mir zu laut.“',
 };
 const STEPS: Record<OpticsId, readonly string[]> = {
-  chart: ['Linkes Auge: Schieb das Glas, bis die Tafel scharf ist!', 'Rechtes Auge: Das braucht ein anderes Glas!', 'Alles scharf? Welches Bild steht auf der Tafel?'],
+  chart: ['Linkes Auge: Schieb das Glas, bis die Tafel scharf ist!', 'Rechtes Auge: Das braucht ein anderes Glas!', 'Alles scharf? Welches Bild ist gemeint?'],
   colour: ['Punktebild! Was versteckt sich darin?', 'Leucht in beide Augen! Werden die Pupillen klein?'],
   lash: ['Spül die Wimper raus! Halt die Augendusche hin.', 'Blinzeln, blinzeln, blinzeln! Tipp drei Mal aufs Auge.', 'Tupf die Tränen von den Backen!'],
   pressure: ['Kinn auf die Stütze! Schieb sie nach oben.', 'Pusterohr aufpumpen und im grünen Feld loslassen: Pfft! Zwei Mal.'],
   fundus: ['Zwei Tropfen, dann geht die Pupille auf wie ein Tor!', 'Scharf stellen! Schieb den Knopf, bis du die Äderchen siehst.', 'Fahr mit der Spaltlampe an den Äderchen entlang!'],
   lenses: ['Katze, Spirale, Regenbogen oder Stern?', 'Saubere Hände? Dann setz die Linse sanft aufs Auge!', 'Ein Tropfen, dann schwimmt sie richtig!'],
-  lazy: ['Welches Bild kommt aufs Augenpflaster?', 'Kleb das Pflaster auf das starke Auge!', 'Jetzt übt das andere: Folge dem Schmetterling!'],
+  lazy: ['Welches Bild kommt aufs Augenpflaster?', 'Kleb das Pflaster auf das wache, starke Auge!', 'Jetzt übt das andere: Folge dem Schmetterling!'],
   build: ['Welche Form soll es sein?', 'Und welche Farbe?', 'Schleif die Gläser rund: im Kreis herum!', 'Setz beide Gläser ein!', 'Schrauben festdrehen, im Kreis herum!'],
   dirty: ['Sprüh die Gläser ein!', 'Polier die Marmelade weg!', 'Halt sie gegen das Licht! Zieh die Brille nach oben.'],
   bent: ['Mach die Bügel warm, dann brechen sie nicht!', 'Bieg beide Bügel gerade!', 'Sitzt sie? Schieb den Knopf, bis sie gerade ist.'],
-  shades: ['Ab ins Farbbad! Halt es an beide Gläser.', 'Welches Bild blinkt auf dem Glas?', 'UV-Prüfung! Leuchte durch beide Gläser.'],
+  shades: ['Ab ins Farbbad! Halt es an beide Gläser.', 'Welches Bild soll aufs Glas?', 'UV-Prüfung! Leuchte durch beide Gläser.'],
 };
 const FACTS: Record<OpticsId, string> = {
   chart: 'Gestochen scharf! Jedes Auge sieht anders, darum prüft man beide einzeln.', colour: 'Toll geschaut! Etwa jeder zwölfte Junge sieht Rot und Grün anders. Völlig in Ordnung.', lash: 'Frei! Nicht reiben, sondern spülen. Tränen putzen das Auge.', pressure: 'Pfft! Alles prima. So merkt man früh, ob ein Auge zu viel Druck hat.',
-  fundus: 'Wow! Nur im Auge kann man Adern sehen, ohne etwas aufzuschneiden.', lenses: 'Miau! Bunte Linsen gibt es nur vom Fachgeschäft, mit sauberen Händen, nie zum Schlafen.', lazy: 'Weiter so! Das starke Auge hat Pause, damit das andere üben kann.', build: 'Passt! Eine Brille lenkt das Licht genau auf die Netzhaut.',
+  fundus: 'Wow! Im Auge kann man feine Adern ganz direkt anschauen, ohne etwas aufzuschneiden.', lenses: 'Miau! Bunte Linsen gibt es nur vom Fachgeschäft, mit sauberen Händen, nie zum Schlafen.', lazy: 'Weiter so! Das starke Auge hat Pause, damit das andere üben kann.', build: 'Passt! Eine Brille lenkt das Licht genau auf die Netzhaut.',
   dirty: 'Blitzblank! Mit Wasser und weichem Tuch putzen, nie mit dem Pulli.', bent: 'Gerade! Brille immer mit beiden Händen auf- und absetzen.', shades: 'Cool! Gute Sonnenbrillen haben UV-Schutz. Nie direkt in die Sonne schauen!',
 };
+/** What is on the chart, in the words of somebody who can see again. */
+const RIDDLES = ['Etwas Gelbes, das quakt!', 'Etwas, das zum Mond fliegt!', 'Zwei rote Kugeln mit Stiel!', 'Etwas Lila, das Buh macht!'] as const;
 const FUNNY = ['„Huch, wer hat das Licht angemacht?“', '„Ich seh nur Hände!“', '„Das ist mein Auge, kein Bullauge!“', '„Zwinker, zwinker!“', '„Ohne Brille ist alles so schön weich.“'] as const;
 const SPECIAL: Record<string, string> = { 'cloth:lash': 'Nicht reiben! Das kratzt. Erst spülen.', 'pliers:build': '„Biegen kommt später!“', 'heater:shades': '„Warm ist mir selber.“', 'spray:lash': 'Putzspray gehört nie ins Auge! Nimm die Augendusche.', 'grinder:dirty': '„Halt, die Gläser brauch ich noch!“' };
 const OUTSIDE: readonly string[] = ['lazy'];
 
 const share = (c: ReadonlyCase, step: number, part = 0): number => (c.solved || c.step > step ? 1 : c.step === step ? c.parts[part] ?? 0 : 0);
 const total = (c: ReadonlyCase, step: number): number => (c.solved || c.step > step ? 1 : c.step < step ? 0 : c.parts.reduce((a, b) => a + b, 0) / Math.max(1, c.parts.length));
-const caseOf = (m: Moment, id: OpticsId): ReadonlyCase | undefined => m.state.cases.find((c) => c.id === id);
+const caseOf = (m: Pick<Moment, 'state'>, id: OpticsId): ReadonlyCase | undefined => m.state.cases.find((c) => c.id === id);
 const TINTS = [0x3a2a5a, 0x2a4a5a, 0x5a3a2a, 0x2f5a3a] as const;
 
 /** Which glasses the customer brought along, or has got by now. */
-function specsOf(m: Moment): Specs {
+function specsOf(m: Pick<Moment, 'state'>): Specs {
   const built = caseOf(m, 'build');
   const { variant } = m.state.head.look;
   const shades = caseOf(m, 'shades');
   return { shape: built?.picked[0] ?? variant % 3, color: built?.picked[1] ?? (variant + 1) % 4, tint: shades && (shades.step > 0 || shades.solved) ? TINTS[variant % 4]! : null };
 }
 /** Whether they are on the nose right now. */
-const wears = (m: Moment): boolean => m.state.cases.some((c) => c.zone === 'glasses' && (c.solved || (c.id !== 'build' && m.state.zone === null) || (c.id === 'bent' && c.step === 2)));
+const wears = (m: Pick<Moment, 'state'>): boolean => m.state.cases.some((c) => c.zone === 'glasses' && (c.solved || (c.id !== 'build' && m.state.zone === null) || (c.id === 'bent' && c.step === 2)));
 
 /** What this visit has changed in the face: funny lenses, a patch, glasses. */
-function wear(g: Graphics, m: Moment, tilt = 0): void {
+export function wearAll(g: Graphics, state: Moment['state'], time: number, tilt = 0): void {
+  const m = { state, time };
   const { look } = m.state.head;
   const [l, r] = (['eyeLeft', 'eyeRight'] as const).map((part) => partBox(look, part, 'front')!);
   if (!l || !r) return;
-  const beat = m.dancing ? -Math.abs(Math.sin(m.time * 6)) * 24 : 0;
   const lenses = caseOf(m, 'lenses');
   const built = caseOf(m, 'build');
   const strong = built?.solved ? (built.variant ? 1.28 : 0.74) : 1;
   if (lenses?.solved || strong !== 1) for (const e of [l, r]) {
     const [rx, ry] = [e.rx * Math.min(1.1, strong + 0.1), e.ry * Math.min(1.08, strong + 0.1)];
-    if (strong !== 1) g.poly(flat(ellipse(e.x, e.y + beat, e.rx * 1.16, e.ry * 1.12, 34))).fill(look.skin);
-    inkShape(g, ellipse(e.x, e.y + beat, rx, ry, 34), { fill: 0xffffff, line: 7, shade: 0xcfd8fb, lit: 0.9 });
-    drawIris(g, lenses?.solved ? lenses.picked[0] ?? 0 : null, look.eyeColor, e.x + Math.sin(m.time * 0.9) * rx * 0.14, e.y + beat, Math.min(rx, ry) * 0.62, Math.min(rx, ry) * 0.28, m.time);
+    if (strong !== 1) g.poly(flat(ellipse(e.x, e.y, e.rx * 1.16, e.ry * 1.12, 34))).fill(look.skin);
+    inkShape(g, ellipse(e.x, e.y, rx, ry, 34), { fill: 0xffffff, line: 7, shade: 0xcfd8fb, lit: 0.9 });
+    drawIris(g, lenses?.solved ? lenses.picked[0] ?? 0 : null, look.eyeColor, e.x + Math.sin(m.time * 0.9) * rx * 0.14, e.y, Math.min(rx, ry) * 0.62, Math.min(rx, ry) * 0.28, m.time);
   }
   const lazy = caseOf(m, 'lazy');
-  if (lazy && (lazy.solved || lazy.step === 2)) drawPatch(g, lazy.picked[0] ?? 0, r.x, r.y + beat, 1);
+  if (lazy && !lazy.solved) {
+    // The lazy one is half asleep, so everybody sees which one is strong.
+    const lid = ellipse(l.x, l.y, l.rx + 3, l.ry + 3, 40).map(([x, y]): Pt => [x, Math.min(y, l.y + l.ry * 0.28)]);
+    g.poly(flat(lid)).fill(shadeOf(look.skin, 0.14)).stroke({ color: INK, width: 7, join: 'round' });
+    for (const d of [-0.5, 0, 0.5]) inkStroke(g, [[l.x + d * l.rx, l.y + l.ry * 0.3], [l.x + d * l.rx * 1.2, l.y + l.ry * 0.5], [l.x + d * l.rx * 1.4, l.y + l.ry * 0.62]], 8, INK, 0.3);
+  }
+  if (lazy && (lazy.solved || lazy.step === 2)) drawPatch(g, lazy.picked[0] ?? 0, r.x, r.y, 1);
   if (wears(m)) {
-    const mid: Pt = [(l.x + r.x) / 2, (l.y + r.y) / 2 + beat];
-    const [a, b] = turned([[l.x - mid[0], l.y + beat - mid[1]], [r.x - mid[0], r.y + beat - mid[1]]], tilt, mid[0], mid[1]) as [Pt, Pt];
+    const mid: Pt = [(l.x + r.x) / 2, (l.y + r.y) / 2];
+    const [a, b] = turned([[l.x - mid[0], l.y - mid[1]], [r.x - mid[0], r.y - mid[1]]], tilt, mid[0], mid[1]) as [Pt, Pt];
     // Uneven eyes do not make uneven glasses.
     const flatter = (p: Pt): Pt => [p[0], mid[1] + (p[1] - mid[1]) * 0.4 + (tilt ? (p[0] - mid[0]) * Math.sin(tilt) * 0.6 : 0)];
     const specs = specsOf(m);
@@ -89,17 +97,21 @@ function drawPatch(g: Graphics, motif: number, x: number, y: number, k: number):
   drawMotif(g, motif, x, y, 1.7 * k);
 }
 
+/** How wrong the glass is; nothing is left once the knob is green. */
+const blurOf = (c: ReadonlyCase): number => Math.min(1, Math.max(0, Math.abs(c.value - c.target) - 0.07) * 2.4);
+
 /** The examination room: the chart on the wall, seen through the eyes of the customer. */
 function drawChart(g: Graphics, c: ReadonlyCase, m: Moment): void {
   const { time } = m;
-  g.rect(-1500, -200, 3000, 1500).fill(0x3b2f63);
-  g.poly(flat(ellipse(0, 330, 560, 430, 44))).fill(0x5a4a90);
-  const off = c.solved || c.step > 1 ? 0 : Math.min(1, Math.max(0, Math.abs(c.value - c.target) - 0.02) * 2.4);
-  inkShape(g, wonkyBox(-250, 56, 500, 556, 26, 5), { fill: 0xffffff, line: 11, shade: 0xe6ecff, lit: 0.97 });
-  inkShape(g, wonkyBox(-60, 34, 120, 34, 10, 2), { fill: 0xffd21f, line: 7 });
-  const round = c.step === 2 && !c.solved ? c.parts.findIndex((p) => p < 1) : 0;
-  if (c.step === 2 && !c.solved) drawSign(g, c.answers[Math.max(0, round)] ?? 0, 0, 300, 3.1, 0);
-  else [[0, 180, 2.1, 0], [-110, 350, 1.4, 1], [110, 350, 1.4, 2], [-150, 510, 0.95, 3], [0, 510, 0.95, 0], [150, 510, 0.95, 1]].forEach(([x, y, k, i]) => drawSign(g, (i! + c.step) % 4, x!, y!, k!, off, time));
+  // Sharp exactly when the knob turns green
+  const off = c.solved || c.step > 1 ? 0 : Math.round(blurOf(c) * 40) / 40;
+  m.still(`chart${off}|${Math.min(2, c.step)}`, (wall) => {
+    wall.rect(-1500, -200, 3000, 1500).fill(0x3b2f63);
+    wall.poly(flat(ellipse(0, 330, 560, 430, 44))).fill(0x5a4a90);
+    inkShape(wall, wonkyBox(-250, 56, 500, 556, 26, 5), { fill: 0xffffff, line: 11, shade: 0xe6ecff, lit: 0.97 });
+    inkShape(wall, wonkyBox(-60, 34, 120, 34, 10, 2), { fill: 0xffd21f, line: 7 });
+    for (const [x, y, k, i] of [[0, 180, 2.1, 0], [-110, 350, 1.4, 1], [110, 350, 1.4, 2], [-150, 510, 0.95, 3], [0, 510, 0.95, 0], [150, 510, 0.95, 1]] as const) drawSign(wall, (i + Math.min(2, c.step)) % 4, x, y, k, off);
+  });
   // Which eye is looking
   if (c.step < 2 && !c.solved) for (const s of [-1, 1]) {
     const on = (c.step === 0) === (s < 0);
@@ -113,8 +125,9 @@ function drawChart(g: Graphics, c: ReadonlyCase, m: Moment): void {
 /** Dots in two families of colour, always at the same places. */
 function drawDots(g: Graphics, c: ReadonlyCase, m: Moment): void {
   const shape = c.answers[Math.max(0, c.parts.findIndex((p) => p < 1))] ?? 0;
-  g.rect(-1500, -200, 3000, 1500).fill(0x3b2f63);
-  inkShape(g, ellipse(0, 340, 312, 312, 52), { fill: 0xf4efe0, line: 12 });
+  m.still(`dots${shape}`, (wall) => {
+  wall.rect(-1500, -200, 3000, 1500).fill(0x3b2f63);
+  inkShape(wall, ellipse(0, 340, 312, 312, 52), { fill: 0xf4efe0, line: 12 });
   let i = 0;
   for (let ring = 0; ring < 11; ring++) for (let k = 0; k < Math.max(1, ring * 6); k++) {
     const a = (k / Math.max(1, ring * 6)) * Math.PI * 2 + ring * 0.37;
@@ -122,9 +135,10 @@ function drawDots(g: Graphics, c: ReadonlyCase, m: Moment): void {
     const [x, y] = [Math.cos(a) * r, Math.sin(a) * r];
     const on = inDots(shape, x / 235, y / 235);
     const size = 8 + ((++i * 7) % 5) * 1.5;
-    // Different in brightness as well, so the shape is not lost on everybody who mixes up red and green.
-    g.circle(x, 340 + y, size).fill(on ? [0xff6a2a, 0xe8452a, 0xff8a4a][i % 3]! : [0x9fcf7a, 0x7fb86a, 0xb8dc92][i % 3]!);
+    // The ground is much lighter than the shape, for everybody who mixes up red and green.
+    wall.circle(x, 340 + y, size).fill(on ? [0xff6a2a, 0xe8452a, 0xff8a4a][i % 3]! : [0xd3ebbd, 0xc4e3ac, 0xe2f3d0][i % 3]!);
   }
+  });
   if (c.solved) sparkles(g, 0, 340, m.time, 320);
 }
 
@@ -176,7 +190,7 @@ function drawEyeCase(g: Graphics, c: ReadonlyCase, m: Moment): void {
       // Through the gate: a glowing globe with a tree of little veins
       g.rect(-1500, -200, 3000, 1500).fill(0x1d1033);
       g.circle(0, 400, 356).fill(0xff8a3d).circle(-40, 360, 270).fill(0xffa65a);
-      const off = c.step === 1 && !c.solved ? Math.min(1, Math.max(0, Math.abs(c.value - c.target) - 0.02) * 2.4) : 0;
+      const off = c.step === 1 && !c.solved ? blurOf(c) : 0;
       const branches: Pt[][] = [[[-60, 400], [40, 330], [150, 260], [250, 230]], [[-60, 400], [60, 420], [170, 520], [230, 590]], [[-60, 400], [-20, 500], [-140, 560], [-190, 640]], [[-60, 400], [-150, 330], [-190, 230], [-140, 150]], [[40, 330], [60, 230], [20, 150]], [[170, 520], [90, 590], [70, 670]]];
       const copies = off < 0.05 ? 1 : 6;
       for (let i = 0; i < copies; i++) { const a = i * 1.3; const r = copies > 1 ? off * 42 * ((i + 1) / copies) : 0; for (const [n, b] of branches.entries()) inkStroke(g, b.map(([x, y]): Pt => [x + Math.cos(a) * r, y + Math.sin(a) * r]), n < 4 ? 21 : 13, mix(0xd0392a, 0xff8a3d, copies > 1 ? 0.55 : 0), 0.35); }
@@ -263,18 +277,19 @@ export const OPTICS_ART: ClinicArt = {
   headPlace: (zone, m) => (zone === null || onHead(current(m)) ? { x: 0, y: 0, scale: 1 } : null),
   mood: (m) => { const c = current(m); return m.dancing || c?.solved ? (wears(m) || caseOf(m, 'lenses')?.solved ? 'calm' : 'happy') : null; },
   room: (g, half, color) => tiledRoom(g, half, color, 1200),
-  overview: (_, front, m) => wear(front, m),
+  overview: () => undefined,
+  gentle: ['colour'],
+  wear: (g, m) => { const c = current(m); wearAll(g, m.state, m.time, c?.id === 'bent' && !c.solved ? (c.value - c.target) * 0.7 : 0); },
+  clue: (c) => (c.id === 'chart' && c.step === 2 && !c.solved ? `„${RIDDLES[c.answers[c.parts.findIndex((p) => p < 1)] ?? 0]}“ Was sieht die Kundschaft?` : null),
   near: (back, front, c, m) => {
     if (c.id === 'chart') return drawChart(back, c, m);
     if (c.id === 'colour') {
       if (c.step === 0 && !c.solved) return drawDots(back, c, m);
-      wear(front, m);
       // Pupils that shrink in the light
       (['eyeLeft', 'eyeRight'] as const).forEach((part, i) => { const box = partBox(m.state.head.look, part, 'front'); if (!box || c.solved) return; const lit = c.parts[i] === 1 || (m.state.tool.active === 'torch' && Math.hypot(m.state.tool.x - box.x, m.state.tool.y - box.y) < 90); inkShape(front, ellipse(box.x, box.y, box.rx, box.ry, 34), { fill: lit ? 0xfffbd0 : 0xffffff, line: 7 }); drawIris(front, null, m.state.head.look.eyeColor, box.x, box.y, 34, lit ? 8 : 25, m.time); });
       return c.solved ? sparkles(front, 0, 420, m.time, 300) : undefined;
     }
     if (c.id === 'lazy') {
-      wear(front, m);
       if (c.step === 1 && !c.solved) drawPatch(front, c.picked[0] ?? 0, c.pieces[0]!.x, c.pieces[0]!.y, 1);
       if (c.step === 2 && !c.solved) {
         const n = c.parts.filter((p) => p === 1).length;
@@ -286,12 +301,18 @@ export const OPTICS_ART: ClinicArt = {
       return c.solved ? sparkles(front, 0, 420, m.time, 300) : undefined;
     }
     if (c.zone === 'eye') return drawEyeCase(back, c, m);
-    if (onHead(c)) { wear(front, m, c.id === 'bent' && !c.solved ? (c.value - c.target) * 0.7 : 0); return c.solved ? sparkles(front, 0, 420, m.time, 300) : undefined; }
+    if (onHead(c)) { return c.solved ? sparkles(front, 0, 420, m.time, 300) : undefined; }
     return drawBench(back, c, m);
   },
   tile: (g, c, i, x, y, m) => {
     if (c.id === 'chart') return drawSign(g, i, x, y, 0.95, 0);
-    if (c.id === 'colour') { for (let k = 0; k < 90; k++) { const [a, b] = [((k % 10) - 4.5) / 4.6, (Math.floor(k / 10) - 4) / 4.4]; if (inDots(i, a, b)) g.circle(x + a * 54, y + b * 54, 6).fill(0xe8452a); } return; }
+    if (c.id === 'colour') {
+      if (i < 2) return drawMotif(g, i, x, y, 1.7);
+      if (i === 2) return inkShape(g, smooth(Array.from({ length: 18 }, (_, k): Pt => { const outer = k < 9; const a = outer ? 0.75 + (k / 8) * 4.78 : 5.2 - ((k - 9) / 8) * 4.12; return outer ? [x + Math.cos(a) * 46, y + Math.sin(a) * 46] : [x + 17 + Math.cos(a) * 34, y + Math.sin(a) * 34]; }), true, 3), { fill: 0xffd21f, line: 6 });
+      inkShape(g, [[x + 20, y], [x + 54, y - 30], [x + 54, y + 30]], { fill: 0xff7a1a, line: 6 });
+      inkShape(g, ellipse(x - 10, y, 42, 27, 26), { fill: 0xff7a1a, line: 6, shade: true, lit: 0.88 });
+      return void g.circle(x - 28, y - 5, 5).fill(INK);
+    }
     if (c.id === 'lenses') return drawIris(g, i, 0xffffff, x, y, 46, 18, m.time);
     if (c.id === 'build') {
       if (c.step === 0) return drawGlasses(g, { shape: i, color: 1 }, [x - 27, y], [x + 27, y], 21, 0.5);

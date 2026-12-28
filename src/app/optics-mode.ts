@@ -1,8 +1,8 @@
 import type { ClinicEvent } from '../core/clinic';
 import { Hunt, type HuntEvent } from '../core/hunt';
 import { OPTICS } from '../core/optics';
-import { HuntScene, insideRoom } from '../render/hunt-scene';
-import { OPTICS_ART } from '../render/optics-art';
+import { HuntScene, LENS_AWAY, insideRoom } from '../render/hunt-scene';
+import { OPTICS_ART, wearAll } from '../render/optics-art';
 import { type Finale, FinaleMode } from './finale-mode';
 import type { ModeHost } from './mode';
 
@@ -16,6 +16,7 @@ export class OpticsMode extends FinaleMode {
     const scene = new HuntScene(host.width, host.compact);
     this.hunt = new Hunt(host.seed);
     const mode = this;
+    scene.dress = (g, time) => wearAll(g, mode.clinic.state, time);
     this.finale = {
       frame: scene, fingers: 1,
       begin: (seed, level) => { mode.hunt = new Hunt(seed); mode.hunt.dispatch({ type: 'start', level }); },
@@ -25,7 +26,7 @@ export class OpticsMode extends FinaleMode {
         for (const event of mode.hunt.drainEvents()) { scene.handle(event, mode.hunt.state); mode.seek(event); }
       },
       update: (dt) => scene.update(mode.hunt.state, dt),
-      touch: (x, y, moving) => { if (moving || insideRoom(x, y)) mode.hunt.dispatch({ type: 'lens', x, y, down: true }); },
+      touch: (x, y, moving, byFinger) => { if (moving || insideRoom(x, y)) mode.hunt.dispatch({ type: 'lens', x: x + (byFinger ? LENS_AWAY.x : 0), y: y + (byFinger ? LENS_AWAY.y : 0), down: true }); },
       lift: () => { const { x, y } = mode.hunt.state.lens; mode.hunt.dispatch({ type: 'lens', x, y, down: false }); },
     };
   }

@@ -18,7 +18,7 @@ export interface Finale {
   tick(steps: number): void;
   update(dt: number): void;
   /** A finger comes down, or moves while down. */
-  touch(x: number, y: number, moving: boolean): void;
+  touch(x: number, y: number, moving: boolean, byFinger: boolean): void;
   /** The last finger is gone. */
   lift?(): void;
   key?(key: string): boolean;
@@ -96,12 +96,12 @@ export abstract class FinaleMode extends ClinicMode {
       // A thumb resting on the edge locks nobody out: the latest finger counts.
       if (fingers.size >= this.finale.fingers) fingers.clear();
       fingers.add(e.pointerId);
-      this.finale.touch(x, y, false);
+      this.finale.touch(x, y, false, e.pointerType === 'touch');
     });
     canvas.addEventListener('pointermove', (e) => {
       if (!this.playing || !fingers.has(e.pointerId)) return;
       const { x, y } = this.host.toScene(e.clientX, e.clientY);
-      this.finale.touch(x, y, true);
+      this.finale.touch(x, y, true, e.pointerType === 'touch');
     });
     for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, (e) => { if (fingers.delete(e.pointerId) && !fingers.size && this.playing) this.finale.lift?.(); });
     document.addEventListener('keydown', (e) => { if (this.playing && this.finale.key?.(e.key)) e.preventDefault(); });

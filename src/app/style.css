@@ -200,7 +200,8 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
   #title h1.long { font-size: min(10vh, 5.4vw); }
   #slogan { font-size: 13px !important; }
   #menu { gap: 0.4vh 3vw; }
-  #profession { gap: 4px 7px; margin-bottom: 0; }
+  /* Four and three instead of a single one below */
+  #profession { gap: 4px 7px; margin-bottom: 0; max-width: min(96vw, 640px); }
   #profession button { font-size: 17px; }
   #profession > span, #question { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   #level { margin-bottom: 0; }

@@ -165,6 +165,8 @@ export class SalonHeadView {
   private readonly ears = new Graphics();
   private readonly brows = new Graphics();
   private readonly jewels = new Graphics();
+  /** Whatever somebody else puts on the face; it nods and hops along with the head. */
+  readonly worn = new Graphics();
   private readonly locks: Graphics[];
   private readonly lockKeys: string[] = [];
   private shown: View | null = null;
@@ -177,7 +179,7 @@ export class SalonHeadView {
   /** `gown` dresses for the doctor instead of the barber. */
   constructor(private readonly model: Head, private readonly gown = false) {
     this.locks = model.locks.map(() => new Graphics());
-    this.head.addChild(this.behind, this.body, this.skull, this.cap, this.stencil, this.face, this.beard, this.hair, this.ears, this.brows, this.jewels);
+    this.head.addChild(this.behind, this.body, this.skull, this.cap, this.stencil, this.face, this.beard, this.hair, this.ears, this.brows, this.jewels, this.worn);
     this.head.pivot.set(0, 760);
     this.head.position.set(0, 760);
     this.view.addChild(this.head);

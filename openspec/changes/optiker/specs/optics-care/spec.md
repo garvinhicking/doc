@@ -10,7 +10,7 @@ Es SHALL mindestens geben: Sehtest, Farbtest, Wimper im Auge, Augendruck, Augenh
 - **THEN** ist jedes Anliegen am Gesicht zu finden und lösbar
 
 ### Requirement: Sehtest
-Beim Sehtest MUST die Tafel so unscharf sein, wie das Glas falsch eingestellt ist. Jedes Auge MUST einzeln eingestellt werden. Danach MUST die Kundschaft die Bilder auf der Tafel nennen, und das Kind wählt das richtige.
+Beim Sehtest MUST die Tafel so unscharf sein, wie das Glas falsch eingestellt ist. Jedes Auge MUST einzeln eingestellt werden. Danach MUST die Kundschaft beschreiben, was sie auf der Tafel sieht, und das Kind wählt das passende Bild.
 
 #### Scenario: Glas passt
 - **WHEN** der Regler auf die richtige Stärke geschoben wird
@@ -24,7 +24,7 @@ Form und Farbe MUST wählbar sein. Danach SHALL geschliffen, eingesetzt und fest
 - **THEN** trägt die Kundschaft sie in Übersicht und Fest mit gewählter Form und Farbe
 
 ### Requirement: Kontaktlinsen
-Katzenauge, Spirale, Regenbogen und Stern MUST zur Wahl stehen und danach im Gesicht zu sehen sein. Das Spiel MUST darauf hinweisen, dass farbige Linsen nur vom Fachgeschäft und mit sauberen Händen eingesetzt werden.
+Für erwachsene Kundschaft MUST es farbige Linsen geben. Katzenauge, Spirale, Regenbogen und Stern MUST zur Wahl stehen und danach im Gesicht zu sehen sein. Das Spiel MUST darauf hinweisen, dass farbige Linsen nur vom Fachgeschäft und mit sauberen Händen eingesetzt werden.
 
 #### Scenario: Katzenauge
 - **WHEN** das Katzenauge gewählt und eingesetzt wurde

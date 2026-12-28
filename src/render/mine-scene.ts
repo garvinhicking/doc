@@ -8,7 +8,7 @@ import { type MineLayout, createMineLayout, onScreen, placeOfCell } from './mine
 
 const SNOT = [0x9fe05a, 0x8ad44e, 0xb2ea6c] as const;
 const GEMS = [0x5fc43a, 0xffc62a, 0xff7ad0] as const;
-export const MINE_VERDICTS = ['', 'Frei geniest! Ein Stern für die Rotznase.', 'Tolle Ausbeute! Zwei Sterne fürs Popel-Team.', 'Popel-König! Drei Sterne, die Nase glänzt!'] as const;
+export const MINE_VERDICTS = ['Hatschi! Alles rausgeniest. Ein Stern fürs Mitfahren.', 'Frei geniest! Ein Stern für die Rotznase.', 'Tolle Ausbeute! Zwei Sterne fürs Popel-Team.', 'Popel-König! Drei Sterne, die Nase glänzt!'] as const;
 
 /** A booger with a face, about 60 wide. */
 export function drawBooger(g: Graphics, value: number, x: number, y: number, k: number, time: number): void {
