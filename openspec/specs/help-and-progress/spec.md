@@ -76,7 +76,7 @@ Steht in einem Besuch ein nächster Schritt an, MUST der Zettel neben dem Text i
 - **THEN** zeigt der Zettel ein Fragezeichen
 
 ### Requirement: Liste der Krankheiten
-Antippen des Zahnzählers MUST eine Liste aller Krankheiten des Patienten öffnen, je mit Art, betroffenem Zahn und den nötigen Werkzeugen der Reihe nach. Erledigte Krankheiten und erledigte Schritte MUST abgehakt sein. Der Zahn und das Werkzeug, die gerade dran sind, MUST hervorgehoben sein. Die Liste SHALL beim Arbeiten offen bleiben und mitlaufen, bis sie oder der Zähler angetippt wird. Sie MUST NOT Zähne oder Bedienfelder an ihrem üblichen Platz verdecken und SHALL unter der großen Lupe ausgeblendet sein.
+Antippen des Zahnzählers MUST eine Liste aller Krankheiten des Patienten öffnen, je mit Art, betroffenem Zahn und den nötigen Werkzeugen der Reihe nach. Erledigte Krankheiten und Schritte MUST abgehakt sein. Der Zahn und das Werkzeug, die gerade dran sind, MUST hervorgehoben sein.
 
 #### Scenario: Öffnen und schließen
 - **WHEN** der Zahnzähler angetippt wird
@@ -93,3 +93,14 @@ Antippen des Zahnzählers MUST eine Liste aller Krankheiten des Patienten öffne
 #### Scenario: Knifflig
 - **WHEN** bei „Knifflig“ eine Krankheit noch nicht entdeckt ist
 - **THEN** zeigt ihre Zeile Fragezeichen statt Art, Zahn und Werkzeugen
+
+### Requirement: Liste beim Arbeiten
+Die Liste SHALL beim Arbeiten offen bleiben und mitlaufen, bis sie oder der Zähler angetippt wird. Sie MUST NOT Zähne oder Bedienfelder an ihrem üblichen Platz verdecken und SHALL unter der großen Lupe ausgeblendet sein.
+
+#### Scenario: Weiterarbeiten
+- **WHEN** die Liste offen ist und ein Schritt am Zahn fertig wird
+- **THEN** bleibt sie offen und zeigt den nächsten Schritt
+
+#### Scenario: Große Lupe
+- **WHEN** sich bei offener Liste die große Lupe öffnet
+- **THEN** ist die Liste so lange nicht zu sehen
