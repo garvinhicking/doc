@@ -7,7 +7,7 @@ Lässt Kinder auf dem Startbild wählen, in welchem Beruf sie spielen, ohne dass
 ## Requirements
 
 ### Requirement: Beruf wählen
-Das Startbild MUST die Wahl zwischen Zahnarzt, Frisör und Gastroenterologe bieten. Titel und Untertitel SHALL zum gewählten Beruf passen. Ohne Auswahl gilt Zahnarzt.
+Das Startbild MUST die Wahl zwischen Zahnarzt, Frisör, Gastroenterologe und Unfallchirurg bieten. Titel und Untertitel SHALL zum gewählten Beruf passen. Ohne Auswahl gilt Zahnarzt.
 
 #### Scenario: Frisör wählen
 - **WHEN** „Frisör“ gewählt und eine Spielerzahl angetippt wird
@@ -16,6 +16,10 @@ Das Startbild MUST die Wahl zwischen Zahnarzt, Frisör und Gastroenterologe biet
 #### Scenario: Gastroenterologe wählen
 - **WHEN** „Gastroenterologe“ gewählt und eine Spielerzahl angetippt wird
 - **THEN** beginnt der erste Besuch in der Bauchpraxis
+
+#### Scenario: Unfallchirurg wählen
+- **WHEN** „Unfallchirurg“ gewählt und eine Spielerzahl angetippt wird
+- **THEN** beginnt der erste Besuch in der Notaufnahme
 
 #### Scenario: Nichts gewählt
 - **WHEN** ohne Berufswahl gestartet wird
