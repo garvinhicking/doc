@@ -17,7 +17,7 @@ Ein Bruch MUST geröntgt, wie ein Puzzle eingerichtet, eingegipst, bemalt und am
 - **THEN** rastet es ein
 
 ### Requirement: Fachlich richtig
-Verbrennungen MUST mit Wasser gekühlt werden, nie mit Eis. Muskelverletzungen SHALL gekühlt, gestützt und hochgelagert werden. Bei der Wiederbelebung MUST zuerst angesprochen, dann die 112 gerufen, dann 30 Mal gedrückt und 2 Mal beatmet werden. Der Zieltakt SHALL zwischen 100 und 120 pro Minute liegen.
+Verbrennungen MUST mit Wasser gekühlt und sauber abgedeckt werden, nie mit Eis oder Salbe. Scherben MUST vor dem Säubern gezogen werden. Muskelverletzungen SHALL gekühlt, gestützt und hochgelagert werden. Bei der Wiederbelebung MUST zuerst angesprochen und die Atmung geprüft, dann die 112 gerufen, dann 30 Mal gedrückt und 2 Mal beatmet werden. Der Zieltakt SHALL zwischen 100 und 120 pro Minute liegen.
 
 #### Scenario: Eis auf die Verbrennung
 - **WHEN** Eis auf eine Verbrennung gelegt wird

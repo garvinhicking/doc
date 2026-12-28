@@ -20,6 +20,8 @@ export const SHARDS: readonly Point[] = [p(-120, 380), p(10, 330), p(130, 400)];
 /** A phone with the keys 1, 2 and 3 on top. */
 export const PHONE_KEYS: readonly Point[] = [p(-100, 600), p(0, 600), p(100, 600)];
 export const HEART: Point = p(0, 480);
+/** Where the belly would rise. */
+export const BREATH: Point = p(0, 610);
 export const LIPS: Point = p(0, 236);
 /** Emergency call in Germany and all over Europe. */
 export const EMERGENCY = '112';
@@ -41,8 +43,9 @@ export const AILMENTS: Record<InjuryId, Plan['ailments'][string]> = {
   },
   cut: {
     zone: 'knee', moves: [
-      wipe('sponge', [p(-90, 400), p(90, 400)]),
+      // Rubbing over a shard would push it in, so they come out first.
       { tool: 'tweezers', way: 'pull', at: SHARDS, to: outwards(SHARDS, 190), amount: 1, reach: 72 },
+      wipe('sponge', [p(-90, 400), p(90, 400)]),
       { tool: 'needle', way: 'trace', at: [-180, -120, -60, 0, 60, 120, 180].map((x, i) => p(x, i % 2 ? 350 : 450)), amount: 1, reach: 52 },
       motif,
     ],
@@ -57,7 +60,8 @@ export const AILMENTS: Record<InjuryId, Plan['ailments'][string]> = {
   burn: {
     zone: 'hand', moves: [
       { tool: 'water', way: 'hold', at: [p(-90, 380), p(80, 350), p(10, 500)], amount: 1.3, reach: 88 },
-      wipe('salve', [p(-70, 400), p(70, 420)]),
+      // No salve on a fresh burn: water, then a clean cloth.
+      { tool: null, way: 'fit', at: [p(230, 710)], to: [p(0, 430)], amount: 1, reach: 110 },
       { tool: 'bandage', way: 'turn', at: [p(0, 430)], amount: 3, reach: 330 },
     ],
   },
@@ -74,6 +78,8 @@ export const AILMENTS: Record<InjuryId, Plan['ailments'][string]> = {
       { tool: null, way: 'tap', at: [p(40, 420)], amount: 3, reach: 90 },
       wipe('spray', [p(40, 420)], 380),
       { tool: 'tube', way: 'hold', at: [p(40, 420)], amount: 2.2, reach: 80 },
+      // The strap comes off before the needle does.
+      { tool: null, way: 'pull', at: [p(-210, 340)], to: [p(-210, 110)], amount: 1, reach: 120 },
       motif,
     ],
   },
@@ -86,9 +92,9 @@ export const AILMENTS: Record<InjuryId, Plan['ailments'][string]> = {
   },
   shoulder: {
     zone: 'shoulder', moves: [
-      { tool: 'xray', way: 'hold', at: [p(60, 370)], amount: 1.2, reach: 120 },
-      { tool: null, way: 'pull', at: [p(190, 560)], to: [p(-20, 440)], amount: 1, reach: 120 },
-      { tool: 'bandage', way: 'turn', at: [p(0, 430)], amount: 2.5, reach: 330 },
+      { tool: 'xray', way: 'hold', at: [p(110, 440)], amount: 1.2, reach: 120 },
+      { tool: null, way: 'pull', at: [p(205, 640)], to: [p(120, 510)], amount: 1, reach: 130 },
+      { tool: 'bandage', way: 'turn', at: [p(0, 590)], amount: 2.5, reach: 330 },
     ],
   },
   bottle: {
@@ -109,6 +115,7 @@ export const AILMENTS: Record<InjuryId, Plan['ailments'][string]> = {
   cpr: {
     zone: 'chest', moves: [
       { tool: null, way: 'tap', at: [p(-190, 400)], amount: 3, reach: 105 },
+      { tool: null, way: 'hold', at: [BREATH], amount: 2.4, reach: 130 },
       { tool: null, way: 'sequence', at: [...EMERGENCY].map((digit) => PHONE_KEYS[Number(digit) - 1]!), amount: 1, reach: 49 },
       { tool: null, way: 'beat', at: [HEART], amount: COMPRESSIONS, reach: 190 },
       { tool: 'bag', way: 'press', at: Array.from({ length: BREATHS }, () => LIPS), amount: 1.3, reach: 110 },

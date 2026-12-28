@@ -35,7 +35,9 @@ export type Way =
   /** Move a slider from `at` to `to` until it is right. */
   | 'dial'
   /** Pick one of the places. */
-  | 'choose';
+  | 'choose'
+  /** Find the right one of the places, `amount` rounds. */
+  | 'guess';
 
 export interface Move {
   /** `null` is the bare finger. */
@@ -76,6 +78,10 @@ export interface Case {
   /** Pressure or slider. */
   value: number;
   target: number;
+  /** The right places when guessing, by round. */
+  answers: number[];
+  /** What lies on the shelf for it, the same every time. */
+  tray: string[];
   /** What was picked on the way, by step. */
   picked: Record<number, number>;
   solved: boolean;
@@ -104,6 +110,8 @@ export type ClinicEvent =
   | { type: 'partDone'; id: string; way: Way; tool: string | null; index: number; at: Point }
   | { type: 'touched'; id: string; way: Way; tool: string | null; at: Point }
   | { type: 'slipped'; id: string }
+  /** Guessed wrong. */
+  | { type: 'missed'; id: string; index: number }
   /** Too much pressure. */
   | { type: 'splashed'; id: string; at: Point }
   | { type: 'beat'; good: boolean; count: number }
@@ -112,13 +120,16 @@ export type ClinicEvent =
   | { type: 'solved'; id: string }
   | { type: 'funny'; tool: string; id: string }
   | { type: 'collapsed' }
+  /** Up and dancing after an urgent case. */
+  | { type: 'revived' }
   | { type: 'allSolved' }
   | { type: 'helpShown' };
 
 export interface ClinicState {
   rngState: number;
   time: number;
-  phase: 'title' | 'call' | 'over' | 'near' | 'party';
+  /** `alarm` shows what happened before an urgent case, `dance` how well it ended. */
+  phase: 'title' | 'call' | 'over' | 'alarm' | 'near' | 'dance' | 'party';
   since: number;
   level: ClinicLevel;
   players: string[];
@@ -131,7 +142,7 @@ export interface ClinicState {
   tray: string[];
   tool: { active: string | null; x: number; y: number; down: boolean; working: boolean };
   beat: { at: number; good: boolean; inTime: number };
-  /** Patients since the last urgent case, and after how many steps somebody faints today. */
+  /** Patients since the last urgent case, and after how many steps somebody may faint today. */
   calm: number;
   faintAfter: number;
   /** Where to go back to after an urgent case. */
@@ -154,6 +165,8 @@ export const BEAT = { from: 0.47, to: 0.63, ideal: 0.545 } as const;
 export const DESK = { left: -345, right: 345, top: 50, bottom: 815 } as const;
 const CALL_SECONDS = 0.8;
 const LEAVE_SECONDS = 2;
+const ALARM_SECONDS = 2;
+const DANCE_SECONDS = 3;
 const PARTY_SECONDS = 1;
 const REACH = 80;
 const SNAP = 62;
@@ -171,6 +184,8 @@ export class Clinic {
   /** The thing under the finger, by place. */
   private held = -1;
   private idle = 0;
+  /** The step the finger came down for; what comes after it is nobody's mistake. */
+  private meant = '';
   private quietUntil = 0;
   private done = 0;
   private readonly wanted: readonly string[] | undefined;
@@ -273,8 +288,13 @@ export class Clinic {
 
   private createCase(id: string): Case {
     const { zone, variants = 1 } = this.plan.ailments[id]!;
-    const c: Case = { id, zone, variant: this.rng.int(0, variants - 1), step: 0, parts: [], pieces: [], value: 0, target: 0, picked: {}, solved: false };
+    const c: Case = { id, zone, variant: this.rng.int(0, variants - 1), step: 0, parts: [], pieces: [], value: 0, target: 0, answers: [], tray: [], picked: {}, solved: false };
     this.begin(c);
+    const { tools, ailments, urgent } = this.plan;
+    const needed = [...new Set(ailments[id]!.moves.flatMap((m) => (m.tool ? [m.tool] : [])))];
+    const others = this.data.level === 'easy' || id === urgent ? [] : this.rng.shuffle(tools.filter((t) => !needed.includes(t))).slice(0, Math.max(0, TRAY_LIMIT - needed.length));
+    // The same tool is always in the same order.
+    c.tray = tools.filter((t) => needed.includes(t) || others.includes(t));
     return c;
   }
 
@@ -292,7 +312,7 @@ export class Clinic {
     // Nobody waits longer than three patients for an urgent case, and it never comes first.
     const rescue = !this.wanted && urgent !== undefined && s.patient > 1 && (s.calm >= 2 || this.rng.chance(0.3));
     const delivered = rescue && this.rng.chance(0.5);
-    s.calm = rescue ? 0 : s.calm + 1;
+    s.calm = delivered ? 0 : s.calm + 1;
     let count = s.level === 'easy' ? Math.min(2, s.patient) : this.rng.int(2, 3);
     if (delivered) count = Math.max(1, count - 1);
     const ids: string[] = [];
@@ -311,22 +331,16 @@ export class Clinic {
     }
     for (const id of ids) s.seen[id] = s.patient;
     s.cases = ids.map((id) => this.createCase(id));
-    if (rescue && !delivered) s.faintAfter = this.rng.int(1, 3);
+    if (rescue && !delivered) s.faintAfter = this.rng.int(1, 2);
     this.enter('over');
     this.emit({ type: 'patientArrived', urgent: this.urgentOpen });
-    if (this.urgentOpen) this.approach(ailments[urgent!]!.zone);
+    if (this.urgentOpen) this.enter('alarm');
   }
 
   private approach(zone: string): void {
     const s = this.data;
-    const { tools, ailments } = this.plan;
     s.zone = zone;
-    const { id } = this.current!;
-    const needed = [...new Set(ailments[id]!.moves.flatMap((m) => (m.tool ? [m.tool] : [])))];
-    const others = s.level === 'easy' || id === this.plan.urgent ? [] : this.rng.shuffle(tools.filter((t) => !needed.includes(t))).slice(0, Math.max(0, TRAY_LIMIT - needed.length));
-    const chosen = new Set([...needed, ...others]);
-    // The same tool is always in the same order.
-    s.tray = tools.filter((t) => chosen.has(t));
+    s.tray = [...this.current!.tray];
     this.drop();
     s.tool.active = null;
     s.leaveAt = -1;
@@ -336,11 +350,16 @@ export class Clinic {
 
   private withdraw(): void {
     const s = this.data;
+    const wasUrgent = s.zone !== null && this.current?.id === this.plan.urgent;
     this.drop();
     s.tool.active = null;
     s.leaveAt = -1;
     s.zone = null;
     s.tray = [];
+    if (wasUrgent) {
+      this.enter('dance');
+      return this.emit({ type: 'revived' });
+    }
     if (s.cases.every((c) => c.solved)) {
       this.enter('party');
       return this.emit({ type: 'allSolved' });
@@ -356,7 +375,8 @@ export class Clinic {
   private begin(c: Case): void {
     const move = this.moveOf(c);
     if (!move) return;
-    c.parts = ['turn', 'beat', 'dial', 'choose'].includes(move.way) ? [0] : move.at.map(() => 0);
+    c.parts = ['turn', 'beat', 'dial', 'choose'].includes(move.way) ? [0] : move.way === 'guess' ? Array.from({ length: move.amount }, () => 0) : move.at.map(() => 0);
+    c.answers = move.way === 'guess' ? c.parts.map(() => this.rng.int(0, move.at.length - 1)) : [];
     c.pieces = move.way === 'fit' ? move.at.map((p) => ({ x: p.x, y: p.y })) : [];
     c.value = 0;
     if (move.way === 'beat') this.data.beat = { at: -9, good: false, inTime: 0 };
@@ -387,6 +407,8 @@ export class Clinic {
     const fresh = down && !tool.down;
     if (!down) {
       if (tool.down && phase === 'near') this.letGo();
+      const wrong = phase === 'near' && tool.down ? this.current : null;
+      if (wrong && !wrong.solved && !this.ready(wrong)) this.laugh(wrong);
       this.drop();
       Object.assign(tool, { x, y });
       return;
@@ -395,7 +417,10 @@ export class Clinic {
     if (phase !== 'near') return;
     const c = this.current;
     if (!c) return;
-    if (fresh) return this.touch(c, x, y);
+    if (fresh) {
+      this.meant = `${c.id}${c.step}`;
+      return this.touch(c, x, y);
+    }
     // Quick fingers skip nothing.
     const n = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / SAMPLE));
     const { step } = c;
@@ -439,7 +464,7 @@ export class Clinic {
       }
       case 'sequence': {
         const i = c.parts.findIndex((p) => p < 1);
-        if (dist(move.at[i]!, x, y) <= reach) { touched(move.at[i]!); this.grow(c, move, i, 1); }
+        if (move.at[i] && dist(move.at[i]!, x, y) <= reach) { touched(move.at[i]!); this.grow(c, move, i, 1); }
         return;
       }
       case 'beat': {
@@ -456,6 +481,14 @@ export class Clinic {
         c.picked[c.step] = i;
         this.emit({ type: 'picked', id: c.id, index: i });
         return this.grow(c, move, 0, 1);
+      }
+      case 'guess': {
+        const i = move.at.findIndex((p) => dist(p, x, y) <= reach);
+        if (i < 0) return;
+        const round = c.parts.findIndex((p) => p < 1);
+        if (c.answers[round] !== i) return this.emit({ type: 'missed', id: c.id, index: i });
+        this.emit({ type: 'picked', id: c.id, index: i });
+        return this.grow(c, move, round, 1);
       }
       case 'pull': case 'fit': case 'press':
         this.held = this.placeAt(c, move, x, y);
@@ -568,7 +601,7 @@ export class Clinic {
       this.begin(c);
       // The bare finger comes next, so the hand puts its tool down.
       if (this.moveOf(c)!.tool === null) s.tool.active = null;
-      if (this.done === s.faintAfter) this.faint();
+      if (s.faintAfter > 0 && this.done >= s.faintAfter) this.faint();
       return;
     }
     c.solved = true;
@@ -581,15 +614,30 @@ export class Clinic {
     const s = this.data;
     const id = this.plan.urgent!;
     s.faintAfter = -1;
+    s.calm = 0;
     s.interrupted = s.zone;
     s.cases.push(this.createCase(id));
+    this.drop();
+    s.tool.active = null;
+    s.zone = null;
+    s.tray = [];
+    this.enter('alarm');
     this.emit({ type: 'collapsed' });
-    this.approach(this.plan.ailments[id]!.zone);
+  }
+
+  /** Something funny about the wrong tool, but not all the time. */
+  private laugh(c: Case): void {
+    const s = this.data;
+    if (!s.tool.active || s.time < this.quietUntil || this.meant !== `${c.id}${c.step}`) return;
+    this.quietUntil = s.time + 2.4;
+    this.emit({ type: 'funny', tool: s.tool.active, id: c.id });
   }
 
   tick(): void {
     const s = this.data;
     s.time += STEP;
+    if (s.phase === 'alarm' && s.time - s.since > ALARM_SECONDS) return this.approach(this.plan.ailments[this.plan.urgent!]!.zone);
+    if (s.phase === 'dance' && s.time - s.since > DANCE_SECONDS) return this.withdraw();
     if (s.phase !== 'near') return;
     if (s.leaveAt >= 0) {
       if (s.time >= s.leaveAt) this.withdraw();
@@ -613,9 +661,7 @@ export class Clinic {
     } else if (!move && tool.active) {
       // The wrong tool: nothing breaks, but there is something to laugh about.
       this.idle += STEP;
-      if (this.idle < 0.6 || s.time < this.quietUntil) return;
-      this.quietUntil = s.time + 2.4;
-      this.emit({ type: 'funny', tool: tool.active, id: c.id });
+      if (this.idle > 0.6) this.laugh(c);
     } else if ((this.idle += STEP) > 0.12) tool.working = false;
   }
 
@@ -631,7 +677,7 @@ export class Clinic {
     if (!c || !move) return null;
     const index = Math.max(0, c.parts.findIndex((p) => p < 1));
     const [from, to] = [move.at[0]!, move.to?.[0]];
-    const at = move.way === 'fit' ? c.pieces[index]! : move.way === 'dial' ? { x: from.x + (to!.x - from.x) * c.value, y: from.y + (to!.y - from.y) * c.value } : move.at[index]!;
+    const at = move.way === 'fit' ? c.pieces[index]! : move.way === 'dial' ? { x: from.x + (to!.x - from.x) * c.value, y: from.y + (to!.y - from.y) * c.value } : move.way === 'guess' ? move.at[c.answers[index]!]! : move.at[index]!;
     return { kind: 'move', id: c.id, move, index, at };
   }
 }

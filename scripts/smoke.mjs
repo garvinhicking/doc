@@ -663,7 +663,7 @@ async function sounds() {
     const pairs = tools.flatMap((a, i) => tools.slice(i + 1).map((b) => ({ pair: `${a.id}/${b.id}`, d: distance(a.print, b.print) }))).sort((a, b) => a.d - b.d);
     const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], clap: [], powerCut: [], hic: [], tweet: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], snip: [], fart: [], nope: [], step: [], healed: [], party: [], siren: [], heart: [true], key: [0] };
     const effects = await Promise.all(Object.entries(once).map(async ([id, args]) => ({ id, ...level(await render(1, (s) => s[id](...args))) })));
-    const music = await Promise.all(['sneak', 'dance', 'race'].map(async (id) => ({ id, ...level(await render(6, (s) => s.play(id, 6))) })));
+    const music = await Promise.all(['sneak', 'dance', 'race', 'pulse'].map(async (id) => ({ id, ...level(await render(6, (s) => s.play(id, 6))) })));
     const mute = level(await render(6, (s) => { s.play('sneak', 6); s.setMode('effects'); s.tool(null, 0); })).rms;
     // A steady tone cancels out, what remains is the music behind the tool.
     const [alone, both] = await Promise.all([false, true].map((music) => render(6, (s) => { if (music) s.play('sneak', 6); s.tool('spareTooth', 1); })));
@@ -879,6 +879,18 @@ async function clinic(name, profession, width, height, query, cases) {
   await page.waitForFunction(() => window.debug.clinic.state.patient === 2, null, { timeout: 5000 });
 }
 
+/** Somebody faints in the middle of a treatment, even in the very moment it begins; everything goes on afterwards. */
+async function faint() {
+  const page = await open('faint', undefined, '&cases=burn', async (p) => { await p.click('[data-profession=trauma]'); await p.click('#start'); });
+  await page.waitForTimeout(900);
+  await page.evaluate(() => { const { clinic } = window.debug; clinic.dispatch({ type: 'enter', zone: 'hand' }); clinic.faint(); });
+  const until = (test) => page.waitForFunction(`(${test})(window.debug.clinic.state)`, null, { timeout: 6000 }).catch(() => { throw new Error(`faint: never ${test}`); });
+  await until('(s) => s.phase === "near" && s.zone === "chest"');
+  await page.evaluate(() => { const { clinic } = window.debug; const c = clinic.current; c.step = 4; clinic.begin(c); clinic.grow(c, clinic.moveOf(c), 0, 1); clinic.grow(c, clinic.moveOf(c), 1, 1); });
+  await until('(s) => s.phase === "dance"');
+  await until('(s) => s.phase === "near" && s.zone === "hand"');
+}
+
 /** Two players in a clinic: the call waits for a touch and hides the options. */
 async function clinicPair(profession) {
   const name = `${profession}Pair`;
@@ -1041,6 +1053,7 @@ const tests = [
   () => clinic('trauma', 'trauma', 1180, 820, '&seed=5'),
   () => clinic('traumaPhone', 'trauma', 844, 390, '&seed=6', 'fracture'),
   () => clinicPair('trauma'),
+  () => faint(),
   () => clinic('traumaUrgent', 'trauma', 667, 375, '&seed=7', 'cpr'),
   () => belly('belly', 1180, 820, 3),
   () => belly('bellyPhone', 844, 390, 4),

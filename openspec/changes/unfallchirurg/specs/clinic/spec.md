@@ -57,7 +57,7 @@ Zu zweit MUST das Spiel nach jedem Besuch den nächsten Namen ausrufen und erst 
 - **THEN** erscheint der Name des zweiten Kindes und das Spiel wartet
 
 ### Requirement: Eilfall
-Ein Beruf MAY einen Eilfall haben. Er SHALL selten mitten in einer Behandlung eintreten, höchstens einmal je Besuch. Er MUST Vorrang haben, und danach MUST die unterbrochene Behandlung an derselben Stelle weitergehen.
+Ein Beruf MAY einen Eilfall haben. Er SHALL selten mitten in einer Behandlung eintreten, höchstens einmal je Besuch. Er MUST angekündigt werden, bevor die Nahansicht wechselt, und Vorrang haben. Danach MUST die unterbrochene Behandlung an derselben Stelle weitergehen.
 
 #### Scenario: Eilfall während der Behandlung
 - **WHEN** ein Eilfall eintritt und gelöst wird

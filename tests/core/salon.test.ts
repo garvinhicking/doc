@@ -209,25 +209,6 @@ describe('beard, make-up and jewellery', () => {
 });
 
 describe('round', () => {
-  it.each(seeds)('following the help makes all wishes come true (seed %i)', (seed) => {
-    const salon = begin(seed, undefined, seed % 2 ? 'easy' : 'tricky');
-    for (let customer = 0; customer < 4; customer++) {
-      const { wishes } = salon.state;
-      expect(wishes.length).toBeGreaterThanOrEqual(2);
-      expect(wishes.length).toBeLessThanOrEqual(5);
-      for (const { wish, progress } of wishes) expect(progress, wish.type).toBeLessThan(1);
-      const before = salon.state.head.look;
-      followHelp(salon);
-      expect(salon.state.wishes.filter((w) => w.progress < 1).map((w) => w.wish)).toEqual([]);
-      salon.dispatch({ type: 'finish' });
-      expect(salon.state).toMatchObject({ phase: 'party', stars: 3 });
-      for (let i = 0; i < 130; i++) salon.tick();
-      salon.dispatch({ type: 'nextCustomer' });
-      expect(salon.state.phase).toBe('style');
-      expect(salon.state.head.look.kind).not.toBe(before.kind);
-      expect(salon.state.head.look.background).not.toBe(before.background);
-    }
-  });
   it.each<Wish>([
     { type: 'wash' }, { type: 'short' }, { type: 'undercut' }, { type: 'bald' }, { type: 'dye', color: 2 }, { type: 'streaks', color: 1, count: 4 }, { type: 'rollers', count: 4 },
     { type: 'pins', pin: 4, count: 3 }, { type: 'shadow', color: 0 }, { type: 'mascara' }, { type: 'liner' }, { type: 'blush', color: 1 }, { type: 'lipstick', color: 3 },

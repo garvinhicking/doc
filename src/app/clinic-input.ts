@@ -40,6 +40,7 @@ export function attachClinicInput(target: HTMLElement, host: ClinicInputHost): v
       if (near && near.d < 1) clinic.dispatch({ type: 'enter', zone: near.zone });
       return;
     }
+    if (s.phase !== 'near') return;
     if (contains(l.back, x, y)) return clinic.dispatch({ type: 'leave' });
     const touch = e.pointerType === 'touch';
     const slot = host.slots().find((entry) => contains(entry.rect, x, y));

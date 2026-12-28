@@ -1,6 +1,6 @@
 # Dr. Wackelzahn
 
-Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt, Frisör oder Gastroenterologe seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
+Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt, Frisör, Gastroenterologe oder Unfallchirurg seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
 
 ## Starten
 
@@ -44,6 +44,15 @@ Der Ordner `dist/` lässt sich auf jeden Webserver kopieren.
 5. Zu zweit fahrt ihr nacheinander dieselbe Strecke, die erste Fahrt ist als Geist zu sehen.
 
 Wem beim Rennen schwindelig wird, der schaltet in den Optionen „Weniger wackeln“ ein.
+
+## So wird gespielt: Unfallchirurg
+
+1. Rote Sterne zeigen, wo es wehtut. Antippen holt die Stelle groß heran, „Zurück“ führt wieder zum ganzen Patienten.
+2. Unten liegt, was hier gebraucht wird, bei „Knifflig“ auch einiges, das nicht hilft. Der Zettel nennt den nächsten Schritt, das Fragezeichen zeigt ihn.
+3. Knochen puzzeln, Gips bemalen, Stacheln ziehen, nähen, verbinden: Gearbeitet wird mit dem Werkzeug oder dem bloßen Finger.
+4. Manchmal kippt jemand um oder kommt mit Blaulicht: nachsehen, 112 wählen, 30 Mal im Takt drücken, zwei Mal beatmen. Das gelingt immer.
+
+Das Spiel ersetzt keinen Erste-Hilfe-Kurs.
 
 ## Noch nicht überall
 

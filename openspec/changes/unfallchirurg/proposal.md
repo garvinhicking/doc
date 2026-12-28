@@ -10,8 +10,8 @@ Kinder kennen Beulen, Gips und Pflaster. Ein Beruf rund um den ganzen Körper br
 - Ganzer Körper auf der Liege, Antippen holt Arm, Bein, Bauch oder Kopf heran
 - Lustige Unfallursachen: vom Einhorn gefallen, in der Rutsche stecken geblieben, mit dem Kaktus gekuschelt
 - **Knochen:** röntgen, Bruchstücke wie ein Puzzle richten, eingipsen, Gips bemalen und später aufsägen
-- **Wunden:** säubern, Scherben, Splitter und Kaktusstacheln ziehen, Narben mit Zickzackstichen nähen, Pflaster mit Motiven, Verband wickeln
-- **Verbrennungen:** lange unter Wasser kühlen, danach Salbe und lockerer Verband
+- **Wunden:** Scherben, Splitter und Kaktusstacheln ziehen, dann säubern, Narben mit Zickzackstichen nähen, Pflaster mit Motiven, Verband wickeln
+- **Verbrennungen:** lange unter Wasser kühlen, danach sauberes Brandtuch und lockerer Verband (keine Salbe, das wäre fachlich falsch)
 - **Muskeln:** Muskelriss mit Eis, elastischem Band und Hochlagern versorgen
 - **Blut abnehmen:** Stauband, Ader ertasten, Röhrchen füllt sich mit buntem Saft
 - **Notfall in zwei Formen:** Einlieferung mit Blaulicht als eigene Aufgabe, außerdem kippt selten jemand mitten in der Behandlung theatralisch um

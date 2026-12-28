@@ -4,7 +4,8 @@ Reihenfolge der Berufe. Vorschläge liegen in `openspec/changes/`.
 
 1. Frisör: fertig
 2. Gastroenterologe mit „Ass Zero“: fertig
-3. Danach, Reihenfolge offen: Unfallchirurg (`unfallchirurg`), Augen-Werkstatt (`optiker`), HNO (`hno`), Hautarzt (`hautarzt`)
+3. Unfallchirurg: fertig
+4. In Arbeit, in dieser Reihenfolge: HNO (`hno`), Hautarzt (`hautarzt`), Augen-Werkstatt (`optiker`)
 
 ## Später
 
@@ -22,5 +23,5 @@ Entscheidungen, die ich nachts selbst getroffen habe, stehen mit meiner Annahme 
 2. **Bildrate auf echten Tablets:** Hier läuft der Testbrowser ohne Grafikkarte. Läuft das Rennen auf euren Geräten flüssig?
 3. **Schwierigkeit des Rennens:** Ankommen klappt immer, drei Sterne gibt es nur mit Lenken. Passt das für Siebenjährige?
 4. **Sammelheft und Album** auch für Frisör und Gastroenterologe? Angenommen: später, eigener Change.
-5. **Reihenfolge danach:** Vorschlag Unfallchirurg, HNO, Hautarzt, Augen-Werkstatt.
-6. **Zusammenführen:** `friseur`, `planung-aerzte` und `ass-zero` bauen aufeinander auf. Soll `ass-zero` nach `main`?
+5. **Wiederbelebung:** 30 Mal drücken dauert gut 16 Sekunden. Angenommen: bleibt, weil die Zahl stimmt.
+6. **Zusammenführen:** `ass-zero` ist in `main`. Die neuen Berufe liegen auf eigenen Branches, die aufeinander aufbauen (`unfallchirurg`, …). Sollen sie am Ende auch nach `main`?

@@ -5,7 +5,7 @@ import { STEEL, SimpleTool, handle, shiver } from './clinic-draw';
 import { INK, type Pt, ellipse, inkShape, inkStroke, smooth, wonkyBox } from './ink';
 
 export const TRAUMA_TOOL_NAMES: Record<TraumaTool, string> = {
-  sponge: 'Schwamm', tweezers: 'Pinzette', needle: 'Nadel', xray: 'Röntgen', plaster: 'Gips', saw: 'Gipssäge', water: 'Wasser', ice: 'Eisbeutel', salve: 'Salbe',
+  sponge: 'Tupfer', tweezers: 'Pinzette', needle: 'Nadel', xray: 'Röntgen', plaster: 'Gips', saw: 'Gipssäge', water: 'Wasser', ice: 'Eisbeutel', salve: 'Salbe',
   bandage: 'Verband', tape: 'Sportband', strap: 'Stauband', spray: 'Spray', tube: 'Röhrchen', torch: 'Lampe', hammer: 'Hämmerchen', soap: 'Seife', bag: 'Beatmung',
 };
 export const TRAUMA_SOUNDS: Record<TraumaTool, LoopTool | undefined> = {

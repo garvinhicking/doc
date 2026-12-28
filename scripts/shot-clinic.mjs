@@ -38,6 +38,7 @@ async function shoot(id, n) {
     return c.step + 1;
   }, half);
   await page.evaluate(() => { const { clinic } = window.debug; const hint = clinic.next(); if (hint?.kind === 'enter') clinic.dispatch({ type: 'enter', zone: hint.zone }); });
+  await page.waitForFunction(() => window.debug.clinic.state.phase !== 'alarm');
   await page.waitForTimeout(400);
   for (let i = 0; i < 9; i++) {
     const step = await go(true);

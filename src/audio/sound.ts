@@ -121,6 +121,14 @@ export class Sound {
     }
   }
 
+  /** Where the music is between two beats, 0 to 1; `null` while nobody can hear it. */
+  phase(): number | null {
+    const { ctx, mood } = this;
+    if (!ctx || !mood || ctx.state !== 'running' || this.mode !== 'all') return null;
+    const beat = 2 * TEMPO[mood];
+    return ((((ctx.currentTime - this.barAt) / beat) % 1) + 1) % 1;
+  }
+
   private planBar(mood: Mood, bar: number, start: number): void {
     const delay = start - this.ctx!.currentTime;
     const into = this.tune!;

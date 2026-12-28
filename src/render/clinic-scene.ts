@@ -1,6 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import type { LoopTool } from '../audio/tool-sounds';
-import { type Clinic, type ClinicEvent, GREEN_FROM, type Move, type Point, type ReadonlyCase, type ReadonlyClinicState } from '../core/clinic';
+import { BEAT, type Clinic, type ClinicEvent, GREEN_FROM, type Move, type Point, type ReadonlyCase, type ReadonlyClinicState } from '../core/clinic';
 import { Salon, type SalonMood } from '../core/salon';
 import type { Head } from '../core/salon-head';
 import { type ClinicLayout, createClinicLayout, toolSlots } from './clinic-layout';
@@ -24,6 +24,8 @@ export interface Moment {
   move: Move | null;
   /** Less shaking wanted. */
   calm: boolean;
+  /** Everybody is up and dancing. */
+  dancing: boolean;
 }
 /** Where the head of the patient is, `null` for a place without it. */
 export interface HeadPlace {
@@ -48,6 +50,8 @@ export interface ClinicArt {
   complaint(c: ReadonlyCase): string;
   /** What to do in each step. */
   steps(id: string): readonly string[];
+  /** What to go by when guessing. */
+  clue?(c: ReadonlyCase): string | null;
   /** Something true, once it is healed. */
   fact(id: string): string;
   funny(tool: string, id: string, n: number): string;
@@ -76,6 +80,8 @@ export class ClinicScene {
   handSide: 1 | -1 = 1;
   resting = false;
   calm = false;
+  /** Between two beats of the music, 0 to 1, if there is any. */
+  pulse: number | null = null;
   slots: { tool: string; rect: Rect }[] = [];
   private readonly room = new Graphics();
   private readonly stage = new Container();
@@ -94,7 +100,8 @@ export class ClinicScene {
   private seated: unknown = null;
   private mood: { is: SalonMood; until: number } = { is: 'calm', until: 0 };
   private time = 0;
-  private note = { text: '', until: 0 };
+  /** `own` words of the profession are not wiped away by common ones. */
+  private note = { text: '', until: 0, own: false };
   private fact = '';
   private laughs = 0;
   private rest = 0;
@@ -141,7 +148,7 @@ export class ClinicScene {
   }
 
   private say(text: string, seconds = 3): void {
-    this.note = { text, until: this.time + seconds };
+    this.note = { text, until: this.time + seconds, own: false };
   }
   private feel(is: SalonMood, seconds: number): void {
     this.mood = { is, until: this.time + seconds };
@@ -149,7 +156,7 @@ export class ClinicScene {
   private moment(): Moment {
     const { state } = this.clinic;
     const c = this.clinic.current;
-    return { state, time: this.time, jelly: this.jelly, layout: this.layout, move: c && this.clinic.moveOf(c), calm: this.calm };
+    return { state, time: this.time, jelly: this.jelly, layout: this.layout, move: c && this.clinic.moveOf(c), calm: this.calm, dancing: state.phase === 'party' || state.phase === 'dance' };
   }
 
   handle(event: ClinicEvent): void {
@@ -162,20 +169,25 @@ export class ClinicScene {
       case 'entered': {
         const { at } = this.clinic.plan.zones[event.zone]!;
         this.zoom = { from: at, at: this.time, zone: event.zone };
-        const c = this.clinic.current!;
+        // Somebody may have fainted in the same moment.
+        const c = this.clinic.current;
+        if (!c) break;
         // Whoever faints says nothing more.
-        if (c.step === 0 && c.id !== this.clinic.plan.urgent) this.say(this.art.complaint(c), 2.2); else this.note.text = '';
+        if (c.step === 0 && c.id !== this.clinic.plan.urgent) this.say(this.art.complaint(c), 2.2); else if (c.id !== this.clinic.plan.urgent) this.note.text = '';
         break;
       }
+      case 'missed': this.jelly = 0.6; this.feel('giggle', 0.8); break;
+      case 'revived': this.zoom = { from: null, at: this.time, zone: null }; this.fx.burst('confetti', 40, 0, 300, { speed: 700, life: 1.8 }); break;
       case 'left': case 'allSolved': this.zoom = { from: null, at: this.time, zone: null }; if (event.type === 'allSolved') this.fx.burst('confetti', 60, 0, 300, { speed: 800, life: 2 }); break;
       case 'toolTaken': this.say(`${this.art.toolNames[event.tool]}!`, 1); break;
       case 'partDone': this.fx.burst('star', 5, event.at.x, event.at.y, { speed: 240, gravity: 150, life: 0.55 }); break;
       case 'touched': this.jelly = 0.6; break;
       case 'splashed': this.jelly = 1; this.feel('shocked', 1); break;
-      case 'stepDone': this.note.text = ''; this.fx.burst('star', 8, x, y, { speed: 320, gravity: 150, life: 0.6 }); break;
+      case 'stepDone': if (!this.note.own) this.note.text = ''; this.fx.burst('star', 8, x, y, { speed: 320, gravity: 150, life: 0.6 }); break;
       case 'solved':
         this.fact = this.art.fact(event.id);
-        this.say(this.fact, 7);
+        // A "Plopp!" is heard out, the fact comes afterwards.
+        if (!this.note.own || this.time > this.note.until) this.say(this.fact, 7);
         this.feel('happy', 3);
         this.fx.burst('confetti', 26, 0, 380, { speed: 560, life: 1.5 });
         break;
@@ -183,7 +195,7 @@ export class ClinicScene {
       case 'collapsed': this.jelly = 1; break;
       default: break;
     }
-    if (own) this.say(own, 3);
+    if (own) { this.say(own, event.type === 'collapsed' ? 3.4 : event.type === 'touched' ? 1.2 : 2); this.note.own = true; }
   }
 
   private caption(text: string): void {
@@ -305,12 +317,14 @@ export class ClinicScene {
   private words(m: Moment): string {
     const { state } = m;
     if (state.phase === 'party') return this.fact || 'Alles wieder heil!';
+    if (state.phase === 'dance') return this.fact;
+    if (state.phase === 'alarm') return this.art.complaint(state.cases.find((c) => c.id === this.clinic.plan.urgent)!);
     if (state.phase === 'over') return this.art.overviewHint;
     const c = this.clinic.current;
     if (!c || c.solved) return this.fact || 'Geschafft!';
     const urgent = c.id === this.clinic.plan.urgent;
     if (state.level === 'tricky' && state.time >= state.helpUntil && !urgent && m.move?.tool) return this.art.trickyHint;
-    return this.art.steps(c.id)[c.step] ?? '';
+    return this.art.clue?.(c) ?? this.art.steps(c.id)[c.step] ?? '';
   }
 
   update(dt: number): void {
@@ -328,7 +342,7 @@ export class ClinicScene {
     }
     if (time > this.mood.until) this.mood = { is: 'calm', until: Infinity };
     const { tool } = state;
-    const partying = state.phase === 'party';
+    const partying = m.dancing;
     this.art.room(this.room.clear(), this.layout.width / 2 + 40, state.head.look.background, state.zone, m);
 
     const place = this.art.headPlace(c ? state.zone : null, m);
@@ -354,8 +368,22 @@ export class ClinicScene {
     this.stage.scale.set(s);
     this.stage.position.set((from && c ? from.x * (1 - ease) : 0) + (1 - arrive) ** 3 * (this.layout.width / 2 + 600), from && c ? (from.y - 430 * s) * (1 - ease) + (1 - s) * 430 * ease : 0);
 
+    // Falling over is theatre: down with a bounce. Whoever is brought in already lies on the stretcher and rolls in.
+    let tilt = 0;
+    if (state.phase === 'alarm') {
+      const t = state.time - state.since;
+      const fallen = Math.min(1, t / 0.7);
+      tilt = state.interrupted === null ? -1.35 : -1.35 * (fallen < 1 ? fallen * fallen : 1 - Math.abs(Math.sin((t - 0.7) * 7)) * 0.12 * Math.exp(-(t - 0.7) * 3));
+      if (state.interrupted === null) this.stage.x = (1 - fallen) ** 2 * -(this.layout.width / 2 + 900);
+      // Lying down it fits into the middle.
+      this.stage.x += 500 * Math.min(1, -tilt / 1.35);
+      this.stage.y = 0;
+      this.stage.pivot.set(0, 900);
+      this.stage.y += 780;
+    } else this.stage.pivot.set(0, 0);
+    this.stage.rotation = tilt;
     this.guide(c, m);
-    this.party.update(partying, state.time - state.since, state.patient, time, this.layout.width);
+    this.party.update(state.phase === 'party', state.time - state.since, state.patient, time, this.layout.width);
     this.hudState(state, m, c);
 
     this.hand.setTool(c ? tool.active : null);
@@ -402,7 +430,7 @@ export class ClinicScene {
     const held = move.tool === null || move.tool === state.tool.active;
     const pulse = 0.5 + 0.5 * Math.sin(time * 6);
     switch (move.way) {
-      case 'choose':
+      case 'choose': case 'guess':
         move.at.forEach((p, i) => {
           const lift = Math.sin(time * 3 + i) * 4;
           inkShape(g, wonkyBox(p.x - 68, p.y - 68 + lift, 136, 136, 24, 3), { fill: [0xfff3b0, 0xd6f7ff, 0xffd9ec, 0xe2ffd0][i % 4]!, line: 7, shade: true, lit: 0.95 });
@@ -412,7 +440,7 @@ export class ClinicScene {
       case 'beat': {
         const p = move.at[0]!;
         // A ring closes in on the heart in the right rhythm.
-        const t = (state.time / 0.545) % 1;
+        const t = this.pulse ?? (state.time / BEAT.ideal) % 1;
         g.circle(p.x, p.y, 74 + (1 - t) * 96).stroke({ color: 0xffffff, width: 5 + t * 9, alpha: 0.35 + t * 0.6 });
         const n = Math.round(c.parts[0]! * move.amount);
         this.beatText.visible = n > 0;

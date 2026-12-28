@@ -17,7 +17,7 @@ export function follow(clinic: Clinic, hint: Hint): void {
   switch (move.way) {
     case 'hold': touch(clinic, at); wait(clinic, move.amount + 0.05); return touch(clinic, at, false);
     case 'rub': return stroke(clinic, Array.from({ length: 24 }, (_, i) => ({ x: at.x + (i % 2 ? 36 : -36), y: at.y })));
-    case 'tap': case 'sequence': case 'choose': stroke(clinic, [at]); return wait(clinic, 0.1);
+    case 'tap': case 'sequence': case 'choose': case 'guess': stroke(clinic, [at]); return wait(clinic, 0.1);
     case 'beat': stroke(clinic, [at]); return wait(clinic, BEAT.ideal - 2 / 120);
     case 'press': touch(clinic, at); wait(clinic, move.amount * 0.8); return touch(clinic, at, false);
     case 'pull': case 'fit': return stroke(clinic, [at, move.to![index]!]);

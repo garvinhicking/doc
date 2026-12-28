@@ -1,6 +1,7 @@
 import type { Graphics } from 'pixi.js';
 import type { Move, ReadonlyCase } from '../core/clinic';
 import { BONE, HEART, type InjuryId, LIPS, NEEDLES, PHONE_KEYS, SHARDS } from '../core/trauma';
+import { partBox } from '../core/salon-head';
 import { at, birds, cactusFace, drawBandage, drawMotif, drawPalm, drawPlaster, limb, sparkles, turned } from './clinic-draw';
 import { type ClinicArt, type Moment, tiledRoom } from './clinic-scene';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, shadeOf, smooth, starPoly, wonkyBox } from './ink';
@@ -16,26 +17,26 @@ const COMPLAINTS: Record<InjuryId, string> = {
 };
 const STEPS: Record<InjuryId, readonly string[]> = {
   fracture: ['Röntgen: Halt das Gerät über den Arm!', 'Knochen-Puzzle! Zieh jedes Stück an seinen Platz.', 'Gips drauf! Verstreich ihn auf dem ganzen Arm.', 'Welches Bild soll auf den Gips?', 'Sechs Wochen später: Säg den Gips auf! Die Säge kitzelt nur.'],
-  cut: ['Dreck weg! Reib mit dem Schwamm.', 'Zieh die Scherben mit der Pinzette raus!', 'Näh im Zickzack von Punkt zu Punkt!', 'Welches Pflaster soll drauf?'],
+  cut: ['Zuerst die Scherben: Zieh sie mit der Pinzette raus!', 'Jetzt vorsichtig sauber tupfen!', 'Näh im Zickzack von Punkt zu Punkt!', 'Welches Pflaster soll drauf?'],
   cactus: ['Zieh jeden Stachel mit der Pinzette raus!', 'Jetzt kühlende Salbe auf die Pikser reiben!', 'Welches Pflaster soll drauf?'],
-  burn: ['Lange kühlen! Halt lauwarmes Wasser auf jede rote Stelle.', 'Salbe drauf, ganz sanft!', 'Kreise um die Hand: lockerer Verband!'],
+  burn: ['Lange kühlen! Halt lauwarmes Wasser auf jede rote Stelle.', 'Leg das saubere Brandtuch auf die Hand!', 'Kreise um die Hand: lockerer Verband!'],
   muscle: ['Kühl die Wade mit dem Eisbeutel!', 'Kleb das Sportband rund um den Muskel!', 'Bein hoch! Schieb das Kissen unter die Wade.'],
-  blood: ['Kreise um den Arm: Stauband anlegen!', 'Klopf drei Mal, dann zeigt sich die Ader.', 'Sauber machen: Spray in Kreisen verreiben!', 'Kleiner Pieks! Halt still, bis das Röhrchen voll ist.', 'Tapfer! Welches Pflaster soll drauf?'],
+  blood: ['Kreise um den Arm: Stauband anlegen!', 'Klopf drei Mal, dann zeigt sich die Ader.', 'Sauber machen: Spray in Kreisen verreiben!', 'Kleiner Pieks! Halt still, bis das Röhrchen voll ist.', 'Voll! Zieh das Stauband ab.', 'Tapfer! Welches Pflaster soll drauf?'],
   bump: ['Kühl die Beule mit dem Eisbeutel!', 'Leucht in beide Augen! Werden die Pupillen klein?', 'Welches Pflaster soll drauf?'],
   shoulder: ['Röntgen: Wo ist die Kugel hin?', 'Zieh den Arm zurück ins Gelenk, bis es ploppt!', 'Kreise um die Schulter: Armschlinge binden!'],
   bottle: ['Seif den Finger ein, dann flutscht es!', 'Dreh die Flasche im Kreis, bis sie locker ist!', 'Und jetzt zieh! Hau ruck!'],
   splinter: ['Klopf drei Mal unters Knie! Was macht der Fuß?', 'Zieh den Splitter mit der Pinzette raus!', 'Sauber machen: Spray verreiben!', 'Welches Pflaster soll drauf?'],
-  cpr: ['Sprich ihn an und rüttle an der Schulter: „Hallo?“', 'Keine Antwort! Ruf Hilfe: Wähl 1 1 2!', 'Drück 30 Mal auf die Brust, immer wenn der Ring das Herz trifft!', 'Beatmen, zwei Mal: Drück den Beutel und lass im grünen Feld los!'],
+  cpr: ['Tipp an die Schulter und ruf laut: „Hallo?“', 'Keine Antwort. Hebt sich der Bauch? Leg die Hand auf und schau genau!', 'Keine Atmung! Ruf Hilfe: Wähl 1 1 2!', 'Drück 30 Mal auf die Brust, immer wenn der Ring das Herz trifft!', 'Beatmen, zwei Mal: Drück den Beutel und lass im grünen Feld los!'],
 };
 const FACTS: Record<InjuryId, string> = {
-  fracture: 'Wie neu! Ein Knochen baut an der Bruchstelle neues Gewebe und wächst zusammen.', cut: 'Super genäht! Die Haut wächst jetzt von allein wieder zu.', cactus: 'Alle raus! Kakteen lieber nur mit den Augen streicheln.',
-  burn: 'Gut gekühlt! Bei Verbrennungen: Wasser ja, Eis nein.', muscle: 'Pause, Eis, Druck, Hochlagern: So wird der Muskel wieder munter.', blood: 'Fertig! Dein Körper macht das bisschen Blut schnell wieder nach.',
+  fracture: 'Wie neu! Ein Knochen baut an der Bruchstelle neues Gewebe und wächst zusammen.', cut: 'Super genäht! Steckt bei dir mal etwas tief drin: drin lassen und zum Arzt.', cactus: 'Alle raus! Kakteen lieber nur mit den Augen streicheln.',
+  burn: 'Gut gemacht! In echt etwa 10 Minuten lauwarm kühlen. Kein Eis, keine Salbe, Erwachsene holen!', muscle: 'Pause, Eis, Druck, Hochlagern: So wird der Muskel wieder munter.', blood: 'Fertig! Dein Körper macht das bisschen Blut schnell wieder nach.',
   bump: 'Beule gebändigt! Wird dir danach übel oder schwindlig: sofort zum Arzt.', shoulder: 'Plopp, drin! Das dürfen nur Profis, niemals selbst versuchen.', bottle: 'Frei! Seife macht alles flutschig.', splinter: 'Raus damit! Das Knie zuckt ganz von allein, das heißt Reflex.',
   cpr: 'Gerettet! 112 wählen, drücken, nicht aufhören: Das kann jeder lernen.',
 };
 const FUNNY = ['„Hihi, das kitzelt!“', '„Damit repariert mein Opa sein Fahrrad!“', '„Falsche Baustelle!“', '„Bist du sicher, dass du Arzt bist?“', '„Das ist mein Lieblingskörperteil!“'] as const;
 const SPECIAL: Record<string, string> = {
-  'ice:burn': 'Kein Eis auf Verbrennungen! Das tut der Haut noch mehr weh. Nimm Wasser.', 'saw:burn': '„Die Säge? Nur über meinen Gips!“', 'hammer:bump': '„Noch eine Beule? Nein danke!“', 'water:muscle': '„Jetzt ist meine Wade geduscht.“', 'needle:cactus': '„Noch mehr Stacheln? Echt jetzt?“',
+  'ice:burn': 'Kein Eis auf Verbrennungen! Das tut der Haut noch mehr weh. Nimm Wasser.', 'saw:burn': '„Die Säge? Nur über meinen Gips!“', 'hammer:bump': '„Noch eine Beule? Nein danke!“', 'salve:burn': 'Keine Salbe auf frische Verbrennungen! Erst Wasser, dann ein sauberes Tuch.', 'sponge:cut': 'Halt, da stecken noch Scherben! Zieh sie zuerst raus.', 'water:muscle': '„Jetzt ist meine Wade geduscht.“', 'needle:cactus': '„Noch mehr Stacheln? Echt jetzt?“',
 };
 const JUICE = [0xb9f08a, 0xff9ac4, 0x9fd8ff, 0xffd21f] as const;
 const SHIRTS = [0xff6fae, 0x3a7bff, 0xffd21f, 0x9b59f0] as const;
@@ -106,13 +107,13 @@ function drawKnee(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void {
   const cheer = c.solved;
   // The knee has a face of its own
   for (const s of [-1, 1]) { if (cheer) inkStroke(g, [[s * 60 - 20, 260], [s * 60, 244], [s * 60 + 20, 260]], 11, INK, 0.4); else { g.circle(s * 60, 258, 15).fill(0xffffff).stroke({ color: INK, width: 5 }); g.circle(s * 60 + Math.sin(m.time) * 4, 262, 6).fill(INK); } }
-  const gone = [share(c, 0, 0), share(c, 0, 1)];
+  const gone = [share(c, 1, 0), share(c, 1, 1)];
   const closed = total(c, 2);
   // A scratch, not a wound: a pink zigzag that gets paler
   if (!c.solved && closed < 1) inkStroke(g, [[-190, 412], [-110, 384], [-40, 420], [40, 384], [110, 416], [190, 388]], 24 * (1 - closed * 0.7), mix(skin, 0xff4f7a, 0.6), 0.3);
   gone.forEach((s, i) => { if (s < 1) for (let k = 0; k < 9; k++) { const [x, y] = [(i ? 90 : -90) + Math.cos(k * 2.3 + i) * 70, 400 + Math.sin(k * 1.7 + i) * 74]; g.ellipse(x, y, 25 * (1 - s) + 3, 17 * (1 - s) + 2).fill(k % 3 ? 0x6b4a2a : 0x4f8a3a); } });
-  if (c.step < 2 && !c.solved) SHARDS.forEach((p, i) => {
-    const far = share(c, 1, i);
+  if (c.step < 1 && !c.solved) SHARDS.forEach((p, i) => {
+    const far = share(c, 0, i);
     if (far >= 1) return;
     const [x, y] = [p.x + Math.sign(p.x || 1) * 85 * far, p.y - 190 * far];
     inkShape(g, at([[-22, 40], [-30, -20], [4, -56], [28, -10], [10, 38]], x, y), { fill: 0x9ff0d0, line: 6, shade: true, lit: 0.75 });
@@ -149,7 +150,7 @@ function drawBurn(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void {
   drawPalm(g, 0, 440, skin, wave);
   const spots: Pt[] = [[-90, 380], [80, 350], [10, 500]];
   spots.forEach(([x, y], i) => {
-    const hot = 1 - share(c, 0, i) * 0.75 - total(c, 1) * 0.25;
+    const hot = 1 - share(c, 0, i) * 0.8 - (c.step > 1 || c.solved ? 0.2 : 0);
     if (hot <= 0.01) return;
     const beat = 1 + Math.sin(m.time * 5 + i) * 0.06;
     g.poly(flat(starPoly(x, y, 12, 76 * beat * (0.6 + hot * 0.4), 60 * beat * (0.6 + hot * 0.4), i))).fill({ color: 0xff3d2a, alpha: 0.25 + hot * 0.5 });
@@ -159,7 +160,13 @@ function drawBurn(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void {
     const { x, y } = m.state.tool;
     for (let i = 0; i < 7; i++) { const t = (m.time * 3 + i / 7) % 1; inkStroke(g, [[x - 34 + i * 11, y - 10 + t * 20], [x - 38 + i * 12, y + 30 + t * 40], [x - 44 + i * 14, y + 60 + t * 60]], 13, 0x5fd0ff, 0.4); }
   }
-  if (c.step === 1 && !c.solved) c.parts.forEach((s, i) => { const p = m.move!.at[i]!; if (s > 0) for (let k = 0; k < 4; k++) inkShape(g, ellipse(p.x + Math.cos(k * 1.7) * 40, p.y + Math.sin(k * 1.7) * 34, 34 * s, 25 * s, 16), { fill: 0xe9fff8, line: 4 }); });
+  if (c.step >= 1 && !c.solved) {
+    // A clean cloth with a cool shine
+    const q = c.step === 1 ? c.pieces[0]! : { x: 0, y: 430 };
+    inkShape(g, at(wonkyBox(-128, -112, 256, 224, 16, 6), q.x, q.y), { fill: 0xd9fbff, line: 7, shade: 0xaee6ee, lit: 0.93 });
+    for (const d of [-50, 0, 50]) inkStroke(g, [[q.x - 100, q.y + d], [q.x, q.y + d + 8], [q.x + 100, q.y + d]], 6, 0xaee6ee, 0.3);
+    drawMotif(g, 2, q.x, q.y, 1.1);
+  }
   const wrap = total(c, 2);
   if (wrap > 0) drawBandage(g, 0, 450, 330, 330, wrap, true);
   if (c.solved) { drawMotif(g, 0, 0, 440, 2); sparkles(g, 0, 400, m.time, 240); }
@@ -174,7 +181,11 @@ function drawCalf(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void {
     inkShape(g, smooth([[-210, -60], [0, -84], [210, -60], [236, 30], [200, 104], [0, 84], [-200, 104], [-236, 30]], true, 7).map(([a, b]): Pt => [p.x + a * (c.solved ? 1.3 : 0.72), p.y + b * (c.solved ? 1.2 : 0.8) + 40]), { fill: 0xffffff, line: 9, shade: 0xc9d3f7, lit: 0.92 });
   }
   limb(g, [[0, -80], [0, 120 + dy]], 250, skin);
-  inkShape(g, smooth([[-124, 60 + dy], [124, 60 + dy], [190, 300 + dy], [150, 520 + dy], [84, 720 + dy], [80, c.step === 2 || c.solved ? 760 + dy : 1050], [-80, c.step === 2 || c.solved ? 760 + dy : 1050], [-84, 720 + dy], [-158, 520 + dy], [-186, 300 + dy]], true, 7), { fill: skin, line: 9, shade: true, lit: 0.94 });
+  inkShape(g, smooth([[-124, 60 + dy], [124, 60 + dy], [190, 300 + dy], [150, 520 + dy], [70, 650 + dy], [64, 730 + dy], [-64, 730 + dy], [-70, 650 + dy], [-158, 520 + dy], [-186, 300 + dy]], true, 7), { fill: skin, line: 9, shade: true, lit: 0.94 });
+  // Ankle, heel and toes, seen from behind
+  for (let i = 0; i < 4; i++) inkShape(g, ellipse(94 + i * 26, 800 + dy - i * 5, 20, 22 - i * 2, 16), { fill: skin, line: 6 });
+  inkShape(g, smooth([[-66, 690 + dy], [66, 690 + dy], [100, 760 + dy], [160, 790 + dy], [140, 822 + dy], [0, 832 + dy], [-78, 812 + dy], [-90, 750 + dy]], true, 7), { fill: skin, line: 8, shade: true, lit: 0.93 });
+  g.poly(flat(wonkyBox(-60, 676 + dy, 120, 46, 14, 1))).fill(skin);
   // The muscle is awake and grumpy
   const tense = 1 - cool * 0.5 - total(c, 1) * 0.5;
   const j = Math.sin(m.time * 32) * 5 * tense;
@@ -199,52 +210,63 @@ function drawElbow(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void 
   limb(g, [[-1500, y - 40], [-560, y - 10], [-100, y], [120, y + 6], [560, y - 20], [1500, y - 60]], 230, skin);
   inkStroke(g, [[20, y - 86], [44, y - 60], [30, y - 30]], 9, shadeOf(skin, 0.4), 0.2);
   const found = c.solved ? 0 : share(c, 1);
-  const strapped = c.solved ? 0 : share(c, 0);
+  const loose = c.step === 4 && !c.solved ? c.parts[0]! : 0;
+  const strapped = c.solved || c.step > 4 ? 0 : share(c, 0);
   if (found > 0) {
     const swell = 12 + found * 18 + Math.sin(m.time * 7) * 3;
     inkStroke(g, [[-120, y + 26], [-30, y - 12], [60, y + 6], [180, y - 26]], swell, mix(skin, 0x3a6bff, 0.25 + found * 0.4), 0.3);
     if (found === 1) for (const s of [-1, 1]) g.circle(40 + s * 12, y - 6, 5).fill(INK);
   }
-  if (strapped > 0) drawBandage(g, -210, y, 110, 262, strapped, false, 0x9b7be8);
+  if (strapped > 0) drawBandage(g, -210, y - loose * 230, 110 + loose * 60, 262 * (1 - loose * 0.5), strapped, false, 0x9b7be8);
   if (c.step === 2 && !c.solved) for (let i = 0; i < 7; i++) if (c.parts[0]! > i / 7) { g.circle(40 + Math.cos(i * 2.2) * 60, y + Math.sin(i * 2.2) * 48, 15).fill({ color: 0xffffff, alpha: 0.75 }); }
-  if (c.step === 3 && !c.solved) {
+  if (c.step >= 3 && !c.solved) {
     // The juice runs into a glass that everybody can see.
-    const s = c.parts[0]!;
+    const s = c.step === 3 ? c.parts[0]! : 1;
     inkShape(g, wonkyBox(-326, 580, 78, 210, 30, 2), { fill: 0xeaffff, line: 8 });
     if (s > 0) g.roundRect(-316, 780 - 188 * s, 58, 188 * s, 22).fill(JUICE[c.variant % 4]!);
     for (let i = 0; i < 4; i++) if (s > i / 4) g.circle(-300 + (i % 2) * 24, 768 - i * 40 * s - ((m.time * 30 + i * 9) % 12), 6).fill({ color: 0xffffff, alpha: 0.8 });
   }
-  if (c.solved) { drawPlaster(g, c.picked[4] ?? 0, 40, y, 1.3); sparkles(g, 40, y, m.time, 200); }
+  if (c.solved) { drawPlaster(g, c.picked[5] ?? 0, 40, y, 1.3); sparkles(g, 40, y, m.time, 200); }
 }
 
 function drawShoulder(g: Graphics, c: ReadonlyCase, m: Moment, skin: number, shirt: number): void {
   const pulled = share(c, 1);
   const { tool } = m.state;
-  inkShape(g, smooth([[-1500, 420], [-640, 270], [-300, 240], [-120, 262], [-30, 340], [-20, 480], [-60, 700], [-80, 1100], [-1500, 1100]], true, 7), { fill: shirt, line: 10, shade: true, lit: 0.95 });
-  inkShape(g, wonkyBox(-560, -40, 190, 320, 40, 4), { fill: shadeOf(skin, 0.2), line: 8 });
-  const [ax, ay] = [190 - 210 * pulled, 560 - 120 * pulled];
-  const j = pulled < 1 ? Math.sin(m.time * 9) * 4 : 0;
-  // The socket, the arm with its ball
-  if (pulled < 1) { inkShape(g, ellipse(-36, 424, 66, 72, 26), { fill: mix(skin, 0xff5f7a, 0.3), line: 7 }); g.ellipse(-26, 428, 36, 42).fill(shadeOf(skin, 0.55)); }
   const back = pulled === 1;
-  // Back in its place the arm can rest on the belly again.
-  if (back) { limb(g, [[ax + 20, ay], [ax + 100, ay + 160], [ax + 70, ay + 300]], 150, skin); limb(g, [[ax + 60, ay + 290], [ax - 120, ay + 270], [ax - 270, ay + 220]], 128, skin); for (let i = 0; i < 3; i++) limb(g, [[ax - 280, ay + 180 + i * 38], [ax - 350, ay + 164 + i * 42]], 38, skin, 7); }
-  else limb(g, [[ax, ay + j], [ax + 90, ay + 150], [ax + 70, ay + 330], [ax + 30, ay + 900]], 150, skin);
-  inkShape(g, smooth([[-110, -40], [-20, -110], [90, -70], [140, 40], [120, 130], [-30, 110], [-100, 50]], true, 7).map(([a, b]): Pt => [ax + a + 10, ay + b + j]), { fill: shirt, line: 9, shade: true, lit: 0.9 });
+  const j = back ? 0 : Math.sin(m.time * 7) * 3;
+  limb(g, [[-330, 470], [-400, 640], [-380, 900]], 104, skin);
+  inkShape(g, smooth([[-190, 372], [-110, 384], [-30, 372], [70, 396], [128, 450], [104, 640], [120, 1100], [-370, 1100], [-340, 640], [-380, 470], [-300, 400]], true, 7), { fill: shirt, line: 10, shade: true, lit: 0.95 });
+  // The arm hangs too low until it is back in place; the sleeve never opens.
+  const [sx, sy] = [118 + (1 - pulled) * 26, 462 + (1 - pulled) * 66 + j];
+  const elbow: Pt = [205 - pulled * 85, 700 - pulled * 10 + j];
+  if (back) { limb(g, [[sx, sy], [170, 590], elbow], 108, skin); limb(g, [elbow, [10, 700], [-130, 650]], 96, skin); for (let i = 0; i < 3; i++) limb(g, [[-140, 620 + i * 28], [-196, 606 + i * 34]], 29, skin, 6); }
+  else limb(g, [[sx, sy], elbow, [230, 1000]], 108, skin);
+  inkShape(g, smooth([[-80, -58], [-10, -84], [56, -52], [84, 24], [78, 96], [-34, 92], [-66, 30]], true, 7).map(([a, b]): Pt => [sx + a, sy + b]), { fill: shirt, line: 9, shade: true, lit: 0.9 });
+  if (!back) {
+    // A dent where the shoulder should be
+    inkStroke(g, [[52, 424], [96, 452], [150, 446]], 15, shadeOf(shirt, 0.55), 0.2);
+    for (const [i, a] of [-0.5, 0.1, 0.7].entries()) inkStroke(g, [[150 + Math.sin(a) * 74, 428 - Math.cos(a) * 60], [150 + Math.sin(a) * 104, 398 - Math.cos(a) * 74 - Math.abs(Math.sin(m.time * 6 + i)) * 12]], 11, 0xffd21f, 0.6);
+  }
   if (c.step === 0 && !c.solved && tool.active === 'xray' && tool.down) {
     g.poly(flat(ellipse(tool.x, tool.y, 104, 104, 36))).fill(0x123a44);
-    const near = (x: number, y: number): boolean => Math.hypot(x - tool.x, y - tool.y) < 92;
-    if (near(-36, 424)) g.arc(-40, 424, 44, -1.4, 1.4).stroke({ color: 0xf4fdff, width: 17 });
-    for (const [x, y] of [[190, 545], [150, 500], [110, 430], [60, 400]] as const) if (near(x, y)) g.circle(x, y, 26).fill(0xf4fdff);
+    const near = (x: number, y: number): boolean => Math.hypot(x - tool.x, y - tool.y) < 88;
+    // The socket is empty, the ball sits next to it
+    for (let a = -1.4; a <= 1.4; a += 0.28) { const [x, y] = [70 + Math.cos(a) * 46, 430 + Math.sin(a) * 46]; if (near(x, y)) g.circle(x, y, 10).fill(0xf4fdff); }
+    for (const [x, y, q] of [[150, 505, 32], [160, 545, 19], [168, 580, 17]] as const) if (near(x, y)) g.circle(x, y, q).fill(0xf4fdff);
   }
   const sling = total(c, 2);
   if (sling > 0) {
     // A cloth round the neck that carries the arm, growing with every turn
     const w = Math.min(1, sling * 2);
-    limb(g, [[-470, 250], [-470 + 330 * w, 250 + 200 * w]], 40, 0x9fe0ff, 7);
-    if (sling > 0.4) { const k = (sling - 0.4) / 0.6; inkShape(g, smooth([[-270, 600], [-100, 610], [100, 640], [140, 760], [60, 830], [-140, 810], [-262, 740]], true, 7).map(([a, b]): Pt => [140 + (a - 140) * k, b]), { fill: 0x9fe0ff, line: 8, shade: true, lit: 0.92 }); if (k === 1) drawMotif(g, 1, -60, 712, 1.6); limb(g, [[60, 640], [60 - 200 * k, 640 - 190 * k]], 40, 0x9fe0ff, 7); }
+    limb(g, [[-170, 392], [-170 + 130 * w, 392 + 220 * w]], 30, 0x9fe0ff, 7);
+    if (sling > 0.4) {
+      const k = (sling - 0.4) / 0.6;
+      inkShape(g, smooth([[-96, 610], [20, 622], [150, 640], [184, 720], [120, 778], [-30, 760], [-94, 706]], true, 7).map(([a, b]): Pt => [184 + (a - 184) * k, b]), { fill: 0x9fe0ff, line: 8, shade: true, lit: 0.92 });
+      limb(g, [[120, 650], [120 - 170 * k, 650 - 262 * k]], 30, 0x9fe0ff, 7);
+      if (k === 1) drawMotif(g, 1, 44, 694, 1.4);
+    }
   }
-  if (c.solved) sparkles(g, 0, 420, m.time, 240);
+  if (c.solved) sparkles(g, 0, 560, m.time, 240);
 }
 
 function drawBottle(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void {
@@ -294,6 +316,16 @@ function drawFoot(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void {
 function drawHeadCase(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void {
   const size = c.solved ? 0 : 1 - share(c, 0) * 0.7;
   const beat = 1 + Math.sin(m.time * 5) * 0.03 + m.jelly * 0.08;
+  if (c.step === 1 && !c.solved) (['eyeLeft', 'eyeRight'] as const).forEach((part, i) => {
+    // The pupil shrinks in the light, everybody can see it.
+    const box = partBox(m.state.head.look, part, 'front');
+    if (!box) return;
+    const lit = Math.max(c.parts[i]!, m.state.tool.active === 'torch' && Math.hypot(m.state.tool.x - box.x, m.state.tool.y - box.y) < 90 ? 1 : 0);
+    if (lit) g.poly(flat(ellipse(box.x, box.y, box.rx * 1.5, box.ry * 1.4, 30))).fill({ color: 0xfff27a, alpha: 0.45 });
+    inkShape(g, ellipse(box.x, box.y, box.rx, box.ry, 34), { fill: 0xffffff, line: 7 });
+    g.circle(box.x, box.y, 36).fill(INK).circle(box.x, box.y, 31).fill(m.state.head.look.eyeColor).circle(box.x, box.y, lit ? 8 : 24).fill(INK).circle(box.x - 11, box.y - 12, 8).fill(0xffffff);
+  });
+  if (c.step === 0 && !c.solved && c.parts[0]! > 0) for (let i = 0; i < 3; i++) { const t = (m.time * 0.8 + i / 3) % 1; inkStroke(g, [[-20 + i * 50, 100 - t * 60], [-6 + i * 50, 74 - t * 60], [-22 + i * 50, 46 - t * 60]], 13 * (1 - t), 0xffffff, 0.3); }
   if (size > 0) {
     inkShape(g, smooth([[-84, 40], [-66, -50], [0, -104], [66, -50], [84, 40], [0, 58]], true, 7).map(([a, b]): Pt => [30 + a * size * beat, 190 + b * size * beat]), { fill: mix(skin, 0xff4f7a, 0.55), line: 8, shade: true, lit: 0.88 });
     inkStroke(g, [[8, 190 - 60 * size], [20, 190 - 76 * size], [40, 190 - 74 * size]], 12, 0xffffff, 0.2);
@@ -304,8 +336,8 @@ function drawHeadCase(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): vo
 function drawChest(back: Graphics, g: Graphics, c: ReadonlyCase, m: Moment, skin: number, shirt: number): void {
   const { state } = m;
   const since = state.time - state.beat.at;
-  const push = c.step === 2 && !c.solved ? Math.max(0, 1 - since * 5) : 0;
-  const lungs = c.step === 3 && !c.solved ? Math.min(1, c.value) : 0;
+  const push = c.step === 3 && !c.solved ? Math.max(0, 1 - since * 5) : 0;
+  const lungs = c.step === 4 && !c.solved ? Math.min(1, c.value) : 0;
   // Blue light on the wall
   const flash = Math.sin(m.time * 5);
   if (!m.calm) for (const s of [-1, 1]) back.ellipse(s * 480, 90, 330, 230).fill({ color: 0x3a7bff, alpha: Math.max(0, s * flash) * 0.35 });
@@ -316,6 +348,13 @@ function drawChest(back: Graphics, g: Graphics, c: ReadonlyCase, m: Moment, skin
   inkShape(g, ellipse(0, 476, 168 * w, 132 * w * (1 - push * 0.12), 36), { fill: skin, line: 7, shade: true, lit: 0.94 });
   if (c.step === 0 && !c.solved) { const p = m.jelly * Math.sin(m.time * 40) * 6; inkShape(g, at(smooth([[-120, -60], [120, -76], [130, 26], [-20, 30], [-60, 70], [-64, 30], [-124, 26]], true, 5), 250 + p, 180), { fill: 0xffffff, line: 7 }); drawMotif(g, 0, 210 + p, 162, 0); inkStroke(g, [[180, 165], [250, 150], [330, 158]], 12, INK, 0.5); inkStroke(g, [[180, 190], [240, 182], [300, 188]], 12, INK, 0.5); }
   if (c.step === 1 && !c.solved) {
+    // Nothing moves under the hand
+    inkShape(g, ellipse(0, 610, 92, 60, 30), { fill: skin, line: 6, shade: true, lit: 0.92 });
+    g.ellipse(0, 622, 9, 7).fill(shadeOf(skin, 0.5));
+    for (const s of [-1, 1]) inkStroke(g, [[s * 130, 560], [s * 152, 610], [s * 130, 660]], 13, 0xffffff, 0.3);
+    if (c.parts[0]! > 0) g.moveTo(0, 494).arc(0, 610, 116, -Math.PI / 2, -Math.PI / 2 + c.parts[0]! * Math.PI * 2).stroke({ color: 0xffd21f, width: 15 });
+  }
+  if (c.step === 2 && !c.solved) {
     inkShape(g, wonkyBox(-172, 372, 344, 420, 44, 4), { fill: 0x3b2f63, line: 10, shade: true, lit: 0.95 });
     inkShape(g, wonkyBox(-140, 402, 280, 110, 18, 2), { fill: 0xbff7d8, line: 6 });
     const typed = c.parts.filter((p) => p === 1).length;
@@ -324,11 +363,11 @@ function drawChest(back: Graphics, g: Graphics, c: ReadonlyCase, m: Moment, skin
     for (let i = 0; i < 3; i++) inkShape(g, ellipse(-100 + i * 100, 706, 44, 44, 26), { fill: 0x8a7fc0, line: 6 });
     return;
   }
-  if (c.step >= 2 || c.solved) {
+  if (c.step >= 3 || c.solved) {
     const good = since < 0.35 && state.beat.good;
     const k = (c.solved ? 1.25 + Math.sin(m.time * 9) * 0.12 : 0.95) * (1 - push * 0.22);
     if (good) for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; const r = 110 + since * 260; inkStroke(g, [[HEART.x + Math.cos(a) * r, HEART.y + Math.sin(a) * r], [HEART.x + Math.cos(a) * (r + 34), HEART.y + Math.sin(a) * (r + 34)]], 15, 0xffd21f, 0.4); }
-    inkShape(g, smooth([[0, 86], [-92, 0], [-74, -70], [-22, -72], [0, -34], [22, -72], [74, -70], [92, 0]], true, 7).map(([a, b]): Pt => [HEART.x + a * k, HEART.y + b * k]), { fill: good || c.solved ? 0xff3d6e : c.step === 3 ? 0xff7f9a : 0xb0a0c0, line: 9, shade: true, lit: 0.86 });
+    inkShape(g, smooth([[0, 86], [-92, 0], [-74, -70], [-22, -72], [0, -34], [22, -72], [74, -70], [92, 0]], true, 7).map(([a, b]): Pt => [HEART.x + a * k, HEART.y + b * k]), { fill: good || c.solved ? 0xff3d6e : c.step === 4 ? 0xff7f9a : 0xb0a0c0, line: 9, shade: true, lit: 0.86 });
     const [ex, ey] = [HEART.x, HEART.y - 6];
     for (const s of [-1, 1]) if (c.solved || good) inkStroke(g, [[ex + s * 26 - 12, ey], [ex + s * 26, ey - 12], [ex + s * 26 + 12, ey]], 8, INK, 0.4); else inkStroke(g, [[ex + s * 26 - 12, ey - 4], [ex + s * 26, ey + 5], [ex + s * 26 + 12, ey - 4]], 8, INK, 0.4);
     inkStroke(g, [[ex - 15, ey + 20], [ex, ey + (c.solved || good ? 34 : 17)], [ex + 15, ey + 20]], 7, INK, 0.4);
@@ -354,13 +393,14 @@ export const TRAUMA_ART: ClinicArt = {
     const scale = 0.42;
     if (zone === null) return { x: 0, y: 0, scale };
     if (zone === 'head') return { x: 0, y: 0, scale: 1 };
+    if (zone === 'shoulder') return { x: -110, y: 0, scale: 0.5 };
     if (zone === 'chest') return { x: 0, y: 0, scale, tilt: m.move && m.jelly > 0.1 ? Math.sin(m.time * 30) * 0.02 * m.jelly : 0 };
     return null;
   },
   mood: (m) => {
     const c = m.state.cases.find((e) => e.zone === m.state.zone);
     if (m.state.zone === 'chest' && c) return c.solved ? 'happy' : 'wet';
-    return m.state.phase === 'party' ? 'happy' : null;
+    return m.dancing ? 'happy' : m.state.phase === 'alarm' ? 'wet' : null;
   },
   room: (g, half, color, zone) => {
     tiledRoom(g, half, color, zone === null ? 850 : 1200);
@@ -373,7 +413,9 @@ export const TRAUMA_ART: ClinicArt = {
   overview: (back, front, m) => {
     const { look } = m.state.head;
     const { skin } = look;
-    const party = m.state.phase === 'party';
+    const party = m.dancing;
+    const down = m.state.phase === 'alarm';
+    if (down && !m.calm) for (const s of [-1, 1]) back.circle(s * 900, 500, 700).fill({ color: 0x3a7bff, alpha: Math.max(0, s * Math.sin(m.time * 5)) * 0.3 });
     const beat = party ? Math.sin(m.time * 6) : 0;
     const shirt = SHIRTS[look.variant % 4 === 0 && look.background === SHIRTS[0] ? 1 : (look.variant + 1) % 4]!;
     const open = (zone: string): boolean => m.state.cases.some((c) => c.zone === zone && !c.solved);
@@ -397,9 +439,9 @@ export const TRAUMA_ART: ClinicArt = {
     // What has been done can be seen from afar.
     for (const c of m.state.cases) if (c.solved && c.zone !== 'chest') {
       const z = { head: [30, 80], shoulder: [130, 400], elbow: [226, 500], finger: [300, 615], arm: [-226, 500], hand: [-300, 620], belly: [0, 548], knee: [-94, 745], calf: [-102, 845], foot: [110, 890] }[c.zone] as Pt | undefined;
-      if (z) drawPlaster(g, c.picked[3] ?? c.picked[2] ?? 1, party && z[1] > 480 && Math.abs(z[0]) > 200 ? arm(Math.sign(z[0]) as 1 | -1)[z[1] > 560 ? 2 : 1]![0] : z[0], party && z[1] > 480 && Math.abs(z[0]) > 200 ? arm(Math.sign(z[0]) as 1 | -1)[z[1] > 560 ? 2 : 1]![1] : z[1], 0.5);
+      if (z) drawPlaster(g, Object.values(c.picked)[0] ?? 1, party && z[1] > 480 && Math.abs(z[0]) > 200 ? arm(Math.sign(z[0]) as 1 | -1)[z[1] > 560 ? 2 : 1]![0] : z[0], party && z[1] > 480 && Math.abs(z[0]) > 200 ? arm(Math.sign(z[0]) as 1 | -1)[z[1] > 560 ? 2 : 1]![1] : z[1], 0.5);
     }
-    if (open('head')) birds(g, 0, 60, 150, m.time, 3);
+    if (open('head') || down) birds(g, 0, 60, 150, m.time, 3);
   },
   near: (back, front, c, m) => {
     const { look } = m.state.head;
@@ -413,7 +455,7 @@ export const TRAUMA_ART: ClinicArt = {
       case 'muscle': return drawCalf(back, c, m, skin);
       case 'blood': return drawElbow(back, c, m, skin);
       case 'bump': return drawHeadCase(front, c, m, skin);
-      case 'shoulder': return drawShoulder(back, c, m, skin, shirt);
+      case 'shoulder': return drawShoulder(front, c, m, skin, shirt);
       case 'bottle': return drawBottle(back, c, m, skin);
       case 'splinter': return drawFoot(back, c, m, skin);
       case 'cpr': return drawChest(back, front, c, m, skin, shirt);

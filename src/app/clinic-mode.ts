@@ -51,9 +51,10 @@ export class ClinicMode implements Mode {
     const { state } = clinic;
     const { active, down, working } = state.tool;
     sound.tool(!paused && state.phase === 'near' && down && active ? this.art.sounds[active] ?? null : null, working ? 1 : 0);
-    // The heart wants a rhythm of its own, so the tune is silent then.
+    // The heart wants a tune with 110 beats a minute.
     const beating = clinic.current ? clinic.moveOf(clinic.current)?.way === 'beat' : false;
-    sound.play(state.phase === 'call' || beating ? null : state.phase !== 'party' ? 'sneak' : state.time - state.since > 0.8 ? 'dance' : null);
+    sound.play(state.phase === 'call' || state.phase === 'alarm' ? null : beating ? 'pulse' : state.phase === 'dance' ? 'dance' : state.phase !== 'party' ? 'sneak' : state.time - state.since > 0.8 ? 'dance' : null);
+    scene.pulse = beating ? sound.phase() : null;
     if (!paused) scene.update(dt);
   }
 
@@ -72,6 +73,8 @@ export class ClinicMode implements Mode {
       case 'partDone': return event.way === 'pull' ? sound.plop() : event.way === 'fit' ? sound.snap() : event.way === 'trace' ? sound.click(true) : event.way === 'press' ? sound.splat() : undefined;
       case 'touched': return event.way === 'sequence' ? sound.key(event.at.x) : event.way === 'tap' ? sound.boing() : sound.squeak();
       case 'slipped': return sound.boing();
+      case 'missed': return sound.nope();
+      case 'revived': return sound.fanfare();
       case 'splashed': return sound.splat();
       case 'beat': return sound.heart(event.good);
       case 'picked': return sound.click(true);

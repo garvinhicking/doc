@@ -15,6 +15,7 @@ const MOVES: Record<Move['way'], Move> = {
   beat: { tool: null, way: 'beat', at: [p(0, 300)], amount: 6 },
   turn: { tool: 'a', way: 'turn', at: [p(0, 400)], amount: 1 },
   dial: { tool: null, way: 'dial', at: [p(-200, 500)], to: [p(200, 500)], amount: 1 },
+  guess: { tool: null, way: 'guess', at: [p(-100, 600), p(100, 600)], amount: 3 },
   choose: { tool: null, way: 'choose', at: [p(-100, 600), p(100, 600)], amount: 1 },
 };
 const WAYS = Object.keys(MOVES) as Move['way'][];
@@ -113,6 +114,27 @@ describe('movements', () => {
       expect(clinic.state.cases[0]!.step).toBe(1);
     }
   });
+  it('a wrong guess is no harm and the round stays open', () => {
+    const clinic = single('guess');
+    const { answers } = clinic.state.cases[0]!;
+    expect(answers).toHaveLength(3);
+    stroke(clinic, [MOVES.guess.at[1 - answers[0]!]!]);
+    expect(clinic.state.cases[0]!.parts).toEqual([0, 0, 0]);
+    expect(types(clinic.drainEvents())).toContain('missed');
+    for (const a of answers) stroke(clinic, [MOVES.guess.at[a]!]);
+    expect(clinic.state.cases[0]!.step).toBe(1);
+  });
+  it('a short tap with the wrong tool gets an answer as well, but finishing a step does not', () => {
+    const clinic = single('tap', 'tricky');
+    clinic.dispatch({ type: 'takeTool', tool: clinic.state.tray.find((t) => t !== 'a')! });
+    clinic.drainEvents();
+    stroke(clinic, [p(0, 300)]);
+    expect(types(clinic.drainEvents())).toContain('funny');
+    const fine = single('rub');
+    stroke(fine, Array.from({ length: 30 }, (_, i) => p(i % 2 ? 30 : -30, 300)), 6);
+    expect(fine.state.cases[0]!.step).toBe(1);
+    expect(types(fine.drainEvents())).not.toContain('funny');
+  });
   it('a sequence wants its order', () => {
     const clinic = single('sequence');
     stroke(clinic, [p(100, 300)]);
@@ -162,12 +184,15 @@ describe('visits', () => {
     const clinic = begin(1, 'tricky');
     const { zone } = clinic.state.cases[0]!;
     clinic.dispatch({ type: 'enter', zone });
+    const tray = [...clinic.state.tray];
     for (let i = 0; i < 3; i++) follow(clinic, clinic.next()!);
     const before = JSON.stringify(clinic.state.cases);
     clinic.dispatch({ type: 'leave' });
     expect(clinic.state).toMatchObject({ phase: 'over', zone: null, tray: [] });
     clinic.dispatch({ type: 'enter', zone });
     expect(JSON.stringify(clinic.state.cases)).toBe(before);
+    // The shelf is not shuffled again.
+    expect(clinic.state.tray).toEqual(tray);
   });
   it('return to the overview by themselves', () => {
     const clinic = begin(2, 'tricky');
@@ -212,6 +237,21 @@ describe('visits', () => {
 
 describe('urgent cases', () => {
   const urgent = plan({ ...many.ailments, sos: { zone: 'heart', moves: [MOVES.sequence, MOVES.beat] } }, 'sos');
+  it('happen whenever they are planned, however short the cases are', () => {
+    const short = plan({ ...Object.fromEntries(['q', 'r', 's', 't'].map((id, i) => [id, { zone: `z${i}`, moves: [MOVES.tap, MOVES.hold, END] }])), sos: { zone: 'heart', moves: [MOVES.sequence] } }, 'sos');
+    for (const seed of seeds) {
+      const clinic = new Clinic(short, seed);
+      clinic.dispatch({ type: 'start', level: 'easy' });
+      for (let visit = 0; visit < 6; visit++) {
+        const due = clinic.state.faintAfter > 0;
+        clinic.drainEvents();
+        healAll(clinic);
+        expect(clinic.drainEvents().some((e) => e.type === 'collapsed')).toBe(due);
+        wait(clinic, 1.1);
+        clinic.dispatch({ type: 'nextPatient' });
+      }
+    }
+  });
   it('come both ways, never first, never twice in a visit, and not too rarely', () => {
     let [delivered, fainted] = [0, 0];
     for (const seed of seeds) {
@@ -241,12 +281,16 @@ describe('urgent cases', () => {
     clinic.dispatch({ type: 'enter', zone });
     Object.assign(clinic.state, { faintAfter: 2 });
     while (clinic.state.zone === zone) follow(clinic, clinic.next()!);
+    expect(clinic.state).toMatchObject({ phase: 'alarm', zone: null });
+    wait(clinic, 2.1);
     const before = JSON.stringify(clinic.state.cases[0]);
     expect(clinic.state.zone).toBe('heart');
     clinic.dispatch({ type: 'leave' });
     expect(clinic.state.zone).toBe('heart');
     while (clinic.next()) follow(clinic, clinic.next()!);
     wait(clinic, 2.2);
+    expect(clinic.state.phase).toBe('dance');
+    wait(clinic, 3.1);
     expect(clinic.state).toMatchObject({ phase: 'near', zone });
     expect(JSON.stringify(clinic.state.cases[0])).toBe(before);
   });
