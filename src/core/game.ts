@@ -339,6 +339,47 @@ export function fineAim(state: ReadonlyGameState): Point | null {
   return { x: p.x + LOUPE.x, y: p.y + LOUPE.y };
 }
 
+/** The tooth that comes next; only asked while there is one. */
+function spotNow(state: ReadonlyGameState): number {
+  const open = state.teeth.map((t, i) => ({ t, i })).filter(({ t }) => t.problem !== null && !t.healed);
+  const begun = open.filter(({ t }) => t.step > 0 || t.progress > 0);
+  // Stay with the tooth the child is working on.
+  const asked = open.find(({ i }) => i === state.examined);
+  const started = asked ?? begun.find(({ i }) => i === state.lastTooth) ?? begun[0];
+  // Nothing begun: prefer what the open tray can start, so there is less paging.
+  const handy = open.find(({ t }) => atHand(state.tray, neededTool(t)!));
+  return (started ?? handy ?? open[0]!).i;
+}
+
+/** One line of the list behind the counter. What a child still has to find out is null. */
+export interface ListEntry {
+  tooth: number | null;
+  problem: ProblemId | null;
+  healed: boolean;
+  /** This one comes next. */
+  current: boolean;
+  steps: { tool: ToolId | null; done: boolean; now: boolean }[];
+}
+/** Everything that is or was wrong with the patient, with what helps. */
+export function treatmentList(state: ReadonlyGameState): ListEntry[] {
+  const now = state.phase === 'treat' && remainingTeeth(state) > 0 ? spotNow(state) : -1;
+  return state.teeth.flatMap((tooth, i) => {
+    const { problem, step, healed } = tooth;
+    if (problem === null) return [];
+    const secret = !healed && isSecret(state, i);
+    const known = !secret || step > 0 || !tooth.untold;
+    const helped = state.level !== 'tricky' || state.time < state.hint.until;
+    return [{
+      tooth: known || state.examined === i ? i : null, problem: known ? problem : null, healed, current: i === now,
+      steps: PROBLEMS[problem].map(({ tool }, k) => {
+        const done = healed || k < step;
+        const next = !done && k === step;
+        return { tool: done || (known && (next ? !secret : helped)) ? tool : null, done, now: next && i === now };
+      }),
+    }];
+  });
+}
+
 export function nextStep(state: ReadonlyGameState): NextStep {
   if (state.phase === 'lights') {
     const hello = state.greetings.find((g) => !g.done);
@@ -359,14 +400,8 @@ export function nextStep(state: ReadonlyGameState): NextStep {
     const tool = OBSTACLES[state.obstacle.id].distance === null ? 'razor' : null;
     return tool ? (trayStep(state, tool, null) ?? { type: 'obstacle', tool }) : { type: 'obstacle', tool };
   }
-  const open = state.teeth.map((t, i) => ({ t, i })).filter(({ t }) => t.problem !== null && !t.healed);
-  const begun = open.filter(({ t }) => t.step > 0 || t.progress > 0);
-  // Stay with the tooth the child is working on.
-  const asked = open.find(({ i }) => i === state.examined);
-  const started = asked ?? begun.find(({ i }) => i === state.lastTooth) ?? begun[0];
-  // Nothing begun: prefer what the open tray can start, so there is less paging.
-  const handy = open.find(({ t }) => atHand(state.tray, neededTool(t)!));
-  const { t, i } = started ?? handy ?? open[0]!;
+  const i = spotNow(state);
+  const t = state.teeth[i]!;
   const { mouthWanted, tongueWanted } = state.patient;
   if (i === TONGUE && !tongueWanted) return { type: 'order', order: 'tongueOut' };
   if (i < TOOTH_COUNT && !mouthWanted) return { type: 'order', order: 'aah' };

@@ -1024,6 +1024,16 @@ async function levels(width, height, settings) {
   await touch('touchStart', pin);
   await touch('touchEnd');
   check((await hooked()) === ',', `${name}: the sucker does not come back: ${await hooked()}`);
+  // The counter unfolds the list, a tap on it folds it up.
+  const counter = await page.evaluate(() => { const { counter: r, options: o } = window.debug.layout(); return [window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2), window.debug.toClient(o.x + o.w + 70, 60)]; });
+  const listed = () => page.evaluate(() => window.debug.listOpen());
+  await touch('touchStart', counter[0]);
+  await touch('touchEnd');
+  await wait(150);
+  check(await listed(), `${name}: the counter does not show the list`);
+  await touch('touchStart', counter[1]);
+  await touch('touchEnd');
+  check(!(await listed()), `${name}: the list does not close`);
   // Another level from the options counts at once and is remembered.
   await page.click('#gear');
   check(await page.getAttribute('[data-difficulty=simple]', 'aria-checked') === 'true', `${name}: options do not know the level`);

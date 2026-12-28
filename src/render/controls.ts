@@ -44,6 +44,7 @@ export function updateSprings(dt: number): void {
     target.scale.set(springScale(t));
     const box = target.children[0]!.getLocalBounds();
     const [w, h] = [box.width / 2 + 34 * t, box.height / 2 + 34 * t];
+    ring.position.set(box.x + box.width / 2, box.y + box.height / 2);
     ring.clear().poly(flat(wonkyBox(-w, -h, 2 * w, 2 * h, 26))).stroke({ color: 0xffb000, width: 16 * (1 - t / SPRING_SECONDS), alpha: 1 - t / SPRING_SECONDS });
   }
 }

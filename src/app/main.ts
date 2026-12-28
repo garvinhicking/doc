@@ -397,6 +397,8 @@ async function boot(): Promise<void> {
       sound.swish();
       saveArrangement(() => localStorage, scene.arrangement);
     },
+    onList: () => { scene.toggleChecklist(); sound.pop(); },
+    isOnList: (x, y) => scene.checklist.at(x, y),
     get shownGrip() { return scene.shownGrip; },
     set shownGrip(panel) { scene.shownGrip = panel; },
     onSwitch: (lamp, drag) => scene.pullSwitch(lamp, drag),
@@ -668,7 +670,7 @@ async function boot(): Promise<void> {
     return [x - aim(low).x, low];
   };
   // Read-only access for the browser smoke test.
-  const basics = { boxAt, shownGrip: () => scene.shownGrip, game, toolNow, hook: (state: Game['state'], side: 1 | -1) => toScenePoint(hookSpot(side, state.patient.mouthOpen), state.patient.head), germAt, aim, fingerFor, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null) };
+  const basics = { boxAt, shownGrip: () => scene.shownGrip, listOpen: () => scene.checklist.open, game, toolNow, hook: (state: Game['state'], side: 1 | -1) => toScenePoint(hookSpot(side, state.patient.mouthOpen), state.patient.head), germAt, aim, fingerFor, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null) };
   if (params.has('debug')) Object.assign(window, { debug: basics });
   document.getElementById('build')!.textContent = __BUILD__;
   startButton.textContent = '1 Spieler';

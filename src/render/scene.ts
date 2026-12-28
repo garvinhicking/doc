@@ -1,3 +1,5 @@
+import { Checklist } from './checklist';
+import { hit } from './controls';
 import { SuckerView } from './sucker';
 import { BIB_HOME } from '../core/practice';
 import { HELPER_HOME } from '../core/assistant';
@@ -227,7 +229,7 @@ export class Scene {
     this.back.addChild(this.shaker, this.loupe.view, this.hand.view, this.assistant.view, this.surprise.view);
     this.back.addChildAt(this.sucker.view, this.back.getChildIndex(this.hand.view));
     this.front.addChild(this.bibSlot, this.trinkets.view, this.germs.view, this.fx.view);
-    this.view.addChild(this.back, this.hudSlot, this.front, this.overlaySlot, this.gallery.view, this.turnCall.view);
+    this.view.addChild(this.back, this.hudSlot, this.front, this.checklist.view, this.overlaySlot, this.gallery.view, this.turnCall.view);
     this.attachHud();
   }
 
@@ -380,6 +382,13 @@ export class Scene {
 
   pullSwitch(lamp: number, drag: { dx: number; dy: number } | null): void {
     this.lamps.pulls[lamp] = drag;
+  }
+
+  /** Unfolds the list of everything that is wrong, or folds it up. */
+  readonly checklist = new Checklist(PROBLEM_NAMES);
+  toggleChecklist(): void {
+    this.checklist.open = !this.checklist.open;
+    hit(this.hud.counter);
   }
 
   private attachHud(): void {
@@ -691,6 +700,7 @@ export class Scene {
       this.hud.caption(this.instruction(state));
     }
     this.hud.needs(this.sign(state));
+    this.checklist.update(state, this.layout, time, dt, (spot) => { const [x, y] = this.toothPoint(state, spot); const p = this.camera.toScreen({ x, y }); return [p.x, p.y]; });
     this.hud.update(state, time, dt, onScreen(target), progress, this.camera, this.carried);
   }
 

@@ -85,6 +85,8 @@ export class Hud {
   private readonly side = new Container();
   /** Counter and help stay on top of all panels, like the buttons beside them. */
   private readonly corner = new Container();
+  /** The tooth with the number; a tap unfolds the list. */
+  readonly counter = new Container();
   private readonly tray = new Container();
   private readonly toolLayer = new Container();
   /** Shows how far the shelf is scrolled. */
@@ -224,7 +226,10 @@ export class Hud {
     this.countSize = size;
     this.count.position.set(kx, ky - 6 * size);
     const q = helpButton(help);
-    this.corner.addChild(g, this.count, q);
+    this.counter.pivot.set(kx, ky);
+    this.counter.position.set(kx, ky);
+    this.counter.addChild(g, this.count);
+    this.corner.addChild(this.counter, q);
 
     const box = new Graphics();
     const [cx, cy] = centre(caption);
