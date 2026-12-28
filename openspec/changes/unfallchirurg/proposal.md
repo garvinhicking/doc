@@ -22,20 +22,17 @@ Kinder kennen Beulen, Gips und Pflaster. Ein Beruf rund um den ganzen Körper br
 
 ### New Capabilities
 
-- `trauma-body`: Körper, Körperstellen und Verletzungen
-- `trauma-tools`: Werkzeuge und Handgriffe
-- `trauma-round`: Einlieferung, Reihenfolge, Notfall und Entlassung
+- `clinic`: gemeinsame Behandlungsmechanik für alle Berufe mit Körperstellen: Übersicht, Nahansicht, Handgriffe, Hilfe, Ablauf zu zweit
+- `trauma-care`: Unfälle, Verletzungen, Werkzeuge und Notfall des Unfallchirurgen
 
 ### Modified Capabilities
 
-- `professions`: dritter Beruf zur Wahl
+- `professions`: vierter Beruf zur Wahl, Berufswahl mit Platz für sieben Berufe
 
 ## Impact
 
-Eigener Spielkern und eigene Darstellung, Klänge, Startbild.
+Neuer Spielkern `clinic` mit Inhalten als Daten, neue Darstellung, Klänge, Startbild. HNO, Hautarzt und Augen-Werkstatt bauen später auf demselben Kern auf. Zahnarzt, Frisör und Gastroenterologe bleiben unverändert.
 
 Leitplanken: kein Blut, keine offenen Wunden, niemand stirbt. Wiederbelebung gelingt immer, ein schiefer Takt macht sie nur lustiger. Medizinische Hinweise müssen stimmen, zum Beispiel 100 bis 120 Mal drücken pro Minute, 112 rufen, Verbrennungen kühlen statt vereisen.
 
-Umsetzung erst nach „Ass Zero“.
-
-Nicht enthalten: Operationen am offenen Körper, Krankenwagenfahrt.
+Nicht enthalten: Operationen am offenen Körper, Krankenwagenfahrt, Krückenrennen, Erbse aus der Nase (kommt beim HNO), Sammelheft und Album für diesen Beruf.
