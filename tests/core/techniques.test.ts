@@ -5,6 +5,8 @@ import { type Level, nextStep } from '../../src/core/game';
 import { toScenePoint } from '../../src/core/geometry';
 import type { Look } from '../../src/core/look';
 import { browPoint } from '../../src/core/mess';
+import { STEP } from '../../src/core/stepper';
+import { Motion, TUG_WORK, pace } from '../../src/core/techniques';
 import { Driver } from '../support/play';
 
 /** A tooth whose next step needs this tool. */
@@ -32,40 +34,27 @@ const still = (): number => 0;
 const swing = (tick: number): number => (Math.abs((tick % 24) - 12) - 6) * 6;
 
 describe('techniques', () => {
-  it.each([['wobbly', 0, 'floss'], ['rotten', 1, 'pliers']] as const)('%s: moving beats holding, holding still works', (problem, step, tool) => {
-    const lazy = gain(problem, step, tool, still);
-    expect(lazy).toBeGreaterThan(0.015);
-    expect(gain(problem, step, tool, swing)).toBeGreaterThan(lazy * 2.5);
+  it('moving beats holding, holding still works', () => {
+    for (const technique of ['rub', 'tug'] as const) expect(pace(technique, 0)).toBeGreaterThan(0.2);
+    expect(pace('rub', 500)).toBeGreaterThan(pace('rub', 0) * 2.5);
+    // One change of direction with every stroke.
+    const motion = new Motion();
+    motion.press();
+    for (let tick = 1; tick < 120; tick++) motion.move(swing(tick) - swing(tick - 1), 0);
+    expect(motion.take('tug')).toBeGreaterThan(TUG_WORK * 5);
   });
 
   it('every tap pushes the crown on', () => {
-    const lazy = gain('broken', 2, 'crown', still);
-    expect(gain('broken', 2, 'crown', still, (tick) => tick % 20 < 12)).toBeGreaterThan(lazy + 0.12);
+    const lazy = gain('goldTooth', 2, 'crown', still);
+    expect(gain('goldTooth', 2, 'crown', still, (tick) => tick % 20 < 12)).toBeGreaterThan(lazy + 0.12);
   });
 
   it('counts the same at 60 and 120 touch points per second', () => {
     const smooth = (tick: number): number => Math.sin(tick / 6) * 30;
-    const fine = gain('wobbly', 0, 'floss', smooth);
-    const coarse = gain('wobbly', 0, 'floss', (tick) => smooth(tick - (tick % 2)));
-    expect(Math.abs(fine - coarse)).toBeLessThan(fine * 0.1);
+    const speed = (offset: (tick: number) => number): number => { const motion = new Motion(); motion.press(); for (let tick = 1; tick < 60; tick++) { motion.move(offset(tick) - offset(tick - 1), 0); motion.tick(STEP); } return motion.speed; };
+    const fine = speed(smooth);
+    expect(Math.abs(fine - speed((tick) => smooth(tick - (tick % 2))))).toBeLessThan(fine * 0.25);
   });
-
-  it('stays on the tooth when the floss swings past it', () => {
-    const { d, i, press } = at('wobbly', 0, 'floss');
-    let tick = 0;
-    d.wait(0.3, () => {
-      press(Math.sin(tick++ / 8) * 85);
-      if (tick > 3) expect(d.s.tool.contact).toEqual({ kind: 'tooth', tooth: i });
-    });
-  });
-});
-
-it('tugging beside the tooth is not saved up', () => {
-  const { d, i, press } = at('rotten', 1, 'pliers');
-  let tick = 0;
-  d.wait(1.5, () => d.game.dispatch({ type: 'pointer', x: 700 + swing(tick++), y: 300, down: true }));
-  d.wait(0.1, () => press(0));
-  expect(d.s.teeth[i]!.progress).toBeLessThan(0.15);
 });
 
 it('stays with the tooth in work instead of an earlier begun one', () => {

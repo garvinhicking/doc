@@ -2,10 +2,14 @@ import { CURES, TROUBLES } from './belly';
 import type { Plan } from './clinic';
 import { PROBLEMS, type ProblemId } from './content';
 import { ENT } from './ent';
+import { GREETING_IDS, type GreetingId, SETUPS, type Setup } from './greetings';
+import type { GameKind } from './minigame';
+import type { Thing } from './minigame-moves';
 import { OBSTACLES, type ObstacleId } from './obstacles';
 import { OPTICS } from './optics';
 import type { Wish } from './salon-wishes';
 import { SKIN } from './skin';
+import { SURPRISE_IDS, type SurpriseId } from './surprises';
 import { TRAUMA } from './trauma';
 
 /** Every single task of every profession, to be leafed through one by one. */
@@ -15,6 +19,11 @@ export type PuzzleProfession = (typeof PUZZLE_PROFESSIONS)[number];
 export type PuzzleTask =
   | { kind: 'problem'; problem: ProblemId }
   | { kind: 'obstacle'; obstacle: ObstacleId }
+  /** A little game under the loupe, without the steps around it. */
+  | { kind: 'game'; game: GameKind; thing: Thing | null; problem: ProblemId; step: number }
+  | { kind: 'greeting'; greeting: GreetingId }
+  | { kind: 'setup'; setup: Setup }
+  | { kind: 'surprise'; surprise: SurpriseId }
   | { kind: 'wish'; wish: Wish }
   /** A complaint of the clinics or the tummy practice. */
   | { kind: 'case'; case: string }
@@ -60,9 +69,18 @@ function puzzle(profession: PuzzleProfession, name: string, task: PuzzleTask, ru
   return { id, profession, task, mark: markOf([rules, REVISIONS[id] ?? 1]) };
 }
 
+/** Every little game once, taken from the treatments, so a new one is in the list by itself. */
+const GAMES = (Object.keys(PROBLEMS) as ProblemId[])
+  .flatMap((problem) => PROBLEMS[problem].flatMap(({ game, thing = null }, step) => (game ? [{ kind: 'game' as const, game, thing, problem, step }] : [])))
+  .filter((g, i, all) => all.findIndex((o) => o.game === g.game && o.thing === g.thing) === i);
+
 export const PUZZLES: readonly Puzzle[] = [
   ...(Object.keys(PROBLEMS) as ProblemId[]).map((problem) => puzzle('dentist', problem, { kind: 'problem', problem }, PROBLEMS[problem].map((s) => [s.tool, s.fine ?? null, s.stuff ?? null, s.game ?? null]))),
+  ...GAMES.map((task) => puzzle('dentist', `game-${task.game}${task.thing ? `-${task.thing}` : ''}`, task, [task.game, task.thing])),
   ...(Object.keys(OBSTACLES) as ObstacleId[]).map((obstacle) => puzzle('dentist', `mouth-${obstacle}`, { kind: 'obstacle', obstacle }, [OBSTACLES[obstacle].distance === null])),
+  ...SETUPS.map((setup) => puzzle('dentist', `setup-${setup}`, { kind: 'setup', setup }, null)),
+  ...GREETING_IDS.map((greeting) => puzzle('dentist', `hello-${greeting}`, { kind: 'greeting', greeting }, null)),
+  ...SURPRISE_IDS.map((surprise) => puzzle('dentist', `surprise-${surprise}`, { kind: 'surprise', surprise }, null)),
   ...Object.entries(WISHES).map(([name, wish]) => puzzle('salon', name, { kind: 'wish', wish }, wish)),
   ...TROUBLES.map((id) => puzzle('race', id, { kind: 'case', case: id }, CURES[id].steps.map((s) => [s.tool, s.way]))),
   puzzle('race', 'race', { kind: 'finale' }, null),

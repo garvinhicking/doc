@@ -49,7 +49,7 @@ describe.each(KINDS)('%s', (kind) => {
   });
   it('everything can be reached inside the glass and is big enough for a finger', () => {
     const g = createGame(kind, 1, 'tricky');
-    const places = g.kind === 'bands' ? [...HOOKS, ...g.goals.map((_, i) => bandHome(g, i))] : [...SLOTS, ...g.pieces.map((_, i) => pieceHome(g, i))];
+    const places = g.kind === 'bands' ? [...HOOKS, ...g.goals.map((_, i) => bandHome(g, i))] : [...SLOTS, ...(g as Build).pieces.map((_, i) => pieceHome(g as Build, i))];
     for (const p of places) expect(Math.hypot(p.x, p.y)).toBeLessThan(LOUPE_RADIUS - 30);
     places.forEach((a, i) => places.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(90)));
   });
@@ -132,7 +132,7 @@ describe('bridge', () => {
 });
 
 describe('in the visit', () => {
-  it.each([['crooked', 'braces', 1], ['missing', 'bridge', 1]] as const)('%s: opens with the tool, stays when it is closed, and heals', (problem, tool, step) => {
+  it.each([['crooked', 'braces', 1], ['missing', 'bridge', 1], ['icicle', 'dryer', 0], ['brokenFang', 'spareTooth', 2], ['rotten', 'spareTooth', 3]] as const)('%s: opens with the tool, stays when it is closed, and heals', (problem, tool, step) => {
     const d = new Driver(3, [problem]).ready();
     const i = d.s.teeth.findIndex((t) => t.problem === problem);
     Object.assign(d.s.teeth[i]!, { step });

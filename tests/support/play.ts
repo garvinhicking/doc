@@ -1,7 +1,7 @@
 import type { ProblemId, ToolId } from '../../src/core/content';
 import { LOUPE } from '../../src/core/fine';
 import { Game, type Command, type GameEvent, eyeAreas, fineAim, nextStep, openGame } from '../../src/core/game';
-import { gameHint } from '../../src/core/minigame';
+import { type GameHint, gameHint } from '../../src/core/minigame';
 import { MOUTH_TARGET, type Point, spotBox, toScenePoint } from '../../src/core/geometry';
 import type { Look } from '../../src/core/look';
 import type { GuiseId } from '../../src/core/guises';
@@ -29,6 +29,16 @@ export function replay(seed: number, script: readonly ScriptEntry[], fps: number
     events.push(...game.drainEvents());
   }
   return { step, state: structuredClone(game.state), events };
+}
+
+/** Where the finger is after one step if it does what the hint says; null when it is lifted. */
+export function follow({ at, to, lift }: GameHint, finger: Point | null, speed = 700): Point | null {
+  if (lift) return null;
+  if (!finger) return at;
+  const goal = to ?? at;
+  const far = Math.hypot(goal.x - finger.x, goal.y - finger.y);
+  const k = far > 0 ? Math.min(1, (speed * STEP) / far) : 1;
+  return { x: finger.x + (goal.x - finger.x) * k, y: finger.y + (goal.y - finger.y) * k };
 }
 
 /** Test driver with readable helpers around a headless game. */
@@ -114,6 +124,7 @@ export class Driver {
       const game = openGame(this.s);
       const hint = game && gameHint(game);
       if (!hint) break;
+      if (hint.flow) { this.pilot(moves); break; }
       const { at: from, to } = hint;
       this.wait(0.06, () => at(from, true));
       if (to) {
@@ -123,6 +134,21 @@ export class Driver {
       this.wait(0.1, () => at(to ?? from, false));
     }
     return this.wait(1.5, () => at({ x: 0, y: -290 }, false));
+  }
+
+  /** Games that follow the finger: looks at the hint all the time. `moves` seconds at most. */
+  private pilot(moves: number): void {
+    let finger: Point | null = null;
+    for (let t = 0; t < moves; t += STEP) {
+      const game = openGame(this.s);
+      const hint = game && gameHint(game);
+      if (!hint || !hint.flow) break;
+      finger = follow(hint, finger);
+      const p: Point = finger ?? hint.at;
+      this.wait(STEP, () => this.game.dispatch({ type: 'pointer', x: p.x + LOUPE.x, y: p.y + LOUPE.y, down: finger !== null }));
+    }
+    this.do({ type: 'pointer', ...this.s.tool.tip, down: false });
+    // The rest may be a tap or a drag again.
   }
 
   eye(index: number): Point {

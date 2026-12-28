@@ -1,3 +1,4 @@
+import type { Exercise } from '../core/game';
 import { gameHint } from '../core/minigame';
 import { hitHelp, updateSprings } from '../render/controls';
 import { boxAt } from '../render/panels';
@@ -528,8 +529,8 @@ async function boot(): Promise<void> {
     if (who === 'dentist') {
       close();
       root.addChild(scene.view);
-      if (task.kind === 'problem') game.dispatch({ type: 'practice', level: options.level, problem: task.problem });
-      if (task.kind === 'obstacle') game.dispatch({ type: 'practice', level: options.level, obstacle: task.obstacle });
+      const { kind, ...exercise } = task;
+      game.dispatch({ type: 'practice', level: options.level, ...(exercise as Exercise) });
       layout();
       return begun();
     }
@@ -545,9 +546,7 @@ async function boot(): Promise<void> {
   };
   const puzzles: PuzzlePage = setupPuzzlePage(new PuzzleBook(() => localStorage), { show, sound });
   const puzzleDone = (): boolean => {
-    const { task } = puzzles.current!;
-    if (mode) return mode.solved;
-    return task.kind === 'obstacle' ? game.state.obstacle === null : game.state.teeth.every((t) => t.problem === null || t.healed);
+    return mode ? mode.solved : game.state.partyAt < Infinity;
   };
   const wake = (): void => {
     if (options.fullscreen) requestFullscreen();

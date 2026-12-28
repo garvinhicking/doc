@@ -1,17 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { Belly } from '../../src/core/belly';
+import { Belly, TROUBLES } from '../../src/core/belly';
 import { Clinic } from '../../src/core/clinic';
-import { Game } from '../../src/core/game';
+import { PROBLEMS } from '../../src/core/content';
+import { type Exercise, Game } from '../../src/core/game';
+import { GREETING_IDS, SETUPS } from '../../src/core/greetings';
 import { isChild } from '../../src/core/look';
 import { CLINIC_PLANS, PUZZLES, PUZZLE_PROFESSIONS, markOf } from '../../src/core/puzzles';
 import { Salon } from '../../src/core/salon';
 import type { Head } from '../../src/core/salon-head';
-import { suits } from '../../src/core/salon-wishes';
+import { OBSTACLES } from '../../src/core/obstacles';
+import { type Wish, suits } from '../../src/core/salon-wishes';
+import { SURPRISE_IDS } from '../../src/core/surprises';
 import { cureAll } from '../support/belly-play';
 import { healAll } from '../support/clinic-play';
 import { Driver } from '../support/play';
 import { followHelp } from '../support/salon-play';
 
+const keyOf = (w: Wish): string => (w.type === 'hairdo' ? w.hairdo : w.type === 'beard' ? `beard ${w.shape}` : w.type === 'jewel' ? w.kind : w.type);
 const of = <K extends (typeof PUZZLES)[number]['task']['kind']>(kind: K) => PUZZLES.flatMap((p) => (p.task.kind === kind ? [[p.id, p.task as Extract<typeof p.task, { kind: K }>, p] as const] : []));
 
 describe('all puzzles', () => {
@@ -44,6 +49,35 @@ describe('all puzzles', () => {
     // Nothing else is asked for, and no photo is taken of an exercise.
     d.wait(4);
     expect([d.s.phase, d.s.canContinue, d.s.photos.length]).toEqual(['party', true, 0]);
+  });
+  it.each([...of('game'), ...of('greeting'), ...of('setup'), ...of('surprise')])('%s can be solved right away', (_, { kind, ...exercise }) => {
+    for (const level of ['simple', 'easy', 'tricky'] as const) {
+      const d = new Driver(7).do({ type: 'practice', level, ...(exercise as Exercise) });
+      expect(d.s.partyAt).toBe(Infinity);
+      if (kind === 'game') expect(d.s.closeup).not.toBe(null);
+      expect(d.autoplay(120)).toBeLessThan(110);
+      expect([d.s.phase, d.s.photos.length]).toEqual(['party', 0]);
+    }
+  });
+  it('a surprise that ends by itself comes back until it is dealt with', () => {
+    const d = new Driver(7).do({ type: 'practice', level: 'easy', surprise: 'germs' }).wait(17);
+    expect([d.s.partyAt, d.s.surprise?.stage]).toEqual([Infinity, 'running']);
+  });
+  /** The rule of the project: whatever has a goal of its own is in this list. */
+  it('nothing is missing: every little game, step in the chair, greeting, surprise and wish', () => {
+    const ids = new Set(PUZZLES.map((p) => p.id));
+    for (const steps of Object.values(PROBLEMS)) for (const { game, thing } of steps) if (game) expect(ids).toContain(`dentist/game-${game}${thing ? `-${thing}` : ''}`);
+    for (const id of Object.keys(PROBLEMS)) expect(ids).toContain(`dentist/${id}`);
+    for (const id of Object.keys(OBSTACLES)) expect(ids).toContain(`dentist/mouth-${id}`);
+    for (const id of GREETING_IDS) expect(ids).toContain(`dentist/hello-${id}`);
+    for (const id of SETUPS) expect(ids).toContain(`dentist/setup-${id}`);
+    for (const id of SURPRISE_IDS) expect(ids).toContain(`dentist/surprise-${id}`);
+    for (const id of TROUBLES) expect(ids).toContain(`race/${id}`);
+    for (const [name, plan] of Object.entries(CLINIC_PLANS)) for (const id of Object.keys(plan.ailments)) expect(ids).toContain(`${name}/${id}`);
+    for (const who of ['race/race', 'ent/finale', 'skin/finale', 'optics/finale']) expect(ids).toContain(who);
+    // Whatever customers of the hair salon ask for.
+    const known = new Set(of('wish').map(([, { wish }]) => keyOf(wish)));
+    for (let seed = 1; seed <= 400; seed++) { const salon = new Salon(seed); salon.dispatch({ type: 'start', level: 'tricky' }); for (const { wish } of salon.state.wishes) expect(known).toContain(keyOf(wish as Wish)); }
   });
   it('one after the other in the same chair, also from the middle of something', () => {
     const game = new Game(3);

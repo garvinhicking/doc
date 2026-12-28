@@ -18,6 +18,9 @@ export interface Greeting {
 }
 
 /** Work left on a lamp when the patient sits down. */
+/** What has to be done before every treatment. */
+export const SETUPS = ['lamps', 'bib'] as const;
+export type Setup = (typeof SETUPS)[number];
 export type LampChore = 'none' | 'switch' | 'aim' | 'both';
 export interface Preparation {
   lamps: readonly LampChore[];
@@ -56,6 +59,8 @@ const fits = (id: GreetingId, { guise }: Pick<Look, 'guise'>): boolean =>
 const WORK: Record<LampChore, number> = { none: 0, switch: 1, aim: 1, both: 2 };
 export const lampWork = (lamps: readonly LampChore[]): number => lamps.reduce((sum, chore) => sum + WORK[chore], 0);
 
+export const createGreeting = (rng: Rng, id: GreetingId): Greeting => ({ id, style: rng.int(0, GREETING_STYLES - 1), progress: 0, pull: { x: 0, y: 0 }, done: false });
+
 /** The first patient teaches the full routine. */
 export const FULL_ROUTINE: Preparation = { lamps: ['both', 'both', 'both'], greetings: [] };
 
@@ -70,6 +75,6 @@ export function prepare(rng: Rng, look: Pick<Look, 'guise'>, previous: readonly 
   // New ones first; a repeated one only if nothing else fits.
   const fresh = fitting.filter((id) => !last.includes(id));
   const chosen = (fresh.length ? fresh : fitting).slice(0, count);
-  const greetings = GREETING_IDS.filter((id) => chosen.includes(id)).map((id): Greeting => ({ id, style: rng.int(0, GREETING_STYLES - 1), progress: 0, pull: { x: 0, y: 0 }, done: false }));
+  const greetings = GREETING_IDS.filter((id) => chosen.includes(id)).map((id) => createGreeting(rng, id));
   return { lamps, greetings };
 }

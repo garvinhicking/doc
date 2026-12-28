@@ -1,0 +1,520 @@
+import type { Point } from './geometry';
+import type { Base, GameHint, GameNote, Touch } from './minigame';
+import type { Rng } from './rng';
+
+/**
+ * Little games that follow one movement of the finger: pull, rock, loop, turn, squeeze, blow. The finger grabs a handle and
+ * only its way from there counts, so it does not matter where exactly it lies.
+ */
+
+/** Something wedged in between two teeth: food comes out along its crooked way, a carrot has to be wiggled, a bone pushed in first. */
+export interface Pull extends Base {
+  kind: 'pull';
+  thing: 'food' | 'carrot' | 'bone';
+  /** From where it sticks to where it is out. */
+  way: Point[];
+  /** How far along the way, in units. */
+  out: number;
+  /** 0 stuck, 1 loose. */
+  loose: number;
+  /** Side of the last wiggle. */
+  side: number;
+  /** Finger when it took hold, minus the place of the thing. */
+  grip: Point | null;
+  /** Seconds of pulling the wrong way. */
+  strain: number;
+}
+/** A tooth on the pliers: rocking snaps its fibres, only then does it come out. */
+export interface Extract extends Base {
+  kind: 'extract';
+  thing: 'rotten' | 'wood';
+  /** Fibres left on the left and on the right. */
+  fibres: [number, number];
+  side: number;
+  grip: Point | null;
+  /** -1 to 1, how far it leans, and 0 to 1, how far it is out. */
+  lean: number;
+  out: number;
+  strain: number;
+}
+/** A thread round a loose tooth, then three tugs in the right moment. */
+export interface Noose extends Base {
+  kind: 'noose';
+  /** Places round the tooth the thread has passed. */
+  laid: boolean[];
+  drawing: boolean;
+  tugs: number;
+  grip: Point | null;
+  /** The thread has to go slack before the next tug. */
+  taut: boolean;
+  /** 0 to 1, how far the thread is pulled. */
+  pull: number;
+}
+/** The crown that has the colour of the teeth beside it, then three taps to make it sit. */
+export interface Shade extends Base {
+  kind: 'shade';
+  /** 0 white to 1 yellow. */
+  wanted: number;
+  crowns: number[];
+  held: number | null;
+  under: Point | null;
+  placed: number | null;
+  taps: number;
+}
+/** A new tooth that is screwed in with a circling finger, up to the mark. */
+export interface Screw extends Base {
+  kind: 'screw';
+  thing: 'tooth' | 'fang';
+  turns: number;
+  /** Turns done, and turns the finger is ahead. */
+  turned: number;
+  ahead: number;
+  /** Direction of the finger, null without one. */
+  angle: number | null;
+  /** Turned on although it sat; counts once. */
+  over: number;
+}
+/** Hold to spread, let go in the green part, three times. */
+export interface Spread extends Base {
+  kind: 'spread';
+  /** Beginning and end of the green part for every round. */
+  zones: [number, number][];
+  round: number;
+  open: number;
+  held: boolean;
+}
+/** An icicle that melts from its tip upwards. */
+export interface Thaw extends Base {
+  kind: 'thaw';
+  pieces: number;
+  /** Pieces left, the lowest one partly. */
+  left: number;
+  /** Seconds of blowing too high up. */
+  strain: number;
+  blowing: boolean;
+}
+export type MoveGame = Pull | Extract | Noose | Shade | Screw | Spread | Thaw;
+export type MoveKind = MoveGame['kind'];
+export type Thing = Pull['thing'] | Extract['thing'] | Screw['thing'];
+
+type Loose<T> = T extends object ? { readonly [K in keyof T]: Loose<T[K]> } : T;
+const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
+const clamp = (v: number, min = 0, max = 1): number => Math.min(max, Math.max(min, v));
+const GRAB = 85;
+/** Nobody loses hold for a short slip. */
+const PATIENCE = 0.6;
+
+// --- pull -----------------------------------------------------------------------------------------------------------
+
+const PULL_SPEED = 62;
+const WIGGLE = 26;
+const PUSH = 34;
+const SOFT = { simple: 95, easy: 70, tricky: 52 } as const;
+const lengths = (way: readonly Point[]): number[] => way.slice(1).map((p, i) => dist(p, way[i]!));
+export const wayLength = (g: Loose<Pull>): number => lengths(g.way).reduce((a, b) => a + b, 0);
+/** Where something is after so many units, and which way it goes on. */
+export function onWay(way: readonly Point[], at: number): Point & { dx: number; dy: number } {
+  const parts = lengths(way);
+  let left = Math.max(0, at);
+  let i = 0;
+  while (i < parts.length - 1 && left > parts[i]!) left -= parts[i++]!;
+  const [a, b, long] = [way[i]!, way[i + 1]!, parts[i]!];
+  const [dx, dy] = [(b.x - a.x) / long, (b.y - a.y) / long];
+  return { x: a.x + dx * left, y: a.y + dy * left, dx, dy };
+}
+
+// --- shared places --------------------------------------------------------------------------------------------------
+
+export const PLIERS: Point = { x: 0, y: 96 };
+const LEAN = 130;
+const DRAW = 150;
+/** Middle of the loose tooth and size of the loop round it. */
+export const LOOP = { x: 0, y: -96, rx: 104, ry: 112 } as const;
+export const loopSpot = (g: Loose<Noose>, i: number): Point => { const a = Math.PI / 2 + (i / g.laid.length) * Math.PI * 2; return { x: LOOP.x + Math.cos(a) * LOOP.rx, y: LOOP.y + Math.sin(a) * LOOP.ry }; };
+export const THREAD: Point = { x: 0, y: 138 };
+export const TUG = 70;
+export const TUGS = 3;
+const BEAT = 2.4;
+const WINDOW = { simple: 0.62, easy: 0.46, tricky: 0.32 } as const;
+/** 0 to 1 through one swing of the loose tooth; in the first part it leans over and wants to be tugged. */
+export const swingOf = (g: Loose<Noose>): number => (g.clock % BEAT) / BEAT;
+export const isMoment = (g: Loose<Noose>): boolean => swingOf(g) < WINDOW[g.level];
+export const STUMP: Point = { x: 0, y: -40 };
+export const crownHome = (g: Loose<Shade>, i: number): Point => ({ x: 14 + (i - (g.crowns.length - 1) / 2) * 92, y: 214 });
+export const CROWN_TAPS = 3;
+export const SCREW: Point = { x: 0, y: -20 };
+export const SCREW_RADIUS = 165;
+const SCREW_SPEED = 0.75;
+export const SPREADER: Point = { x: 0, y: 178 };
+const SPREAD_SPEED = { simple: 0.26, easy: 0.32, tricky: 0.4 } as const;
+/** Middle of the lowest piece of ice; the icicle sways a little, more so when it is tricky. */
+export function iceTip(g: Loose<Thaw>): Point {
+  const y = -70 + (Math.max(0.35, g.left) / g.pieces) * 270;
+  return { x: Math.sin(g.clock * 0.9) * { simple: 0, easy: 22, tricky: 60 }[g.level] * ((y + 70) / 270), y };
+}
+
+// --- new games ------------------------------------------------------------------------------------------------------
+
+export function createMove(kind: MoveKind, base: Base, rng: Rng, thing: Thing | undefined): MoveGame {
+  const { level } = base;
+  const many = <T>(simple: T, easy: T, tricky: T): T => ({ simple, easy, tricky })[level];
+  switch (kind) {
+    case 'pull': {
+      const side = rng.pick([-1, 1]);
+      const bends = thing === 'food' || thing === undefined ? many(1, 2, 3) : 1;
+      const end = { x: side * rng.range(20, 70), y: 214 };
+      const way: Point[] = [{ x: 0, y: 14 }];
+      for (let i = 1; i < bends; i++) way.push({ x: side * (i % 2 ? 78 : -60), y: 14 + (200 * i) / bends });
+      return { ...base, kind, thing: (thing as Pull['thing']) ?? 'food', way: [...way, end], out: 0, loose: thing === 'carrot' || thing === 'bone' ? 0 : 1, side: 0, grip: null, strain: 0 };
+    }
+    case 'extract': { const n = many(2, 3, 4); return { ...base, kind, thing: (thing as Extract['thing']) ?? 'rotten', fibres: [n, n], side: 0, grip: null, lean: 0, out: 0, strain: 0 }; }
+    case 'noose': return { ...base, kind, laid: Array.from({ length: many(6, 8, 10) }, () => false), drawing: false, tugs: 0, grip: null, taut: false, pull: 0 };
+    case 'shade': {
+      const crowns = rng.shuffle([...many([0, 1], [0, 0.5, 1], [0, 0.33, 0.66, 1])]);
+      return { ...base, kind, wanted: rng.pick(crowns), crowns, held: null, under: null, placed: null, taps: 0 };
+    }
+    case 'screw': return { ...base, kind, thing: (thing as Screw['thing']) ?? 'tooth', turns: many(3, 4, 5), turned: 0, ahead: 0, angle: null, over: 0 };
+    case 'spread': {
+      const wide = many(0.34, 0.26, 0.17);
+      return { ...base, kind, zones: Array.from({ length: 3 }, (): [number, number] => { const from = rng.range(0.45, 0.92 - wide); return [from, from + wide]; }), round: 0, open: 0, held: false };
+    }
+    case 'thaw': { const pieces = many(5, 6, 8); return { ...base, kind, pieces, left: pieces, strain: 0, blowing: false }; }
+  }
+}
+
+// --- playing --------------------------------------------------------------------------------------------------------
+
+export function playMove(g: MoveGame, touch: Touch | null, fresh: boolean, dt: number, notes: GameNote[]): void {
+  const finger = touch?.finger ?? null;
+  switch (g.kind) {
+    case 'pull': return playPull(g, finger, fresh, dt, notes);
+    case 'extract': return playExtract(g, finger, fresh, dt, notes);
+    case 'noose': return playNoose(g, finger, fresh, dt, notes);
+    case 'shade': return playShade(g, touch, fresh, notes);
+    case 'screw': return playScrew(g, finger, dt, notes);
+    case 'spread': return playSpread(g, finger, fresh, dt, notes);
+    case 'thaw': return playThaw(g, touch, dt, notes);
+  }
+}
+/** The handle slips out of the hand; nothing that was done is lost. */
+function slip(g: { slips: number; strain: number; grip: Point | null }, notes: GameNote[]): void {
+  g.slips++;
+  g.strain = 0;
+  g.grip = null;
+  notes.push('twang');
+}
+
+function playPull(g: Pull, finger: Point | null, fresh: boolean, dt: number, notes: GameNote[]): void {
+  const here = onWay(g.way, g.out);
+  if (fresh && finger && dist(finger, here) < GRAB) {
+    g.grip = { x: finger.x - here.x, y: finger.y - here.y };
+    g.strain = 0;
+    notes.push('taken');
+  }
+  if (!finger) g.grip = null;
+  g.carry = null;
+  if (!g.grip || !finger) return;
+  const at = { x: finger.x - g.grip.x, y: finger.y - g.grip.y };
+  g.carry = at;
+  const [x, y] = [at.x - here.x, at.y - here.y];
+  const along = x * here.dx + y * here.dy;
+  if (g.loose < 1) {
+    const need = g.thing === 'carrot' ? { simple: 6, easy: 9, tricky: 12 }[g.level] : 1;
+    const side = x * -here.dy + y * here.dx;
+    if (g.thing === 'carrot' && Math.abs(side) > WIGGLE && Math.sign(side) !== g.side) {
+      g.side = Math.sign(side);
+      g.loose = Math.min(1, g.loose + 1 / need);
+      notes.push('hooked');
+    } else if (g.thing === 'bone' && along < -PUSH) {
+      // The barbs let go while it is pushed in.
+      const before = Math.floor(g.loose * 4);
+      g.loose = Math.min(1, g.loose + dt / 1.6);
+      if (Math.floor(g.loose * 4) > before) notes.push('hooked');
+    }
+    if (g.loose > 0.999) g.loose = 1;
+    g.progress = g.loose * 0.4;
+    // Pulling does not help yet.
+    g.strain = along > 60 && g.loose < 1 ? g.strain + dt : 0;
+    if (g.strain > PATIENCE) slip(g, notes);
+    return;
+  }
+  const long = wayLength(g);
+  // Follows the finger to the nearest place on what is left of the way, also round a bend; ahead of it is fine.
+  let [off, goal] = [Infinity, g.out];
+  for (let s = g.out; s <= long + 130; s += 6) {
+    const d = dist(onWay(g.way, s), at);
+    if (d < off) [off, goal] = [d, s];
+  }
+  g.out = Math.min(long, g.out + Math.min(goal - g.out, PULL_SPEED * dt));
+  g.strain = off > SOFT[g.level] ? g.strain + dt : 0;
+  const start = g.thing === 'food' ? 0 : 0.4;
+  g.progress = start + (1 - start) * (g.out / long);
+  if (g.out >= long) {
+    g.progress = 1;
+    g.grip = null;
+    notes.push('snapped');
+  } else if (g.strain > PATIENCE) slip(g, notes);
+}
+
+function playExtract(g: Extract, finger: Point | null, fresh: boolean, dt: number, notes: GameNote[]): void {
+  const total = { simple: 2, easy: 3, tricky: 4 }[g.level] * 2;
+  if (fresh && finger && dist(finger, { x: PLIERS.x, y: PLIERS.y + g.out * DRAW }) < GRAB + 20) {
+    g.grip = { x: finger.x, y: finger.y - g.out * DRAW };
+    g.strain = 0;
+    notes.push('taken');
+  }
+  if (!finger) g.grip = null;
+  const wanted = g.grip && finger ? clamp((finger.x - g.grip.x) / LEAN, -1, 1) : 0;
+  g.lean += clamp(wanted - g.lean, -dt * 5, dt * 5);
+  if (!g.grip || !finger) return;
+  const left = g.fibres[0] + g.fibres[1];
+  const down = finger.y - g.grip.y;
+  if (left > 0) {
+    const side = Math.sign(g.lean);
+    const i = side < 0 ? 0 : 1;
+    if (Math.abs(g.lean) > 0.72 && side !== g.side && g.fibres[i] > 0) {
+      g.side = side;
+      g.fibres[i]--;
+      g.progress = ((total - left + 1) / total) * 0.6;
+      notes.push('hooked');
+    }
+    // Pulling at a tooth that still holds on.
+    g.strain = down > 80 && Math.abs(g.lean) < 0.72 ? g.strain + dt : 0;
+    if (g.strain > PATIENCE) slip(g, notes);
+    return;
+  }
+  g.out += clamp(down / DRAW - g.out, 0, dt * 0.6);
+  g.progress = 0.6 + g.out * 0.39;
+  if (g.out < 0.97) return;
+  g.out = g.progress = 1;
+  g.grip = null;
+  notes.push('snapped');
+}
+
+function playNoose(g: Noose, finger: Point | null, fresh: boolean, dt: number, notes: GameNote[]): void {
+  if (!finger) {
+    g.drawing = g.taut = false;
+    g.grip = null;
+    g.carry = null;
+    g.pull = Math.max(0, g.pull - dt * 5);
+    return;
+  }
+  const n = g.laid.length;
+  if (!g.laid.every(Boolean)) {
+    g.drawing = true;
+    g.carry = { ...finger };
+    // One place after the other, in either direction.
+    const i = g.laid.findIndex((done, k) => !done && dist(finger, loopSpot(g, k)) < 48 && (!g.laid.includes(true) || g.laid[(k + 1) % n] || g.laid[(k + n - 1) % n]));
+    if (i < 0) return;
+    g.laid[i] = true;
+    const done = g.laid.every(Boolean);
+    if (done) {
+      g.drawing = false;
+      g.carry = null;
+    }
+    notes.push(done ? 'clicked' : 'hooked');
+    g.progress = (g.laid.filter(Boolean).length / n) * 0.4;
+    return;
+  }
+  if (fresh && dist(finger, THREAD) < GRAB + 15) {
+    g.grip = { ...finger };
+    notes.push('taken');
+  }
+  if (!g.grip) return;
+  g.pull = clamp((finger.y - g.grip.y) / TUG);
+  if (g.taut) {
+    if (g.pull < 0.35) g.taut = false;
+    return;
+  }
+  if (g.pull < 1) return;
+  g.taut = true;
+  if (!isMoment(g)) {
+    g.slips++;
+    notes.push('twang');
+    return;
+  }
+  g.tugs++;
+  g.progress = 0.4 + (g.tugs / TUGS) * 0.6;
+  if (g.tugs === TUGS) g.progress = 1;
+  notes.push(g.tugs === TUGS ? 'snapped' : 'clicked');
+}
+
+function playShade(g: Shade, touch: Touch | null, fresh: boolean, notes: GameNote[]): void {
+  if (g.placed !== null) {
+    if (!fresh || !touch || dist(touch.finger, STUMP) > 130) return;
+    g.taps++;
+    g.progress = 0.6 + (g.taps / CROWN_TAPS) * 0.4;
+    if (g.taps === CROWN_TAPS) g.progress = 1;
+    notes.push(g.taps === CROWN_TAPS ? 'snapped' : 'clicked');
+    return;
+  }
+  if (fresh && touch) {
+    const near = g.crowns.map((_, i) => ({ i, d: dist(touch.finger, crownHome(g, i)) })).sort((a, b) => a.d - b.d)[0]!;
+    if (near.d < 60) {
+      g.held = near.i;
+      notes.push('taken');
+    }
+  }
+  if (g.held === null) return;
+  if (touch) {
+    g.carry = { ...touch.tip };
+    g.under = { ...touch.finger };
+    return;
+  }
+  const right = g.crowns[g.held] === g.wanted;
+  // The finger counts as well, but only with the right crown.
+  const there = (g.carry && dist(g.carry, STUMP) < 95) || (right && g.under && dist(g.under, STUMP) < 95);
+  if (there && right) {
+    g.placed = g.held;
+    g.progress = 0.6;
+    notes.push('clicked');
+  } else if (there) {
+    g.slips++;
+    notes.push('bounced');
+  }
+  g.held = g.carry = g.under = null;
+}
+
+function playScrew(g: Screw, finger: Point | null, dt: number, notes: GameNote[]): void {
+  const far = finger ? dist(finger, SCREW) : 0;
+  if (!finger || far < 45) {
+    g.angle = null;
+    g.ahead = 0;
+    // It sits as soon as the finger lets go.
+    if (!finger && g.turned >= g.turns) {
+      g.progress = 1;
+      notes.push('snapped');
+    }
+    return;
+  }
+  const angle = Math.atan2(finger.y - SCREW.y, finger.x - SCREW.x);
+  if (g.angle !== null) {
+    const step = Math.atan2(Math.sin(angle - g.angle), Math.cos(angle - g.angle)) / (Math.PI * 2);
+    g.ahead = clamp(g.ahead + step, -0.1, 0.4);
+  }
+  g.angle = angle;
+  const turn = Math.min(Math.max(0, g.ahead), SCREW_SPEED * dt);
+  g.ahead -= turn;
+  if (g.turned < g.turns) {
+    const before = Math.floor(g.turned * 2);
+    g.turned = Math.min(g.turns, g.turned + turn);
+    g.progress = (g.turned / g.turns) * 0.98;
+    if (g.turned >= g.turns) notes.push('clicked');
+    else if (Math.floor(g.turned * 2) > before) notes.push('turned');
+    return;
+  }
+  if (g.level === 'simple') return;
+  const limit = g.level === 'easy' ? 0.8 : 0.45;
+  if (g.over < limit && g.over + turn >= limit) {
+    g.slips++;
+    notes.push('bounced');
+  }
+  g.over += turn;
+}
+
+function playSpread(g: Spread, finger: Point | null, fresh: boolean, dt: number, notes: GameNote[]): void {
+  const [from, to] = g.zones[g.round]!;
+  if (fresh && finger && dist(finger, SPREADER) < GRAB + 15) {
+    g.held = true;
+    notes.push('taken');
+  }
+  if (finger && g.held) {
+    // The simplest level waits in the green part.
+    g.open = Math.min(g.level === 'simple' ? to - 0.02 : 1, g.open + SPREAD_SPEED[g.level] * dt);
+    if (g.open <= to + 0.03) return;
+    g.held = false;
+    g.slips++;
+    notes.push('twang');
+    return;
+  }
+  if (g.held && g.open >= from) {
+    g.round++;
+    g.progress = g.round / g.zones.length;
+    notes.push(g.round === g.zones.length ? 'snapped' : 'clicked');
+    // Keeps the last round open; the next one starts from closed.
+    if (g.round === g.zones.length) g.round--;
+    else g.open = 0;
+  }
+  g.held = false;
+  if (g.progress < 1) g.open = Math.max(0, g.open - dt * 1.6);
+}
+
+function playThaw(g: Thaw, touch: Touch | null, dt: number, notes: GameNote[]): void {
+  g.blowing = false;
+  g.carry = null;
+  if (!touch) { g.strain = 0; return; }
+  const tip = iceTip(g);
+  const near = (p: Point): boolean => Math.abs(p.x - tip.x) < 85 && Math.abs(p.y - tip.y) < 58;
+  const own = near(touch.finger);
+  g.blowing = own || near(touch.tip);
+  g.carry = own ? { ...touch.finger } : { ...touch.tip };
+  if (g.blowing) {
+    g.strain = 0;
+    const before = Math.ceil(g.left);
+    g.left = Math.max(0, g.left - (dt * g.pieces) / 9);
+    g.progress = 1 - g.left / g.pieces;
+    if (Math.ceil(g.left) < before) notes.push(g.left === 0 ? 'snapped' : 'hooked');
+    return;
+  }
+  // Warm air too high up: it cracks.
+  const high = touch.finger.y < tip.y - 75 && touch.finger.y > -110 && Math.abs(touch.finger.x - tip.x) < 85;
+  g.strain = high && g.level !== 'simple' ? g.strain + dt : 0;
+  if (g.strain < 1) return;
+  g.strain = -1.5;
+  g.slips++;
+  notes.push('bounced');
+}
+
+// --- help -----------------------------------------------------------------------------------------------------------
+
+/** `at` is where to put the finger, `to` where to go with it; `lift` says to let go right now. */
+export function moveHint(g: Loose<MoveGame>): GameHint {
+  const flow = (at: Point, to: Point | null = null, lift = false): GameHint => ({ at, to, flow: true, lift });
+  /** The finger lies somewhere it does not help. */
+  const lost = g.down;
+  switch (g.kind) {
+    case 'pull': {
+      const here = onWay(g.way, g.out);
+      if (!g.grip) return flow(here, null, lost);
+      const go = (x: number, y: number): GameHint => flow(here, { x: here.x + x + g.grip!.x, y: here.y + y + g.grip!.y });
+      if (g.loose < 1 && g.thing === 'carrot') { const side = g.side > 0 ? -1 : 1; return go(-here.dy * side * 44, here.dx * side * 44); }
+      if (g.loose < 1) return go(-here.dx * 52, -here.dy * 52);
+      const next = onWay(g.way, g.out + 34);
+      return go(next.x - here.x, next.y - here.y);
+    }
+    case 'extract': {
+      const at = { x: PLIERS.x, y: PLIERS.y + g.out * DRAW };
+      if (!g.grip) return flow(at, null, lost);
+      const side = g.side || 1;
+      const next = g.side === 0 ? 1 : -side;
+      if (g.fibres[0] + g.fibres[1] > 0) return flow(at, { x: g.grip.x + next * LEAN, y: g.grip.y });
+      return flow(at, { x: g.grip.x, y: g.grip.y + DRAW + 6 });
+    }
+    case 'noose': {
+      const n = g.laid.length;
+      if (!g.laid.every(Boolean)) {
+        const first = g.laid.includes(true) ? g.laid.findIndex((done, i) => !done && g.laid[(i + n - 1) % n]) : 0;
+        const spot = loopSpot(g, first);
+        return g.drawing ? flow(spot, spot) : flow(spot, g.laid.includes(true) ? null : loopSpot(g, 1));
+      }
+      if (!g.grip) return flow(THREAD, null, lost);
+      const time = (WINDOW[g.level] - swingOf(g)) * BEAT;
+      return flow(THREAD, !g.taut && time > 0.3 ? { x: g.grip.x, y: g.grip.y + TUG + 12 } : { ...g.grip });
+    }
+    case 'shade': {
+      if (g.placed !== null) return flow(STUMP, null, lost);
+      const i = g.crowns.indexOf(g.wanted);
+      return { at: crownHome(g, i), to: STUMP, flow: false, lift: false };
+    }
+    case 'screw': {
+      const on = (a: number): Point => ({ x: SCREW.x + Math.cos(a) * SCREW_RADIUS, y: SCREW.y + Math.sin(a) * SCREW_RADIUS });
+      if (g.turned >= g.turns) return flow(on(-Math.PI / 2), null, true);
+      return g.angle === null ? flow(on(-Math.PI / 2), g.down ? on(-Math.PI / 2) : null) : flow(on(-Math.PI / 2), on(g.angle + 0.45));
+    }
+    case 'spread': {
+      const [from, to] = g.zones[g.round]!;
+      return flow(SPREADER, null, g.held ? g.open > Math.min(to - 0.03, from + 0.05) : lost);
+    }
+    case 'thaw': { const tip = iceTip(g); return flow(tip, tip); }
+  }
+}

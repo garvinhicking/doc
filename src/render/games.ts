@@ -4,6 +4,7 @@ import type { ReadonlyGameState } from '../core/game';
 import type { Look } from '../core/look';
 import { type Bands, type Build, type GameNote, HOOKS, type Joint, type MiniGame, SHOWN_SECONDS, SLOTS, bandHome, gameHint, isOffered, pieceHome } from '../core/minigame';
 import { type Enamel, drawEnamel, enamelOf } from './enamel';
+import { buildMove, drawMove } from './game-moves';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, smooth, starPoly, wonkyBox } from './ink';
 
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
@@ -95,7 +96,7 @@ export class GameView {
     const { time } = this;
     const look = state.patient.look as Look;
     const enamel = enamelOf(look);
-    const key = `${state.patientNumber}|${state.closeup}|${game.kind}`;
+    const key = `${state.patientNumber}|${state.closeup}|${game.kind}|${'thing' in game ? game.thing : ''}`;
     if (key !== this.key) {
       this.key = key;
       this.turns = game.kind === 'build' ? game.pieces.map((p) => p.rot) : [];
@@ -105,7 +106,8 @@ export class GameView {
       this.react.note = null;
       this.back.clear().circle(0, 0, LOUPE_RADIUS).fill(0xb01a4c);
       if (game.kind === 'bands') this.buildRow(game, enamel);
-      else this.buildGap(enamel);
+      else if (game.kind === 'build') this.buildGap(enamel);
+      else buildMove(this.back, this.teeth, game, enamel);
     }
     const carry = game.carry;
     if (!carry) this.at = null;
@@ -115,7 +117,8 @@ export class GameView {
     }
     const g = this.moving.clear();
     if (game.kind === 'bands') this.drawBands(g, game, dt);
-    else this.drawBuild(g, game, dt);
+    else if (game.kind === 'build') this.drawBuild(g, game, dt);
+    else drawMove(g, game, this.at, time);
     if (state.time < state.hint.until || game.level === 'simple') this.drawHint(g, game);
     this.drawBeads(game);
     this.drawFace(look, game);
@@ -276,7 +279,14 @@ export class GameView {
     const { time } = this;
     const pulse = 0.5 + 0.5 * Math.sin(time * 7);
     const ring = ({ x, y }: P, r: number): void => { for (const [width, color] of [[15, INK], [7, pulse > 0.5 ? 0xffffff : 0xffd21f]] as const) g.circle(x, y, r + pulse * 7).stroke({ color, width }); };
-    if (!game.carry) ring(hint.at, 50);
+    if (hint.lift) {
+      // Up with the finger.
+      const { x, y } = hint.at;
+      for (const [width, color] of [[24, INK], [13, 0x3fdc5a]] as const) for (const line of [[[x, y - 60 - pulse * 14], [x, y - 124 - pulse * 14]], [[x - 26, y - 100 - pulse * 14], [x, y - 128 - pulse * 14], [x + 26, y - 100 - pulse * 14]]] as const) g.poly(line.flat(), false).stroke({ color, width, cap: 'round', join: 'round' });
+      return;
+    }
+    if (!game.carry && !(hint.flow && game.down)) ring(hint.at, 50);
+    if (!hint.to && hint.flow) return;
     if (!hint.to) {
       // Round and round: tap to turn.
       const { x, y } = hint.at;
@@ -294,8 +304,8 @@ export class GameView {
   /** One bead on the rim for every band or part. */
   private drawBeads(game: DeepReadonly<MiniGame>): void {
     const g = this.beads.clear();
-    const n = game.kind === 'bands' ? game.goals.length : SLOTS.length;
-    const done = Math.round(game.progress * n);
+    const n = game.kind === 'bands' ? game.goals.length : game.kind === 'build' || game.kind === 'spread' ? 3 : 5;
+    const done = Math.floor(game.progress * n + 1e-6);
     for (let i = 0; i < n; i++) {
       const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.19;
       inkShape(g, ellipse(Math.cos(a) * (LOUPE_RADIUS + 12), Math.sin(a) * (LOUPE_RADIUS + 12), 23, 23), { fill: i < done ? 0x3fdc5a : 0xffffff, line: 6, shade: true, lit: 0.8 });
@@ -316,7 +326,7 @@ export class GameView {
     inkShape(g, at(smooth([[-52, -8], [-54, -44], [-20, -62], [24, -62], [54, -42], [52, -8], [36, -30], [0, -38], [-36, -30]], true, 5)), { fill: look.hairColor, line: 5, shade: true, lit: 0.85 });
     // Eyes follow whatever hangs at the finger, and squint at a band on the nose.
     const [px, py] = this.at ?? [0, -40];
-    const squint = is('twang', 2.4) && age > 0.45;
+    const squint = game.kind === 'bands' && is('twang', 2.4) && age > 0.45;
     for (const s of [-1, 1]) {
       const [x, y] = at([[s * 19, -10]])[0]!;
       g.circle(x, y, 13).fill(0xffffff).stroke({ color: INK, width: 4 });

@@ -1,12 +1,13 @@
 import type { Point } from './geometry';
 import type { Difficulty } from './level';
+import { type MoveGame, type MoveKind, type Thing, createMove, moveHint, playMove } from './minigame-moves';
 import { Rng } from './rng';
 
 /** Little games under the loupe. All places are relative to its middle; the finger works without a tool. */
-export type GameKind = 'bands' | 'build';
+export type GameKind = 'bands' | 'build' | MoveKind;
 export type GameNote = 'taken' | 'hooked' | 'snapped' | 'twang' | 'turned' | 'clicked' | 'bounced' | 'done';
 
-interface Base {
+export interface Base {
   level: Difficulty;
   /** Seconds since it was opened first. */
   clock: number;
@@ -17,6 +18,8 @@ interface Base {
   carry: Point | null;
   /** Seconds since everything was right; the ending is shown before it closes. */
   ending: number;
+  /** Whether a finger lies on the glass. */
+  down: boolean;
 }
 /** Rubber bands round the hooks of a brace. */
 export interface Bands extends Base {
@@ -52,7 +55,7 @@ export interface Build extends Base {
   /** A touch that may still be a tap. */
   press: { piece: number; at: Point; since: number } | null;
 }
-export type MiniGame = Bands | Build;
+export type MiniGame = Bands | Build | MoveGame;
 
 /** Four hooks on the upper teeth, four on the lower ones. */
 export const HOOKS: readonly Point[] = [-112, 82].flatMap((y) => [-216, -72, 72, 216].map((x) => ({ x: x * (y < 0 ? 1 : 0.96), y })));
@@ -74,11 +77,11 @@ export const ENDING_SECONDS = 1.3;
 export const SHOWN_SECONDS = 4;
 
 const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
-const base = (level: Difficulty): Base => ({ level, clock: 0, slips: 0, progress: 0, carry: null, ending: 0 });
+const base = (level: Difficulty): Base => ({ level, clock: 0, slips: 0, progress: 0, carry: null, ending: 0, down: false });
 
-export function createGame(kind: GameKind, seed: number, level: Difficulty): MiniGame {
+export function createGame(kind: GameKind, seed: number, level: Difficulty, thing?: Thing): MiniGame {
   const rng = Rng.fromSeed(seed * 7331 + 5);
-  return kind === 'bands' ? createBands(rng, level) : createBuild(rng, level);
+  return kind === 'bands' ? createBands(rng, level) : kind === 'build' ? createBuild(rng, level) : createMove(kind, base(level), rng, thing);
 }
 
 function createBands(rng: Rng, level: Difficulty): Bands {
@@ -119,6 +122,7 @@ export interface Touch {
 /** One simulation step; `touch` is null while no finger is on the glass, `fresh` right after it came down. */
 export function playGame(g: MiniGame, touch: Touch | null, fresh: boolean, dt: number): GameNote[] {
   g.clock += dt;
+  g.down = touch !== null;
   const notes: GameNote[] = [];
   if (g.ending > 0) {
     g.carry = null;
@@ -127,7 +131,8 @@ export function playGame(g: MiniGame, touch: Touch | null, fresh: boolean, dt: n
     return notes;
   }
   if (g.kind === 'bands') playBands(g, touch, fresh, dt, notes);
-  else playBuild(g, touch, fresh, dt, notes);
+  else if (g.kind === 'build') playBuild(g, touch, fresh, dt, notes);
+  else playMove(g, touch, fresh, dt, notes);
   if (g.progress === 1) g.ending = dt;
   return notes;
 }
@@ -234,11 +239,15 @@ export const gameStars = (g: { readonly slips: number }): 1 | 2 | 3 => (g.slips 
 export interface GameHint {
   at: Point;
   to: Point | null;
+  /** Changes all the time while the finger follows it, and `lift` says when to let go. */
+  flow?: boolean;
+  lift?: boolean;
 }
 type ReadonlyGame = DeepReadonly<MiniGame>;
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
 export function gameHint(g: ReadonlyGame): GameHint | null {
   if (g.progress === 1) return null;
+  if (g.kind !== 'bands' && g.kind !== 'build') return moveHint(g);
   if (g.kind === 'bands') {
     // The one at the finger first, then one that hangs already.
     const i = g.held ?? (g.goals.some((b) => !b.done && b.hung.length) ? g.goals.findIndex((b) => !b.done && b.hung.length > 0) : g.goals.findIndex((b) => !b.done));

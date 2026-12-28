@@ -132,8 +132,8 @@ it('the injection takes the fear away', () => {
   const i = d.firstSick(undefined, 'rotten');
   d.work('syringe', i);
   const { fear } = d.s.patient;
-  treat(d, i, 'pliers', 1);
-  expect([d.s.teeth[i]!.progress > 0.2, d.s.patient.fear]).toEqual([true, fear]);
+  d.wait(0.3).hold('pliers', () => d.tooth(i), 0.8).play(4);
+  expect([d.s.teeth[i]!.step, d.s.patient.fear]).toEqual([2, fear]);
 });
 
 describe('wrong use', () => {

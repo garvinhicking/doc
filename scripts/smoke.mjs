@@ -147,7 +147,7 @@ async function lollipop() {
 
 /** Two players: names, the call for each turn, photo and wall. */
 async function pair() {
-  const page = await open('pair', undefined, '&problems=stuck', async (p) => {
+  const page = await open('pair', undefined, '&problems=plaque', async (p) => {
     await p.click('#pair');
     await p.fill('.one input', 'Mia');
     await p.press('.one input', 'Enter');
@@ -167,7 +167,7 @@ async function pair() {
     for (const lamp of [0, 1, 2]) { game.dispatch({ type: 'toggleLamp', lamp }); game.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
     game.dispatch({ type: 'order', order: 'aah' });
     const i = s.teeth.findIndex((t) => t.problem);
-    for (const tool of ['pick', 'floss']) {
+    for (const tool of ['toothpaste', 'brush', 'shower']) {
       game.dispatch({ type: 'takeTool', tool });
       const { step } = s.teeth[i];
       for (let k = 0; k < 9000 && s.teeth[i].step === step && !s.teeth[i].healed; k++) {
@@ -562,14 +562,14 @@ async function greetings() {
 
 /** Chooses the tricky level, brushes with a rubbing finger and taps a crown on. */
 async function techniques() {
-  const page = await open('techniques', undefined, '&problems=plaque,broken', async (p) => { await p.click('[data-level=tricky]'); await p.click('#start'); });
+  const page = await open('techniques', undefined, '&problems=plaque,goldTooth', async (p) => { await p.click('[data-level=tricky]'); await p.click('#start'); });
   check(await page.evaluate(() => window.debug.game.state.level) === 'tricky', 'level not taken over');
   await page.evaluate(() => {
     const g = window.debug.game;
     g.dispatch({ type: 'wearBib' });
     for (const lamp of [0, 1, 2]) { g.dispatch({ type: 'toggleLamp', lamp }); g.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
     g.dispatch({ type: 'order', order: 'aah' });
-    for (const t of g.state.teeth) { if (t.problem === 'plaque') t.step = 1; if (t.problem === 'broken') t.step = 2; }
+    for (const t of g.state.teeth) { if (t.problem === 'plaque') t.step = 1; if (t.problem === 'goldTooth') t.step = 2; }
   });
   await page.waitForTimeout(700);
   const cdp = await page.context().newCDPSession(page);
@@ -577,7 +577,7 @@ async function techniques() {
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const step = (i) => page.evaluate((k) => window.debug.game.state.teeth[k].step, i);
   // A bare finger asks the patient what hurts.
-  const asked = await spot('broken');
+  const asked = await spot('goldTooth');
   await touch('touchStart', asked.x, asked.y);
   await touch('touchEnd');
   check(await page.evaluate((i) => window.debug.game.state.examined === i, asked.i), 'tapping a tooth did not examine it');
@@ -595,7 +595,7 @@ async function techniques() {
   await touch('touchEnd');
   check(await step(plaque.i) === 2, 'rubbing did not finish the brush step');
   await page.evaluate(() => window.debug.game.dispatch({ type: 'takeTool', tool: 'crown' }));
-  const broken = await spot('broken');
+  const broken = await spot('goldTooth');
   for (let k = 0; k < 20 && await step(broken.i) === 2; k++) { await touch('touchStart', broken.x, broken.y); await page.waitForTimeout(90); await touch('touchEnd'); await page.waitForTimeout(60); }
   check(await step(broken.i) === 3, 'tapping did not finish the crown');
 }
@@ -745,7 +745,7 @@ const fakeVoice = (local, late = false) => `(() => {
   window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; this.volume = 1; } };
 })()`;
 async function voice() {
-  const page = await open('voice', fakeVoice(true));
+  const page = await open('voice', fakeVoice(true), '', undefined, true); // A voice speaks in real time.
   await page.waitForFunction(() => window.spoken.length > 0, null, { timeout: 5000 });
   const before = await page.evaluate(() => window.spoken.length);
   const at = await page.evaluate(() => { const r = window.debug.layout().caption; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
@@ -1179,6 +1179,51 @@ async function littleGame(problem, width, height, settings) {
   for (let n = 0; n < 30 && await opened(); n++) await step();
   await page.waitForFunction(() => window.debug.game.state.teeth.some((t) => t.healed), null, { timeout: 6000 }).catch(() => check(false, `${name}: never finished`));
   check(await page.evaluate(() => window.debug.game.state.stars.at(-1) === 3), `${name}: slips although every move was right`);
+}
+
+/** From the title page into the list of all puzzles, right into these little games, solved with real touches until the tick is green. */
+async function gamesFromList(labels, width, height, settings) {
+  const name = `gamesFromList ${labels[0]} ${width}`;
+  const page = await open(name, `localStorage.setItem('wackelzahn.options', '${JSON.stringify({ fullscreen: false, ...settings })}'); Element.prototype.requestFullscreen = undefined;`, '', async (p) => { await p.setViewportSize({ width, height }); await p.click('#open-puzzles'); });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const look = () => page.evaluate(() => { const { gameHint, camera, toClient, fingerFor } = window.debug; const h = gameHint(); if (!h) return null; const place = (p, tip) => { const q = camera.toScreen({ x: p.x, y: p.y + 490 }); return toClient(...(tip ? fingerFor(q.x, q.y) : [q.x, q.y])); }; return { ...h, at: place(h.at, false), to: h.to && place(h.to, !h.flow) }; });
+  const ticked = () => page.evaluate(() => document.querySelector('#puzzlebar .tick').classList.contains('done'));
+  for (const label of labels) {
+    await page.click('#puzzlebar .more');
+    await page.locator('#puzzles .rows button', { hasText: `Minispiel: ${label}` }).first().click();
+    await page.waitForTimeout(600);
+    check(!(await ticked()), `${name}: ${label} is solved before it began`);
+    check(await look() !== null, `${name}: ${label} does not open by itself`);
+    const scale = await page.evaluate(() => { const { camera, toClient } = window.debug; const [a, b] = [0, 100].map((x) => { const q = camera.toScreen({ x, y: 490 }); return toClient(q.x, q.y).x; }); return (b - a) / 100; });
+    let finger = null;
+    for (let n = 0; n < 900 && !(await ticked()); n++) {
+      const h = await look();
+      if (!h) { if (finger) { await touch('touchEnd'); finger = null; } await page.waitForTimeout(100); continue; }
+      if (!h.flow && h.to) {
+        await touch('touchStart', h.at);
+        for (let i = 1; i <= 8; i++) await touch('touchMove', { x: h.at.x + ((h.to.x - h.at.x) * i) / 8, y: h.at.y + ((h.to.y - h.at.y) * i) / 8 });
+        await page.waitForTimeout(40);
+        await touch('touchEnd');
+      } else if (h.lift) {
+        if (finger) await touch('touchEnd');
+        finger = null;
+        await page.waitForTimeout(24);
+      } else if (!finger) await touch('touchStart', finger = h.at);
+      else {
+        // As fast as a child moves, one place for every picture.
+        const goal = h.to ?? h.at;
+        const far = Math.hypot(goal.x - finger.x, goal.y - finger.y);
+        const k = far > 0 ? Math.min(1, (34 * scale) / far) : 1;
+        finger = { x: finger.x + (goal.x - finger.x) * k, y: finger.y + (goal.y - finger.y) * k };
+        await touch('touchMove', finger);
+        await page.waitForTimeout(30);
+      }
+    }
+    if (finger) await touch('touchEnd');
+    check(await ticked(), `${name}: ${label} cannot be solved`);
+    check(await page.evaluate(() => window.debug.game.state.stars.at(-1) === 3), `${name}: ${label} has slips although every move was right`);
+  }
 }
 
 /** `direct`: the finger itself goes to the places, not the tip.
@@ -1771,6 +1816,12 @@ const tests = [
   () => littleGame('crooked', 844, 390, { handOffset: 'left', level: 'tricky' }),
   () => littleGame('missing', 1180, 820, { trigger: true, level: 'simple' }),
   () => littleGame('missing', 844, 390, { level: 'tricky' }),
+  () => gamesFromList(['Essensrest', 'Möhre', 'Gräte'], 1180, 820, {}),
+  () => gamesFromList(['Zahn ziehen', 'Holzzahn', 'Wackelzahn'], 1180, 820, { handOffset: 'left' }),
+  () => gamesFromList(['Passende', 'Ersatzzahn', 'Eckzahn'], 844, 390, { trigger: true }),
+  () => gamesFromList(['Zange', 'Essensrest'], 844, 390, { level: 'tricky' }),
+  () => gamesFromList(['Eiszapfen'], 844, 390, { level: 'tricky' }),
+  () => gamesFromList(['Wackelzahn', 'Zange', 'Passende', 'Zahn ziehen'], 667, 375, { level: 'simple' }),
   () => aiming('salon', 1180, 820),
   () => belly('aimBelly', 1180, 820, 3, true),
   () => clinic('aimTrauma', 'trauma', 1180, 820, '&seed=6', 'fracture,cut', undefined, false, true),
@@ -1803,7 +1854,7 @@ const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number);
 const share = () => {
   // ONLY=mine runs every test that mentions it.
   if (process.env.ONLY) return tests.filter((run) => process.env.ONLY.split('|').some((word) => String(run).includes(word)));
-  const weight = (run) => { const name = String(run); return /clinic\(|belly\(/.test(name) ? 12 : /leafThrough|techniques|race|shelf|sizes|salon/.test(name) ? 8 : 4; };
+  const weight = (run) => { const name = String(run); return /clinic\(|belly\(/.test(name) ? 12 : /leafThrough|gamesFromList|techniques|race|shelf|sizes|salon/.test(name) ? 8 : 4; };
   const loads = Array.from({ length: parts }, () => ({ sum: 0, runs: [] }));
   for (const run of [...tests].sort((a, b) => weight(b) - weight(a))) { const least = loads.reduce((a, b) => (b.sum < a.sum ? b : a)); least.sum += weight(run); least.runs.push(run); }
   return loads[part - 1].runs;

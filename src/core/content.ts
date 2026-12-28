@@ -1,4 +1,5 @@
 import type { GameKind } from './minigame';
+import type { Thing } from './minigame-moves';
 export type ToolId =
   | 'drill' | 'shower' | 'dryer' | 'filling' | 'sealant' | 'suction'
   | 'toothpaste' | 'brush' | 'floss' | 'pick' | 'scraper' | 'tongueCleaner'
@@ -79,9 +80,12 @@ export interface TreatmentStep {
   stuff?: Stuff;
   /** A little game under the loupe instead. */
   game?: GameKind;
+  /** What the game is about, if there are several. */
+  thing?: Thing;
 }
 const step = (tool: ToolId, seconds: number): TreatmentStep => ({ tool, seconds });
 const fine = (tool: ToolId, seconds: number, kind: FineKind, stuff: Stuff = 'none'): TreatmentStep => ({ tool, seconds, fine: kind, stuff });
+const play = (tool: ToolId, seconds: number, game: GameKind, thing?: Thing): TreatmentStep => ({ tool, seconds, game, ...(thing && { thing }) });
 const RINSE = step('shower', 7);
 const WASH = step('mouthwash', 7);
 const PASTE = fine('toothpaste', 10, 'cover', 'paste');
@@ -93,24 +97,24 @@ const CROWN = step('crown', 5);
 export const PROBLEMS: Record<ProblemId, readonly TreatmentStep[]> = {
   cavity: [fine('drill', 16, 'drill', 'hole'), fine('shower', 7, 'rinse', 'dust'), fine('dryer', 7, 'dry', 'drops'), fine('filling', 16, 'fill', 'hole')],
   plaque: [PASTE, BRUSH, RINSE],
-  rotten: [fine('syringe', 10, 'steady'), step('pliers', 7), WASH, step('spareTooth', 5)],
-  broken: [step('dryer', 7), fine('glue', 8, 'cover', 'stump'), CROWN],
-  missing: [step('glue', 7), { ...step('bridge', 25), game: 'build' }],
-  stuck: [step('pick', 6), fine('floss', 11, 'scrub', 'crumbs')],
-  wobbly: [step('floss', 8), WASH],
+  rotten: [fine('syringe', 10, 'steady'), play('pliers', 15, 'extract', 'rotten'), WASH, play('spareTooth', 12, 'screw', 'tooth')],
+  broken: [step('dryer', 7), fine('glue', 8, 'cover', 'stump'), play('crown', 12, 'shade')],
+  missing: [step('glue', 7), play('bridge', 25, 'build')],
+  stuck: [play('pick', 12, 'pull', 'food'), fine('floss', 11, 'scrub', 'crumbs')],
+  wobbly: [play('floss', 20, 'noose'), WASH],
   gums: [fine('scraper', 16, 'scrub', 'gumline'), WASH],
   tartar: [fine('scraper', 17, 'scrub', 'tartar'), PASTE, BRUSH],
   root: [fine('xray', 9, 'scan'), fine('syringe', 10, 'steady'), fine('drill', 16, 'drill', 'hole'), fine('shower', 7, 'rinse', 'dust'), fine('sealant', 8, 'cover', 'hole')],
-  crooked: [step('spreader', 7), { ...step('braces', 25), game: 'bands' }],
+  crooked: [play('spreader', 12, 'spread'), play('braces', 25, 'bands')],
   blueberry: [RINSE, PASTE, BRUSH],
   microbes: [fine('loupe', 14, 'hunt', 'germs'), WASH],
   coatedTongue: [fine('tongueCleaner', 18, 'scrub', 'fur'), fine('shower', 8, 'rinse', 'suds')],
   dryLips: [BALM],
-  carrot: [step('pick', 6), fine('brush', 11, 'scrub', 'carrot')],
-  fishbone: [step('pick', 6), WASH],
-  icicle: [step('dryer', 9)],
-  goldTooth: [step('pliers', 7), fine('glue', 8, 'cover', 'socket'), CROWN],
-  brokenFang: [RINSE, fine('glue', 8, 'cover', 'stump'), step('spareTooth', 5)],
+  carrot: [play('pick', 14, 'pull', 'carrot'), fine('brush', 11, 'scrub', 'carrot')],
+  fishbone: [play('pick', 12, 'pull', 'bone'), WASH],
+  icicle: [play('dryer', 10, 'thaw')],
+  goldTooth: [play('pliers', 15, 'extract', 'wood'), fine('glue', 8, 'cover', 'socket'), CROWN],
+  brokenFang: [RINSE, fine('glue', 8, 'cover', 'stump'), play('spareTooth', 12, 'screw', 'fang')],
   chappedLips: [fine('brush', 12, 'scrub', 'flakes'), BALM],
 };
 
