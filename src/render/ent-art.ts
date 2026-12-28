@@ -19,16 +19,16 @@ const SCENTS = ['Puh, das riecht nach alten Socken und Löchern!', 'Hmm, süß, 
 const STEPS: Record<EntId, readonly string[]> = {
   snot: ['Saug den Schnodder weg! Reib über jeden Klumpen.', 'Nasendusche marsch! Halt sie still, bis es überläuft.', 'Kitzel die Nase mit der Feder, drei Mal!'],
   thing: ['Leuchte in die dunkle Ecke!', 'Hak ein und zieh es ganz nach unten raus!', 'Rest-Schnodder wegsaugen!'],
-  bleed: ['Kopf nach vorn, nicht nach hinten! Zieh die Stirn nach unten.', 'Drück die Nasenflügel zu und halt fest!', 'Kühlkissen in den Nacken: Halt es oben an den Kopf!'],
+  bleed: ['Kopf nach vorn, nicht nach hinten! Zieh die Stirn nach unten.', 'Drück die Nasenflügel zu und halt fest!', 'Kühlkissen in den Nacken: Halt es unten hinter den Hals!'],
   septum: ['Erst Schlafgas! Halt die Maske hin.', 'Klopf die Beulen gerade, jede zwei Mal!', 'Schieb die Schienen links und rechts an die Wand!'],
   wax: ['Ohrentropfen drauf, zwei auf jeden Klumpen!', 'Spül die Klumpen weg! Reib mit dem Wasserstrahl.', 'Hak den dicken Pfropf ein und zieh ihn raus!'],
-  drum: ['Schau mit dem Ohrspiegel aufs Trommelfell!', 'Welcher Flicken soll drauf?', 'Kleb den Flicken aufs Loch!', 'Stimm das Trommelfell! Schieb den Knopf, bis er grün wird.', 'Und jetzt trommeln! Vier Mal!'],
-  grommet: ['Erst Schlafgas! Halt die Maske hin.', 'Saug das Wasser hinter dem Trommelfell ab!', 'Steck das Paukenröhrchen ein!'],
+  drum: ['Schau mit dem Ohrspiegel aufs Trommelfell!', 'Welcher Flicken soll drauf?', 'Kleb den Flicken aufs Loch!', 'Stimm das Trommelfell! Schieb den Knopf, bis er grün wird.', 'Klappt es? Klatsch vier Mal vor dem Ohr!'],
+  grommet: ['Erst Schlafgas! Halt die Maske hin.', 'Piks ein winziges Loch, das heilt von allein.', 'Saug das Wasser durch das Loch ab!', 'Steck das Paukenröhrchen ein!'],
   bug: ['Käfer lieben Licht! Lock ihn von Punkt zu Punkt nach draußen.', 'Wink ihm zum Abschied, drei Mal!'],
   water: ['Hüpfen! Tipp im Takt, zehn Mal.', 'Trocken rubbeln, nur außen am Ohr!'],
   tonsils: ['Schlafgas für beide Mandeln!', 'Hol die schlafenden Mandeln mit dem Löffel raus!', 'Nach der Mandel-OP gibt es Eis! Drei Mal schlecken.'],
   fishbone: ['Sag Aaah! Halt die Zunge mit dem Spatel unten.', 'Zieh die Gräte mit der Pinzette raus!', 'Drei Schluck Tee zum Trösten!'],
-  voice: ['Stimmöl auf beide Stimmbänder, je zwei Tropfen!', 'Stimm die Stimmbänder! Schieb den Knopf, bis er grün wird.', 'Welche Stimme probieren wir aus?'],
+  voice: ['Einatmen! Halt den Dampf an beide Stimmbänder.', 'Stimm die Stimmbänder! Schieb den Knopf, bis er grün wird.', 'Welche Stimme probieren wir aus?'],
   snore: ['Das Zäpfchen flattert! Box es fünf Mal wach.', 'Dirigier das Schnarch-Orchester: auf und ab!', 'Welches Nasenpflaster hilft beim Atmen?'],
   hearing: ['Wer ruft da?', 'Stimmgabel an beide Ohren!'],
   dizzy: ['Dreh den Stuhl drei Mal im Kreis!', 'Finger-Nase-Test: Tipp die Punkte der Reihe nach!', 'Wackel den Kopf gerade! Schieb den Knopf, bis er grün wird.'],
@@ -147,17 +147,23 @@ function drawEar(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void {
       const look = c.picked[1] ?? 0;
       if (piece) { inkShape(g, at(wonkyBox(-78, -74, 156, 148, 24, 6), piece.x, piece.y), { fill: MOTIF_COLORS[look % 4]!, line: 7, shade: true, lit: 0.92 }); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; inkStroke(g, [[piece.x + Math.cos(a) * 58, piece.y + Math.sin(a) * 56], [piece.x + Math.cos(a) * 68, piece.y + Math.sin(a) * 66], [piece.x + Math.cos(a) * 80, piece.y + Math.sin(a) * 78]], 8, INK, 0.5); } drawMotif(g, look, piece.x, piece.y, 1.7); }
       if (c.step === 3 && !c.solved) { const off = Math.abs(c.value - c.target); const line = Array.from({ length: 25 }, (_, i): Pt => [-240 + i * 20, 620 + Math.sin(i * (0.6 + off * 2) + time * 9) * (8 + off * 60)]); inkStroke(g, line, 13, off < 0.07 ? 0x3fdc5a : 0xff3d6e, 0.6); }
+      if (c.step === 4 && !c.solved) {
+        // Two hands that clap in front of the ear
+        const gap = 90 - m.jelly * 130;
+        for (const s of [-1, 1]) { limb(g, [[s * (gap + 210), 900], [s * (gap + 70), 720]], 74, 0x5fd0ff); for (let i = 0; i < 4; i++) limb(g, [[s * (gap + 62), 700 - i * 6], [s * (gap + 20 + i * 14), 590 + i * 14]], 26, 0x5fd0ff, 6); }
+      }
       if (c.step === 4 || c.solved) for (let i = 0; i < 3; i++) { const t = (time * 0.7 + i / 3) % 1; const [x, y] = [-260 + i * 260, 300 - t * 160]; g.ellipse(x, y, 17, 13).fill(INK); inkStroke(g, [[x + 13, y], [x + 15, y - 36], [x + 30, y - 52]], 8, INK, 0.7); }
       if (c.solved) eyes(g, 0, 530, 1.1, 'glad');
       break;
     }
     case 'grommet': {
       drum(250);
-      const left = 1 - total(c, 1);
+      const left = 1 - total(c, 2);
       if (left > 0) { const top = 640 - left * 380; g.poly(flat(ellipse(0, 400, 236, 222, 48).map(([x, y]): Pt => [x, Math.max(y, top + Math.sin(time * 3 + x * 0.02) * 9)]))).fill({ color: 0xffc84a, alpha: 0.72 }); }
       if (c.step > 0 || c.solved) eyes(g, 0, 260, 1, c.solved ? 'glad' : 'asleep'); else eyes(g, 0, 260, 1, 'cross', time);
       if (c.step > 0 && !c.solved) zzz(g, 120, 260, time);
-      const p = c.solved ? { x: 0, y: 400 } : c.step === 2 ? c.pieces[0]! : null;
+      if (c.step === 2 && !c.solved) g.circle(0, 400, 13).fill(0x4a2740).stroke({ color: INK, width: 5 });
+      const p = c.solved ? { x: 0, y: 400 } : c.step === 3 ? c.pieces[0]! : null;
       if (p) { g.circle(p.x, p.y, 44).stroke({ color: INK, width: 42 }).circle(p.x, p.y, 44).stroke({ color: 0x3a7bff, width: 27 }); g.circle(p.x, p.y, 28).fill(0x2b0b33); }
       if (c.solved) for (let i = 0; i < 3; i++) { const t = (time + i / 3) % 1; inkStroke(g, [[-14, 400 - t * 130], [10, 370 - t * 130], [-10, 340 - t * 130]], 11 * (1 - t), 0xffffff, 0.3); }
       break;
@@ -197,7 +203,7 @@ function drawThroat(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void
       const oiled = share(c, 0, i);
       limb(g, [0, 1, 2, 3, 4].map((k): Pt => [p.x + (k === 2 ? (i ? -34 : 34) : 0) + buzz(k * 120), 220 + k * 110]), 76, mix(0xc98aa0, 0xffb3c8, oiled));
       eyes(g, p.x + (i ? -34 : 34) + buzz(200), 420, 0.75, c.solved ? 'glad' : oiled === 1 ? 'awake' : 'cross', time);
-      if (oiled > 0) for (let k = 0; k < 3; k++) inkShape(g, ellipse(p.x - 16 + k * 15, 300 + k * 60 + ((time * 40 + k * 30) % 50), 8, 12, 12), { fill: 0xffd84a, line: 3 });
+      if (oiled > 0) for (let k = 0; k < 3; k++) inkShape(g, ellipse(p.x - 16 + k * 15, 300 + k * 60 + ((time * 40 + k * 30) % 50), 8, 12, 12), { fill: 0x9fe8ff, line: 3 });
     });
     if (c.solved) for (let i = 0; i < 4; i++) { const t = (time * 0.7 + i / 4) % 1; g.ellipse(-230 + i * 150, 360 - t * 220, 17, 13).fill(0xffffff).stroke({ color: INK, width: 4 }); inkStroke(g, [[-217 + i * 150, 360 - t * 220], [-215 + i * 150, 322 - t * 220], [-200 + i * 150, 306 - t * 220]], 8, 0xffffff, 0.7); }
     return;
@@ -249,7 +255,7 @@ function drawFace(g: Graphics, c: ReadonlyCase, m: Moment): void {
       if (flow > 0.05) for (const s of [-1, 1]) { drop(s * 26, 530, 0.8 * flow + 0.2, 0xe8265a); for (let i = 0; i < 2; i++) { const t = (time * 0.7 + i / 2 + (s > 0 ? 0.2 : 0)) % 1; drop(s * 30, 540 + t * 230, 0.7 * flow * (1 - t * 0.4), 0xe8265a); } }
       if (c.step === 1 && !c.solved) for (const s of [-1, 1]) { const squeeze = c.parts[0]! > 0 ? 0 : 26; inkShape(g, turned(ellipse(0, 0, 74, 31, 24), s * 0.4, s * (86 + squeeze), 486), { fill: 0x5fd0ff, line: 7, shade: true, lit: 0.86 }); }
       if (c.step === 1 && c.parts[0]! > 0 && !c.solved) g.moveTo(0, 316).arc(0, 470, 154, -Math.PI / 2, -Math.PI / 2 + c.parts[0]! * Math.PI * 2).stroke({ color: 0xffd21f, width: 15 });
-      if (c.step === 2 && !c.solved) for (let i = 0; i < 5; i++) if (c.parts[0]! > i / 5) g.poly(flat(starPoly(-120 + i * 60, 130 + (i % 2) * 40, 6, 24, 7))).fill(0xeaffff).stroke({ color: 0x57b8ff, width: 3 });
+      if (c.step === 2 && !c.solved) for (let i = 0; i < 5; i++) if (c.parts[0]! > i / 5) g.poly(flat(starPoly(60 + i * 42, 700 + (i % 2) * 44, 6, 24, 7))).fill(0xeaffff).stroke({ color: 0x57b8ff, width: 3 });
       break;
     }
     case 'water': {
@@ -334,6 +340,14 @@ export const ENT_ART: ClinicArt = {
   overview: () => undefined,
   near: (back, front, c, m) => {
     const { skin } = m.state.head.look;
+    if (c.id === 'dizzy') {
+      // A swivel chair: turning makes its back narrow and wide again.
+      const a = c.step === 0 && !c.solved ? c.parts[0]! * 3 * Math.PI * 2 : 0;
+      const w = Math.max(40, Math.abs(Math.cos(a)) * 420);
+      inkShape(back, wonkyBox(-w, 40, w * 2, 1000, Math.min(120, w * 0.6), 5), { fill: Math.cos(a) >= 0 ? 0xff5f5f : 0xb83a4a, line: 12, shade: true, lit: 0.95 });
+      if (Math.cos(a) >= 0) for (let i = 0; i < 6; i++) back.circle(((i % 2 ? 1 : -1) * w * 0.86), 190 + Math.floor(i / 2) * 230, 13).fill(0xffd21f).stroke({ color: INK, width: 5 });
+      for (const s of [-1, 1]) inkShape(back, wonkyBox(s * w - 50, 700, 100, 60, 24, 3), { fill: 0x4b3b7a, line: 9 });
+    }
     if (OUTSIDE.includes(c.id)) return drawFace(front, c, m);
     if (c.zone === 'nose') return drawNose(back, c, m);
     return c.zone === 'ear' ? drawEar(back, c, m, skin) : drawThroat(back, c, m, skin);

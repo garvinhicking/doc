@@ -21,7 +21,7 @@ Die Figur MUST zu der angetippten Stelle laufen und sich dabei durch Schnodder u
 - **THEN** bleibt er liegen, und der Zettel schickt sie zur Lore
 
 ### Requirement: Nieser
-Ein Nieser MUST sich mindestens zweieinhalb Sekunden vorher ankündigen. Wer sich an einem Nasenhaar festhält oder in der Lore sitzt, MUST geschützt sein. Wer erwischt wird, SHALL zur Lore gepustet werden und einen Teil seiner Popel verlieren.
+Ein Nieser MUST sich mindestens zweieinhalb Sekunden vorher ankündigen. Wer sich an einem Nasenhaar festhält oder in der Lore sitzt, MUST geschützt sein. Wer erwischt wird, SHALL zur Lore gepustet werden und einen großen Teil seiner Popel verlieren. Festhalten am Haar MUST sich mehr lohnen als Weitersammeln.
 
 #### Scenario: Festgehalten
 - **WHEN** der Nieser kommt und die Figur an einem Nasenhaar ist

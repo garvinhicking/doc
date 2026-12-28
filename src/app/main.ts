@@ -28,6 +28,7 @@ import { type Profession, setupProfessions } from './professions';
 import type { Mode, ModeHost } from './mode';
 import { ClinicMode } from './clinic-mode';
 import { EntMode } from './ent-mode';
+import { SkinMode } from './skin-mode';
 import { TRAUMA } from '../core/trauma';
 import { TRAUMA_ART } from '../render/trauma-art';
 import { GastroMode } from './gastro-mode';
@@ -48,6 +49,7 @@ const MODES: Record<Exclude<Profession, 'dentist'>, (host: ModeHost) => Mode> = 
   salon: (host) => new SalonMode(host),
   race: (host) => new GastroMode(host),
   ent: (host) => new EntMode(host),
+  skin: (host) => new SkinMode(host),
   trauma: (host) => new ClinicMode(host, TRAUMA, TRAUMA_ART),
 };
 
@@ -437,6 +439,7 @@ async function boot(): Promise<void> {
     stayAwake();
   });
 
+  const portrait = matchMedia('(orientation: portrait)');
   let backdrop = -1;
   let zoomed = 1;
   app.ticker.maxFPS = 0;
@@ -444,11 +447,12 @@ async function boot(): Promise<void> {
     if (quality.frame(t.elapsedMS)) app.renderer.resize(app.screen.width, app.screen.height, quality.resolution);
     const steps = stepper.advance(t.elapsedMS / 1000);
     if (mode) {
-      mode.frame(steps, Math.min(t.elapsedMS / 1000, 0.1), Boolean(optionsPage?.open));
+      // Nothing goes on behind the options or behind "please turn your device".
+      mode.frame(steps, Math.min(t.elapsedMS / 1000, 0.1), Boolean(optionsPage?.open) || portrait.matches);
       if (gearButton.hidden !== mode.calling) gearButton.hidden = mode.calling;
       if (placed !== mode.layout) placeButtons();
       if (backdrop !== mode.background) app.renderer.background.color = backdrop = mode.background;
-      speaker.update(document.hidden || optionsPage?.open ? '' : mode.spoken, performance.now() / 1000, mode.calling);
+      speaker.update(document.hidden || optionsPage?.open ? '' : mode.spoken, performance.now() / 1000, mode.calling || Boolean(mode.urgent));
       sound.duckForVoice(speaker.speaking);
       return;
     }

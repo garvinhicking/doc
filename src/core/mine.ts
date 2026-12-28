@@ -17,9 +17,10 @@ export type Cell = 'air' | 'snot' | 'crust' | 'hair';
 export const VALUES = [1, 2, 3] as const;
 const DIG: Record<Cell, number> = { air: 0, hair: 0, snot: 0.24, crust: 0.6 };
 const WALK = 0.17;
-const BONUS = 1;
+/** Holding on is worth more than anything one could grab in that time. */
+export const BONUS = 3;
 /** Points for two and three stars. */
-export const GOALS = { easy: [10, 24], tricky: [14, 32] } as const;
+export const GOALS = { easy: [9, 30], tricky: [15, 38] } as const;
 
 export interface Spot {
   col: number;
@@ -32,7 +33,7 @@ export type MineEvent =
   | { type: 'full' }
   | { type: 'unloaded'; count: number; points: number }
   | { type: 'warned' }
-  | { type: 'sneezed'; safe: boolean; lost: number }
+  | { type: 'sneezed'; safe: boolean; lost: number; bonus: number }
   | { type: 'grown'; at: Spot }
   | { type: 'finale' }
   | { type: 'finished'; stars: number };
@@ -251,16 +252,18 @@ export class Mine {
     }
     if (sneeze.state === 'warn') {
       const safe = this.sheltered;
-      const lost = safe ? 0 : Math.ceil(miner.bag.length / 2);
-      if (safe) s.points += BONUS;
-      else {
+      const lost = safe ? 0 : Math.ceil(miner.bag.length * 0.75);
+      // The cart is safe as well, but only holding on is brave.
+      const bonus = s.cells[cellAt(miner.col, miner.row)] === 'hair' ? BONUS : 0;
+      s.points += bonus;
+      if (!safe) {
         miner.bag.splice(0, lost);
         Object.assign(miner, { col: CART.col, row: CART.row, x: CART.col, y: CART.row, digging: 0 });
         if (miner.bag.length) this.unload();
       }
       s.path = [];
       s.sneeze = { at: s.time + BLOW_SECONDS, state: 'blow' };
-      return this.emit({ type: 'sneezed', safe, lost });
+      return this.emit({ type: 'sneezed', safe, lost, bonus });
     }
     s.sneeze = { at: s.time + this.rng.range(11, 15) * (s.level === 'easy' ? 1 : 0.75), state: 'calm' };
   }

@@ -545,6 +545,8 @@ async function album() {
   await page.waitForTimeout(1100);
   await page.click('.wipe');
   await page.waitForSelector('#album', { state: 'hidden' });
+  // The button goes once the empty album has been counted.
+  await page.waitForSelector('#open-album', { state: 'hidden', timeout: 3000 }).catch(() => undefined);
   check(!(await page.isVisible('#open-album')) && (await count()).length === 0, 'album not empty after wiping');
   check(await page.evaluate(() => localStorage.getItem('wackelzahn.keep') === null), 'still keeping after wiping');
 }
@@ -680,7 +682,7 @@ async function sounds() {
     return { tools: tools.map(({ id, rms, peak }) => ({ id, rms, peak })), pairs: pairs.slice(0, 8), effects, music, mute, ducked, rest, loops };
   });
   const { tools, pairs, effects, music, mute, ducked, rest, loops } = result;
-  check(tools.length === 58, 'a tool has no sound');
+  check(tools.length === 63, 'a tool has no sound');
   for (const { id, rms, peak } of [...tools, ...music]) check(rms > 0.004 && peak < 1, `sound ${id}: level ${rms.toFixed(4)}, peak ${peak.toFixed(2)}`);
   // Short sounds are judged by their peak, the mean over a second says nothing about them.
   for (const { id, peak } of effects) check(peak > 0.08 && peak < 1, `sound ${id}: peak ${peak.toFixed(2)}`);
@@ -887,10 +889,21 @@ async function clinic(name, profession, width, height, query, cases, after) {
 /** Down the booger mine after a visit: dig with real touches and arrow keys, change the size, see the end and come back. */
 async function mine({ page, touch, client, wait, name }) {
   const until = (test) => page.waitForFunction(`(${test})(window.debug.mine().state)`, null, { timeout: 9000 }).catch(() => { throw new Error(`${name}: never ${test}`); });
-  await page.waitForFunction(() => window.debug.digging(), null, { timeout: 5000 });
+  await page.waitForFunction(() => window.debug.playing(), null, { timeout: 5000 });
   await until('(s) => s.phase === "dig" && s.time > 0.3');
+  // The touch on the way in is not an order, and a thumb on the edge does not get in the way.
+  check((await page.evaluate(() => window.debug.mine().state.path.length)) === 0, `${name}: the miner runs off by himself`);
+  // Turned upright everything waits.
+  const before = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await wait(200);
+  const clock = await page.evaluate(() => window.debug.mine().state.time);
+  await wait(300);
+  check((await page.evaluate(() => window.debug.mine().state.time)) === clock, `${name}: the mine goes on behind the call to turn the device`);
+  await page.setViewportSize(before);
+  await wait(200);
   // Two cells to the left of the cart
-  await touch('touchStart', await client(-200, 772));
+  await touch('touchStart', await page.evaluate(() => { const { x, y, k } = (() => { const g = window.debug.finaleLayout().grid; return { x: -200 * g.k, y: 772 * g.k + g.y, k: g.k }; })(); return window.debug.toClient(x, y); }));
   await touch('touchEnd');
   await until('(s) => s.miner.col === 3 && s.miner.row === 6');
   await page.keyboard.press('ArrowUp');
@@ -903,7 +916,7 @@ async function mine({ page, touch, client, wait, name }) {
   await page.evaluate(() => { const s = window.debug.mine().state; s.since -= 62; });
   await until('(s) => s.phase === "done"');
   await wait(1200);
-  const button = await page.evaluate(() => { const r = window.debug.mineLayout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  const button = await page.evaluate(() => { const r = window.debug.finaleLayout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
   await touch('touchStart', button);
   await touch('touchEnd');
 }
@@ -918,6 +931,23 @@ async function faint() {
   await page.evaluate(() => { const { clinic } = window.debug; const c = clinic.current; c.step = 4; clinic.begin(c); clinic.grow(c, clinic.moveOf(c), 0, 1); clinic.grow(c, clinic.moveOf(c), 1, 1); });
   await until('(s) => s.phase === "dance"');
   await until('(s) => s.phase === "near" && s.zone === "hand"');
+}
+
+/** The popping parade after a visit: two fingers at once, the end, and back. */
+async function parade({ page, touch, client, wait, name }) {
+  await page.waitForFunction(() => window.debug.playing() && window.debug.parade().state.phase === 'play', null, { timeout: 5000 });
+  await page.evaluate(() => { const { bubbles } = window.debug.parade().state; for (const i of [0, 1]) Object.assign(bubbles[i], { size: 0.7, speed: 0.01, kind: 'plain' }); });
+  const cdp = await page.context().newCDPSession(page);
+  const [a, b] = [await client(-456, 226), await client(-304, 226)];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...a, id: 1 }, { ...b, id: 2 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForFunction(() => window.debug.parade().state.points >= 2, null, { timeout: 5000 }).catch(() => { throw new Error(`${name}: two fingers do not pop two bubbles`); });
+  await page.evaluate(() => { window.debug.parade().state.since -= 40; });
+  await page.waitForFunction(() => window.debug.parade().state.phase === 'done', null, { timeout: 5000 });
+  await wait(1200);
+  const button = await page.evaluate(() => { const r = window.debug.finaleLayout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  await touch('touchStart', button);
+  await touch('touchEnd');
 }
 
 /** Two players in a clinic: the call waits for a touch and hides the options. */
@@ -1083,7 +1113,11 @@ const tests = [
   () => clinic('traumaPhone', 'trauma', 844, 390, '&seed=6', 'fracture'),
   () => clinicPair('trauma'),
   () => faint(),
-  () => clinic('ent', 'ent', 1180, 820, '&seed=8', 'drum,snot,voice', mine),
+  () => clinic('ent', 'ent', 1180, 820, '&seed=8', 'drum', mine),
+  () => clinic('entMore', 'ent', 1180, 820, '&seed=8', 'snot,voice', mine),
+  () => clinic('skin', 'skin', 1180, 820, '&seed=8', 'pimple,wart', parade),
+  () => clinic('skinPhone', 'skin', 844, 390, '&seed=9', 'mole,sun', parade),
+  () => sizes('skin'),
   () => clinic('entPhone', 'ent', 844, 390, '&seed=9', 'hearing,bug', mine),
   () => sizes('ent'),
   () => clinic('traumaUrgent', 'trauma', 667, 375, '&seed=7', 'cpr'),
@@ -1117,6 +1151,8 @@ const tests = [
 const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number);
 /** Whatever takes longest is handed out first, always to the part with the least to do. */
 const share = () => {
+  // ONLY=mine runs every test that mentions it.
+  if (process.env.ONLY) return tests.filter((run) => process.env.ONLY.split('|').some((word) => String(run).includes(word)));
   const weight = (run) => { const name = String(run); return /clinic\(|belly\(/.test(name) ? 12 : /techniques|race|shelf|sizes|salon/.test(name) ? 8 : 4; };
   const loads = Array.from({ length: parts }, () => ({ sum: 0, runs: [] }));
   for (const run of [...tests].sort((a, b) => weight(b) - weight(a))) { const least = loads.reduce((a, b) => (b.sum < a.sum ? b : a)); least.sum += weight(run); least.runs.push(run); }

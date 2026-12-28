@@ -2,6 +2,7 @@ import type { Graphics } from 'pixi.js';
 import type { Move, ReadonlyCase } from '../core/clinic';
 import { BONE, HEART, type InjuryId, LIPS, NEEDLES, PHONE_KEYS, SHARDS } from '../core/trauma';
 import { partBox } from '../core/salon-head';
+import { drawBody, shirtOf } from './body-art';
 import { at, birds, cactusFace, drawBandage, drawMotif, drawPalm, drawPlaster, limb, sparkles, turned } from './clinic-draw';
 import { type ClinicArt, type Moment, tiledRoom } from './clinic-scene';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, shadeOf, smooth, starPoly, wonkyBox } from './ink';
@@ -39,7 +40,6 @@ const SPECIAL: Record<string, string> = {
   'ice:burn': 'Kein Eis auf Verbrennungen! Das tut der Haut noch mehr weh. Nimm Wasser.', 'saw:burn': '„Die Säge? Nur über meinen Gips!“', 'hammer:bump': '„Noch eine Beule? Nein danke!“', 'salve:burn': 'Keine Salbe auf frische Verbrennungen! Erst Wasser, dann ein sauberes Tuch.', 'sponge:cut': 'Halt, da stecken noch Scherben! Zieh sie zuerst raus.', 'water:muscle': '„Jetzt ist meine Wade geduscht.“', 'needle:cactus': '„Noch mehr Stacheln? Echt jetzt?“',
 };
 const JUICE = [0xb9f08a, 0xff9ac4, 0x9fd8ff, 0xffd21f] as const;
-const SHIRTS = [0xff6fae, 0x3a7bff, 0xffd21f, 0x9b59f0] as const;
 
 /** How far everything before is done: 1 if the step is behind us, the share of the place while it runs. */
 const share = (c: ReadonlyCase, step: number, part = 0): number => (c.solved || c.step > step ? 1 : c.step === step ? c.parts[part] ?? 0 : 0);
@@ -411,42 +411,15 @@ export const TRAUMA_ART: ClinicArt = {
     inkStroke(g, [[-half + 110, 430], [-half + 155, 420], [-half + 200, 432]], 10, INK, 0.4);
   },
   overview: (back, front, m) => {
-    const { look } = m.state.head;
-    const { skin } = look;
-    const party = m.dancing;
     const down = m.state.phase === 'alarm';
     if (down && !m.calm) for (const s of [-1, 1]) back.circle(s * 900, 500, 700).fill({ color: 0x3a7bff, alpha: Math.max(0, s * Math.sin(m.time * 5)) * 0.3 });
-    const beat = party ? Math.sin(m.time * 6) : 0;
-    const shirt = SHIRTS[look.variant % 4 === 0 && look.background === SHIRTS[0] ? 1 : (look.variant + 1) % 4]!;
-    const open = (zone: string): boolean => m.state.cases.some((c) => c.zone === zone && !c.solved);
-    const arm = (s: 1 | -1): Pt[] => (party ? [[s * 130, 400], [s * 236, 330 - beat * s * 30], [s * 300, 200 - beat * s * 60]] : [[s * 130, 400], [s * 226, 500], [s * 300, 625]]);
-    // A stretcher that stands upright
-    inkShape(back, wonkyBox(-250, 330, 500, 640, 60, 5), { fill: 0xeaf3ff, line: 9, shade: true, lit: 0.96 });
-    const g = front;
-    for (const s of [-1, 1] as const) {
-      limb(g, [[s * 82, 660], [s * 94, 745 + beat * s * 8], [s * 104, 880]], 104, skin);
-      inkShape(g, smooth([[s * 60, 862], [s * 150, 862], [s * 196, 906], [s * 176, 936], [s * 58, 936]], true, 6), { fill: 0xffffff, line: 7, shade: true, lit: 0.9 });
-      limb(g, arm(s), 78, skin);
-      const [hx, hy] = arm(s)[2]!;
-      inkShape(g, ellipse(hx, hy, 50, 47, 26), { fill: skin, line: 7, shade: true, lit: 0.88 });
-      for (let i = 0; i < 3; i++) limb(g, [[hx + (i - 1) * 26, hy + (party ? -30 : 30)], [hx + (i - 1) * 34, hy + (party ? -62 : 62)]], 21, skin, 6);
-    }
-    inkShape(g, smooth([[-126, 336], [0, 326], [126, 336], [168, 420], [148, 560], [156, 700], [-156, 700], [-148, 560], [-168, 420]], true, 7), { fill: shirt, line: 9, shade: true, lit: 0.94 });
-    inkShape(g, smooth([[-158, 660], [158, 660], [176, 770], [26, 776], [0, 716], [-26, 776], [-176, 770]], true, 6), { fill: 0x4b3b7a, line: 8 });
-    inkShape(g, ellipse(0, 548, 84, 62, 28), { fill: skin, line: 6, shade: true, lit: 0.9 });
-    g.ellipse(0, 562, 7, 5).fill(shadeOf(skin, 0.5));
-    drawMotif(g, look.variant, 0, 430, 1.5);
-    // What has been done can be seen from afar.
-    for (const c of m.state.cases) if (c.solved && c.zone !== 'chest') {
-      const z = { head: [30, 80], shoulder: [130, 400], elbow: [226, 500], finger: [300, 615], arm: [-226, 500], hand: [-300, 620], belly: [0, 548], knee: [-94, 745], calf: [-102, 845], foot: [110, 890] }[c.zone] as Pt | undefined;
-      if (z) drawPlaster(g, Object.values(c.picked)[0] ?? 1, party && z[1] > 480 && Math.abs(z[0]) > 200 ? arm(Math.sign(z[0]) as 1 | -1)[z[1] > 560 ? 2 : 1]![0] : z[0], party && z[1] > 480 && Math.abs(z[0]) > 200 ? arm(Math.sign(z[0]) as 1 | -1)[z[1] > 560 ? 2 : 1]![1] : z[1], 0.5);
-    }
-    if (open('head') || down) birds(g, 0, 60, 150, m.time, 3);
+    drawBody(back, front, m);
+    if (down || m.state.cases.some((c) => c.zone === 'head' && !c.solved)) birds(front, 0, 60, 150, m.time, 3);
   },
   near: (back, front, c, m) => {
     const { look } = m.state.head;
     const { skin } = look;
-    const shirt = SHIRTS[look.variant % 4 === 0 && look.background === SHIRTS[0] ? 1 : (look.variant + 1) % 4]!;
+    const shirt = shirtOf(look);
     switch (c.id as InjuryId) {
       case 'fracture': return fracture(back, front, c, m, skin);
       case 'cut': return drawKnee(back, c, m, skin);

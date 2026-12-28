@@ -1,4 +1,4 @@
-export type Profession = 'dentist' | 'salon' | 'race' | 'trauma' | 'ent';
+export type Profession = 'dentist' | 'salon' | 'race' | 'trauma' | 'ent' | 'skin';
 
 const FACES: Record<Profession, { title: [string, string]; slogan: string; mascot: string; gags: readonly string[]; names: [string, string]; levels: [string, string] }> = {
   dentist: {
@@ -20,6 +20,11 @@ const FACES: Record<Profession, { title: [string, string]; slogan: string; masco
     title: ['Dr.', 'Popelkönig'], slogan: 'Hals, Nase, Ohren und ein Bergwerk', mascot: 'Nase antippen',
     gags: ['Hatschi!', 'Wie bitte?', 'Nase voll? Hierher!', 'Nicht bohren, das ist mein Beruf!', 'Immer der Nase nach!'],
     names: ['Dr. Popel', 'Dr. Trommelfell'], levels: ['Nur passende Werkzeuge', 'Mehr Beschwerden, weniger Tipps'],
+  },
+  skin: {
+    title: ['Dr.', 'Plopp'], slogan: 'Hier geht alles unter die Lupe', mascot: 'Pickel antippen',
+    gags: ['Plopp!', 'Nicht drücken! Doch, du darfst.', 'Bin ich schon reif?', 'Bitte eincremen!', 'Ich krieg Gänsehaut!'],
+    names: ['Dr. Plopp', 'Dr. Pustel'], levels: ['Nur passende Werkzeuge', 'Mehr Hautsachen, weniger Tipps'],
   },
   race: {
     title: ['Ass', 'Zero'], slogan: 'Das Rennen von hinten nach vorn', mascot: 'Kamera antippen',

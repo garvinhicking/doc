@@ -1,6 +1,6 @@
 # Dr. Wackelzahn
 
-Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt, Frisör, Gastroenterologe oder Unfallchirurg seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
+Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt, Frisör, Gastroenterologe, Unfallchirurg, HNO oder Hautarzt seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
 
 ## Starten
 
@@ -53,6 +53,21 @@ Wem beim Rennen schwindelig wird, der schaltet in den Optionen „Weniger wackel
 4. Manchmal kippt jemand um oder kommt mit Blaulicht: nachsehen, 112 wählen, 30 Mal im Takt drücken, zwei Mal beatmen. Das gelingt immer.
 
 Das Spiel ersetzt keinen Erste-Hilfe-Kurs.
+
+## So wird gespielt: HNO mit „Popel-Bergwerk“
+
+1. Tippt auf Nase, Ohr oder Mund und fahrt in die Höhle hinein. Bedient wird wie beim Unfallchirurgen.
+2. Beim Hör- und Riechtest steht der Hinweis auch auf dem Zettel, es geht also ohne Ton.
+3. Danach geht es ins Bergwerk: Tippt dahin, wo die Figur graben soll. Vier Popel passen in die Taschen, abgeladen wird an der Lore.
+4. Kitzelt es, dann schnell an ein Nasenhaar oder in die Lore, sonst fliegt die Beute weg. Mit Tastatur: Pfeile.
+
+## So wird gespielt: Hautarzt mit „Plopp-Parade“
+
+1. Pickel mit dem warmen Tuch reif machen, drücken und im grünen Feld loslassen. Zu viel Druck landet an der Scheibe.
+2. Mitesser, Warzen, Zecken, Pilze und Tattoos haben eigene Handgriffe. Wer bemalt wird, tanzt am Ende bemalt.
+3. In der Plopp-Parade nur die reifen, leuchtenden Blasen antippen, gern mit mehreren Fingern. Fünf hintereinander geben Bonus.
+
+Echte Pickel bitte nicht selbst drücken.
 
 ## Noch nicht überall
 

@@ -31,6 +31,8 @@ export interface Mode {
   readonly background: number;
   /** Somebody is being called, so nothing else may be in front. */
   readonly calling: boolean;
+  /** The note cannot wait until something else has been read out. */
+  readonly urgent?: boolean;
   start(level: 'easy' | 'tricky', players?: readonly string[]): void;
   resize(width: number, compact: boolean): void;
   /** Called whenever options change. */

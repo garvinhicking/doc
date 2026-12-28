@@ -1,7 +1,7 @@
 import type { Ailment, Move, Plan, Point } from './clinic';
 
 /** Ear, nose and throat: three caves and a few tests. Nobody feels a thing, operations begin with sleeping gas. */
-export const ENT_TOOLS = ['torch', 'scope', 'suction', 'shower', 'feather', 'hook', 'tweezers', 'gas', 'mallet', 'dropper', 'syringe', 'stick', 'coldpack', 'spoon', 'icecream', 'spatula', 'tea', 'oil', 'glove', 'towel', 'fork'] as const;
+export const ENT_TOOLS = ['torch', 'scope', 'suction', 'shower', 'feather', 'hook', 'tweezers', 'gas', 'mallet', 'dropper', 'syringe', 'stick', 'coldpack', 'spoon', 'icecream', 'spatula', 'tea', 'inhaler', 'lancet', 'glove', 'towel', 'fork'] as const;
 export type EntTool = (typeof ENT_TOOLS)[number];
 export const COMPLAINT_IDS = ['snot', 'thing', 'bleed', 'septum', 'wax', 'drum', 'grommet', 'bug', 'water', 'tonsils', 'fishbone', 'voice', 'snore', 'hearing', 'dizzy', 'smell'] as const;
 export type EntId = (typeof COMPLAINT_IDS)[number];
@@ -34,7 +34,7 @@ export const ENT_AILMENTS: Record<EntId, Ailment> = {
   bleed: { zone: 'nose', moves: [
     { tool: null, way: 'pull', at: [p(0, 200)], to: [p(0, 420)], amount: 1, reach: 170 },
     { tool: null, way: 'hold', at: [p(0, 480)], amount: 3, reach: 110 },
-    { tool: 'coldpack', way: 'hold', at: [p(0, 140)], amount: 1.8, reach: 120 },
+    { tool: 'coldpack', way: 'hold', at: [p(130, 735)], amount: 1.8, reach: 120 },
   ] },
   septum: { zone: 'nose', moves: [
     { tool: 'gas', way: 'hold', at: [p(0, 650)], amount: 1.6, reach: 120 },
@@ -51,10 +51,12 @@ export const ENT_AILMENTS: Record<EntId, Ailment> = {
     pick('choose'),
     { tool: null, way: 'fit', at: [p(220, 710)], to: [p(20, 390)], amount: 1, reach: 100 },
     { tool: null, way: 'dial', at: [SLIDER[0]], to: [SLIDER[1]], amount: 1, reach: 70 },
-    { tool: 'stick', way: 'tap', at: [p(0, 390)], amount: 4, reach: 150 },
+    // Nothing touches an eardrum; it dances to clapping.
+    { tool: null, way: 'tap', at: [p(0, 390)], amount: 4, reach: 260 },
   ] },
   grommet: { zone: 'ear', moves: [
     { tool: 'gas', way: 'hold', at: [p(0, 650)], amount: 1.6, reach: 120 },
+    { tool: 'lancet', way: 'tap', at: [p(0, 400)], amount: 1, reach: 95 },
     rub('suction', [p(-70, 380), p(80, 430)]),
     { tool: null, way: 'fit', at: [p(230, 710)], to: [p(0, 400)], amount: 1, reach: 100 },
   ] },
@@ -77,7 +79,7 @@ export const ENT_AILMENTS: Record<EntId, Ailment> = {
     { tool: 'tea', way: 'tap', at: [p(0, 400)], amount: 3, reach: 150 },
   ] },
   voice: { zone: 'throat', moves: [
-    { tool: 'oil', way: 'tap', at: CORDS, amount: 2, reach: 85 },
+    { tool: 'inhaler', way: 'hold', at: CORDS, amount: 1.3, reach: 88 },
     { tool: null, way: 'dial', at: [SLIDER[0]], to: [SLIDER[1]], amount: 1, reach: 70 },
     pick('choose'),
   ] },

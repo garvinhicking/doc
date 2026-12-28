@@ -23,7 +23,7 @@ export const isNoise = (wave: Layer['wave']): wave is 'lowpass' | 'bandpass' | '
 /** These do their work with one touch and need no running sound. */
 type Silent = 'pin' | 'stencil' | 'ring' | 'stud';
 /** What the clinics add; the rest of their tools borrow a sound. */
-type ClinicSound = 'saw' | 'ice' | 'bandage' | 'tube' | 'bag' | 'gas';
+type ClinicSound = 'saw' | 'ice' | 'bandage' | 'tube' | 'bag' | 'gas' | 'steam' | 'squeeze' | 'noodle' | 'freeze' | 'laser';
 /** The camera in the race under full steam. */
 export type LoopTool = 'motor' | ClinicSound | ToolId | Exclude<BellyTool, 'plum' | 'tea'> | Exclude<SalonTool, Silent>;
 export const isLoopTool = (tool: ToolId | SalonTool | BellyTool): tool is Exclude<LoopTool, 'motor' | ClinicSound> => tool in TOOL_SOUNDS;
@@ -78,6 +78,14 @@ export const TOOL_SOUNDS: Record<LoopTool, readonly Layer[]> = {
   bag: [{ wave: 'lowpass', hz: 900, level: 1.2, wobble: [480, 0.8] }, { wave: 'sawtooth', hz: 66, level: 0.1, wobble: [16, 0.8], bite: 1.6 }],
   // A sleepy cloud with a lullaby in it
   gas: [{ wave: 'lowpass', hz: 1500, level: 0.7, wobble: [500, 0.6] }, { wave: 'sine', hz: 523, level: 0.2, wobble: [131, 0.6] }, { wave: 'sine', hz: 784, level: 0.1, wobble: [98, 1.2] }],
+  // Breathing in, breathing out
+  steam: [{ wave: 'bandpass', hz: 1700, q: 0.8, level: 0.85, wobble: [1100, 0.45] }, { wave: 'lowpass', hz: 420, level: 0.5, beat: 0.9 }],
+  // Something is about to give way
+  squeeze: [{ wave: 'bandpass', hz: 430, q: 11, level: 2, wobble: [260, 3.4], bite: 1.8 }, { wave: 'sawtooth', hz: 74, level: 0.12, wobble: [26, 6.8], bite: 2.1 }],
+  // Slurping spaghetti backwards
+  noodle: [{ wave: 'bandpass', hz: 1250, q: 14, level: 1.7, wobble: [820, 0.7] }, { wave: 'sine', hz: 300, level: 0.2, wobble: [170, 0.7], beat: 13 }],
+  freeze: [{ wave: 'highpass', hz: 4300, level: 0.42, wobble: [900, 1.1] }, { wave: 'triangle', hz: 2637, level: 0.1, wobble: [660, 7], beat: 7 }],
+  laser: [{ wave: 'square', hz: 740, level: 0.09, wobble: [370, 12], bite: 1.4 }, { wave: 'sawtooth', hz: 1480, level: 0.06, wobble: [700, 6], beat: 12 }],
   // From here on: the hair salon.
   // Warm water gurgling over the basin.
   spray: [{ wave: 'bandpass', hz: 1900, q: 1.2, level: 0.7, wobble: [400, 3] }, { wave: 'sine', hz: 340, level: 0.16, wobble: [170, 9], beat: 6 }],

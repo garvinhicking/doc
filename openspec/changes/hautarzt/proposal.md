@@ -18,9 +18,8 @@ Drücken, Ziehen und Vereisen sind Handgriffe, die sofort Spaß machen. Nebenbei
 
 ### New Capabilities
 
-- `skin-map`: Körperstellen und Hautprobleme
-- `skin-tools`: Werkzeuge und Handgriffe
-- `skin-round`: Beschwerden, Pflege und Abschluss
+- `skin-care`: Hautprobleme, Werkzeuge und Pflege des Hautarztes
+- `pop-parade`: kurzes Minispiel Plopp-Parade als Höhepunkt jedes Besuchs
 
 ### Modified Capabilities
 
@@ -28,12 +27,10 @@ Drücken, Ziehen und Vereisen sind Handgriffe, die sofort Spaß machen. Nebenbei
 
 ## Impact
 
-Eigener Spielkern und eigene Darstellung. Die Lupe der Zahnarztpraxis dient als Vorbild.
+Hautprobleme laufen auf dem gemeinsamen Kern `clinic`, die Plopp-Parade hat einen kleinen eigenen Kern.
 
 Entschieden: volle Ladung Ekel, also schleimig, mit Fäden, Tropfen und Geräuschen, aber gezeichnet und ohne Blut.
 
 Leitplanken: Gelacht wird über Pickel und Mitesser, nie über den Menschen. Neurodermitis ist nicht ansteckend und niemand ist schuld daran, das sagt das Spiel ausdrücklich. Haut färben heißt bemalen und bräunen, natürliche Hautfarben sind nie ein Problem, das behoben wird. Tipp am Rand: Zu Hause Pickel nicht selbst drücken.
 
-Umsetzung erst nach „Ass Zero“.
-
-Nicht enthalten: Diagnose echter Hautstellen, Kamera.
+Nicht enthalten: Diagnose echter Hautstellen, Kamera, Nesselsucht, Splitter (gibt es beim Unfallchirurgen).

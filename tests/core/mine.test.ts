@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOW_SECONDS, CART, COLS, type Cell, FINALE_SECONDS, GOALS, MINE_SECONDS, Mine, type MineEvent, POCKETS, ROWS, type Spot, WARN_SECONDS, cellAt, nextDig, route } from '../../src/core/mine';
+import { BLOW_SECONDS, BONUS, CART, COLS, type Cell, FINALE_SECONDS, GOALS, MINE_SECONDS, Mine, type MineEvent, POCKETS, ROWS, type Spot, WARN_SECONDS, cellAt, nextDig, route } from '../../src/core/mine';
 
 const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
 const begin = (seed: number, level: 'easy' | 'tricky' = 'easy'): Mine => { const m = new Mine(seed); m.dispatch({ type: 'start', level }); return m; };
@@ -68,9 +68,9 @@ describe('booger mine', () => {
       for (let i = 0; i < 18 * 120; i++) { m.tick(); for (const e of m.drainEvents()) events.push([m.state.time, e]); if (events.some(([, e]) => e.type === 'sneezed')) break; }
       const [warned, sneezed] = ['warned', 'sneezed'].map((type) => events.find(([, e]) => e.type === type)!);
       expect(sneezed![0] - warned![0]).toBeGreaterThanOrEqual(2.5);
-      expect(sneezed![1]).toEqual({ type: 'sneezed', safe, lost: safe ? 0 : 2 });
+      expect(sneezed![1]).toEqual({ type: 'sneezed', safe, lost: safe ? 0 : 3, bonus: safe ? BONUS : 0 });
       expect(m.state.miner.bag).toEqual(safe ? [1, 2, 3] : []);
-      expect(m.state.points).toBe(safe ? 1 : 3);
+      expect(m.state.points).toBe(safe ? 3 : 0);
       expect({ col: m.state.miner.col, row: m.state.miner.row }).toEqual(safe ? hair : { ...CART });
       run(m, BLOW_SECONDS + 0.1);
       expect(m.state.sneeze.state).toBe('calm');
@@ -93,6 +93,19 @@ describe('booger mine', () => {
     expect(mean, JSON.stringify(stars)).toBeGreaterThan(1.4);
     expect(mean).toBeLessThan(2.7);
     expect(GOALS.easy[0]).toBeLessThan(GOALS.tricky[0]);
+  });
+  it('listening to the warning pays, even for those who forget the cart', () => {
+    const play = (seed: number, careful: boolean): number => {
+      const m = begin(seed);
+      run(m, TOTAL, () => {
+        if (m.state.sneeze.state === 'warn' && !careful) return;
+        const to = m.state.miner.bag.length >= POCKETS && m.state.sneeze.state !== 'warn' ? null : nextDig(m.state);
+        if (to) m.dispatch({ type: 'go', ...to });
+      });
+      return m.state.points;
+    };
+    const mean = (careful: boolean): number => seeds.reduce((sum, seed) => sum + play(seed, careful), 0) / seeds.length;
+    expect(mean(true)).toBeGreaterThan(mean(false) + 3);
   });
   it('is the same for the same seed, and ignores nonsense', () => {
     const play = (): string => { const m = begin(8); run(m, 20, () => m.dispatch({ type: 'go', ...nextDig(m.state)! })); return JSON.stringify(m.state); };
