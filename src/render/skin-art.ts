@@ -30,7 +30,7 @@ const STEPS: Record<SkinId, readonly string[]> = {
   tattoo: ['Schutzbrille auf, vorher kein Laser!', 'Radier das alte Tattoo mit dem Laser weg!', 'Welches neue Klebe-Tattoo soll drauf?'],
 };
 const FACTS: Record<SkinId, string> = {
-  pimple: 'Plopp und weg! Zu Hause bitte nicht drücken, sonst entzündet es sich.', blackhead: 'Spaghetti satt! Mitesser sind Hauttalg, kein Dreck. Zu Hause lieber nicht drücken.', wart: 'Abgefallen! Warzen kommen von Viren. Im Schwimmbad helfen Badelatschen.', tan: 'Ausgeglichen! Bräune ist der Sonnenschirm der Haut, Eincremen bleibt Pflicht.',
+  pimple: 'Plopp und weg! Zu Hause bitte nicht drücken, sonst entzündet es sich.', blackhead: 'Spaghetti satt! Mitesser sind Hauttalg, kein Dreck. Zu Hause lieber nicht drücken.', wart: 'Abgefallen! Warzen kommen von Viren. Im Schwimmbad helfen Badelatschen.', tan: 'Ausgeglichen! Bräuner ist nur Farbe und schützt nicht. Schatten, Hut und Creme bleiben Pflicht.',
   paint: 'Raaar! Körperfarbe geht mit Wasser und Seife wieder ab.', eczema: 'Viel besser! Neurodermitis ist nicht ansteckend, und niemand ist schuld daran.', tick: 'Raus! Ohne Öl und Kleber. Wird die Stelle später rot und größer: zum Arzt.', sun: 'Strandfertig! Mittags in den Schatten und alle zwei Stunden nachcremen.',
   mosquito: 'Ruhe im Büfett! Kühlen hilft gegen Jucken, Kratzen macht es schlimmer.', mole: 'Gut geschaut! Verändert sich ein Muttermal, zeig es einer Ärztin.', callus: 'Zart wie ein Pfirsich! Hornhaut schützt den Fuß, wo Schuhe drücken.', fungus: 'Alles trocken! Fußpilz mag es feucht, darum zwischen den Zehen abtrocknen.', tattoo: 'Weg damit! Echte Tattoos gehen nur langsam und mit viel Laser ab.',
 };
@@ -40,7 +40,7 @@ const SPECIAL: Record<string, string> = { 'spray:tick': 'Kein Öl, kein Kleber, 
 const share = (c: ReadonlyCase, step: number, part = 0): number => (c.solved || c.step > step ? 1 : c.step === step ? c.parts[part] ?? 0 : 0);
 const total = (c: ReadonlyCase, step: number): number => (c.solved || c.step > step ? 1 : c.step < step ? 0 : c.parts.reduce((a, b) => a + b, 0) / Math.max(1, c.parts.length));
 /** The body painting of this visit, once it is applied. */
-const paintingOf = (m: Moment): number | null => { const c = m.state.cases.find((e) => e.id === 'paint'); return c && c.step >= 1 && c.picked[0] !== undefined ? c.picked[0] : null; };
+const paintingOf = (m: Moment): number | null => { const c = m.state.cases.find((e) => e.id === 'paint'); return c && (c.step >= 2 || c.solved) && c.picked[0] !== undefined ? c.picked[0] : null; };
 
 /** What sticks to the glass after too much pressure, and slowly runs down. */
 let splats: { x: number; y: number; at: number; k: number }[] = [];
@@ -243,6 +243,11 @@ const bigBelly = (g: Graphics, m: Moment, skin: number): void => {
   inkShape(g, smooth([[-420, -80], [420, -80], [440, 420], [380, 1100], [-380, 1100], [-440, 420]], true, 7), { fill: skin, line: 11, shade: true, lit: 0.96 });
   inkShape(g, ellipse(0, 440, 345 * (1 + wob * 0.02), 320 * (1 - wob * 0.02), 46), { fill: skin, line: 6, shade: true, lit: 0.94 });
   g.ellipse(0, 540, 18, 13).fill(shadeOf(skin, 0.5));
+  // A shirt that is pulled up a little, and the waistband
+  const shirt = shirtOf(m.state.head.look);
+  inkShape(g, smooth([[-500, -200], [500, -200], [470, 110], [300, 176], [0, 196], [-300, 176], [-470, 110]], true, 7), { fill: shirt, line: 11, shade: true, lit: 0.96 });
+  inkStroke(g, [[-440, 92], [0, 168], [440, 92]], 11, shadeOf(shirt, 0.4), 0.4);
+  inkShape(g, smooth([[-470, 760], [0, 800], [470, 760], [480, 1100], [-480, 1100]], true, 7), { fill: 0x4b3b7a, line: 11 });
 };
 
 function drawBellyCase(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void {

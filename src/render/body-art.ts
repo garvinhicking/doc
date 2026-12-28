@@ -44,14 +44,17 @@ export function drawBody(back: Graphics, g: Graphics, m: Moment, options: { bare
       for (let i = 0; i < 2; i++) paintMark(g, painting, s * 100, 805 + i * 46, 0.9, i + 1);
     }
   }
-  const shirt = painting === null ? shirtOf(look) : skin;
+  // Everybody keeps the shirt on; a painting goes on the skin and, as a print, on the shirt.
+  const shirt = shirtOf(look);
   inkShape(g, smooth([[-126, 336], [0, 326], [126, 336], [168, 420], [148, 560], [156, 700], [-156, 700], [-148, 560], [-168, 420]], true, 7), { fill: shirt, line: 9, shade: true, lit: 0.94 });
   inkShape(g, smooth([[-158, 660], [158, 660], [176, 770], [26, 776], [0, 716], [-26, 776], [-176, 770]], true, 6), { fill: 0x4b3b7a, line: 8 });
-  if (painting === null) {
-    inkShape(g, ellipse(0, 548, 84, 62, 28), { fill: skin, line: 6, shade: true, lit: 0.9 });
-    g.ellipse(0, 562, 7, 5).fill(shadeOf(skin, 0.5));
-    drawMotif(g, look.variant, 0, 430, 1.5);
-  } else for (let i = 0; i < 12; i++) paintMark(g, painting, -96 + (i % 4) * 64 + (Math.floor(i / 4) % 2) * 14, 420 + Math.floor(i / 4) * 88, 1.05, i);
+  inkShape(g, ellipse(0, 548, 84, 62, 28), { fill: skin, line: 6, shade: true, lit: 0.9 });
+  g.ellipse(0, 562, 7, 5).fill(shadeOf(skin, 0.5));
+  if (painting === null) drawMotif(g, look.variant, 0, 430, 1.5);
+  else {
+    for (let i = 0; i < 4; i++) paintMark(g, painting, -96 + i * 64, 400 + (i % 2) * 24, 0.95, i);
+    for (const [i, [x, y]] of ([[-40, 526], [40, 530], [-14, 584], [34, 580]] as const).entries()) paintMark(g, painting, x, y, 0.6, i);
+  }
   // What has been done can be seen from afar.
   for (const c of m.state.cases) {
     const at = ({ head: [30, 80], shoulder: [130, 400], elbow: [226, 500], finger: [300, 615], arm: [-226, 500], hand: [-300, 620], belly: [0, 548], knee: [-94, 745], calf: [-102, 845], foot: [110, 890] } as Record<string, Pt>)[c.zone];
