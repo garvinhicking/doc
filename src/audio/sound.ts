@@ -272,6 +272,8 @@ export class Sound {
   giggle(pitch: number): void { this.voice([1.5, 1.75, 1.5, 1.8, 1.55, 1.9].map((f) => pitch * f), [Sound.I, Sound.E], 0.09); }
   relief(pitch: number): void { this.voice([pitch * 1.5, pitch * 1.2, pitch * 0.85], [Sound.A, Sound.O], 0.17, 0.45); }
   boing(): void { [180, 420, 240, 360, 280].forEach((f, i, a) => this.note(f, a[i + 1] ?? 300, 0.09, 'triangle', 0.4 - i * 0.06, i * 0.08)); }
+  /** A party blower, on its last breath when it is pulled out. */
+  toot(last = false): void { this.note(330, last ? 620 : 470, last ? 0.5 : 0.24, 'sawtooth', 0.12); this.note(336, last ? 632 : 478, last ? 0.5 : 0.24, 'square', 0.07); if (last) this.note(600, 150, 0.4, 'sawtooth', 0.1, 0.5); }
   squeak(): void { this.note(700, 1500, 0.08, 'triangle', 0.3); this.note(1500, 620, 0.16, 'triangle', 0.3, 0.09); }
   fasten(style: BibStyle): void {
     if (style === 'elastic') return this.boing();

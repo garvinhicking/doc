@@ -118,10 +118,10 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
         case 'vampire': return sound.hiss();
         default: return undefined;
       }
-    case 'mumbled': return event.obstacle === 'duck' ? sound.squeak() : sound.mumble(pitch);
+    case 'mumbled': return event.obstacle === 'horn' ? sound.toot() : event.obstacle === 'snorkel' ? sound.gulp() : event.obstacle === 'duck' ? sound.squeak() : sound.mumble(pitch);
     case 'bubbleBurst': return sound.bang();
-    case 'obstacleTugged': return event.obstacle === 'duck' ? sound.squeak() : sound.pop();
-    case 'obstacleGone': return event.obstacle === 'duck' ? sound.squeak() : event.obstacle === 'spaghetti' ? sound.slurp() : sound.plop();
+    case 'obstacleTugged': return event.obstacle === 'horn' ? sound.toot() : event.obstacle === 'duck' ? sound.squeak() : sound.pop();
+    case 'obstacleGone': return event.obstacle === 'horn' ? sound.toot(true) : event.obstacle === 'candyfloss' ? sound.stars(2) : event.obstacle === 'duck' ? sound.squeak() : event.obstacle === 'spaghetti' ? sound.slurp() : sound.plop();
     case 'fidget': return event.what === 'sleep' ? sound.snore() : guise === 'dog' ? sound.pant() : sound.mumble(pitch);
     case 'toolTaken': return sound.pop();
     case 'toolReturned': return sound.put();

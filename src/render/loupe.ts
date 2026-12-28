@@ -23,6 +23,7 @@ const PALETTES = {
   drill: [0x6b3f1d, 0x7d4a20, 0x5a3318],
   fill: [0x7fe3d4, 0x8eeadd, 0x72d8c8],
   brush: [0xd6dc2c, 0xe4e85a, 0xc2c91f],
+  berry: [0x5a34b8, 0x6d47cc, 0x4a2a9c],
   scraper: [0xb59a5a, 0xcdb878, 0x9c8248],
   hunt: [0xa9e05a, 0xbdea78, 0x97d048],
 } as const;
@@ -121,7 +122,7 @@ export class LoupeView {
       for (let i = 0; i < 26; i++) g.ellipse(-290 + ((i * 131) % 580), -f * (60 + ((i * 47) % 240)), 9, 6).fill(0xffa6bd);
     }
     for (const c of [this.holeInk, this.hole, this.dirtInk, this.dirt, this.germLayer]) for (const x of c.removeChildren()) x.destroy({ children: true });
-    const palette = PALETTES[kind === 'drill' || kind === 'fill' || kind === 'hunt' ? kind : tool === 'scraper' ? 'scraper' : 'brush'];
+    const palette = PALETTES[kind === 'drill' || kind === 'fill' || kind === 'hunt' ? kind : tool === 'scraper' ? 'scraper' : state.teeth[tooth]!.problem === 'blueberry' ? 'berry' : 'brush'];
     this.cells = [];
     for (let index = 0; index < COLS * ROWS; index++) {
       if (!fine.job[index]) continue;

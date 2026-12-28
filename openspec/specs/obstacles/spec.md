@@ -7,7 +7,7 @@ Manchmal steckt etwas im Mund des Patienten. Erst wenn es weg ist, kann behandel
 ## Requirements
 
 ### Requirement: Hindernisse
-Ab dem zweiten Patienten MUST manchmal, aber nicht immer, ein Hindernis vor dem Mund sein: Zigarette, Seifenblasenpfeife, langer Bart, Kaugummiblase, riesiger Lutscher, Quietscheente oder Spaghetti.
+Ab dem zweiten Patienten MUST manchmal, aber nicht immer, ein Hindernis vor dem Mund sein: Zigarette, Seifenblasenpfeife, langer Bart, Kaugummiblase, riesiger Lutscher, Quietscheente, Spaghetti, Partytröte, Zuckerwatte-Bart, Riesen-Marshmallow oder Schnorchel.
 
 #### Scenario: Vielfalt
 - **WHEN** viele Patienten erzeugt werden
@@ -59,3 +59,10 @@ Die Hilfe MUST zuerst auf das Hindernis zeigen, beim langen Bart auch auf den We
 #### Scenario: Automatisch spielen
 - **WHEN** ein automatischer Spieler nur dem Hilfe-Hinweis folgt
 - **THEN** beseitigt er jedes Hindernis und heilt den Patienten
+
+### Requirement: Zuckerwatte
+Der Zuckerwatte-Bart MUST sich abziehen lassen und SHALL sich unter Wasser auflösen.
+
+#### Scenario: Wegbrausen
+- **WHEN** die Brause lange genug auf die Zuckerwatte gehalten wird
+- **THEN** ist sie geschmolzen und der Mund frei

@@ -65,6 +65,8 @@ export class RaceMode implements Mode {
     this.scene.resize(width, compact, this.race.state);
   }
 
+  /** On the track only the question mark helps. */
+  help(): void {}
   apply({ readable, calm }: { readable: boolean; calm: boolean }): void {
     this.scene.readable = readable;
     this.scene.calm = calm;

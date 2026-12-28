@@ -48,7 +48,7 @@ const ORDER_CAPTIONS: Record<Order, string> = {
 export const PROBLEM_NAMES: Record<ProblemId, string> = {
   cavity: 'Ein Loch mit Untermieter', plaque: 'Klebriger Belag', rotten: 'Der Zahn ist faul', broken: 'Zahn abgebrochen', missing: 'Hier fehlt ein Zahn',
   stuck: 'Da klemmt Essen', wobbly: 'Ein Wackelzahn', gums: 'Entzündetes Zahnfleisch', tartar: 'Steinharter Zahnstein', root: 'Aua, die Wurzel',
-  crooked: 'Ein schräger Zahn', microbes: 'Der Zahn kribbelt', coatedTongue: 'Pelzige Zunge', dryLips: 'Staubtrockene Lippen', carrot: 'Eine ganze Möhre klemmt fest', fishbone: 'Da steckt eine Fischgräte', icicle: 'Eiszapfen am Zahn',
+  crooked: 'Ein schräger Zahn', blueberry: 'Blaubeerflecken', microbes: 'Der Zahn kribbelt', coatedTongue: 'Pelzige Zunge', dryLips: 'Staubtrockene Lippen', carrot: 'Eine ganze Möhre klemmt fest', fishbone: 'Da steckt eine Fischgräte', icicle: 'Eiszapfen am Zahn',
   goldTooth: 'Weg mit dem Holzzahn', brokenFang: 'Der Eckzahn ist abgebrochen', chappedLips: 'Spröde Lippen',
 };
 
@@ -60,6 +60,10 @@ const OBSTACLE_TEXT: Record<ObstacleId, { hint: string; mumble: string; gone: st
   lollipop: { hint: 'So ein Riesenlutscher! Zieh ihn raus!', mumble: '„Mh-mh, meinf!“', gone: 'Lange lutschen heißt lange Zucker am Zahn!' },
   duck: { hint: 'Eine Ente im Mund? Zieh sie raus!', mumble: '„Quiiietsch!“', gone: 'Quietsch! Die gehört in die Badewanne.' },
   bone: { hint: 'Ein Knochen, quer im Maul! Zieh ihn raus!', mumble: '„Grmpf knurps!“', gone: 'Hoffentlich war das kein Verwandter …' },
+  horn: { hint: 'Eine Partytröte! Zieh sie raus!', mumble: '„Tröööt!“', gone: 'TRÖÖÖT! Die Party gibt es erst am Schluss.' },
+  candyfloss: { hint: 'Ein Bart aus Zuckerwatte! Zieh ihn ab oder brause ihn weg!', mumble: '„Mmmh, schüüüß!“', gone: 'Zucker löst sich in Wasser auf. Am Zahn hilft Putzen!' },
+  marshmallow: { hint: 'Ein Riesen-Marshmallow! Zieh ihn raus!', mumble: '„Wuffwuffwuff?“', gone: 'Plopp! Klebriges bleibt gern an den Zähnen hängen.' },
+  snorkel: { hint: 'Ein Schnorchel? Hier ist kein Meer! Zieh ihn raus!', mumble: '„Blubber, blubb!“', gone: 'Platsch! Der Fisch schwimmt nach Hause.' },
   spaghetti: { hint: 'Da hängt noch das Mittagessen. Zieh dran!', mumble: '„Schlüüürf!“', gone: 'Puh, die war aber lang!' },
 };
 
@@ -67,7 +71,7 @@ const OBSTACLE_TEXT: Record<ObstacleId, { hint: string; mumble: string; gone: st
 const COMPLAINTS: Record<ProblemId, string> = {
   cavity: '„Au, da zieht es bei Süßem!“', plaque: '„Der fühlt sich ganz klebrig an.“', rotten: '„Der tut nur noch weh und müffelt!“', broken: '„Knacks! Ich hab auf einen Stein gebissen.“',
   missing: '„Da pfeift der Wind durch!“', stuck: '„Da hängt noch was vom Mittagessen.“', wobbly: '„Der wackelt, wenn ich puste!“', gums: '„Rundherum ist es rot und brennt!“',
-  tartar: '„Der ist rau wie ein Felsen.“', root: '„Autsch! Ganz tief drin pocht es.“', crooked: '„Der steht den anderen im Weg.“', microbes: '„Es kribbelt! Siehst du da was?“',
+  tartar: '„Der ist rau wie ein Felsen.“', root: '„Autsch! Ganz tief drin pocht es.“', crooked: '„Der steht den anderen im Weg.“', blueberry: '„Ich hab nur EINE Blaubeere gegessen. Oder hundert.“', microbes: '„Es kribbelt! Siehst du da was?“',
   coatedTongue: '„Meine Zunge trägt Pelz!“', dryLips: '„Meine Lippen sind trocken wie Wüstensand.“', carrot: '„Ich hab zu gierig geknabbert!“', fishbone: '„Etwas Spitzes piekst mich!“', icicle: '„B-b-brrr, ist der kalt!“',
   goldTooth: '„Arrr, da nagt der Holzwurm!“', brokenFang: '„Meine schöne Spitze ist weg!“', chappedLips: '„Meine Lippen haben Fetzen!“',
 };
@@ -82,6 +86,7 @@ const CLUES: Record<ToolId, string> = {
 
 /** Where the general sentence would be wrong. */
 const NEEDED_FOR: Partial<Record<ProblemId, Partial<Record<ToolId, string>>>> = {
+  blueberry: { shower: 'Erst die Beeren abbrausen!' },
   icicle: { dryer: 'Das Eis muss warm weggepustet werden!' },
   brokenFang: { spareTooth: 'Jetzt eine neue Spitze ankleben!' },
 };
@@ -127,6 +132,7 @@ export const FACTS: Record<ProblemId, readonly [string, string]> = {
   tartar: ['Zahnstein ist harter Belag. Den schafft nur die Praxis!', 'Wer gründlich putzt, bekommt weniger Zahnstein!'],
   root: ['Im Zahn stecken Nerven. Darum tut er manchmal weh!', 'Röntgen zeigt, was unter dem Zahnfleisch steckt!'],
   crooked: ['Eine Zahnspange schiebt Zähne ganz langsam gerade!', 'Mit Spange heißt es: besonders gut putzen!'],
+  blueberry: ['Blaubeeren sind gesund! Die Farbe geht wieder weg.', 'Nach dem Naschen hilft ein Schluck Wasser!'],
   microbes: ['In deinem Mund leben mehr Bakterien als Menschen auf der Erde!', 'Viele Bakterien im Mund sind nützlich. Nur zu viel Zucker macht sie gemein!'],
   coatedTongue: ['Auch auf der Zunge wohnen Bakterien!', 'Eine saubere Zunge hilft gegen Mundgeruch!'],
   dryLips: ['Ablecken macht Lippen noch trockener!', 'Wasser trinken hilft auch den Lippen!'],

@@ -144,6 +144,7 @@ export class ToothView {
       case 'wobbly': return step === 0 && progress > 0 ? this.drawThread(g, x, y, f) : undefined;
       case 'microbes': return this.drawMicrobes(over, x, y, step, progress);
       case 'gums': return this.drawGums(over, x, y, f, step, progress);
+      case 'blueberry': return this.drawBerries(over, x, y, f, step, progress);
       case 'tartar': return this.drawTartar(over, x, y, f, step, progress);
       case 'root': return this.drawRoot(g, over, w, x, y, f, step, progress);
       case 'crooked': return step === 0 ? this.drawGrumpy(g, x, f) : progress > 0 ? this.drawBracket(over, x) : undefined;
@@ -170,6 +171,7 @@ export class ToothView {
     let [fill, shade] = [ENAMEL, ENAMEL_SHADE];
     if (sick === 'cavity') [fill, shade] = [mix(0xffe58a, ENAMEL, step / 4), mix(0xd9a441, ENAMEL_SHADE, step / 4)];
     else if (sick === 'rotten' && step < 2) [fill, shade] = [0x9a7b3f, 0x5f4524];
+    else if (sick === 'blueberry') [fill, shade] = step === 0 ? [0xb9a4ee, 0x7f63cf] : [0xe2d8fb, 0xb3a2e6];
     else if (sick === 'tartar') [fill, shade] = [0xf3ecc4, 0xc9b98a];
     else if (sick === 'goldTooth') [fill, shade] = [0xb9793f, 0x7a4520];
     else if (sick === 'gold') [fill, shade] = [GOLD, 0xd9861a];
@@ -433,6 +435,24 @@ export class ToothView {
   }
 
   /** Sticky yellow film with sweets stuck in it, foamed, brushed off and washed away. */
+  /** Squashed berries, juice running down, and one that was not chewed at all. */
+  private drawBerries(g: Graphics, x: number, y: number, f: number, step: number, progress: number): void {
+    const left = step === 0 ? 1 : step === 1 ? 0.8 : 0.8 * (1 - progress);
+    for (const [a, b, r] of [[-0.42, -0.3, 15], [0.4, 0.06, 18], [-0.22, 0.5, 12]] as const) if (left > 0.05) {
+      g.poly(flat(starPoly(a * x, b * y * f, 9, r * left * 1.25, r * left * 0.9, a))).fill(0x5a34b8);
+      g.poly(flat(ellipse(a * x + 2, (b * y + r * left * 1.3) * f, 4 * left, r * 0.8 * left))).fill(0x5a34b8);
+    }
+    if (step === 0) {
+      const slide = progress * y * 1.1;
+      for (const [a, b, r] of [[0.25, -0.35, 13], [-0.35, 0.2, 11]] as const) {
+        const [bx, by] = [a * x, (b * y + slide) * f];
+        inkShape(g, ellipse(bx, by, r, r), { fill: 0x3f4fc9, line: 3.5, shade: true, lit: 0.78 });
+        g.poly(flat(starPoly(bx, by - 3, 5, 6, 2.5))).fill(0x1d1a5c);
+        g.circle(bx - 4, by + 4, 1.8).circle(bx + 4, by + 4, 1.8).fill(0xffffff);
+      }
+    } else this.drawFoam(g, x, y, step === 1 ? progress : 1 - progress);
+  }
+
   private drawPlaque(g: Graphics, x: number, y: number, f: number, step: number, progress: number): void {
     if (step < 2) {
       const s = step === 0 ? 1 : 1 - progress * 0.75;

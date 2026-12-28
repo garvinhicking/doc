@@ -2,7 +2,7 @@ import type { Point } from './geometry';
 import { type Kind, isChild } from './look';
 import type { Rng } from './rng';
 
-export type ObstacleId = 'cigarette' | 'pipe' | 'longBeard' | 'bubblegum' | 'lollipop' | 'duck' | 'spaghetti' | 'bone';
+export type ObstacleId = 'cigarette' | 'pipe' | 'longBeard' | 'bubblegum' | 'lollipop' | 'duck' | 'spaghetti' | 'bone' | 'horn' | 'candyfloss' | 'marshmallow' | 'snorkel';
 
 export interface ObstacleSpec {
   /** Circles where a finger can grab it, in face coordinates. */
@@ -23,6 +23,11 @@ export const OBSTACLES: Record<ObstacleId, ObstacleSpec> = {
   lollipop: { grab: [[0, 565, 165], [35, 720, 70], [48, 830, 70]], distance: 160, fits: anyone },
   duck: { grab: [[-20, 580, 170], [80, 490, 95], [190, 495, 60]], distance: 190, fits: anyone },
   spaghetti: { grab: [[0, 620, 130], [40, 735, 90]], distance: 220, fits: anyone },
+  horn: { grab: [[40, 580, 150], [200, 560, 100]], distance: 170, fits: anyone },
+  /** Sugar: melts away in water as well. */
+  candyfloss: { grab: [[0, 600, 210]], distance: 190, fits: anyone },
+  marshmallow: { grab: [[0, 580, 170]], distance: 200, fits: anyone },
+  snorkel: { grab: [[0, 570, 130], [220, 440, 120]], distance: 170, fits: anyone },
   /** Only the dinosaur brings its own bone. */
   bone: { grab: [[0, 556, 110], [-185, 556, 95], [185, 556, 95]], distance: 190, fits: () => false },
 };

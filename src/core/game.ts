@@ -10,7 +10,7 @@ import {
 import { type Look, createLook, eyeBoxes, leanX, isChild, type Kind } from './look';
 import { GUISE_IDS, GUISES, type GuiseId } from './guises';
 import { type Mess, type Target, type Trinket, createMess, findTarget, isHair } from './mess';
-import { BURST_PULL, OBSTACLES, type Obstacle, type ObstacleId, createObstacle, pickObstacle } from './obstacles';
+import { BURST_PULL, OBSTACLES, type Obstacle, type ObstacleId, createObstacle, isOnObstacle, pickObstacle } from './obstacles';
 import { CALL_SECONDS, MAX_PHOTOS, type Photo, cleanNames, patientName } from './round';
 import { BIB_HOME, BIB_STYLES, BIB_WORN, type Bib, type BibStyle, LAMP_MODELS, type LampModel, isAtNeck } from './practice';
 import { Rng } from './rng';
@@ -1200,6 +1200,13 @@ export class Game {
     if (t.active === 'suction' && (contact.kind === 'mouth' || contact.kind === 'tooth')) {
       p.saliva = clamp01(p.saliva - STEP / 1.8);
       return;
+    }
+    if (s.obstacle?.id === 'candyfloss' && TOOLS[t.active].wet && isOnObstacle(s.obstacle, face)) {
+      t.working = true;
+      s.obstacle.progress += STEP / 1.6;
+      if (s.obstacle.progress < 1) return;
+      this.justRemoved = true;
+      return this.freeMouth();
     }
     const target = findTarget(t.active, p.look, p.mess, face, t.tip, p.mouthOpen, contact.kind === 'tooth' && neededTool(s.teeth[contact.tooth]!) !== null, s.obstacle?.id === 'longBeard');
     if (target) {

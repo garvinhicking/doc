@@ -216,3 +216,10 @@ Bei offenem Mund MUST nur der Lippenrand als Lippe gelten. Der Finger auf einem 
 #### Scenario: Zahn bei kranken Lippen
 - **WHEN** die Lippen die Bürste brauchen und der Finger auf einem Zahn liegt
 - **THEN** wird nicht die Lippe behandelt
+
+### Requirement: Blaubeerflecken
+Ein Zahn mit Blaubeerflecken MUST mit dieser Kette sauber werden: abbrausen, einschäumen, putzen. Das Spiel MUST NOT Blaubeeren als ungesund darstellen.
+
+#### Scenario: Wieder weiß
+- **WHEN** alle Schritte in dieser Reihenfolge abgeschlossen werden
+- **THEN** ist das Problem geheilt

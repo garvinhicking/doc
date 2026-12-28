@@ -57,6 +57,12 @@ describe('obstacles', () => {
     }
   });
 
+  it('candy floss melts away in water', () => {
+    const d = new Driver(1, undefined, 'candyfloss').lights();
+    expect(d.hold('shower', { x: 0, y: 620 }, 1).s.obstacle?.id).toBe('candyfloss');
+    expect(d.hold('shower', { x: 0, y: 620 }, 1).s.obstacle).toBe(null);
+  });
+
   it('react to a finger on the long beard', () => {
     const d = new Driver(1, undefined, 'longBeard').lights().do({ type: 'tapObstacle' });
     expect([d.has('obstacleTugged'), d.s.obstacle?.progress]).toEqual([true, 0]);
