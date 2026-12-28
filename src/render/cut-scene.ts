@@ -136,7 +136,7 @@ export class CutScene extends FinaleFrame {
       const cut = s.cuts[side].flatMap((c, row): Pt[] => (c === null ? [] : [[f * c, rowY(row)]]));
       if (cut.length > 1) { for (const [w, color] of [[17, INK], [8, 0xe0a868]] as const) { g.moveTo(...cut[0]!); for (const q of cut.slice(1)) g.lineTo(...q); g.stroke({ width: w, color, cap: 'round', join: 'round' }); } }
       const next = MirrorCut.next(s, side);
-      const finger = Object.values(s.fingers).find((e) => e.side === side) ?? (MirrorCut.paired(s) ? undefined : Object.values(s.fingers)[0]);
+      const finger = Object.values(s.fingers).find((e) => e.side === side) ?? (s.shared ? undefined : Object.values(s.fingers)[0]);
       const at: Pt = finger ? [f * Math.max(20, Math.min(half, Math.abs(finger.x))), Math.max(rowY(Math.max(0, next - 1)), Math.min(finger.y, rowY(Math.min(ROWS - 1, next)) + 20))] : next ? [f * (s.cuts[side][Math.min(ROWS, next) - 1] ?? s.line[0]!), rowY(Math.min(ROWS, next) - 1)] : [f * s.line[0]!, top - 12];
       if (next < ROWS) {
         // Here it goes on

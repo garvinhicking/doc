@@ -13,7 +13,9 @@ const PAUSE_SECONDS = 0.9;
 /** Keeping still for so long puts a peg on. */
 export const PEG_SECONDS = 0.45;
 /** Less is trembling, not pulling. */
-const STILL = 7;
+const STILL = 22;
+/** A peg holds against a finger that only rolls off. */
+const TUG = 38;
 /** Nobody pegs what is hardly pulled. */
 const LEAST = 34;
 /** How far a handle can be pulled. */
@@ -141,7 +143,7 @@ export class Rubber {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     if (finger) {
       Object.assign(finger, { x, y });
-      if (Math.hypot(x - finger.restX, y - finger.restY) <= STILL) return;
+      if (Math.hypot(x - finger.restX, y - finger.restY) <= (s.pegs.includes(finger.handle) ? TUG : STILL)) return;
       Object.assign(finger, { since: s.time, restX: x, restY: y, moved: true });
       return this.unpeg(finger.handle);
     }
@@ -168,7 +170,7 @@ export class Rubber {
     for (const h of HANDLES) {
       const p = s.handles[h];
       const f = held.get(h);
-      if (f) {
+      if (f && !s.pegs.includes(h)) {
         const [gx, gy] = [f.x + f.dx - REST[h].x, f.y + f.dy - REST[h].y];
         const k = Math.min(1, STRETCH / (Math.hypot(gx, gy) || 1));
         Object.assign(p, { x: REST[h].x + gx * k, y: REST[h].y + gy * k, vx: 0, vy: 0 });
@@ -182,7 +184,7 @@ export class Rubber {
     if (s.phase !== 'play') return;
     for (const f of held.values()) {
       if (!f.moved || s.time - f.since < PEG_SECONDS || s.pegs.includes(f.handle) || this.farOf(f.handle) < LEAST) continue;
-      if (s.pegs.length < PEGS) { s.pegs.push(f.handle); this.events.push({ type: 'pegged', handle: f.handle, on: true }); }
+      if (s.pegs.length < PEGS) { s.pegs.push(f.handle); Object.assign(f, { restX: f.x, restY: f.y }); this.events.push({ type: 'pegged', handle: f.handle, on: true }); }
       else { f.since = Infinity; this.events.push({ type: 'noPegs' }); }
     }
     if (s.time - s.matchedAt > PAUSE_SECONDS) {

@@ -27,6 +27,12 @@ export function riderAt(s: ReadonlyBeltState, x: number, y: number): number | nu
 }
 const drawKind = (g: Graphics, nose: number, x: number, y: number, k: number, time: number): void => { const [dx, dy] = SHIFT[nose]!; drawNose(g, KINDS[nose]!, x + dx * k, y + dy * k, SIZE[nose]! * k, time); };
 
+interface Hand { nose: number; x: number; y: number; fromX: number; fromY: number; dragged: boolean }
+/** Nobody's finger: the nose that was tapped. */
+export const CHOSEN = -1;
+/** So far above the finger the nose can be seen. */
+const LIFT = 80;
+
 /** The nose factory on the screen. */
 export class BeltScene extends FinaleFrame {
   private readonly hall = new Graphics();
@@ -39,8 +45,8 @@ export class BeltScene extends FinaleFrame {
   private hallKey = '';
   private oddities = 0;
   private readonly jumps = new Map<number, number>();
-  /** The nose in the hand: dragged with a finger, or picked by a tap and waiting for a head. */
-  hand: { nose: number; x: number; y: number; dragged: boolean } | null = null;
+  /** Noses in hands, one for every finger, and the one that was picked by a tap and waits for a head. */
+  readonly hands = new Map<number, Hand>();
 
   constructor(width: number, compact: boolean) {
     super(width, compact, BELT_TEXT.verdicts);
@@ -48,10 +54,10 @@ export class BeltScene extends FinaleFrame {
     this.stage.addChild(this.hall, this.life, this.shelf, this.drag, this.tag);
   }
 
-  override seat(...args: Parameters<FinaleFrame['seat']>): void { super.seat(...args); this.hand = null; this.jumps.clear(); this.tagAt = -9; }
+  override seat(...args: Parameters<FinaleFrame['seat']>): void { super.seat(...args); this.hands.clear(); this.jumps.clear(); this.tagAt = -9; }
 
   handle(event: BeltEvent): void {
-    if (event.type === 'finished') { this.hand = null; return this.finish(event.stars); }
+    if (event.type === 'finished') { this.hands.clear(); return this.finish(event.stars); }
     this.jumps.set(event.id, this.time);
     switch (event.type) {
       case 'fitted':
@@ -110,8 +116,8 @@ export class BeltScene extends FinaleFrame {
     else drawKind(g, r.nose, x, y + 12, 1.05, time);
     if (r.nose !== null) return;
     // What has been ordered
-    const [bx, by] = [x + 6, 240 + Math.sin(time * 3 + r.id) * 5];
-    for (const [dx, dy, q] of [[0, 78, 11], [-6, 60, 16]] as const) g.circle(bx + dx, by + dy, q + 5).fill(INK).circle(bx + dx, by + dy, q).fill(0xffffff);
+    const [bx, by] = [x + 6, 232 + Math.sin(time * 3 + r.id) * 5];
+    g.circle(bx - 4, by + 62, 13).fill(INK).circle(bx - 4, by + 62, 8).fill(0xffffff);
     inkShape(g, ellipse(bx, by - 12, 82, 62, 34), { fill: 0xffffff, line: 8 });
     drawKind(g, r.want, bx, by - 14, 0.82, time);
   }
@@ -133,11 +139,12 @@ export class BeltScene extends FinaleFrame {
       const next = this.time < this.helpUntil ? s.riders.find((r) => r.nose === null) : undefined;
       for (let i = 0; i < BELT_NOSES; i++) {
         const { x, y } = shelfAt(i);
-        if (this.hand?.nose === i || next?.want === i) shelf.roundRect(x - 82, y - 74, 164, 148, 20).stroke({ color: next?.want === i ? 0xff3d8b : 0xffffff, width: 12 + Math.sin(time * 9) * 4 });
-        if (this.hand?.nose !== i || !this.hand.dragged) drawKind(shelf, i, x, y, 1.12, time);
+        const held = [...this.hands.values()].filter((h) => h.nose === i);
+        if (held.length || next?.want === i) shelf.roundRect(x - 82, y - 74, 164, 148, 20).stroke({ color: next?.want === i ? 0xff3d8b : 0xffffff, width: 12 + Math.sin(time * 9) * 4 });
+        if (!held.some((h) => h.dragged)) drawKind(shelf, i, x, y, 1.12, time);
       }
       const d = this.drag.clear();
-      if (this.hand?.dragged) { drawKind(d, this.hand.nose, this.hand.x, this.hand.y - 26, 1.3, time); }
+      for (const h of this.hands.values()) if (h.dragged) drawKind(d, h.nose, h.x, h.y - LIFT, 1.3, time);
       const t = (time - this.tagAt) / 0.8;
       this.tag.visible = t < 1;
       this.tag.position.set(this.tagX, 330 - t * 90);

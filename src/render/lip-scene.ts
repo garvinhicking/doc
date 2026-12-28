@@ -24,7 +24,10 @@ function drawLips(g: Graphics, x: number, y: number, k: number, shake: number): 
   inkStroke(g, p([[-72, -24], [-40, -31], [-12, -22]]), 10 * k, 0xffffff, 0.2);
   inkStroke(g, p([[-50, 30], [0, 38], [50, 30]]), 6 * k, 0xc01838, 0.3);
   for (const s of [-1, 1]) inkStroke(g, p([[s * 64, -26], [s * 70, 0], [s * 64, 26]]), 6 * k, 0xc01838, 0.4);
-  inkShape(g, p(wonkyBox(104, -11, 30, 22, 6, 1)), { fill: 0xffffff, line: 6 });
+  // A stopper with a cap on a string
+  inkShape(g, p(wonkyBox(103, -12, 22, 24, 5, 1)), { fill: 0xffd21f, line: 6 });
+  inkShape(g, p(wonkyBox(122, -18, 16, 36, 6, 1)), { fill: 0x3a7bff, line: 6 });
+  inkStroke(g, p([[132, 16], [126, 40], [106, 34]]), 6 * k, INK, 0.5);
 }
 
 /** Inflatable lips on the screen. */
@@ -60,6 +63,7 @@ export class LipScene extends FinaleFrame {
       case 'finished': return this.finish(event.stars);
       case 'pumped': this.fx.burst('puff', 5, 0, 600, { speed: 260, gravity: 0, life: 0.5 }); if (event.warning) this.say(LIPS.tremble, 9); return;
       case 'banked': this.say(LIPS.banked, 1.3); return this.fx.burst('star', 8 + event.points, 0, 560, { speed: 620, life: 0.9 });
+      case 'slept': return this.say(LIPS.slept, 1.3);
       case 'flown': this.say(LIPS.flown, FLIGHT_SECONDS); return this.fx.burst('puff', 30, 0, 560, { speed: 700, gravity: 0, life: 1 });
       case 'round': this.say('', 0); return;
     }
@@ -97,14 +101,15 @@ export class LipScene extends FinaleFrame {
     this.begin(dt, done);
     this.stage.visible = !done;
     const trembling = Lips.trembles(s);
+    const alarm = Lips.alarm(s);
     if (!done) {
       this.drawRoom();
       const { time } = this;
       const goal = s.phase === 'flying' ? 0 : s.strokes;
       this.size += (goal - this.size) * (1 - Math.exp(-dt * (s.phase === 'flying' ? 2.4 : 14)));
       const quiet = this.calm ? 0.4 : 1;
-      const shake = trembling ? Math.sin(time * 52) * 9 * quiet : 0;
-      let [x, y, turn] = [0, 100, trembling ? Math.sin(time * 37) * 0.012 : 0];
+      const shake = trembling ? Math.sin(time * 52) * (4 + alarm * 11) * quiet : 0;
+      let [x, y, turn] = [0, 100, trembling ? Math.sin(time * 37) * 0.018 * alarm : 0];
       if (s.phase === 'flying' && !this.calm) {
         const t = (s.time - s.since) / FLIGHT_SECONDS;
         const wild = Math.sin(Math.min(1, t) * Math.PI) ** 0.7;
@@ -115,15 +120,16 @@ export class LipScene extends FinaleFrame {
       this.slot.rotation = turn;
       const { patient } = this;
       if (patient) {
+        patient.mouthless = this.size > 0.05;
         patient.warp = this.reshape?.() ?? null;
-        patient.update({ ...this.mood, phase: 'style', mood: s.phase === 'flying' || trembling ? 'shocked' : s.phase === 'banked' ? 'happy' : 'calm' }, time, dt, 'front');
+        patient.update({ ...this.mood, phase: 'style', mood: s.phase === 'flying' || alarm > 0.6 ? 'shocked' : s.phase === 'banked' ? 'happy' : 'calm' }, time, dt, 'front');
         this.dress?.(patient.worn.clear(), time);
       }
       this.mouth.clear();
       if (this.size > 0.05) drawLips(this.mouth, 0, 572 + this.size * 7, 0.7 + this.size * 0.17 + Math.max(0, 0.16 - (s.time - s.pumpedAt)) * 0.7, shake);
       const g = this.marks.clear();
       // Nobody has to hear that it is getting tight.
-      if (trembling) for (const s2 of [-1, 1]) for (let i = 0; i < 3; i++) { const o = 250 + this.size * 14 + Math.sin(time * 20 + i) * 9; inkStroke(g, [[s2 * o, 510 + i * 56], [s2 * (o + 26), 500 + i * 58], [s2 * (o + 58), 506 + i * 56]], 17, 0xff3d3d, 0.3); }
+      if (trembling) for (const s2 of [-1, 1]) for (let i = 0; i < Math.round(1 + alarm * 2); i++) { const o = 250 + this.size * 14 + Math.sin(time * 20 + i) * 9; inkStroke(g, [[s2 * o, 510 + i * 56], [s2 * (o + 26), 500 + i * 58], [s2 * (o + 58), 506 + i * 56]], 17, 0xff3d3d, 0.3); }
       if (trembling && Math.sin(time * 9) > -0.3) { inkShape(g, starPoly(this.layout.width / 2 - 300, 352, 9, 58, 40, 0.1), { fill: 0xffd21f, line: 7 }); inkShape(g, wonkyBox(this.layout.width / 2 - 308, 322, 16, 38, 5, 1), { fill: INK, line: 0 }); g.circle(this.layout.width / 2 - 300, 374, 8).fill(INK); }
       this.prize.visible = s.strokes > 0 && s.phase !== 'flying';
       this.prize.text = `+${worth(s.strokes)}`;
@@ -135,6 +141,7 @@ export class LipScene extends FinaleFrame {
         inkShape(g, ellipse(bx, by, 30, 30, 26), { fill: i + 1 === s.round && s.phase === 'play' ? 0xffd21f : 0xffffff, line: 6 });
         const result = s.results[i];
         if (result === 0) for (const d of [-1, 1]) inkStroke(g, [[bx - 13, by - 13 * d], [bx, by], [bx + 13, by + 13 * d]], 9, 0xff3d3d, 0.7);
+        else if (result === -1) inkStroke(g, [[bx - 14, by], [bx, by + 1], [bx + 14, by]], 11, 0x9aa6d8, 0.8);
         else if (result) inkStroke(g, [[bx - 14, by], [bx - 3, by + 12], [bx + 16, by - 14]], 11, 0x2fae4a, 0.7);
       }
       if (this.time < this.helpUntil && s.phase === 'play') { const r = lipButtons(this.layout.width / 2)[trembling ? 'stop' : 'pump']; g.roundRect(r.x - 12, r.y - 12, r.w + 24, r.h + 24, 44).stroke({ color: 0xffd21f, width: 12 + Math.sin(time * 9) * 5 }); }

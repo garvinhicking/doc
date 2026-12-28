@@ -17,6 +17,7 @@ Setzt `schoenheitschirurg` und `koerperpumpe` voraus. Dort entstehen die Liste d
 - **Drei Klammern, höchstens vier verlangte Punkte je Form.** So reicht ein Finger: drei klammern, den vierten halten. Ein Test löst jede Form auf diese Weise.
 - **Klammern setzen sich von selbst**, wenn ein gezogener Punkt kurz stillgehalten wird, Antippen löst sie. Eine eigene Taste bräuchte einen zweiten Finger.
 - **Spiegel-Schnitt mit einer Linie als Höhe-Abstand-Kurve** ab der Mittelachse. Spiegeln ist damit nur ein Vorzeichen, der Vergleich zweier Hälften eine Differenz.
+- **Zittern beginnt zufällig früh.** Die Stärke zählt nur Hübe seit Beginn des Zitterns, sonst wäre die Grenze ablesbar und das Wagnis weg.
 - **Schlauchboot-Lippen: Grenze wird je Runde vorab gewürfelt**, nicht je Hub. Nur so kann das Warnzeichen ehrlich sein.
 - **Nasen-Fließband:** Vorrat enthält immer jede Nase, die gerade auf dem Band bestellt ist. Das macht jede Lage lösbar.
 - **Reihenfolge der Umsetzung:** Lippen, Fließband, Spiegel-Schnitt, Gummigesicht, vom einfachsten zum aufwendigsten. Jedes Spiel wird für sich fertig.

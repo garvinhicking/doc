@@ -14,7 +14,7 @@ Allein MUST jede Bewegung auf einer Seite gleichzeitig spiegelverkehrt auf der a
 - **THEN** schneidet rechts eine zweite Schere spiegelgleich mit
 
 ### Requirement: Zu zweit
-Berühren zwei Finger beide Hälften, MUST jeder seine eigene Seite schneiden. Beide Seiten SHALL am Ende verglichen werden.
+Berühren zwei Finger beide Hälften, MUST jeder seine eigene Seite schneiden, bis diese Maske fertig ist, auch wenn ein Finger zwischendurch abhebt. Beide Seiten SHALL am Ende verglichen werden.
 
 #### Scenario: Zwei Kinder
 - **WHEN** je ein Finger links und rechts schneidet
@@ -28,7 +28,7 @@ Die Linie MUST auf beiden Seiten gleich verlaufen, Hindernisse wie Oliven SHALL 
 - **THEN** kullert sie davon, ein Bonus entfällt, und es geht weiter
 
 ### Requirement: Ende
-Drei Masken MUST das Spiel beenden, spätestens nach etwa 75 Sekunden. Es MUST immer mindestens einen Stern geben, und der Patient SHALL auch die schiefste Maske stolz tragen.
+Drei Masken MUST das Spiel beenden, spätestens nach etwa 60 Sekunden. Es MUST immer mindestens einen Stern geben, und der Patient SHALL auch die schiefste Maske stolz tragen.
 
 #### Scenario: Schiefe Maske
 - **WHEN** eine Maske weit neben der Linie ausgeschnitten wurde

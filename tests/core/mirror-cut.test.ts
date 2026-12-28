@@ -27,6 +27,16 @@ describe('mirror cut', () => {
     finger(m, 2, 200, rowY(6));
     expect([m.state.cuts[0][3], m.state.cuts[1][3]]).toEqual([100, 200]);
   });
+  it('once shared, nobody cuts for the other when a finger is lifted', () => {
+    const m = begin();
+    finger(m, 1, -100, SHEET.top - 40); finger(m, 2, 200, SHEET.top - 40);
+    finger(m, 2, 0, 0, false);
+    finger(m, 1, -100, rowY(8));
+    expect(m.state.cuts[1].every((c) => c === null)).toBe(true);
+    finger(m, 2, 200, rowY(0)); finger(m, 2, 200, SHEET.bottom + 5); finger(m, 1, -100, SHEET.bottom + 5);
+    expect(m.state.phase).toBe('show');
+  });
+  it('a blind straight stroke is not worth three stars', () => { for (const seed of seeds) for (const level of ['easy', 'tricky'] as const) { const m = begin(seed, level); for (let i = 0; i < MASKS; i++) { finger(m, 1, -210, rowY(0)); finger(m, 1, -210, SHEET.bottom + 5); wait(m, 2); } expect(m.state.stars).toBeLessThan(3); } });
   it('fast strokes skip no row', () => { const m = begin(); finger(m, 1, -150, rowY(0)); finger(m, 1, -150, SHEET.bottom + 5); expect(m.state.phase).toBe('show'); });
   it('an olive on the other side rolls away and the cut goes on', () => {
     const m = begin(4, 'tricky');

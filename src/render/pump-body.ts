@@ -8,7 +8,18 @@ const BONE = 0xfff6dc;
 /** Below this only bones are left; just before, skin already looks like them. */
 export const BONES_FROM = -0.66;
 /** Where the hose is plugged in, in the coordinates of the body. */
-export const VALVES: Readonly<Record<Part, Pt>> = { head: [0, 84], armLeft: [-226, 498], armRight: [226, 498], belly: [0, 560], bottom: [0, 716], legLeft: [-96, 824], legRight: [96, 824] };
+export const VALVES: Readonly<Record<Part, Pt>> = { head: [0, 84], armLeft: [-226, 498], armRight: [226, 498], belly: [0, 540], bottom: [0, 716], legLeft: [-128, 868], legRight: [128, 868] };
+/** Arms make room for a big belly. */
+const aside = (air: Air): number => Math.max(0, air.belly) * 84;
+/** Where the valve is with this much air; it moves along with its part. */
+export function valveAt(part: Part, air: Air): Pt {
+  const [x, y] = VALVES[part];
+  if (part === 'head') return [x, NECK - (NECK - y) * headSize(air.head)];
+  if (part === 'armLeft' || part === 'armRight') return [x + Math.sign(x) * aside(air), y - Math.max(0, air[part]) * 18];
+  return [x, y];
+}
+/** Where the head sits on the body. */
+export const NECK = 319;
 
 const pale = (skin: number, air: number): number => mix(skin, BONE, Math.max(0, Math.min(1, (-air - 0.3) / 0.36)));
 const thick = (base: number, air: number, more: number): number => base * (air >= 0 ? 1 + air * more : 1 + air * 0.9);
@@ -20,13 +31,21 @@ function bone(g: Graphics, a: Pt, b: Pt): void {
   for (const [x, y] of [a, b]) for (const s of [-1, 1]) g.circle(x + nx * 13 * s, y + ny * 13 * s, 13).fill(BONE);
 }
 
+/** Lies behind head and shirt. */
+export const drawNeck = (g: Graphics, air: number, skin: number): void => limb(g, [[0, 280], [0, 370]], isBare(air) ? 26 : 84, pale(skin, air));
+
 /** The body from the front without its head, every part as full of air as it is. Clothes stay on, whatever happens. */
 export function drawPumpBody(g: Graphics, air: Air, skin: number, shirt: number, time: number, dance = 0): void {
   const sway = Math.sin(time * 7) * dance;
-  limb(g, [[0, 296], [0, 360]], isBare(air.head) ? 26 : 84, pale(skin, air.head));
   const hips = air.bottom >= 0 ? 1 + air.bottom * 0.62 : 1 + air.bottom * 0.3;
   // The bottom shows on both sides, seen from the front.
-  if (air.bottom > 0.05) for (const s of [-1, 1]) inkShape(g, ellipse(s * (92 + air.bottom * 92), 724, 78 + air.bottom * 66, 62 + air.bottom * 52, 30), { fill: 0x4b3b7a, line: 9, shade: true, lit: 0.92 });
+  if (air.bottom > 0.05) for (const s of [-1, 1]) {
+    const [cx, cy, rx, ry] = [s * (92 + air.bottom * 84), 716 - air.bottom * 22, 78 + air.bottom * 58, 62 + air.bottom * 66];
+    inkShape(g, ellipse(cx, cy, rx, ry, 32), { fill: 0x4b3b7a, line: 9, shade: true, lit: 0.92 });
+    inkStroke(g, [[cx + s * rx * 0.35, cy - ry * 0.72], [cx + s * rx * 0.68, cy - ry * 0.4], [cx + s * rx * 0.78, cy]], 13, 0x8a78c0, 0.2);
+    // A pocket under great tension
+    inkStroke(g, [[cx + s * rx * 0.2, cy + ry * 0.1], [cx + s * rx * 0.42, cy + ry * 0.5], [cx + s * rx * 0.72, cy + ry * 0.24]], 7, 0xffd21f, 0.6);
+  }
   for (const s of [-1, 1] as const) {
     const leg = air[s < 0 ? 'legLeft' : 'legRight'];
     const x = s * (92 + Math.max(0, leg) * 34);
@@ -39,21 +58,6 @@ export function drawPumpBody(g: Graphics, air: Air, skin: number, shirt: number,
       limb(g, path, thick(104, leg, 0.95), pale(skin, leg));
       const k = leg >= 0 ? 1 + leg * 0.35 : 1 + leg * 0.4;
       inkShape(g, smooth([[-44, -28], [46, -28], [92, 14], [72, 46], [-46, 46]] as Pt[], true, 6).map(([a, b]): Pt => [foot + s * a * k, 892 + b * k]), { fill: pale(skin, leg), line: 7, shade: true, lit: 0.9 });
-    }
-    const arm = air[s < 0 ? 'armLeft' : 'armRight'];
-    const lift = Math.max(0, arm) * 46 + Math.max(0, air.belly) * 26;
-    const hand: Pt = [s * (300 + lift * 0.4), 622 - lift * 1.6 - dance * (90 + sway * 60 * s)];
-    const way: Pt[] = [[s * 132, 402], [s * (226 + lift * 0.5), 498 - lift * 0.4], hand];
-    if (arm <= BONES_FROM) {
-      bone(g, way[0]!, way[1]!); bone(g, way[1]!, way[2]!);
-      inkShape(g, ellipse(hand[0], hand[1] + 14, 21, 19, 16), { fill: BONE, line: 5 });
-      for (let i = -1; i < 2; i++) limb(g, [[hand[0] + i * 12, hand[1] + 26], [hand[0] + i * 23, hand[1] + 70]], 11, BONE, 5);
-    } else {
-      const tint = pale(skin, arm);
-      limb(g, way, thick(78, arm, 1.2), tint);
-      const k = arm >= 0 ? 1 + arm * 0.5 : 1 + arm * 0.45;
-      inkShape(g, ellipse(hand[0], hand[1], 50 * k, 47 * k, 26), { fill: tint, line: 7, shade: true, lit: 0.88 });
-      for (let i = -1; i < 2; i++) limb(g, [[hand[0] + i * 26 * k, hand[1] + 30 * k], [hand[0] + i * 34 * k, hand[1] + 60 * k]], 21 * k, tint, 6);
     }
   }
   // Trousers, then the shirt with whatever is in it
@@ -75,9 +79,28 @@ export function drawPumpBody(g: Graphics, air: Air, skin: number, shirt: number,
     inkShape(g, ellipse(0, 556 + Math.max(0, belly) * 10, 84 * k, 62 * (0.4 + k * 0.6), 32), { fill: pale(skin, belly), line: 6, shade: true, lit: 0.9 });
     g.ellipse(0, 568 + Math.max(0, belly) * 14, 7 * k, 5 * k).fill(shadeOf(skin, 0.5));
   }
+  // In front of the belly, so nobody loses sight of them
+  for (const s of [-1, 1] as const) {
+    const arm = air[s < 0 ? 'armLeft' : 'armRight'];
+    const lift = Math.max(0, arm) * 46 + Math.max(0, air.belly) * 26;
+    const out = aside(air);
+    const hand: Pt = [s * (300 + lift * 0.4 + out), 622 - lift * 1.6 - dance * (90 + sway * 60 * s)];
+    const way: Pt[] = [[s * 132, 402], [s * (226 + lift * 0.5 + out), 498 - lift * 0.4], hand];
+    if (arm <= BONES_FROM) {
+      bone(g, way[0]!, way[1]!); bone(g, way[1]!, way[2]!);
+      inkShape(g, ellipse(hand[0], hand[1] + 14, 21, 19, 16), { fill: BONE, line: 5 });
+      for (let i = -1; i < 2; i++) limb(g, [[hand[0] + i * 12, hand[1] + 26], [hand[0] + i * 23, hand[1] + 70]], 11, BONE, 5);
+    } else {
+      const tint = pale(skin, arm);
+      limb(g, way, thick(78, arm, 1.2), tint);
+      const k = arm >= 0 ? 1 + arm * 0.5 : 1 + arm * 0.45;
+      inkShape(g, ellipse(hand[0], hand[1], 50 * k, 47 * k, 26), { fill: tint, line: 7, shade: true, lit: 0.88 });
+      for (let i = -1; i < 2; i++) limb(g, [[hand[0] + i * 26 * k, hand[1] + 30 * k], [hand[0] + i * 34 * k, hand[1] + 60 * k]], 21 * k, tint, 6);
+    }
+  }
 }
 /** How big the head is at this pressure. */
-export const headSize = (air: number): number => (air >= 0 ? 1 + air * 0.34 : 1 + air * 0.12);
+export const headSize = (air: number): number => (air >= 0 ? 1 + air * 0.42 : 1 + air * 0.12);
 export const isBare = (air: number): boolean => air <= BONES_FROM;
 
 /** A head without details, for the picture on the order. */

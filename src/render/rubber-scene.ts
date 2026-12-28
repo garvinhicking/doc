@@ -1,5 +1,5 @@
 import { Graphics } from 'pixi.js';
-import { HANDLES, type Handle, PEGS, REST, RUBBER_GOALS, RUBBER_SECONDS, type ReadonlyRubberState, type RubberEvent, SHAPES, type ShapeId, goalOf } from '../core/rubber';
+import { HANDLES, type Handle, NEAR, PEGS, REST, RUBBER_GOALS, RUBBER_SECONDS, type ReadonlyRubberState, type RubberEvent, SHAPES, type ShapeId, goalOf } from '../core/rubber';
 import { RUBBER } from './beauty-text';
 import { at, turned } from './clinic-draw';
 import { FinaleFrame } from './finale-frame';
@@ -112,10 +112,12 @@ export class RubberScene extends FinaleFrame {
         const [dx, dy] = [want.x - x, want.y - y];
         const len = Math.hypot(dx, dy);
         const wanted = SHAPES[s.shape]?.[h] !== undefined;
-        if (s.pegs.includes(h)) this.drawPeg(g, x, y, Math.atan2(y - 450, x));
+        const fits = len <= NEAR[s.level];
+        const wrong = s.pegs.includes(h) && !fits;
+        if (s.pegs.includes(h)) this.drawPeg(g, x + (wrong ? Math.sin(time * 30) * 5 : 0), y, Math.atan2(y - 450, x), wrong ? 0xff4a4a : fits ? 0x7fe07a : undefined);
         else {
           const r = (wanted ? 21 + Math.sin(time * 6) * 3 : 15);
-          g.circle(x, y, r + 6).fill(INK).circle(x, y, r).fill(wanted ? 0xffd21f : 0xffffff);
+          g.circle(x, y, r + 6).fill(INK).circle(x, y, r).fill(!fits ? 0xffd21f : wanted ? 0x3fdc5a : 0xffffff);
         }
         if (helped && wanted && len > 40) {
           const [ux, uy] = [dx / len, dy / len];
@@ -128,16 +130,16 @@ export class RubberScene extends FinaleFrame {
       for (let i = 0; i < PEGS - s.pegs.length; i++) this.drawPeg(g, -500 + i * 62, 908, -Math.PI / 2);
       this.progress(s.points, RUBBER_GOALS[s.level], 1 - (s.time - s.since) / RUBBER_SECONDS);
     }
-    this.finishFrame(s.points, s.time - s.since < 6 && !s.points ? RUBBER.start : RUBBER.go);
+    this.finishFrame(s.points, s.time - s.since < 6 && !s.points ? RUBBER.start : s.pegs.some((h) => Math.hypot(s.handles[h].x - goalOf(s.shape, h).x, s.handles[h].y - goalOf(s.shape, h).y) > NEAR[s.level]) ? RUBBER.wrong : RUBBER.go);
   }
 
   /** A clothes peg, pointing outwards. */
-  private drawPeg(g: Graphics, x: number, y: number, angle: number): void {
-    for (const d of [-1, 1]) inkShape(g, turned(([[-14, d * 3], [66, d * 9], [66, d * 26], [20, d * 22], [-14, d * 15]] as Pt[]), angle, x, y), { fill: 0xffc27a, line: 6, shade: true, lit: 0.88 });
+  private drawPeg(g: Graphics, x: number, y: number, angle: number, fill = 0xffc27a): void {
+    for (const d of [-1, 1]) inkShape(g, turned(([[-14, d * 3], [66, d * 9], [66, d * 26], [20, d * 22], [-14, d * 15]] as Pt[]), angle, x, y), { fill, line: 6, shade: true, lit: 0.88 });
     const [[cx, cy]] = turned([[24, 0]], angle, x, y) as [Pt];
     g.circle(cx, cy, 11).stroke({ color: INK, width: 9 }).circle(cx, cy, 11).stroke({ color: 0xdfe6ff, width: 4 });
   }
 
   protected override trophy(g: Graphics, x: number, y: number, k: number): void { inkShape(g, at(wonkyBox(-64, -74, 128, 150, 10, 4), x, y, k), { fill: 0xffffff, line: 8 * k }); inkShape(g, at(smooth([[-34, -20], [0, -54], [40, -28], [30, 20], [4, 38], [-28, 18]], true, 6), x, y, k), { fill: this.head?.look.skin ?? 0xffd9b8, line: 6 * k, shade: true, lit: 0.88 }); for (const s of [-1, 1]) g.circle(x + s * 13 * k, y - 16 * k, 5 * k).fill(INK); inkStroke(g, at([[-14, 6], [2, 16], [20, 2]], x, y, k), 6 * k, INK, 0.4); inkShape(g, starPoly(x + 56 * k, y - 66 * k, 5, 22 * k, 10 * k), { fill: 0xffd21f, line: 5 * k }); }
-  protected override icon(g: Graphics, x: number, y: number, k: number): void { this.drawPeg(g, x - 8 * k, y + 16 * k, -1.1); }
+  protected override icon(g: Graphics, x: number, y: number, k: number): void { inkShape(g, ellipse(x, y, 27 * k, 30 * k, 24), { fill: 0xffc9a3, line: 5 * k, shade: true, lit: 0.86 }); for (const s of [-1, 1]) g.circle(x + s * 9 * k, y - 5 * k, 4 * k).fill(INK); inkStroke(g, at([[-12, 9], [0, 17], [12, 9]], x, y, k), 5 * k, INK, 0.4); }
 }

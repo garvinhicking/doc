@@ -1691,6 +1691,9 @@ async function bodyPump(width, height) {
   await until('(s) => s.air.belly < -0.5');
   await touch('touchEnd');
   check(!(await ticked()), `${name}: done before the hose is off`);
+  // One tap only asks.
+  await touch('touchStart', [spots.off, 4]); await touch('touchEnd');
+  check(await page.evaluate(() => window.debug.beautyGame().state.phase) === 'play', `${name}: one tap ends the game`);
   await touch('touchStart', [spots.off, 4]); await touch('touchEnd');
   await until('(s) => s.phase === "done" && Object.values(s.air).every((v) => v === 0)');
   await page.waitForFunction(() => document.querySelector('#puzzlebar .tick').classList.contains('done'), null, { timeout: 4000 }).catch(() => check(false, `${name}: no tick`));
@@ -1733,7 +1736,7 @@ async function beautyGame(game, width, height) {
     await touch('touchStart', [await at(await state('(s) => s.riders[1].x + 10'), 440), 1]); await touch('touchEnd');
     await until('(s) => s.points === 2');
   } else if (game === 'cut') {
-    const way = await state('(s) => s.line.map((far, row) => [far, 210 + (570 * row) / 23 + 3])');
+    const way = await state('(s) => s.line.map((far, row) => [far, 210 + (570 * row) / 23 + 3 + 70])');
     await touch('touchStart', [await at(-way[0][0], way[0][1]), 1]);
     for (const [far, y] of way.slice(1, 8)) await touch('touchMove', [await at(-far, y), 1]);
     await until('(s) => s.cuts[0][7] !== null && s.cuts[1][7] !== null');

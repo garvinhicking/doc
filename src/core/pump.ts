@@ -15,6 +15,8 @@ export const PUMP_GOALS = [2, 3] as const;
 const STROKE = 2.4;
 /** The way through the room at the end. */
 export const FLY_SECONDS = 2.6;
+/** Then everybody can see that nothing has changed. */
+export const HOME_SECONDS = 1.3;
 const CREAK_AGAIN = 0.5;
 
 export type Order = Partial<Record<Part, Shape>>;
@@ -31,12 +33,13 @@ export type PumpEvent =
   | { type: 'floating' }
   | { type: 'skeleton' }
   | { type: 'released' }
+  | { type: 'landed' }
   | { type: 'finished'; stars: number };
 export interface PumpState {
   rngState: number;
   time: number;
   level: 'easy' | 'tricky';
-  phase: 'ready' | 'play' | 'fly' | 'done';
+  phase: 'ready' | 'play' | 'fly' | 'home' | 'done';
   since: number;
   /** -1 bare bones, 0 as born, 1 a balloon. */
   air: Record<Part, number>;
@@ -58,6 +61,8 @@ export class Pump {
   private events: PumpEvent[] = [];
   private creakedAt = -9;
   private whole: 1 | 0 | -1 = 0;
+  /** What there was to let out. */
+  private full = flat();
 
   constructor(seed: number) {
     this.data = { rngState: seed >>> 0, time: 0, level: 'easy', phase: 'ready', since: 0, air: flat(), hose: 'belly', flow: 0, order: null, points: 0, stars: 0 };
@@ -107,6 +112,7 @@ export class Pump {
 
   private release(): void {
     const s = this.data;
+    this.full = { ...s.air };
     Object.assign(s, { phase: 'fly', since: s.time, flow: 0 });
     this.events.push({ type: 'released' });
   }
@@ -115,10 +121,15 @@ export class Pump {
     const s = this.data;
     s.time += STEP;
     if (s.phase === 'fly') {
-      // Most of it goes at once, like a balloon.
       const left = Math.max(0, 1 - (s.time - s.since) / FLY_SECONDS);
-      for (const p of PARTS) s.air[p] = left <= 0 ? 0 : s.air[p] * (1 - STEP * 2.6);
+      for (const p of PARTS) s.air[p] = left > 0 ? this.full[p] * left : 0;
       if (left > 0) return;
+      Object.assign(s, { phase: 'home', since: s.time });
+      this.events.push({ type: 'landed' });
+      return;
+    }
+    if (s.phase === 'home') {
+      if (s.time - s.since < HOME_SECONDS) return;
       const [two, three] = PUMP_GOALS;
       s.phase = 'done';
       s.stars = s.points >= three ? 3 : s.points >= two ? 2 : 1;

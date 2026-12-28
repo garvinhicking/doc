@@ -17,7 +17,7 @@ function play(p: Pump, think: number): number {
     work(p, part, goal > p.state.air[part] ? 1 : -1, 0.2);
   }
   p.dispatch({ type: 'off' });
-  wait(p, 3);
+  wait(p, 4.2);
   return p.state.stars;
 }
 
@@ -70,7 +70,7 @@ describe('body pump', () => {
     const p = begin();
     work(p, 'head', 1, 1.3); work(p, 'legLeft', -1, 1.3);
     p.dispatch({ type: 'off' });
-    wait(p, 3);
+    wait(p, 4.2);
     expect(p.state.phase).toBe('done');
     expect(Object.values(p.state.air).every((v) => v === 0)).toBe(true);
     expect(p.state.stars).toBe(1);
@@ -78,8 +78,8 @@ describe('body pump', () => {
   it('ends by itself with a star, whatever anybody does', () => {
     const p = begin();
     const events: PumpEvent[] = [];
-    for (let i = 0; i < (PUMP_SECONDS + 3) * 120; i++) { p.tick(); events.push(...p.drainEvents()); }
-    expect(events).toEqual([{ type: 'released' }, { type: 'finished', stars: 1 }]);
+    for (let i = 0; i < (PUMP_SECONDS + 5) * 120; i++) { p.tick(); events.push(...p.drainEvents()); }
+    expect(events).toEqual([{ type: 'released' }, { type: 'landed' }, { type: 'finished', stars: 1 }]);
     expect(FULL).toBeLessThan(1);
   });
   it('is the same for the same seed', () => { const run = (): string => { const p = begin(9, 'tricky'); play(p, 0.4); return JSON.stringify(p.state); }; expect(run()).toBe(run()); });

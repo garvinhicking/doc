@@ -20,7 +20,7 @@
 
 ## 4. Review
 
-- [ ] 4.1 Mindestens eine Review-Runde durch Sonnet mit eigenem Blick auf Körperbilder, Ergebnis in review.md, Befunde umgesetzt und `npm run check` erneut grün
+- [x] 4.1 Mindestens eine Review-Runde durch Sonnet mit eigenem Blick auf Körperbilder, Ergebnis in review.md, Befunde umgesetzt und `npm run check` erneut grün
 
 ## Workflow follow-up
 

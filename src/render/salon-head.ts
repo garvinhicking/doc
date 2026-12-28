@@ -194,6 +194,8 @@ export class SalonHeadView {
   private model: Head;
   /** Nothing left but the skull and the hair on it. */
   bare = false;
+  /** Something else is where the mouth was. */
+  mouthless = false;
   /** Without neck and gown, for a body that is drawn by somebody else. */
   set headOnly(on: boolean) { this.body.visible = !on; }
 
@@ -411,7 +413,7 @@ export class SalonHeadView {
       if (paint.amount > 0) g.poly(flat(ellipse(box.x, box.y, box.rx, box.ry))).fill({ color: paint.color, alpha: paint.amount * 0.85 });
       if (isChild(look.kind)) for (const [x, y] of [[-20, -8], [0, 6], [19, -9]] as const) g.circle(box.x + x, box.y + y, 4).fill(shadeOf(skin, 0.55));
     }
-    this.drawMouth(g, mood, view, time);
+    if (!this.mouthless) this.drawMouth(g, mood, view, time);
     const { shifts, tight, browless } = (front ? this.warp : null) ?? { shifts: STAY, tight: 0, browless: false };
     if (look.shape.nose > 0) this.drawNose(g, front ? 0 : f, shifts[2]);
 

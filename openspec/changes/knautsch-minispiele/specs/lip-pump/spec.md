@@ -18,7 +18,7 @@ Es SHALL fünf Runden geben. Jeder Hub MUST die Lippen größer und die Runde we
 - **THEN** saust der Patient wie ein Ballon durchs Zimmer, landet weich, und die nächste Runde beginnt
 
 ### Requirement: Warnzeichen
-Die Grenze MUST in jeder Runde eine andere sein. Kurz davor MUST sie sich sichtbar und ohne Ton ankündigen, bei „Leicht“ deutlicher als bei „Knifflig“.
+Die Grenze MUST in jeder Runde eine andere sein. Mindestens einen Hub davor MUST sie sich sichtbar und ohne Ton ankündigen, bei „Leicht“ bis zu drei, bei „Knifflig“ bis zu zwei Hübe vorher. Wie viele Hübe noch gehen, MUST NOT erkennbar sein.
 
 #### Scenario: Fast zu viel
 - **WHEN** nur noch ein Hub bis zur Grenze fehlt

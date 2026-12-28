@@ -34,7 +34,7 @@
 
 ## 7. Review
 
-- [ ] 7.1 Je Spiel mindestens eine Review-Runde durch Sonnet zu Bedienbarkeit und Spielspaß, Ergebnis in review.md, Befunde umgesetzt und `npm run check` erneut grün
+- [x] 7.1 Je Spiel mindestens eine Review-Runde durch Sonnet zu Bedienbarkeit und Spielspaß, Ergebnis in review.md, Befunde umgesetzt und `npm run check` erneut grün
 
 ## Workflow follow-up
 

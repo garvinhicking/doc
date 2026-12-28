@@ -6,7 +6,7 @@ import { Pump, type PumpEvent } from '../core/pump';
 import type { BeautyGame } from '../core/puzzles';
 import { Rubber, type RubberEvent } from '../core/rubber';
 import { Chase, type ChaseEvent } from '../core/wrinkles';
-import { BeltScene, noseAt, riderAt } from '../render/belt-scene';
+import { BeltScene, CHOSEN, noseAt, riderAt } from '../render/belt-scene';
 import { CutScene } from '../render/cut-scene';
 import type { FinaleFrame } from '../render/finale-frame';
 import { LipScene, lipTarget } from '../render/lip-scene';
@@ -30,8 +30,9 @@ interface Parts<E, S extends { phase: string }, C extends Core<E, S>, F extends 
   create(seed: number): C;
   hear(event: E): void;
   update(core: C, dt: number): void;
-  down(core: C, x: number, y: number, id: number): void;
-  move?(core: C, x: number, y: number, id: number): void;
+  /** `byFinger` is a real finger that hides what is under it. */
+  down(core: C, x: number, y: number, id: number, byFinger: boolean): void;
+  move?(core: C, x: number, y: number, id: number, byFinger: boolean): void;
   up?(core: C, id: number): void;
 }
 /** Puts rules and picture together; which finger does what is up to the game. */
@@ -47,7 +48,7 @@ function join<E, S extends { phase: string }, C extends Core<E, S>, F extends Fi
       for (const event of core.drainEvents()) { parts.frame.handle(event); parts.hear(event); }
     },
     update: (dt) => parts.update(core, dt),
-    touch: (x, y, moving, _, id) => (moving ? parts.move?.(core, x, y, id) : parts.down(core, x, y, id)),
+    touch: (x, y, moving, byFinger, id) => (moving ? parts.move?.(core, x, y, id, byFinger) : parts.down(core, x, y, id, byFinger)),
     release: (id) => parts.up?.(core, id),
   };
 }
@@ -85,10 +86,10 @@ function pump({ width, compact, seed, sound, pitch }: GameHost): Game {
       frame.update(core.state, dt);
     },
     down: (core, x, y, id) => {
-      const hit = pumpTarget(frame.layout.width / 2, x, y);
+      const hit = pumpTarget(frame.layout.width / 2, x, y, frame.spotOf);
       if (!hit) return;
       if ('part' in hit) return core.dispatch({ type: 'hose', part: hit.part });
-      if (hit.button === 'off') return core.dispatch({ type: 'off' });
+      if (hit.button === 'off') return frame.confirmOff(!core.state.order) ? core.dispatch({ type: 'off' }) : sound.boing();
       lever = id;
       core.dispatch({ type: 'valve', flow: hit.button === 'pump' ? 1 : -1 });
     },
@@ -100,6 +101,7 @@ function pump({ width, compact, seed, sound, pitch }: GameHost): Game {
         case 'served': return sound.stars(event.count);
         case 'floating': return sound.relief(pitch());
         case 'skeleton': return sound.clink();
+        case 'landed': return sound.plop();
         case 'released': sound.hiss(); return sound.fart();
         case 'finished': return sound.party();
       }
@@ -116,6 +118,7 @@ function lips({ width, compact, seed, sound, pitch }: GameHost): Game {
       switch (event.type) {
         case 'pumped': return event.warning ? sound.squeak() : sound.plopAt(event.strokes);
         case 'banked': return sound.stars(event.points > 9 ? 3 : 2);
+        case 'slept': return sound.snore();
         case 'flown': sound.hiss(); sound.fart(); return sound.ouch(pitch());
         case 'round': return sound.swish();
         case 'finished': return sound.party();
@@ -128,31 +131,29 @@ function lips({ width, compact, seed, sound, pitch }: GameHost): Game {
 const TAP = 26;
 function belt({ width, compact, seed, sound, pitch }: GameHost): Game {
   const frame = new BeltScene(width, compact);
-  let holder = -1;
-  let from = { x: 0, y: 0 };
-  const put = (core: NoseBelt, x: number, y: number): boolean => {
-    const rider = frame.hand && riderAt(core.state, x, y);
+  const { hands } = frame;
+  const put = (core: NoseBelt, nose: number, x: number, y: number): boolean => {
+    const rider = riderAt(core.state, x, y);
     if (rider === null) return false;
-    core.dispatch({ type: 'put', rider, nose: frame.hand!.nose });
-    frame.hand = null;
+    core.dispatch({ type: 'put', rider, nose });
     return true;
   };
   return join({
-    frame, create: (s) => { holder = -1; return new NoseBelt(s); }, update: (core: NoseBelt, dt) => frame.update(core.state, dt),
+    frame, create: (s) => { hands.clear(); return new NoseBelt(s); }, update: (core: NoseBelt, dt) => frame.update(core.state, dt),
     down: (core, x, y, id) => {
       const nose = noseAt(x, y);
-      // One nose at a time, in one hand.
-      if (nose !== null && holder < 0) { holder = id; from = { x, y }; frame.hand = { nose, x, y, dragged: false }; return sound.pop(); }
-      if (nose === null && frame.hand && !frame.hand.dragged) put(core, x, y);
+      if (nose !== null) { hands.set(id, { nose, x, y, fromX: x, fromY: y, dragged: false }); return sound.pop(); }
+      const chosen = hands.get(CHOSEN);
+      if (chosen && put(core, chosen.nose, x, y)) hands.delete(CHOSEN);
     },
-    move: (_, x, y, id) => { if (id === holder && frame.hand) Object.assign(frame.hand, { x, y, dragged: frame.hand.dragged || Math.hypot(x - from.x, y - from.y) > TAP }); },
+    move: (_, x, y, id) => { const hand = hands.get(id); if (hand) Object.assign(hand, { x, y, dragged: hand.dragged || Math.hypot(x - hand.fromX, y - hand.fromY) > TAP }); },
     up: (core, id) => {
-      if (id !== holder) return;
-      holder = -1;
-      const { hand } = frame;
+      const hand = hands.get(id);
+      if (!hand) return;
+      hands.delete(id);
       // Tapped only: it stays chosen until a head is tapped.
-      if (!hand?.dragged) return;
-      if (!put(core, hand.x, hand.y)) { frame.hand = null; sound.put(); }
+      if (!hand.dragged) hands.set(CHOSEN, hand);
+      else if (!put(core, hand.nose, hand.x, hand.y)) sound.put();
     },
     hear: (event: BeltEvent) => {
       switch (event.type) {
@@ -165,12 +166,14 @@ function belt({ width, compact, seed, sound, pitch }: GameHost): Game {
   }, seed);
 }
 
+/** The cut runs above the finger, so everybody sees where it goes. */
+const ABOVE = 70;
 function cut({ width, compact, seed, sound }: GameHost): Game {
   const frame = new CutScene(width, compact);
   return join({
     frame, create: (s) => new MirrorCut(s), update: (core: MirrorCut, dt) => frame.update(core.state, dt),
-    down: (core, x, y, id) => core.dispatch({ type: 'finger', id, x, y, down: true }),
-    move: (core, x, y, id) => core.dispatch({ type: 'finger', id, x, y, down: true }),
+    down: (core, x, y, id, byFinger) => core.dispatch({ type: 'finger', id, x, y: y - (byFinger ? ABOVE : 0), down: true }),
+    move: (core, x, y, id, byFinger) => core.dispatch({ type: 'finger', id, x, y: y - (byFinger ? ABOVE : 0), down: true }),
     up: (core, id) => core.dispatch({ type: 'finger', id, x: 0, y: 0, down: false }),
     hear: (event: CutEvent) => {
       switch (event.type) {

@@ -38,6 +38,15 @@ describe('rubber face', () => {
     expect(r.state.pegs).toEqual([]);
     expect(at(r, 'chin')).toBeLessThan(2);
   });
+  it('trembling and rolling off do not stop a peg', () => {
+    const r = begin();
+    finger(r, 1, 0, 680); finger(r, 1, 0, 780);
+    for (let i = 0; i < 12; i++) { finger(r, 1, (i % 2) * 14, 780 + (i % 3) * 5); wait(r, 0.05); }
+    expect(r.state.pegs).toEqual(['chin']);
+    finger(r, 1, 18, 796); finger(r, 1, 0, 0, false); wait(r, 1);
+    expect(r.state.pegs).toEqual(['chin']);
+    expect(at(r, 'chin')).toBeGreaterThan(80);
+  });
   it('there are fewer pegs than handles', () => {
     expect(PEGS).toBeLessThan(HANDLES.length);
     const r = begin();

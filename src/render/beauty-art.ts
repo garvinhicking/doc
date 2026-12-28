@@ -83,7 +83,8 @@ export function drawNose(g: Graphics, kind: number, x: number, y: number, k: num
     inkStroke(g, at([[-78, 12], [0, 20], [78, 12]], x, y, k), 8 * k, INK, 0.4);
     for (const s of [-1, 1]) g.ellipse(x + s * 14 * k, y - 16 * k, 5 * k, 7 * k).fill(INK);
   } else if (kind === 6) {
-    inkShape(g, at(smooth([[-30, -26], [10, -30], [160, -58], [176, -40], [168, -24], [14, 30], [-30, 28]], true, 5), x, y, k), { fill: 0xd99a5a, line: 8 * k, shade: true, lit: 0.9 });
+    inkShape(g, at(smooth([[-30, -26], [10, -30], [160, -58], [176, -40], [168, -24], [14, 30], [-30, 28]], true, 5), x, y, k), { fill: 0xa06a34, line: 8 * k, shade: true, lit: 0.9 });
+    for (const [a, b] of [[30, -20], [74, -28], [116, -36]] as const) g.ellipse(x + a * k, y + b * k, 10 * k, 5 * k).fill(0x6b431c);
     inkStroke(g, at([[112, -48], [128, -86], [150, -100]], x, y, k), 11 * k, INK, 0.5);
     inkShape(g, at(ellipse(160, -106, 20, 12, 16), x, y, k), { fill: 0x5fc43a, line: 5 * k });
   } else {

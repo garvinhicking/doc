@@ -3,9 +3,11 @@ import { STEP } from './stepper';
 
 /** Inflatable lips: every stroke makes them bigger and the round worth more, until one is too many. */
 export const LIP_ROUNDS = 5;
-export const LIP_GOALS = { easy: [8, 18], tricky: [11, 24] } as const;
+export const LIP_GOALS = { easy: [14, 45], tricky: [18, 65] } as const;
 /** Strokes that are safe at least and at most. */
-const LIMIT = { easy: [3, 8], tricky: [2, 9] } as const;
+const LIMIT = { easy: [2, 8], tricky: [2, 9] } as const;
+/** So many strokes before the last safe one the trembling begins, at least one and nobody knows how many. */
+const LEAD = { easy: 3, tricky: 2 } as const;
 /** A round nobody plays ends by itself. */
 export const WAIT_SECONDS = 9;
 const BANK_SECONDS = 1.3;
@@ -19,6 +21,8 @@ export type LipCommand = { type: 'start'; level: 'easy' | 'tricky' } | { type: '
 export type LipEvent =
   | { type: 'pumped'; strokes: number; warning: boolean }
   | { type: 'banked'; points: number }
+  /** Nobody has pumped at all. */
+  | { type: 'slept' }
   | { type: 'flown'; lost: number }
   | { type: 'round'; round: number }
   | { type: 'finished'; stars: number };
@@ -32,13 +36,17 @@ export interface LipState {
   strokes: number;
   /** The last stroke that still holds. Drawn by lot before the round, so the warning is honest. */
   limit: number;
+  /** Trembles from this stroke on. */
+  warnFrom: number;
+  /** Limits of the rounds to come, every one different. */
+  deck: number[];
   pumpedAt: number;
-  /** How every round ended: points, or 0 for a flight. */
+  /** How every round ended: points, 0 for a flight, -1 for a nap. */
   results: number[];
   points: number;
   stars: number;
 }
-export type ReadonlyLipState = Readonly<Omit<LipState, 'results'>> & { readonly results: readonly number[] };
+export type ReadonlyLipState = Readonly<Omit<LipState, 'results' | 'deck'>> & { readonly results: readonly number[] };
 
 export class Lips {
   private readonly data: LipState;
@@ -46,7 +54,7 @@ export class Lips {
   private events: LipEvent[] = [];
 
   constructor(seed: number) {
-    this.data = { rngState: seed >>> 0, time: 0, level: 'easy', phase: 'ready', since: 0, round: 1, strokes: 0, limit: 0, pumpedAt: -9, results: [], points: 0, stars: 0 };
+    this.data = { rngState: seed >>> 0, time: 0, level: 'easy', phase: 'ready', since: 0, round: 1, strokes: 0, limit: 0, warnFrom: 1, deck: [], pumpedAt: -9, results: [], points: 0, stars: 0 };
     this.rng = new Rng(this.data);
   }
 
@@ -58,8 +66,10 @@ export class Lips {
     return out;
   }
 
-  /** One more and it is too much. When it is easy the trembling begins a stroke earlier. */
-  static trembles(s: ReadonlyLipState): boolean { return s.phase === 'play' && s.strokes > 0 && s.strokes >= s.limit - (s.level === 'easy' ? 1 : 0); }
+  /** Some more may be fine, or not. */
+  static trembles(s: ReadonlyLipState): boolean { return s.phase === 'play' && s.strokes > 0 && s.strokes >= s.warnFrom; }
+  /** How hard, 0 to 1. It only counts the strokes since it began, so it does not give the limit away. */
+  static alarm(s: ReadonlyLipState): number { return Lips.trembles(s) ? Math.min(1, 0.4 + (s.strokes - s.warnFrom) * 0.3) : 0; }
 
   private enter(phase: LipState['phase']): void {
     this.data.phase = phase;
@@ -69,10 +79,8 @@ export class Lips {
   private begin(): void {
     const s = this.data;
     s.strokes = 0;
-    const [least, most] = LIMIT[s.level];
-    let limit: number;
-    do limit = this.rng.int(least, most); while (limit === s.limit);
-    s.limit = limit;
+    s.limit = s.deck.shift()!;
+    s.warnFrom = Math.max(1, s.limit - this.rng.int(1, LEAD[s.level]));
     this.enter('play');
     this.events.push({ type: 'round', round: s.round });
   }
@@ -82,6 +90,8 @@ export class Lips {
     if (command.type === 'start') {
       if (s.phase !== 'ready') return;
       s.level = command.level;
+      const [least, most] = LIMIT[s.level];
+      s.deck = this.rng.shuffle(Array.from({ length: most - least + 1 }, (_, i) => least + i)).slice(0, LIP_ROUNDS);
       return this.begin();
     }
     if (s.phase !== 'play') return;
@@ -100,6 +110,11 @@ export class Lips {
 
   private bank(): void {
     const s = this.data;
+    if (!s.strokes) {
+      s.results.push(-1);
+      this.events.push({ type: 'slept' });
+      return this.enter('banked');
+    }
     const points = worth(s.strokes);
     s.points += points;
     s.results.push(points);

@@ -55,19 +55,19 @@ export const CHASE = {
 } as const;
 type Shape = 'full' | 'normal' | 'empty';
 export const PUMP = {
-  start: 'Die Körperpumpe! Tipp auf einen Körperteil, dann pumpen oder Luft raus.', free: 'Alles geliefert! Jetzt pump, wie du willst. Oder: Schlauch ab!', more: 'Tipp auf einen Körperteil und halt den Hebel.', picture: 'Bestellung wie abgebildet. Farbe kann abweichen.',
-  served: ['Geliefert! Bitte hier unterschreiben.', 'Passt! Leider ohne Garantie.', 'Und weg damit! Alles ausverkauft.'], floating: 'Er schwebt! Bitte Fenster schließen.', skeleton: 'Klapper, klapper! Das Skelett tanzt schon mal vor.',
-  full: 'Quietsch! Mehr geht nicht rein.', empty: 'Klapper! Mehr geht nicht raus.', released: 'Pfffffft! Garantie erloschen!',
-  verdicts: ['„Und das hält?“ – „Bis Sie bezahlt haben.“ Echte Luftpumpen nur für Reifen und Bälle!', '„Alles wieder da, wo es war. Puh!“ Echte Luftpumpen nur für Reifen und Bälle!', '„Netter Körper. Aber meiner sitzt besser.“ Zwei Sterne! Echte Pumpen: nur für Reifen und Bälle.', '„Traumkörper, dreimal geliefert, dreimal zurück.“ Drei Sterne! Echte Pumpen: nur für Reifen und Bälle.'],
+  start: 'Die Körperpumpe! Tipp auf einen Körperteil, dann pumpen oder Luft raus.', free: 'Alles geliefert! Jetzt pump, wie du willst. Oder: Schlauch ab!', more: 'Tipp auf einen Körperteil und halt den Hebel gedrückt!', picture: 'Bestellung wie abgebildet. Farbe kann abweichen.',
+  served: ['Geliefert! Bitte hier unterschreiben.', 'Passt! Leider ohne Garantie.', 'Und weg damit! Alles ausverkauft.'], floating: 'Abgehoben! Bitte Fenster schließen.', skeleton: 'Klapper, klapper! Das Skelett tanzt schon mal vor.',
+  full: 'Quietsch! Mehr geht nicht rein.', empty: 'Klapper! Mehr geht nicht raus.', released: 'Pfffffft! Garantie erloschen!', landed: 'Alles wie vorher. Bis auf die Frisur vielleicht.', sure: 'Schlauch wirklich ab? Dann tipp noch mal!',
+  verdicts: ['„Und das hält?“ – „Bis Sie bezahlt haben.“ Echte Luftpumpen nur für Reifen und Bälle!', '„Alles wieder da, wo es war. Puh!“ Echte Luftpumpen nur für Reifen und Bälle!', '„Nett. Ich nehm trotzdem den gebrauchten.“ Zwei Sterne! Echte Pumpen: nur für Reifen und Bälle.', '„Traumkörper, dreimal geliefert, dreimal zurück.“ Drei Sterne! Echte Pumpen: nur für Reifen und Bälle.'],
   buttons: { pump: 'Pumpen', drain: 'Luft raus', off: 'Schlauch ab!', order: 'Bestellung' },
   parts: {
     arms: { full: 'Arme wie Popcorn', empty: 'Arme wie Spaghetti', normal: 'Arme wie geliefert' }, legs: { full: 'Beine wie Baumstämme', empty: 'Beine wie Stelzen', normal: 'Beine wie geliefert' },
-    belly: { full: 'Bauch wie ein Wasserball', empty: 'Bauch: nur Rippen, bitte', normal: 'Bauch wie geliefert' }, bottom: { full: 'Po wie zwei Melonen', empty: 'Po: heute geschlossen', normal: 'Po wie geliefert' },
+    belly: { full: 'Bauch wie ein Wasserball', empty: 'Bauch: einmal Xylophon', normal: 'Bauch wie geliefert' }, bottom: { full: 'Po wie zwei Melonen', empty: 'Po: heute geschlossen', normal: 'Po wie geliefert' },
     head: { full: 'Kopf wie ein Ballon', empty: 'Kopf: einmal Totenkopf', normal: 'Kopf wie geliefert' },
   } satisfies Record<string, Record<Shape, string>>,
 } as const;
 export const LIPS = {
-  start: 'Schlauchboot-Lippen! Pumpen bringt Punkte. Aber nicht zu viel!', go: 'Noch einen Hub? Oder lieber sichern?', tremble: 'Sie zittern! Jetzt sichern!', banked: 'Gesichert! Schwimmt sogar.', flown: 'Pfffffft! Eine Lippe zu weit.', idle: 'Tipp auf „Pumpen“!',
+  start: 'Schlauchboot-Lippen! Pumpen bringt Punkte. Aber nicht zu viel!', go: 'Noch einen Hub? Oder lieber sichern?', tremble: 'Sie zittern! Sichern? Oder einer geht noch …', slept: 'Runde verschlafen. Auch gesund.', banked: 'Gesichert! Schwimmt sogar.', flown: 'Pfffffft! Eine Lippe zu weit.', idle: 'Tipp auf „Pumpen“!',
   buttons: { pump: 'Pumpen!', stop: 'Sichern!' }, round: 'Runde',
   verdicts: ['„Ich nehm die Lippen, die ich mitgebracht hab.“ Ein Stern.', '„Küsschen? Geht erst, wenn ich gelandet bin.“ Ein Stern.', '„Seetauglich! Fast.“ Luft raus, zwei Sterne!', '„Mit diesen Lippen brauch ich kein Boot.“ Luft raus, drei Sterne!'],
 } as const;
@@ -80,7 +80,7 @@ export const CUT = {
   verdicts: ['Die Gurke bleibt heute ganz. Ein Stern.', 'Schief ist das neue Gerade. Ein Stern.', 'Fast wie aus dem Prospekt. Zwei Sterne!', 'Links wie rechts! Das schafft kein Gesicht. Drei Sterne!'],
 } as const;
 export const RUBBER = {
-  start: 'Gummigesicht! Zieh es in die Form des Schattens.', go: 'Ziehen und kurz stillhalten: Dann klemmt eine Klammer.', noPegs: 'Alle Klammern weg! Den hier musst du festhalten.', off: 'Klammer ab, schnalz!', matched: ['Klick! Passt.', 'Bitte recht freundlich!', 'Kunst! Kann man so lassen.', 'So sieht mein Passfoto aus.'],
+  start: 'Gummigesicht! Zieh es in den Schatten. Stillhalten: Klammer!', go: 'Ziehen und kurz stillhalten: Dann klemmt eine Klammer.', noPegs: 'Alle Klammern weg! Den hier musst du festhalten.', off: 'Klammer ab, schnalz!', wrong: 'Die rote Klammer sitzt falsch. Tipp sie an!', matched: ['Klick! Passt.', 'Bitte recht freundlich!', 'Kunst! Kann man so lassen.', 'So sieht mein Passfoto aus.'],
   verdicts: ['„Ich bleib, wie ich bin.“ Vernünftig. Ein Stern.', 'Schnalz! Alles wieder da. Ein Stern.', 'Dehnbar wie eine Ausrede! Zwei Sterne!', 'Schnalz! Drei Sterne, und kein bisschen ausgeleiert!'],
 } as const;
 /** Every text, for the test. */

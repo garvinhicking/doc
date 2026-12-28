@@ -7,7 +7,7 @@ Beschreibt das Minispiel Gummigesicht, bei dem ein federndes Gesicht in eine vor
 ## ADDED Requirements
 
 ### Requirement: Ziehen und Zurückfedern
-Das Gesicht MUST an mehreren Griffpunkten ziehbar sein und nach dem Loslassen zurückfedern. Eine Klammer MUST einen Punkt festhalten, bis sie wieder gelöst wird. Die Zahl der Klammern SHALL kleiner sein als die Zahl der Griffpunkte.
+Das Gesicht MUST an mehreren Griffpunkten ziehbar sein und nach dem Loslassen zurückfedern. Wird ein gezogener Punkt kurz stillgehalten, MUST eine Klammer ihn festhalten, bis er angetippt oder weitergezogen wird. Sitzt sie falsch, MUST das zu sehen sein. Die Zahl der Klammern SHALL kleiner sein als die Zahl der Griffpunkte.
 
 #### Scenario: Losgelassen
 - **WHEN** ein gezogener Punkt ohne Klammer losgelassen wird

@@ -43,7 +43,7 @@ Es SHALL drei Bestellungen geben, die für einige Körperteile prall, normal ode
 - **THEN** klingelt es, und die nächste Bestellung erscheint
 
 ### Requirement: Schlauch ab
-Das Spiel MUST jederzeit mit „Schlauch ab“ enden können und SHALL nach etwa 75 Sekunden von selbst enden. Danach MUST jeder Körperteil wieder genau so sein wie vorher. Es MUST immer mindestens einen Stern geben.
+Das Spiel MUST jederzeit mit „Schlauch ab“ enden können, solange Bestellungen offen sind erst beim zweiten Antippen, und SHALL nach etwa 75 Sekunden von selbst enden. Danach MUST jeder Körperteil wieder genau so sein wie vorher. Es MUST immer mindestens einen Stern geben.
 
 #### Scenario: Alles wieder normal
 - **WHEN** der Schlauch abgenommen wird

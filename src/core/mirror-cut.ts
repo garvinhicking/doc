@@ -2,15 +2,15 @@ import { Rng } from './rng';
 import { STEP } from './stepper';
 
 /** The mirror cut: a cucumber mask lies on the table, and what one pair of scissors does on the left, the other does on the right. */
-export const CUT_SECONDS = 75;
+export const CUT_SECONDS = 60;
 export const MASKS = 3;
-export const CUT_GOALS = { easy: [18, 40], tricky: [24, 46] } as const;
+export const CUT_GOALS = { easy: [19, 30], tricky: [17, 30] } as const;
 /** The mask from top to bottom, and where its middle is. */
 export const SHEET = { top: 210, bottom: 780, x: 0, half: 330 } as const;
 /** So many heights are cut one after the other. */
 export const ROWS = 24;
 /** Good is within this distance of the line. */
-export const EXACT = { easy: 46, tricky: 30 } as const;
+export const EXACT = { easy: 30, tricky: 21 } as const;
 const REACH = 150;
 const SHOW_SECONDS = 1.8;
 export const rowY = (row: number): number => SHEET.top + ((SHEET.bottom - SHEET.top) * row) / (ROWS - 1);
@@ -36,6 +36,8 @@ export interface CutState {
   /** What has been cut, by side and row. */
   cuts: [(number | null)[], (number | null)[]];
   olives: Olive[];
+  /** Two hands have shared this mask; from then on nobody cuts for the other. */
+  shared: boolean;
   /** Fingers and the side each one works on. */
   fingers: Record<number, { side: 0 | 1; x: number; y: number }>;
   points: number;
@@ -50,7 +52,7 @@ export class MirrorCut {
   private events: CutEvent[] = [];
 
   constructor(seed: number) {
-    this.data = { rngState: seed >>> 0, time: 0, level: 'easy', phase: 'ready', since: 0, began: 0, mask: 1, line: [], cuts: [[], []], olives: [], fingers: {}, points: 0, stars: 0 };
+    this.data = { rngState: seed >>> 0, time: 0, level: 'easy', phase: 'ready', since: 0, began: 0, mask: 1, line: [], cuts: [[], []], olives: [], shared: false, fingers: {}, points: 0, stars: 0 };
     this.rng = new Rng(this.data);
     this.lay();
   }
@@ -72,13 +74,14 @@ export class MirrorCut {
     const s = this.data;
     const [a, b] = [this.rng.range(0.7, 1.5), this.rng.range(1.6, 3)];
     const [u, v] = [this.rng.range(0, 6), this.rng.range(0, 6)];
-    const wild = s.level === 'easy' ? 26 : 44;
+    const wild = s.level === 'easy' ? 42 : 60;
     s.line = Array.from({ length: ROWS }, (_, i) => {
       const t = i / (ROWS - 1);
       // A face more or less, with waves of its own.
       const oval = Math.sin(Math.PI * (0.16 + t * 0.7)) * 250;
       return Math.max(70, Math.min(300, oval + (Math.sin(t * 6.3 * a + u) + Math.sin(t * 6.3 * b + v) * 0.6) * wild));
     });
+    s.shared = false;
     s.cuts = [s.line.map(() => null), s.line.map(() => null)];
     // The first mask is for getting used to it.
     const n = s.mask === 1 ? (s.level === 'easy' ? 0 : 1) : s.level === 'easy' ? 2 : 3;
@@ -118,7 +121,8 @@ export class MirrorCut {
   private snip(finger: { side: 0 | 1; x: number; y: number }, x: number, y: number): void {
     const s = this.data;
     Object.assign(finger, { x, y });
-    const sides: (0 | 1)[] = MirrorCut.paired(s) ? [finger.side] : [finger.side, finger.side ? 0 : 1];
+    s.shared ||= MirrorCut.paired(s);
+    const sides: (0 | 1)[] = s.shared ? [finger.side] : [finger.side, finger.side ? 0 : 1];
     const far = Math.max(20, Math.min(SHEET.half, finger.side ? x - SHEET.x : SHEET.x - x));
     for (const side of sides) {
       const row = MirrorCut.next(s, side);
@@ -144,13 +148,13 @@ export class MirrorCut {
     }
   }
 
-  /** Up to 12 for the line, 3 for both sides being alike, and one for every olive still in its place. */
+  /** Up to 12 for the line, 3 for two good sides that are alike, and one for every olive still in its place. */
   private rate(): { points: number; olives: number } {
     const s = this.data;
     const good = s.cuts.flatMap((cuts) => cuts.map((c, row) => c !== null && Math.abs(c - s.line[row]!) <= EXACT[s.level])).filter(Boolean).length;
     const alike = s.line.filter((_, row) => { const [a, b] = [s.cuts[0][row], s.cuts[1][row]]; return a != null && b != null && Math.abs(a - b) <= 40; }).length;
     const olives = s.olives.filter((o) => !o.hit).length;
-    return { points: Math.round((good / (ROWS * 2)) * 12) + (alike > ROWS * 0.85 ? 3 : 0) + olives, olives };
+    return { points: Math.round((good / (ROWS * 2)) * 12) + (alike > ROWS * 0.85 && good > ROWS * 1.5 ? 3 : 0) + olives, olives };
   }
 
   private finishMask(): void {
