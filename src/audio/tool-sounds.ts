@@ -23,7 +23,7 @@ export const isNoise = (wave: Layer['wave']): wave is 'lowpass' | 'bandpass' | '
 /** These do their work with one touch and need no running sound. */
 type Silent = 'pin' | 'stencil' | 'ring' | 'stud';
 /** What the clinics add; the rest of their tools borrow a sound. */
-type ClinicSound = 'saw' | 'ice' | 'bandage' | 'tube' | 'bag';
+type ClinicSound = 'saw' | 'ice' | 'bandage' | 'tube' | 'bag' | 'gas';
 /** The camera in the race under full steam. */
 export type LoopTool = 'motor' | ClinicSound | ToolId | Exclude<BellyTool, 'plum' | 'tea'> | Exclude<SalonTool, Silent>;
 export const isLoopTool = (tool: ToolId | SalonTool | BellyTool): tool is Exclude<LoopTool, 'motor' | ClinicSound> => tool in TOOL_SOUNDS;
@@ -76,6 +76,8 @@ export const TOOL_SOUNDS: Record<LoopTool, readonly Layer[]> = {
   bandage: [{ wave: 'bandpass', hz: 1350, q: 1.1, level: 1.1, wobble: [480, 1.9], beat: 1.9 }, { wave: 'triangle', hz: 349, level: 0.14, wobble: [60, 1.9] }],
   tube: [{ wave: 'sine', hz: 410, level: 0.26, wobble: [260, 5.2], beat: 5.2, bite: 1.9 }, { wave: 'bandpass', hz: 820, q: 10, level: 0.8, wobble: [380, 2.6], bite: 1.6 }],
   bag: [{ wave: 'lowpass', hz: 900, level: 1.2, wobble: [480, 0.8] }, { wave: 'sawtooth', hz: 66, level: 0.1, wobble: [16, 0.8], bite: 1.6 }],
+  // A sleepy cloud with a lullaby in it
+  gas: [{ wave: 'lowpass', hz: 1500, level: 0.7, wobble: [500, 0.6] }, { wave: 'sine', hz: 523, level: 0.2, wobble: [131, 0.6] }, { wave: 'sine', hz: 784, level: 0.1, wobble: [98, 1.2] }],
   // From here on: the hair salon.
   // Warm water gurgling over the basin.
   spray: [{ wave: 'bandpass', hz: 1900, q: 1.2, level: 0.7, wobble: [400, 3] }, { wave: 'sine', hz: 340, level: 0.16, wobble: [170, 9], beat: 6 }],

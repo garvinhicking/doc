@@ -359,6 +359,23 @@ export class Sound {
   stars(count: number): void { for (let i = 0; i < count; i++) this.note([1047, 1319, 1568][i]!, [1047, 1319, 1568][i]!, i === 2 ? 0.4 : 0.16, 'triangle', 0.32, 0.12 + i * 0.14); }
   nope(): void { this.note(240, 200, 0.12, 'square', 0.2); this.note(190, 150, 0.18, 'square', 0.2, 0.13); }
   step(): void { [784, 1047].forEach((f, i) => this.note(f, f, 0.16, 'triangle', 0.35, i * 0.08)); }
+  sneeze(pitch: number): void { this.voice([pitch * 1.3, pitch * 1.9, pitch * 0.8], [Sound.A, Sound.I, Sound.O], 0.1, 0.9); this.rumble(2400, 0.5, 1, 0.12); this.rumble(700, 0.7, 0.9, 0.16); }
+  /** A skin that is tuned well */
+  drum(): void { this.note(196, 98, 0.3, 'sine', 0.8); this.note(392, 330, 0.12, 'triangle', 0.25); }
+  /** Cow, cat, owl and frog. */
+  animal(which: number): void {
+    if (which === 0) return this.voice([110, 128, 120, 92], [Sound.O, Sound.O, Sound.A, Sound.O], 0.24, 0.9);
+    if (which === 1) return this.voice([420, 620, 560, 380], [Sound.I, Sound.A, Sound.A, Sound.O], 0.15, 0.6);
+    if (which === 2) { for (const [t, long] of [[0, 0.22], [0.36, 0.55]] as const) this.note(430, 390, long, 'sine', 0.5, t); return undefined; }
+    for (const t of [0, 0.3, 0.6]) for (let i = 0; i < 5; i++) this.note(170 + i * 22, 130 + i * 18, 0.035, 'square', 0.3, t + i * 0.034);
+    return undefined;
+  }
+  /** What a throat sounds like as a mouse, a bear, a robot or an opera singer. */
+  funnyVoice(which: number, pitch: number): void {
+    if (which === 2) return [220, 220, 330, 165].forEach((f, i) => this.note(f, f, 0.12, 'square', 0.25, i * 0.14));
+    const k = [3.2, 0.42, 1, 1.9][which] ?? 1;
+    this.voice([1, 1.25, 1.5, 1.25, 1].map((f) => pitch * f * k), [Sound.A, Sound.E, Sound.I, Sound.O, Sound.A], which === 3 ? 0.24 : 0.13, 0.7);
+  }
   /** Tatütata. */
   siren(): void { for (let i = 0; i < 6; i++) this.note(i % 2 ? 587 : 440, i % 2 ? 587 : 440, 0.3, 'square', 0.13, i * 0.32); }
   /** Two thumps, brighter when in time. */

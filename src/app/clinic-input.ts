@@ -1,4 +1,4 @@
-import { type Clinic, ZONE_SLACK } from '../core/clinic';
+import { type Clinic, PARTY_SECONDS, ZONE_SLACK } from '../core/clinic';
 import type { ClinicLayout } from '../render/clinic-layout';
 import { type Rect, contains } from '../render/layout';
 import type { Aim } from './options';
@@ -12,6 +12,8 @@ export interface ClinicInputHost {
   aim(fingerY: number): Aim;
   onRest(resting: boolean): void;
   onNote(): boolean;
+  /** The button after the party. */
+  onNext(): void;
   toScene(x: number, y: number): { x: number; y: number };
 }
 
@@ -34,7 +36,7 @@ export function attachClinicInput(target: HTMLElement, host: ClinicInputHost): v
     const { help } = l;
     if (contains({ x: help.x - 4, y: help.y - 16, w: help.w + 8, h: help.h + 32 }, x, y)) return clinic.dispatch({ type: 'help' });
     if (contains(l.caption, x, y) && host.onNote()) return;
-    if (s.phase === 'party') { if (contains(l.next, x, y)) clinic.dispatch({ type: 'nextPatient' }); return; }
+    if (s.phase === 'party') { if (contains(l.next, x, y) && s.time - s.since > PARTY_SECONDS) host.onNext(); return; }
     if (s.phase === 'over') {
       const near = s.cases.filter((c) => !c.solved).map((c) => { const { at, r } = clinic.plan.zones[c.zone]!; return { zone: c.zone, d: Math.hypot(at.x - x, at.y - y) / (r + ZONE_SLACK) }; }).sort((a, b) => a.d - b.d)[0];
       if (near && near.d < 1) clinic.dispatch({ type: 'enter', zone: near.zone });

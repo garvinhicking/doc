@@ -16,11 +16,13 @@ export class ClinicMode implements Mode {
     this.clinic = new Clinic(plan, host.seed, host.wanted && { ailments: host.wanted });
     this.scene = new ClinicScene(this.clinic, art, host.width, host.compact);
     attachClinicInput(host.canvas, {
-      clinic: this.clinic, active: () => this.active, layout: () => this.scene.layout, slots: () => this.scene.slots, aim: host.aim, onNote: host.onNote, toScene: host.toScene,
+      clinic: this.clinic, active: () => this.active, layout: () => this.scene.layout, slots: () => this.scene.slots, aim: host.aim, onNote: host.onNote, toScene: host.toScene, onNext: () => this.next(),
       onRest: (resting) => { this.scene.resting = resting; },
     });
   }
 
+  /** Everybody is healthy again; a profession may have something else in store first. */
+  protected next(): void { this.clinic.dispatch({ type: 'nextPatient' }); }
   /** Fingers belong to the clinic. */
   protected get active(): boolean { return true; }
   get view(): Container { return this.scene.view; }

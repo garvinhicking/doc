@@ -38,6 +38,8 @@ export interface HeadPlace {
 /** Everything a profession brings along: words and pictures. */
 export interface ClinicArt {
   shelf: string;
+  /** On the button after the party. */
+  nextLabel?: string;
   listTitle: string;
   cheers: readonly string[];
   /** Called out for two players, like "Jetzt verarztet". */
@@ -243,7 +245,10 @@ export class ClinicScene {
     word.position.set(back.w * 0.13, -2);
     this.backButton.addChild(arrow, word);
     this.nextButton = button(next, 0x19d3b0);
-    this.nextButton.addChild(Object.assign(label('Der Nächste, bitte!', 46, 'Bangers'), { y: -3 }));
+    const go = label(this.art.nextLabel ?? 'Der Nächste, bitte!', 46, 'Bangers');
+    go.scale.set(Math.min(1, (next.w - 44) / go.width));
+    go.y = -3;
+    this.nextButton.addChild(go);
     this.hud.addChild(this.work, captionBox, corner, this.count, q, this.backButton, this.nextButton, this.list);
   }
 
@@ -351,7 +356,7 @@ export class ClinicScene {
       this.head!.view.scale.set(place.scale);
       this.head!.view.rotation = place.tilt ?? 0;
       this.head!.view.position.set(place.x, place.y);
-      this.head!.update({ ...this.model, phase: partying ? 'party' : 'style', mood: this.art.mood(m) ?? this.mood.is, tool: { ...this.model.tool, x: (tool.x - place.x) / place.scale, y: (tool.y - place.y) / place.scale } }, time, dt, 'front');
+      this.head!.update({ ...this.model, phase: partying ? 'party' : 'style', mood: this.art.mood(m) ?? (partying ? 'happy' : this.mood.is), tool: { ...this.model.tool, x: (tool.x - place.x) / place.scale, y: (tool.y - place.y) / place.scale } }, time, dt, 'front');
     }
     this.back.clear();
     this.front.clear();

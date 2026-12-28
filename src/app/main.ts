@@ -27,6 +27,7 @@ import { Quality } from './quality';
 import { type Profession, setupProfessions } from './professions';
 import type { Mode, ModeHost } from './mode';
 import { ClinicMode } from './clinic-mode';
+import { EntMode } from './ent-mode';
 import { TRAUMA } from '../core/trauma';
 import { TRAUMA_ART } from '../render/trauma-art';
 import { GastroMode } from './gastro-mode';
@@ -46,6 +47,7 @@ const names = document.getElementById('names') as HTMLFormElement;
 const MODES: Record<Exclude<Profession, 'dentist'>, (host: ModeHost) => Mode> = {
   salon: (host) => new SalonMode(host),
   race: (host) => new GastroMode(host),
+  ent: (host) => new EntMode(host),
   trauma: (host) => new ClinicMode(host, TRAUMA, TRAUMA_ART),
 };
 
