@@ -7,12 +7,15 @@ import type { Mode, ModeHost } from './mode';
 
 const VOICES = { boy: 290, girl: 330, man: 125, woman: 215 };
 
+export const NEXT_PUZZLE = 'Nächstes Puzzle!';
+
 /** A profession that looks after bodies. All of them run here, they differ in plan and pictures. */
 export class ClinicMode implements Mode {
   protected readonly clinic: Clinic;
   protected readonly scene: ClinicScene;
 
   constructor(protected readonly host: ModeHost, plan: Plan, protected readonly art: ClinicArt) {
+    if (host.practice) this.art = art = { ...art, nextLabel: NEXT_PUZZLE };
     this.clinic = new Clinic(plan, host.seed, host.wanted && { ailments: host.wanted });
     this.scene = new ClinicScene(this.clinic, art, host.width, host.compact);
     attachClinicInput(host.canvas, {
@@ -22,7 +25,7 @@ export class ClinicMode implements Mode {
   }
 
   /** Everybody is healthy again; a profession may have something else in store first. */
-  protected next(): void { this.clinic.dispatch({ type: 'nextPatient' }); }
+  protected next(): void { if (this.host.practice) this.host.practice.next(); else this.clinic.dispatch({ type: 'nextPatient' }); }
   /** Fingers belong to the clinic. */
   protected get active(): boolean { return true; }
   get view(): Container { return this.scene.view; }
@@ -32,6 +35,7 @@ export class ClinicMode implements Mode {
     const { phase, players, player } = this.clinic.state;
     return phase === 'call' ? `${this.art.callAbove} ${players[player]}! ${this.art.callBelow(players[1 - player]!)}.` : this.scene.hint;
   }
+  get solved(): boolean { const { cases } = this.clinic.state; return cases.length > 0 && cases.every((c) => c.solved); }
   get background(): number { return this.clinic.state.head.look.background; }
   get calling(): boolean { return this.clinic.state.phase === 'call'; }
   get debug(): object { return { clinic: this.clinic, clinicLayout: () => this.scene.layout, clinicSlots: () => this.scene.slots, hint: () => this.scene.hint }; }

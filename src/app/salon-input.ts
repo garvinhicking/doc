@@ -12,6 +12,7 @@ export interface SalonInputHost {
   onRest(resting: boolean): void;
   /** The note was tapped; returns whether it can be read aloud. */
   onNote(): boolean;
+  onNext(): void;
   onQuit(): void;
   /** Client pixels to scene coordinates with the origin at the top centre. */
   toScene(x: number, y: number): { x: number; y: number };
@@ -73,7 +74,7 @@ export function attachSalonInput(target: HTMLElement, host: SalonInputHost): { t
     if (s.announcing) return salon.dispatch({ type: 'beginTurn' });
     if (s.phase === 'party') {
       if (s.time < s.partyAt + 1.6) return;
-      if (contains(l.next, x, y)) salon.dispatch({ type: 'nextCustomer' });
+      if (contains(l.next, x, y)) host.onNext();
       else if (contains(l.quit, x, y)) host.onQuit();
       else if (contains(l.caption, x, y)) host.onNote();
       return;

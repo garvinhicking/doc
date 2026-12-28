@@ -66,6 +66,8 @@ export interface InputHost {
   onSwitch(lamp: number, drag: SwitchDrag | null): void;
   /** Turns the pages of the photo wall. */
   onWallTurn(direction: 1 | -1): void;
+  /** The button at the party. */
+  onNext(): void;
   onFinish(): void;
   onKeep(): void;
   /** The note was tapped; returns whether it can be read aloud. */
@@ -221,7 +223,7 @@ export function attachInput(target: HTMLElement, host: InputHost, signal: AbortS
     }
     if (s.phase === 'party') {
       if (contains(layout.wall, x, y) || (!contains(layout.next, x, y) && host.isOnPhoto(x, y))) return game.dispatch({ type: 'openWall' });
-      if (contains(layout.next, x, y)) game.dispatch({ type: 'nextPatient' });
+      if (contains(layout.next, x, y)) host.onNext();
       return;
     }
     const { help } = layout;

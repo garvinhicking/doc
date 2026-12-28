@@ -64,6 +64,13 @@ export function fulfilled(wish: Wish, head: Head): number {
   }
 }
 
+/** Whether there is anything to do about a wish on this head. */
+export function suits(wish: Wish, head: Head): boolean {
+  if (wish.type === 'beard') return head.beard.some((t) => t.length > 0.1) && fulfilled(wish, head) < 0.8;
+  if (wish.type === 'wash') return head.locks.some((l) => l.dirt > 0);
+  return !(fulfilled(wish, head) > 0.5);
+}
+
 export interface Task {
   tool: SalonTool;
   /** What to choose for the tool; null if any will do. */

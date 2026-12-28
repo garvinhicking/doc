@@ -391,7 +391,7 @@ export class BellyScene {
 
   private phase = '';
   private words(state: ReadonlyBellyState): string {
-    if (state.phase === 'relief') return 'Der Bauch ist wieder froh. Jetzt fahren wir mit der Kamera hinein!';
+    if (state.phase === 'relief') return `Der Bauch ist wieder froh.${state.alone ? '' : ' Jetzt fahren wir mit der Kamera hinein!'}`;
     if (state.phase === 'prep') return PREP_TEXT[PREP[state.prep.step] ?? 'light'];
     const next = nextCure(state);
     if (!next) return 'Auf geht es!';

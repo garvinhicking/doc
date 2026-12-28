@@ -1,6 +1,7 @@
 import type { Container } from 'pixi.js';
 import { isLoopTool } from '../audio/tool-sounds';
 import { Salon, type SalonEvent, type SalonLevel, nextTask } from '../core/salon';
+import type { Wish } from '../core/salon-wishes';
 import { type SalonLayout, choiceCells } from '../render/salon-layout';
 import { SalonScene } from '../render/salon-scene';
 import type { Mode, ModeHost } from './mode';
@@ -14,8 +15,8 @@ export class SalonMode implements Mode {
   private readonly scene: SalonScene;
   private readonly input: { tick(now: number): void };
 
-  constructor(private readonly host: ModeHost) {
-    this.salon = new Salon(host.seed);
+  constructor(private readonly host: ModeHost, wish?: Wish) {
+    this.salon = new Salon(host.seed, wish && { wishes: [wish], fitting: true });
     this.scene = new SalonScene(host.width, host.compact, this.salon.state, host.snap);
     this.input = attachSalonInput(host.canvas, {
       salon: this.salon,
@@ -23,6 +24,7 @@ export class SalonMode implements Mode {
       aim: host.aim,
       onNote: host.onNote,
       onRest: (resting) => { this.scene.resting = resting; },
+      onNext: () => { if (host.practice) host.practice.next(); else this.salon.dispatch({ type: 'nextCustomer' }); },
       onQuit: () => {
         host.sound.nope();
         if (this.scene.confirmQuit()) location.reload();
@@ -40,6 +42,7 @@ export class SalonMode implements Mode {
   }
 
   get hint(): string { return this.scene.hint; }
+  get solved(): boolean { const { wishes } = this.salon.state; return wishes.length > 0 && wishes.every((w) => w.progress >= 1); }
   get background(): number { return this.salon.state.head.look.background; }
   get calling(): boolean { return this.salon.state.announcing; }
   get debug(): object { return { salon: this.salon, salonLayout: () => this.scene.layout, nextTask, choiceCells }; }

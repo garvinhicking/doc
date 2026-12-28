@@ -5,7 +5,7 @@ import {
   BEARD_SHAPES, type BeardShape, FACE_PARTS, type FacePart, type Hairdo, type Head, LEAST_FOR_HAIRDO, LOCK_REACH, type Lock, type Paint, SPOTS, type Spot, STUBBLE,
   type View, createHead, hang, inShape, lockAt, locksAt, partBox, spotPoint, tuftPoint,
 } from './salon-head';
-import { type Task, type Wish, createWishes, fulfilled, guardLength, taskFor } from './salon-wishes';
+import { type Task, type Wish, createWishes, fulfilled, suits, guardLength, taskFor } from './salon-wishes';
 
 export type SalonLevel = 'easy' | 'tricky';
 export type SalonMood = 'pain' | 'calm' | 'happy' | 'shocked' | 'giggle' | 'wet';
@@ -105,10 +105,13 @@ export class Salon {
   private finished = -1;
   private readonly wanted: readonly Wish[] | undefined;
 
-  constructor(seed: number, options: { wishes?: readonly Wish[] } = {}) {
+  constructor(seed: number, options: { wishes?: readonly Wish[]; fitting?: boolean } = {}) {
     this.wanted = options.wishes;
     const holder = { rngState: seed >>> 0 };
-    const head = createHead(new Rng(holder));
+    const rng = new Rng(holder);
+    let head = createHead(rng);
+    // Somebody whose wish is not fulfilled yet, and can be.
+    if (options.fitting && options.wishes) for (let i = 0; i < 300 && !options.wishes.every((wish) => suits(wish, head)); i++) head = createHead(rng);
     this.data = {
       rngState: holder.rngState, time: 0, phase: 'title', level: 'easy', players: [], player: 0, announcing: false, announcedAt: 0,
       customer: 1, arrivedAt: 0, head, wishes: [], view: 'front', tray: 0, choices: {}, stencil: null,

@@ -14,6 +14,10 @@ export interface ModeHost {
   /** Only while testing: these cases and no others. */
   wanted?: readonly string[];
   snap: Snap;
+  /** Ends listeners outside the canvas once the profession is left. */
+  signal: AbortSignal;
+  /** One single puzzle instead of whole visits; `finale` is the race or the little game at the end. */
+  practice?: { finale: boolean; next(): void };
   aim(fingerY: number): Aim;
   /** The note was tapped; returns whether it can be read aloud. */
   onNote(): boolean;
@@ -41,6 +45,8 @@ export interface Mode {
   help(): void;
   /** One frame; `paused` while the options are open. */
   frame(steps: number, dt: number, paused: boolean): void;
+  /** What was wanted is done; only asked for single puzzles. */
+  readonly solved: boolean;
   /** For the browser test. */
   readonly debug: object;
 }

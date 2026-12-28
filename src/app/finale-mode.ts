@@ -52,6 +52,7 @@ export abstract class FinaleMode extends ClinicMode {
   override start(level: 'easy' | 'tricky', players?: readonly string[]): void {
     this.level = level;
     super.start(level, players);
+    if (this.host.practice?.finale) this.open();
   }
   override resize(width: number, compact: boolean): void {
     super.resize(width, compact);
@@ -67,7 +68,14 @@ export abstract class FinaleMode extends ClinicMode {
     this.both.addChild(view);
   }
 
+  override get solved(): boolean { return this.host.practice?.finale ? this.playing && this.finale.done : super.solved; }
+
   protected override next(): void {
+    if (this.host.practice && !this.host.practice.finale) return super.next();
+    this.open();
+  }
+
+  private open(): void {
     const { head, patient } = this.clinic.state;
     this.playing = true;
     this.opened = performance.now();
@@ -78,6 +86,7 @@ export abstract class FinaleMode extends ClinicMode {
   }
 
   private back(): void {
+    if (this.host.practice) return this.host.practice.next();
     this.playing = false;
     this.show(this.scene.view);
     this.clinic.dispatch({ type: 'nextPatient' });
@@ -104,7 +113,7 @@ export abstract class FinaleMode extends ClinicMode {
       this.finale.touch(x, y, true, e.pointerType === 'touch');
     });
     for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, (e) => { if (fingers.delete(e.pointerId) && !fingers.size && this.playing) this.finale.lift?.(); });
-    document.addEventListener('keydown', (e) => { if (this.playing && this.finale.key?.(e.key)) e.preventDefault(); });
+    document.addEventListener('keydown', (e) => { if (this.playing && this.finale.key?.(e.key)) e.preventDefault(); }, { signal: this.host.signal });
   }
 
   override frame(steps: number, dt: number, paused: boolean): void {

@@ -1,6 +1,6 @@
 import { Container } from 'pixi.js';
 import { isLoopTool } from '../audio/tool-sounds';
-import { Belly, type BellyEvent, nextCure } from '../core/belly';
+import { Belly, type BellyEvent, type TroubleId, nextCure } from '../core/belly';
 import type { Head } from '../core/salon-head';
 import { BellyScene } from '../render/belly-scene';
 import type { Rect } from '../render/layout';
@@ -24,7 +24,7 @@ export class GastroMode implements Mode {
   private leaving = -1;
 
   constructor(private readonly host: ModeHost) {
-    this.belly = new Belly(host.seed);
+    this.belly = new Belly(host.seed, host.practice && { alone: true, troubles: host.wanted as TroubleId[] });
     this.scene = new BellyScene(host.width, host.compact);
     this.race = new RaceMode(host, { active: () => this.racing, onAgain: () => this.visit() });
     attachBellyInput(host.canvas, {
@@ -37,6 +37,7 @@ export class GastroMode implements Mode {
   get layout(): { options: Rect } { return this.racing ? this.race.layout : this.scene.layout; }
   get hint(): string { return this.racing ? this.race.hint : this.scene.hint; }
   get spoken(): string { return this.racing ? this.race.spoken : this.scene.hint; }
+  get solved(): boolean { const { troubles } = this.belly.state; return troubles.length > 0 && troubles.every((t) => t.solved); }
   get background(): number { return this.racing ? this.race.background : this.belly.state.head.look.background; }
   get calling(): boolean { return this.racing && this.race.calling; }
   get debug(): object { return { ...this.race.debug, belly: this.belly, bellyLayout: () => this.scene.layout, nextCure, racing: () => this.racing }; }

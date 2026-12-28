@@ -26,6 +26,12 @@ import { SURPRISE_IDS, type SurpriseId, germAt } from '../core/surprises';
 import { Quality } from './quality';
 import { type Profession, setupProfessions } from './professions';
 import type { Mode, ModeHost } from './mode';
+import { PuzzleBook } from './puzzle-book';
+import { type PuzzlePage, setupPuzzlePage } from './puzzle-page';
+import type { Puzzle } from '../core/puzzles';
+import { createHead } from '../core/salon-head';
+import { Rng } from '../core/rng';
+import { RaceMode } from './race-mode';
 import { ClinicMode } from './clinic-mode';
 import { EntMode } from './ent-mode';
 import { SkinMode } from './skin-mode';
@@ -202,8 +208,11 @@ async function boot(): Promise<void> {
     const found = { left: left ?? parseFloat(css.paddingLeft), right: right ?? parseFloat(css.paddingRight), bottom: bottom ?? parseFloat(css.paddingBottom) };
     // Swiping up from the home bar switches apps, so the tools keep a little more distance.
     if (found.bottom > 0) found.bottom += 8;
+    // The bar with the puzzles lies below the picture.
+    if (!bar.hidden) found.bottom = bar.offsetHeight;
     return freeSide(found, Number(wish.get('angle') ?? screen.orientation?.angle ?? 0));
   };
+  const bar = document.getElementById('puzzlebar')!;
   let insets = measure();
   let viewport = fitViewport(app.screen.width, app.screen.height, insets);
   const scene = new Scene(viewport.width, (target, frame) => app.renderer.generateTexture({ target, frame, resolution: 0.45, antialias: true }));
@@ -249,6 +258,7 @@ async function boot(): Promise<void> {
   layout();
 
   let level: Level = 'easy';
+  let backdrop = -1;
   const options = loadOptions(() => localStorage, matchMedia('(prefers-reduced-motion: reduce)').matches);
   const speaker = new Speaker();
   let optionsPage: OptionsPage | null = null;
@@ -384,6 +394,7 @@ async function boot(): Promise<void> {
       (gallery.keeping === 'broken' ? sound.nope : sound.pop).call(sound);
       gallery.build(game.state, scene.layout);
     },
+    onNext: () => { if (puzzles.current) puzzles.next(); else game.dispatch({ type: 'nextPatient' }); },
     onFinish: () => {
       sound.nope();
       if (!scene.gallery.finish(game.state, scene.layout)) return;
@@ -411,25 +422,75 @@ async function boot(): Promise<void> {
     if ((p && p === last.profession) || (l && l === last.level)) button.click();
   }
   /** The practice closes, its place on the screen belongs to the other profession. */
-  const open = (create: (host: ModeHost) => Mode, players?: string[]): void => {
-    if (mode) return;
-    dentist.abort();
-    root.removeChild(scene.view);
+  const open = (create: (host: ModeHost) => Mode, players?: string[], extra: Pick<ModeHost, 'wanted' | 'practice'> = {}): void => {
+    close();
+    root.removeChildren();
+    // Every visit has a glass pane of its own, so nothing of the one before reacts to fingers.
+    pane = Object.assign(document.createElement('div'), { className: 'pad' });
+    stage.append(pane);
+    room = new AbortController();
     const wanted = wish.get('cases')?.split(',');
-    mode = create({ ...(wanted && { wanted }), canvas: app.canvas, width: viewport.width, compact: viewport.scale < 0.55, seed, sound, aim, onNote: readNote, toScene: place, snap: snap(0.6) });
+    mode = create({ ...(wanted && { wanted }), ...extra, canvas: pane, signal: room.signal, width: viewport.width, compact: viewport.scale < 0.55, seed: extra.practice ? crypto.getRandomValues(new Uint32Array(1))[0]! : seed, sound, aim, onNote: readNote, toScene: place, snap: snap(0.6) });
     root.addChild(mode.view);
     settle();
     mode.start(level, players);
+    begun();
+  };
+  let pane: HTMLElement | null = null;
+  let room: AbortController | null = null;
+  const close = (): void => {
+    room?.abort();
+    pane?.remove();
+    sound.tool(null, 0);
+    speaker.stop();
+    const old = mode;
+    mode = null;
+    root.removeChildren();
+    old?.view.destroy({ children: true });
+  };
+  const begun = (): void => {
     title.hidden = true;
     gearButton.hidden = false;
+    backdrop = -1;
     placeButtons();
     stayAwake();
-    if (params.has('debug')) Object.assign((window as unknown as { debug: object }).debug, mode.debug);
+    if (params.has('debug')) Object.assign(window, { debug: { ...basics, ...mode?.debug } });
   };
-  const start = (players?: string[]): void => {
+  const show = (puzzle: Puzzle): void => {
+    if (!title.hidden) wake();
+    const { profession: who, task } = puzzle;
+    fit();
+    if (who === 'dentist') {
+      close();
+      root.addChild(scene.view);
+      if (task.kind === 'problem') game.dispatch({ type: 'practice', level, problem: task.problem });
+      if (task.kind === 'obstacle') game.dispatch({ type: 'practice', level, obstacle: task.obstacle });
+      layout();
+      return begun();
+    }
+    const practice = { finale: task.kind === 'finale', next: () => puzzles.next() };
+    const wanted = task.kind === 'case' ? { wanted: [task.case] } : {};
+    open((host) => {
+      if (task.kind === 'wish') return new SalonMode(host, task.wish);
+      if (who !== 'race' || !practice.finale) return MODES[who](host);
+      const race = new RaceMode(host, { active: () => true, onAgain: practice.next });
+      race.seat(createHead(new Rng({ rngState: host.seed })));
+      return race;
+    }, undefined, { ...wanted, practice });
+  };
+  const puzzles: PuzzlePage = setupPuzzlePage(new PuzzleBook(() => localStorage), { show, sound });
+  const puzzleDone = (): boolean => {
+    const { task } = puzzles.current!;
+    if (mode) return mode.solved;
+    return task.kind === 'obstacle' ? game.state.obstacle === null : game.state.teeth.every((t) => t.problem === null || t.healed);
+  };
+  const wake = (): void => {
     if (options.fullscreen) requestFullscreen();
     sound.unlock();
     speaker.unlock();
+  };
+  const start = (players?: string[]): void => {
+    wake();
     if (profession !== 'dentist') return open(MODES[profession], players);
     game.dispatch({ type: 'start', level, ...(players && { players }) });
   };
@@ -466,25 +527,26 @@ async function boot(): Promise<void> {
   });
 
   const portrait = matchMedia('(orientation: portrait)');
-  let backdrop = -1;
   let zoomed = 1;
   app.ticker.maxFPS = 0;
   app.ticker.add((t) => {
     if (quality.frame(t.elapsedMS)) app.renderer.resize(app.screen.width, app.screen.height, quality.resolution);
     const steps = stepper.advance(t.elapsedMS / 1000);
+    const paused = Boolean(optionsPage?.open) || puzzles.open;
+    if (puzzles.current) puzzles.solved(puzzleDone());
     if (mode) {
       // Nothing goes on behind the options or behind "please turn your device".
-      if (options.help && !optionsPage?.open && !portrait.matches) mode.help();
-      mode.frame(steps, Math.min(t.elapsedMS / 1000, 0.1), Boolean(optionsPage?.open) || portrait.matches);
+      if (options.help && !paused && !portrait.matches) mode.help();
+      mode.frame(steps, Math.min(t.elapsedMS / 1000, 0.1), paused || portrait.matches);
       if (gearButton.hidden !== mode.calling) gearButton.hidden = mode.calling;
       if (placed !== mode.layout) placeButtons();
       if (backdrop !== mode.background) app.renderer.background.color = backdrop = mode.background;
-      speaker.update(document.hidden || optionsPage?.open ? '' : mode.spoken, performance.now() / 1000, mode.calling || Boolean(mode.urgent));
+      speaker.update(document.hidden || paused ? '' : mode.spoken, performance.now() / 1000, mode.calling || Boolean(mode.urgent));
       sound.duckForVoice(speaker.speaking);
       return;
     }
-    if (options.help && !optionsPage?.open && game.state.phase !== 'title') game.dispatch({ type: 'help', steady: true });
-    for (let i = steps; i > 0; i--) if (!optionsPage?.open) game.tick();
+    if (options.help && !paused && game.state.phase !== 'title') game.dispatch({ type: 'help', steady: true });
+    for (let i = steps; i > 0; i--) if (!paused) game.tick();
     for (const event of game.drainEvents()) {
       if (event.type === 'gameStarted') {
         title.hidden = true;
@@ -493,11 +555,11 @@ async function boot(): Promise<void> {
       }
       scene.handle(event, game.state);
       if (event.type === 'fineDone') book.rate(game.state.teeth[event.tooth]!.problem!, event.stars);
-      if (event.type === 'photoTaken') {
+      if (event.type === 'photoTaken' && !puzzles.current) {
         const fresh = book.add(game.state.patient.look.guise, event.photo.problems);
         if (fresh.guise || fresh.problems.length) scene.discover(fresh.guise, fresh.problems, event.photo.stars, game.state);
       }
-      if (event.type === 'photoTaken' && scene.gallery.keeping === 'on') keepPhotos();
+      if (event.type === 'photoTaken' && !puzzles.current && scene.gallery.keeping === 'on') keepPhotos();
       playSound(sound, game, event);
     }
     const { state } = game;
@@ -520,7 +582,7 @@ async function boot(): Promise<void> {
     }
     const slurping = state.helpers.some((h) => h.id === 'sucker' && h.working);
     // Tools fall silent while the options are open.
-    if (optionsPage?.open) sound.tool(null, 0);
+    if (paused) sound.tool(null, 0);
     else if (!state.tool.down && slurping) sound.tool('suction', 1);
     else sound.tool(state.tool.down ? state.tool.active : null, state.tool.working || state.tool.target ? 1 : 0);
     // The dance follows the flourish of the party.
@@ -531,11 +593,13 @@ async function boot(): Promise<void> {
     sound.duckForVoice(speaker.speaking);
   });
   // Read-only access for the browser smoke test.
-  if (params.has('debug')) Object.assign(window, { debug: { game, germAt, aim, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout } });
+  const basics = { game, germAt, aim, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current };
+  if (params.has('debug')) Object.assign(window, { debug: basics });
   document.getElementById('build')!.textContent = __BUILD__;
   startButton.textContent = '1 Spieler';
   startButton.disabled = false;
   pairButton.hidden = false;
+  document.getElementById('open-puzzles')!.hidden = false;
   document.getElementById('question')!.hidden = false;
   document.getElementById('level')!.hidden = false;
   document.getElementById('profession')!.hidden = false;

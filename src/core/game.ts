@@ -56,6 +56,8 @@ export type Command =
   | { type: 'pullObstacle'; dx: number; dy: number }
   | { type: 'releaseObstacle' }
   | { type: 'tapObstacle' }
+  /** One single problem or obstacle, everything else is prepared. */
+  | { type: 'practice'; level: Level; problem?: ProblemId; obstacle?: ObstacleId }
   /** `steady` is the help that is always on. */
   | { type: 'help'; steady?: boolean }
   /** A bare finger on the face, in scene coordinates. */
@@ -462,6 +464,7 @@ export class Game {
 
   dispatch(command: Command): void {
     const s = this.s;
+    if (command.type === 'practice') return this.practise(command.level, command.problem, command.obstacle);
     if (s.announcing && command.type !== 'beginTurn') return;
     if (s.wallOpen && command.type !== 'closeWall') return;
     switch (command.type) {
@@ -757,6 +760,25 @@ export class Game {
     this.emit({ type: 'patientArrived' });
     if (s.players.length) s.player = 1 - s.player;
     this.announce();
+  }
+
+  /** Puts somebody with just this in the chair, whatever happened before. */
+  private practise(level: Level, problem: ProblemId = 'plaque', obstacle?: ObstacleId): void {
+    const { s } = this;
+    const guise = obstacle === 'bone' ? 'dino' : GUISE_IDS.find((id) => GUISES[id].problems.includes(problem)) ?? null;
+    const number = s.patientNumber + 1;
+    const fits = (kind: Kind): boolean => fitting([problem], kind).length > 0 && (!obstacle || guise !== null || OBSTACLES[obstacle].fits(kind));
+    do s.patient = this.createPatient(s.time, number, s.patient.look, guise); while (!fits(s.patient.look.kind));
+    Object.assign(s, {
+      phase: 'treat', level, patientNumber: number, teeth: this.createTeeth([problem]), obstacle: obstacle ? createObstacle(obstacle) : null,
+      lamps: this.createLamps(['none', 'none', 'none']), greetings: [], bib: { ...this.createBib(s.bib.style), worn: true, wornAt: s.time, pos: { ...BIB_WORN } }, tool: this.createTool(),
+      tray: 0, lastTooth: null, examined: null, stars: [], helpers: [], surprise: null, closeup: null, hint: { step: { type: 'none' }, until: 0 },
+      partyAt: Infinity, canContinue: false, players: [], player: 0, announcing: false, wallOpen: false,
+    } satisfies Partial<GameState>);
+    this.justDone = null;
+    this.spent = this.justRemoved = false;
+    this.trayDue = true;
+    this.emit({ type: 'gameStarted' }, { type: 'patientArrived' });
   }
 
   private announce(): void {

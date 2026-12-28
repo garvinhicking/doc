@@ -208,7 +208,10 @@ export class Clinic {
   constructor(readonly plan: Plan, seed: number, options: { ailments?: readonly string[] } = {}) {
     this.wanted = options.ailments;
     const holder = { rngState: seed >>> 0 };
-    const head = createHead(new Rng(holder));
+    const rng = new Rng(holder);
+    let head = createHead(rng);
+    const adult = options.ailments?.some((id) => plan.ailments[id]?.grownUps);
+    while (adult && isChild(head.look.kind)) head = createHead(rng);
     this.data = {
       rngState: holder.rngState, time: 0, phase: 'title', since: 0, level: 'easy', players: [], player: 0, patient: 1, head, cases: [], zone: null, tray: [],
       tool: { active: null, x: 0, y: 0, down: false, working: false }, beat: { at: -9, good: false, inTime: 0 }, calm: 0, faintAfter: -1, interrupted: null, leaveAt: -1, helpUntil: -1, asked: false, seen: {},

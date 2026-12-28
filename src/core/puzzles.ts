@@ -1,0 +1,74 @@
+import { CURES, TROUBLES } from './belly';
+import type { Plan } from './clinic';
+import { PROBLEMS, type ProblemId } from './content';
+import { ENT } from './ent';
+import { OBSTACLES, type ObstacleId } from './obstacles';
+import { OPTICS } from './optics';
+import type { Wish } from './salon-wishes';
+import { SKIN } from './skin';
+import { TRAUMA } from './trauma';
+
+/** Every single task of every profession, to be leafed through one by one. */
+export const PUZZLE_PROFESSIONS = ['dentist', 'salon', 'race', 'trauma', 'ent', 'skin', 'optics'] as const;
+export type PuzzleProfession = (typeof PUZZLE_PROFESSIONS)[number];
+
+export type PuzzleTask =
+  | { kind: 'problem'; problem: ProblemId }
+  | { kind: 'obstacle'; obstacle: ObstacleId }
+  | { kind: 'wish'; wish: Wish }
+  /** A complaint of the clinics or the tummy practice. */
+  | { kind: 'case'; case: string }
+  /** The race or the little game after a visit. */
+  | { kind: 'finale' };
+
+export interface Puzzle {
+  /** Never changes, ticks are stored under it. */
+  id: string;
+  profession: PuzzleProfession;
+  task: PuzzleTask;
+  /** Changes when the puzzle works differently; then it has to be solved again. */
+  mark: string;
+}
+
+/**
+ * Raise the number of a puzzle whenever it works differently without its data showing it, for example after a change in
+ * a little game. Changes in tools, movements and their order are noticed without it.
+ */
+const REVISIONS: Readonly<Record<string, number>> = {};
+
+const WISHES: Readonly<Record<string, Wish>> = {
+  wash: { type: 'wash' }, short: { type: 'short' }, undercut: { type: 'undercut' }, bald: { type: 'bald' },
+  dye: { type: 'dye', color: 1 }, streaks: { type: 'streaks', color: 2, count: 4 },
+  curl: { type: 'hairdo', hairdo: 'curl', count: 5 }, braid: { type: 'hairdo', hairdo: 'braid', count: 4 }, dread: { type: 'hairdo', hairdo: 'dread', count: 5 }, knot: { type: 'hairdo', hairdo: 'knot', count: 3 },
+  rollers: { type: 'rollers', count: 4 }, pins: { type: 'pins', pin: 1, count: 3 },
+  mustache: { type: 'beard', shape: 'mustache' }, goatee: { type: 'beard', shape: 'goatee' }, sideburns: { type: 'beard', shape: 'sideburns' }, musketeer: { type: 'beard', shape: 'musketeer' }, shave: { type: 'beard', shape: null },
+  shadow: { type: 'shadow', color: 0 }, liner: { type: 'liner' }, mascara: { type: 'mascara' }, blush: { type: 'blush', color: 0 }, lipstick: { type: 'lipstick', color: 0 },
+  ring: { type: 'jewel', spot: 'nose', kind: 'ring', style: 0 }, stud: { type: 'jewel', spot: 'earLeft', kind: 'stud', style: 1 },
+};
+export const CLINIC_PLANS = { trauma: TRAUMA, ent: ENT, skin: SKIN, optics: OPTICS } as const satisfies Record<string, Plan>;
+
+/** Short and always the same for the same rules. */
+export function markOf(rules: unknown): string {
+  let hash = 5381;
+  for (const c of JSON.stringify(rules)) hash = ((hash * 33) ^ c.codePointAt(0)!) >>> 0;
+  return hash.toString(36);
+}
+
+function puzzle(profession: PuzzleProfession, name: string, task: PuzzleTask, rules: unknown): Puzzle {
+  const id = `${profession}/${name}`;
+  return { id, profession, task, mark: markOf([rules, REVISIONS[id] ?? 1]) };
+}
+
+export const PUZZLES: readonly Puzzle[] = [
+  ...(Object.keys(PROBLEMS) as ProblemId[]).map((problem) => puzzle('dentist', problem, { kind: 'problem', problem }, PROBLEMS[problem].map((s) => [s.tool, s.fine ?? null]))),
+  ...(Object.keys(OBSTACLES) as ObstacleId[]).map((obstacle) => puzzle('dentist', `mouth-${obstacle}`, { kind: 'obstacle', obstacle }, [OBSTACLES[obstacle].distance === null])),
+  ...Object.entries(WISHES).map(([name, wish]) => puzzle('salon', name, { kind: 'wish', wish }, wish)),
+  ...TROUBLES.map((id) => puzzle('race', id, { kind: 'case', case: id }, CURES[id].steps.map((s) => [s.tool, s.way]))),
+  puzzle('race', 'race', { kind: 'finale' }, null),
+  ...Object.entries(CLINIC_PLANS as Record<keyof typeof CLINIC_PLANS, Plan>).flatMap(([name, plan]) => {
+    const profession = name as keyof typeof CLINIC_PLANS;
+    const cases = Object.entries(plan.ailments).map(([id, { moves }]) => puzzle(profession, id, { kind: 'case', case: id }, moves.map((m) => [m.tool, m.way, m.amount, m.at.length, m.free ?? false, m.look ?? false])));
+    // The emergency room has its emergency instead of a little game.
+    return profession === 'trauma' ? cases : [...cases, puzzle(profession, 'finale', { kind: 'finale' }, null)];
+  }),
+];

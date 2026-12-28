@@ -97,6 +97,8 @@ export interface BellyState {
   /** Getting ready for the race. */
   prep: { step: number; progress: number };
   helpUntil: number;
+  /** A single complaint for practice; no race follows. */
+  alone: boolean;
 }
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
 export type ReadonlyBellyState = DeepReadonly<BellyState>;
@@ -139,13 +141,13 @@ export class Belly {
   private carrying = false;
   private readonly wanted: readonly TroubleId[] | undefined;
 
-  constructor(seed: number, options: { troubles?: readonly TroubleId[] } = {}) {
+  constructor(seed: number, options: { troubles?: readonly TroubleId[]; alone?: boolean } = {}) {
     this.wanted = options.troubles;
     const holder = { rngState: seed >>> 0 };
     const head = createHead(new Rng(holder));
     this.data = {
       rngState: holder.rngState, time: 0, phase: 'title', since: 0, level: 'easy', patient: 1, head, item: 0, troubles: [],
-      tool: { active: null, x: 0, y: 0, down: false, working: false }, prep: { step: 0, progress: 0 }, helpUntil: -1,
+      tool: { active: null, x: 0, y: 0, down: false, working: false }, prep: { step: 0, progress: 0 }, helpUntil: -1, alone: options.alone ?? false,
     };
     this.rng = new Rng(this.data);
   }
@@ -290,7 +292,7 @@ export class Belly {
   tick(): void {
     const s = this.data;
     s.time += STEP;
-    if (s.phase === 'relief' && s.time - s.since > RELIEF_SECONDS) this.enter('prep');
+    if (s.phase === 'relief' && !s.alone && s.time - s.since > RELIEF_SECONDS) this.enter('prep');
     else if (s.phase === 'prep') this.prepare();
     else if (s.phase === 'treat' && s.tool.down && s.tool.active) {
       s.tool.working = this.work(s.tool.active, s.tool.x, s.tool.y);

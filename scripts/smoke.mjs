@@ -831,7 +831,7 @@ async function titles() {
     for (const profession of professions) {
       await page.click(`[data-profession=${profession}]`);
       const bad = await page.evaluate(() => {
-        const boxes = [...document.querySelectorAll('#title h1, #profession button, #level button, #start, #pair, #open-options, #open-book')].filter((e) => e.offsetParent !== null).map((e) => ({ name: e.id || e.textContent.trim().slice(0, 20), touch: e.tagName === 'BUTTON', r: e.getBoundingClientRect() }));
+        const boxes = [...document.querySelectorAll('#title h1, #profession button, #level button, #start, #pair, #open-options, #open-book, #open-puzzles')].filter((e) => e.offsetParent !== null).map((e) => ({ name: e.id || e.textContent.trim().slice(0, 20), touch: e.tagName === 'BUTTON', r: e.getBoundingClientRect() }));
         const out = boxes.filter(({ r, touch }) => r.left < -2 || r.top < -2 || r.right > innerWidth + 2 || r.bottom > innerHeight + 2 || (touch && Math.min(r.width, r.height) < 42)).map((b) => b.name);
         const flat = boxes.filter((b) => b.touch);
         flat.forEach((a, i) => flat.slice(i + 1).forEach((b) => { if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 4 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 4) out.push(`${a.name} on ${b.name}`); }));
@@ -1000,6 +1000,75 @@ async function home(profession, width, height) {
   await page.waitForSelector('#title', { state: 'hidden', timeout: 5000 });
   const level = await page.evaluate(() => (window.debug.clinic ?? window.debug.game).state.level);
   check(level === 'easy', `${name}: level is ${level}`);
+}
+
+const puzzleMode = async (name, width = 1180, height = 820) => {
+  const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, '', async (p) => { await p.setViewportSize({ width, height }); await p.click('#open-puzzles'); });
+  const jump = async (text) => { await page.click('#puzzlebar .more'); await page.locator('#puzzles .rows button', { hasText: text }).first().click(); await page.waitForSelector('#puzzles', { state: 'hidden' }); };
+  return { page, jump, ticked: () => page.evaluate(() => document.querySelector('#puzzlebar .tick').classList.contains('done')) };
+};
+/** Leafs through a share of all puzzles; each one has to be drawn, to move on and to belong to its profession. */
+async function leafThrough(part, parts) {
+  const name = `leafThrough ${part}`;
+  const { page } = await puzzleMode(name);
+  await page.click('#puzzlebar .more');
+  const total = await page.locator('#puzzles .rows button').count();
+  check(total > 100, `${name}: only ${total} puzzles`);
+  const [from, to] = [Math.floor((total * part) / parts), Math.floor((total * (part + 1)) / parts)];
+  await page.locator('#puzzles .rows button').nth(from).click();
+  for (let i = from; i < to; i++) {
+    await page.waitForTimeout(120);
+    const bad = await page.evaluate(async () => {
+      const d = window.debug;
+      const id = d.puzzles().id;
+      const s = () => (d.playing?.() ? { time: performance.now() } : d.clinic ?? d.salon ?? (d.belly ? d.belly : d.race) ?? d.game).state ?? { time: performance.now() };
+      const at = s().time;
+      // A busy computer draws late, a dead picture never.
+      for (let n = 0; n < 40 && !(s().time > at); n++) await new Promise((ok) => setTimeout(ok, 50));
+      const bar = document.getElementById('puzzlebar').getBoundingClientRect();
+      const wall = d.toClient(0, 1000).y;
+      return [s().time > at ? '' : `${id} stands still`, wall <= bar.top + 1 ? '' : `${id} lies below the bar`, document.querySelector('#puzzlebar .name').textContent ? '' : `${id} has no name`, document.querySelectorAll('.pad').length > 1 ? `${id}: old panes stay` : ''].filter(Boolean);
+    });
+    check(!bad.length, `${name}: ${bad.join(', ')}`);
+    await page.click('#puzzlebar .next');
+  }
+}
+/** Solving turns the tick green at once and for good; professions do not get into each other's way. */
+async function puzzleTicks(width, height) {
+  const name = `puzzleTicks ${width}`;
+  const { page, jump, ticked } = await puzzleMode(name, width, height);
+  const tap = async (point) => { const at = await page.evaluate(([x, y]) => window.debug.toClient(x, y), point); await page.touchscreen.tap(at.x, at.y); };
+  await jump('Riesenlutscher');
+  check(!(await ticked()), `${name}: solved before anything was done`);
+  for (let i = 0; i < 4; i++) { const at = await page.evaluate(() => { const { head } = window.debug.game.state.patient; return [head.x, head.y + 565]; }); await tap(at); await page.waitForTimeout(80); }
+  await page.waitForFunction(() => document.querySelector('#puzzlebar .tick').classList.contains('done'), null, { timeout: 3000 }).catch(() => check(false, `${name}: no tick for the lollipop`));
+  await jump('Sehtest');
+  await page.evaluate(() => { const { clinic: c } = window.debug; c.dispatch({ type: 'enter', zone: 'sight' }); while (!c.current.solved) c.grow(c.current, c.moveOf(c.current), c.current.parts.findIndex((p) => p < 1), 1); });
+  await page.waitForFunction(() => document.querySelector('#puzzlebar .tick').classList.contains('done'), null, { timeout: 3000 }).catch(() => check(false, `${name}: no tick for the eye test`));
+  // The button at the party leads to the next puzzle.
+  await page.waitForFunction(() => window.debug.clinic.state.phase === 'party', null, { timeout: 5000 });
+  await page.waitForTimeout(1200);
+  await tap(await page.evaluate(() => { const r = window.debug.clinicLayout().next; return [r.x + r.w / 2, r.y + r.h / 2]; }));
+  await page.waitForFunction(() => window.debug.puzzles().id === 'optics/colour', null, { timeout: 3000 }).catch(() => check(false, `${name}: the party does not lead on`));
+  check(!(await ticked()), `${name}: tick was handed on`);
+  await page.click('#puzzlebar .prev');
+  check(await ticked(), `${name}: tick is gone after leafing back`);
+  await page.reload();
+  await page.waitForSelector('html[data-ready=true]');
+  await page.click('#open-puzzles');
+  check(await page.evaluate(() => window.debug.puzzles().id) === 'optics/chart' && await ticked(), `${name}: place or tick is not remembered`);
+  await page.click('#puzzlebar .more');
+  check(await page.locator('#puzzles .tick.done').count() === 2, `${name}: list shows ${await page.locator('#puzzles .tick.done').count()} ticks`);
+  const seen = await page.evaluate(() => { const r = document.querySelector('#puzzles [aria-current]').getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; });
+  check(seen, `${name}: the list does not begin at the current puzzle`);
+  await page.click('#puzzles .close');
+  // From the options back to the title, and an ordinary visit begins as ever.
+  await page.click('#gear');
+  await page.click('#options .home');
+  await page.waitForTimeout(1100);
+  await Promise.all([page.waitForEvent('load'), page.click('#options .home')]);
+  await page.waitForSelector('html[data-ready=true]');
+  check(!(await page.isVisible('#puzzlebar')), `${name}: the bar stays on the title`);
 }
 
 /** Down the booger mine after a visit: dig with real touches and arrow keys, change the size, see the end and come back. */
@@ -1259,6 +1328,12 @@ const tests = [
   () => drawn('drawnDrops', 'fundus', 0, 'tricky'),
   () => home('optics', 1180, 820),
   () => home('dentist', 667, 375),
+  () => leafThrough(0, 4),
+  () => leafThrough(1, 4),
+  () => leafThrough(2, 4),
+  () => leafThrough(3, 4),
+  () => puzzleTicks(1180, 820),
+  () => puzzleTicks(667, 375),
   () => homePhotos(),
   () => Promise.all(['dentist', 'salon', 'race', 'optics'].map(steadyHelp)),
   () => sliderWithTool(),
@@ -1297,7 +1372,7 @@ const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number);
 const share = () => {
   // ONLY=mine runs every test that mentions it.
   if (process.env.ONLY) return tests.filter((run) => process.env.ONLY.split('|').some((word) => String(run).includes(word)));
-  const weight = (run) => { const name = String(run); return /clinic\(|belly\(/.test(name) ? 12 : /techniques|race|shelf|sizes|salon/.test(name) ? 8 : 4; };
+  const weight = (run) => { const name = String(run); return /clinic\(|belly\(/.test(name) ? 12 : /leafThrough|techniques|race|shelf|sizes|salon/.test(name) ? 8 : 4; };
   const loads = Array.from({ length: parts }, () => ({ sum: 0, runs: [] }));
   for (const run of [...tests].sort((a, b) => weight(b) - weight(a))) { const least = loads.reduce((a, b) => (b.sum < a.sum ? b : a)); least.sum += weight(run); least.runs.push(run); }
   return loads[part - 1].runs;

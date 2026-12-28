@@ -21,7 +21,7 @@ export class RaceMode implements Mode {
     this.race = new Race(host.seed);
     this.scene = new RaceScene(host.width, host.compact);
     attachRaceInput(host.canvas, {
-      race: this.race,
+      race: this.race, signal: host.signal,
       ...visit,
       layout: () => this.scene.layout,
       onHelp: () => { host.sound.pop(); this.scene.help(); },
@@ -37,6 +37,7 @@ export class RaceMode implements Mode {
   get view(): Container { return this.scene.view; }
   get layout(): RaceLayout { return this.scene.layout; }
   get hint(): string { return this.scene.hint; }
+  get solved(): boolean { return this.race.state.phase === 'party'; }
   get background(): number { return this.scene.background; }
   get calling(): boolean { return this.race.state.phase === 'call'; }
   get debug(): object { return { race: this.race, raceLayout: () => this.scene.layout }; }

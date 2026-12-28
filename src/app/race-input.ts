@@ -4,6 +4,7 @@ import type { RaceLayout } from '../render/race-layout';
 
 export interface RaceInputHost {
   race: Race;
+  signal: AbortSignal;
   /** Something else may have the screen. */
   active(): boolean;
   layout(): RaceLayout;
@@ -20,7 +21,7 @@ const KEYS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], Ar
 
 /** One finger steers from wherever it lands, others hold the pedals. Keys: arrows, G, B and space. */
 export function attachRaceInput(target: HTMLElement, host: RaceInputHost): void {
-  const { race } = host;
+  const { race, signal } = host;
   let wheel: { id: number; x: number; y: number } | null = null;
   const pedals = new Map<number, 'gas' | 'brake'>();
   const held = new Set<string>();
@@ -81,15 +82,15 @@ export function attachRaceInput(target: HTMLElement, host: RaceInputHost): void 
       steerByKeys();
     } else if (e.key === ' ' && !e.repeat) race.dispatch({ type: 'snare' });
     else if (e.key === 'g' || e.key === 'b') race.dispatch({ type: 'pedal', pedal: e.key === 'g' ? 'gas' : 'brake', down: true });
-  });
+  }, { signal });
   window.addEventListener('keyup', (e) => {
     if (held.delete(e.key)) steerByKeys();
     if (e.key === 'g' || e.key === 'b') race.dispatch({ type: 'pedal', pedal: e.key === 'g' ? 'gas' : 'brake', down: false });
-  });
+  }, { signal });
   // Nobody drives on with a key that was let go elsewhere.
   window.addEventListener('blur', () => {
     held.clear();
     steerByKeys();
     for (const pedal of ['gas', 'brake'] as const) race.dispatch({ type: 'pedal', pedal, down: false });
-  });
+  }, { signal });
 }
