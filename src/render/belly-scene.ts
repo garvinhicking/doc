@@ -37,7 +37,6 @@ const SOUND_WORDS: Record<TroubleId, string> = { bloat: 'Blubb!', swallowed: 'Kl
 export class BellyScene {
   readonly view = new Container();
   layout: BellyLayout;
-  handSide: 1 | -1 = 1;
   resting = false;
   /** The button that sets off the tool. */
   set trigger(trigger: Press) { this.hand.trigger = trigger; }
@@ -484,7 +483,7 @@ export class BellyScene {
     this.rest += ((this.resting && (!this.hand.trigger?.on || tool.y > this.layout.tray.y - 20) && !tool.down ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
     const job = state.troubles.find((t) => stepOf(t)?.tool === tool.active);
     this.hand.parked = this.rest > 0.05;
-    this.hand.update(tool.x + this.rest * 120 * this.hand.side, tool.y + this.rest * 260, time, tool.working, job?.progress ?? 0, this.handSide);
+    this.hand.update(tool.x + this.rest * 120 * this.hand.side, tool.y + this.rest * 260, time, tool.working, job?.progress ?? 0);
     this.hand.view.alpha = 1 - this.rest * 0.6;
     if (tool.active === 'foam' && tool.down && Math.random() < dt * 40) this.fx.spawn('foam', tool.x, tool.y - 10, { angle: -Math.PI / 2, spread: 1.4, speed: 260, life: 0.6 });
     if (tool.active === 'bottle' && tool.working && Math.random() < dt * 12) this.fx.spawn('puff', tool.x + (Math.random() - 0.5) * 100, tool.y - 40, { angle: -Math.PI / 2, spread: 0.4, speed: 120, gravity: -60, life: 0.8 });

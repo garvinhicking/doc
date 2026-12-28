@@ -48,7 +48,7 @@ export interface Mode {
   start(level: 'easy' | 'tricky', players?: readonly string[]): void;
   resize(width: number, compact: boolean): void;
   /** Called whenever options change. */
-  apply(settings: { readable: boolean; handSide: 1 | -1; calm: boolean }): void;
+  apply(settings: { readable: boolean; calm: boolean }): void;
   /** Keeps the help visible; called for every frame while it is always on. */
   help(): void;
   /** One frame; `paused` while the options are open. */

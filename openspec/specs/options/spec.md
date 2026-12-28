@@ -142,9 +142,13 @@ Beim Druck auf den Zielknopf MUST jedes Werkzeug sichtbar die Bewegung machen, d
 - **WHEN** der Zielknopf mit einem Werkzeug über einer leeren Stelle gedrückt wird
 - **THEN** bewegt es sich trotzdem wie beim Arbeiten
 
-### Requirement: Arm von rechts
-Arbeitet das Werkzeug in der rechten Bildschirmhälfte, MUST der Arm von rechts kommen, bei jedem Handversatz und in jeder Bedienungsart. Um die Mitte herum SHALL er nicht hin und her springen.
+### Requirement: Arm je Bildschirmhälfte
+Arbeitet das Werkzeug in der linken Bildschirmhälfte, MUST der linke Arm von links kommen, in der rechten der rechte von rechts, bei jedem Handversatz und in jeder Bedienungsart. Um die Mitte herum SHALL er nicht hin und her springen.
 
-#### Scenario: Handversatz „Rechts“
-- **WHEN** „Rechts“ gewählt ist und das Werkzeug aus der linken in die rechte Bildschirmhälfte wandert
-- **THEN** wechselt der Arm von links nach rechts
+#### Scenario: Von links nach rechts
+- **WHEN** das Werkzeug bei einem beliebigen Handversatz aus der linken in die rechte Bildschirmhälfte wandert
+- **THEN** wechselt der Arm vom linken zum rechten
+
+#### Scenario: Zittern in der Mitte
+- **WHEN** das Werkzeug sich in der Mitte nur wenig hin und her bewegt
+- **THEN** bleibt der Arm auf seiner Seite

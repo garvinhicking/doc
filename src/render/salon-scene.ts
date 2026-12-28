@@ -19,8 +19,6 @@ import { type Press, HandView } from './tools';
 export class SalonScene {
   readonly view = new Container();
   layout: SalonLayout;
-  /** -1 for a hand that comes from the left. */
-  handSide: 1 | -1 = 1;
   /** The hand moves aside once a finger lets go. */
   resting = false;
   /** The button that sets off the tool. */
@@ -243,7 +241,7 @@ export class SalonScene {
     // Without a finger on the glass the hand waits beside the head.
     this.rest += ((this.resting && (!this.hand.trigger?.on || tool.y > this.layout.tray.y - 20) && !tool.down ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
     this.hand.parked = this.rest > 0.05;
-    this.hand.update(tool.x + this.rest * 120 * this.hand.side, tool.y + this.rest * 260, time, tool.working, 0, this.handSide);
+    this.hand.update(tool.x + this.rest * 120 * this.hand.side, tool.y + this.rest * 260, time, tool.working, 0);
     this.hand.view.alpha = 1 - this.rest * 0.6;
     this.particles(state, dt);
 

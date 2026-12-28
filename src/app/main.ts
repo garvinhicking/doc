@@ -271,7 +271,7 @@ async function boot(): Promise<void> {
   const options = loadOptions(() => localStorage, matchMedia('(prefers-reduced-motion: reduce)').matches);
   const speaker = new Speaker();
   let optionsPage: OptionsPage | null = null;
-  const settle = (): void => mode?.apply({ readable: speaker.available && !speaker.silent, handSide: scene.handSide, calm: options.calm });
+  const settle = (): void => mode?.apply({ readable: speaker.available && !speaker.silent, calm: options.calm });
   speaker.onVoice = () => {
     scene.readable = speaker.available && !speaker.silent;
     settle();
@@ -319,8 +319,7 @@ async function boot(): Promise<void> {
   const trigger = new Trigger();
   scene.trigger = trigger;
   const applyOptions = (): void => {
-    const { handOffset, tone } = options;
-    scene.handSide = handOffset === 'right' ? -1 : 1;
+    const { tone } = options;
 
     sound.setMode(tone === 'quiet' ? 'all' : tone);
     speaker.auto = tone === 'all';

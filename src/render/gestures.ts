@@ -33,6 +33,11 @@ export const isKnown = (tool: string): boolean => tool in GESTURES;
 export const gestureOf = (tool: string): Gesture => GESTURES[tool]?.[0] ?? 'hold';
 export const verbOf = (tool: string): string => GESTURES[tool]?.[1] ?? 'Los!';
 
+/** Around the middle of the screen the arm stays on its side. */
+const FLANK = 40;
+/** Which arm holds a tool at this place: 1 for the right one, -1 for the left one; `now` is the one that does so far. */
+export const armFor = (x: number, now: 1 | -1): 1 | -1 => (Math.abs(x) < FLANK ? now : x > 0 ? 1 : -1);
+
 /** Displacement of the tool in the hand; the tip is at 0, 0 and the handle points down. */
 export interface Pose {
   x: number;

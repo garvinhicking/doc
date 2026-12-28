@@ -190,8 +190,6 @@ export class Scene {
   /** Moves the shelf of tools on phones. */
   readonly rail = new RailScroll();
   readonly camera = new Camera();
-  /** The hand comes from the left, if the finger is there. */
-  handSide: 1 | -1 = 1;
   /** Where the child has put the panels, apart for phones and tablets. */
   arrangement: Record<'phone' | 'tablet', Offsets> = { phone: {}, tablet: {} };
   private carried: { panel: Panel; by: Offset } | null = null;
@@ -611,7 +609,7 @@ export class Scene {
     this.hand.parked = this.rest > 0.05;
     const home: Pt = parked ? [272, 690] : [tip[0] + 150 * this.hand.side, tip[1] + 70];
     const at = (k: 0 | 1): number => tip[k] + (home[k] - tip[k]) * this.rest;
-    this.hand.update(at(0), at(1), time, tool.down, progress ?? 0, this.handSide);
+    this.hand.update(at(0), at(1), time, tool.down, progress ?? 0);
     this.hand.view.alpha = parked ? 1 : 1 - this.rest * 0.35;
     // The sleeve stays behind tray and buttons while treating, so everything remains visible.
     const behind = !overTools(at(0), at(1), 800);

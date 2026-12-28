@@ -57,9 +57,8 @@ export class GastroMode implements Mode {
   }
 
   help(): void { this.belly.dispatch({ type: 'help', steady: true }); }
-  apply(settings: { readable: boolean; handSide: 1 | -1; calm: boolean }): void {
+  apply(settings: { readable: boolean; calm: boolean }): void {
     this.scene.readable = settings.readable;
-    this.scene.handSide = settings.handSide;
     this.scene.calm = settings.calm;
     this.race.apply(settings);
   }

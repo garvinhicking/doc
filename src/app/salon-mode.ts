@@ -61,9 +61,8 @@ export class SalonMode implements Mode {
   }
 
   help(): void { this.salon.dispatch({ type: 'help', steady: true }); }
-  apply({ readable, handSide }: { readable: boolean; handSide: 1 | -1 }): void {
+  apply({ readable }: { readable: boolean }): void {
     this.scene.readable = readable;
-    this.scene.handSide = handSide;
     const { on } = this.host.trigger;
     if (this.scene.roomy === on) return;
     this.scene.roomy = on;

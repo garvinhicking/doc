@@ -62,7 +62,7 @@ export class ClinicMode implements Mode {
   }
   resize(width: number, compact: boolean): void { this.scene.resize(width, compact); }
   help(): void { this.clinic.dispatch({ type: 'help', steady: true }); }
-  apply({ readable, handSide, calm }: { readable: boolean; handSide: 1 | -1; calm: boolean }): void { Object.assign(this.scene, { readable, handSide, calm }); }
+  apply({ readable, calm }: { readable: boolean; calm: boolean }): void { Object.assign(this.scene, { readable, calm }); }
 
   frame(steps: number, dt: number, paused: boolean): void {
     const { clinic, scene } = this;

@@ -1,6 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import type { ToolId } from '../core/content';
-import { gestureOf, poseOf } from './gestures';
+import { armFor, gestureOf, poseOf } from './gestures';
 import { INSTRUMENTS } from './instruments';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
 
@@ -213,8 +213,6 @@ export interface Press {
   readonly on: boolean;
   readonly held: boolean;
 }
-/** Around the middle of the screen the arm stays on its side. */
-const FLANK = 40;
 /** From the tip to where the hand holds the tool. */
 const GRASP = 250;
 
@@ -276,13 +274,12 @@ export class HandView<Id extends string = ToolId> {
   /** Which side the arm comes from right now. */
   get side(): 1 | -1 { return this.flank; }
 
-  /** `side` is -1 for a hand that comes from the left as long as it works there; in the right half it always comes from the right. */
-  update(x: number, y: number, time: number, working: boolean, progress: number, side: 1 | -1 = 1): void {
+  update(x: number, y: number, time: number, working: boolean, progress: number): void {
     const shake = working && this.art?.id === 'drill' ? Math.sin(time * 85) * 2.2 : 0;
     this.view.position.set(x + shake, y);
     const dt = Math.min(0.1, Math.max(0, time - this.time));
     this.time = time;
-    this.flank = x > (this.flank > 0 ? -FLANK : FLANK) ? 1 : side;
+    this.flank = armFor(x, this.flank);
     this.turned += (this.flank - this.turned) * (1 - Math.exp(-dt * 16));
     this.view.rotation = (-0.42 + Math.sin(time * 1.7) * 0.015) * this.turned;
     this.view.scale.set(0.92 * this.turned, 0.92);

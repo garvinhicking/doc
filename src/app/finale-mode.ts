@@ -58,7 +58,7 @@ export abstract class FinaleMode extends ClinicMode {
     super.resize(width, compact);
     this.finale.frame.resize(width, compact);
   }
-  override apply(settings: { readable: boolean; handSide: 1 | -1; calm: boolean }): void {
+  override apply(settings: { readable: boolean; calm: boolean }): void {
     super.apply(settings);
     Object.assign(this.finale.frame, { readable: settings.readable, calm: settings.calm });
   }
