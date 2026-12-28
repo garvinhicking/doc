@@ -1,3 +1,4 @@
+import { enamelOf } from './enamel';
 import { Container, Graphics } from 'pixi.js';
 import type { ReadonlyGameState } from '../core/game';
 import { earringPoint } from '../core/mess';
@@ -74,7 +75,7 @@ export class PatientView {
   constructor(private readonly look: Look) {
     this.pace = look.guise ? GUISES[look.guise].tempo : 1;
     this.exit = look.guise === 'sloth' ? 2.4 : 0.9;
-    this.mouth = new MouthView(lipColorOf(look), look.teeth, look.shape.mouthTilt);
+    this.mouth = new MouthView(lipColorOf(look), look.teeth, look.shape.mouthTilt, enamelOf(look));
     this.mouth.panting = look.guise === 'dog';
     this.greeting = new GreetingView(look);
     this.obstacle = new ObstacleView(look.beardColor, look.skin);

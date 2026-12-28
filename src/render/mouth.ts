@@ -3,6 +3,7 @@ import { type Look, isAnimal } from '../core/look';
 import type { ReadonlyGameState } from '../core/game';
 import { LIPS, TONGUE, TOOTH_COUNT, mouthShape, toothBox } from '../core/geometry';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, outline, smooth, starPoly } from './ink';
+import type { Enamel } from './enamel';
 import { ToothView } from './tooth';
 
 const GUM = 0xff6f91;
@@ -52,8 +53,8 @@ export class MouthView {
   private shapeKey = '';
   private soreKey = '';
 
-  constructor(private lipColor: number, toothShape: Look['teeth'], tilt: number) {
-    this.teeth = Array.from({ length: TOOTH_COUNT }, (_, i) => new ToothView(i, toothShape));
+  constructor(private lipColor: number, toothShape: Look['teeth'], tilt: number, enamel: Enamel) {
+    this.teeth = Array.from({ length: TOOTH_COUNT }, (_, i) => new ToothView(i, toothShape, enamel));
     this.line.pivot.set(0, 556);
     this.line.position.set(0, 556);
     this.line.rotation = tilt;

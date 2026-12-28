@@ -3,6 +3,7 @@ import type { ProblemId } from '../core/content';
 import type { ReadonlyGameState } from '../core/game';
 import { toFace, toothBox } from '../core/geometry';
 import type { Look } from '../core/look';
+import { type Enamel, drawEnamel } from './enamel';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, outline, smooth, starPoly, wonkyBox } from './ink';
 
 const ENAMEL = 0xfffdf2;
@@ -54,14 +55,19 @@ export class ToothView {
   readonly view = new Container();
   private readonly under = new Graphics();
   private readonly body = new Graphics();
+  /** The tooth itself with its enamel. */
+  private readonly turned = new Container();
   private readonly over = new Graphics();
+  /** Soft colours and structure of the tooth, turns with it. */
+  private readonly gloss = new Container();
   private readonly critter = new Graphics();
   private readonly tilt: number;
   private key = '';
 
-  constructor(readonly index: number, private readonly shape: Look['teeth']) {
+  constructor(readonly index: number, private readonly shape: Look['teeth'], private readonly enamel: Enamel) {
     this.tilt = shape === 'crooked' ? [0.3, -0.24, 0.2, -0.32, 0.26, -0.18, 0.34, -0.28][index % 8]! : 0;
-    this.view.addChild(this.under, this.body, this.over, this.critter);
+    this.turned.addChild(this.body, this.gloss);
+    this.view.addChild(this.under, this.turned, this.over, this.critter);
   }
 
   update(state: ReadonlyGameState, open: number, time: number, party: boolean): void {
@@ -81,14 +87,14 @@ export class ToothView {
       const lean = toFace(state.tool.tip, state.patient.head).x - box.x;
       turn += Math.max(-1, Math.min(1, lean / 60)) * 0.4 * f + Math.sin(time * 24) * 0.05;
     }
-    this.body.rotation = turn;
-    this.body.scale.set(at.scale);
-    this.body.position.y = f * box.height * (at.out - (1 - at.scale) / 2);
-    this.body.visible = at.body !== 'none';
+    this.turned.rotation = turn;
+    this.turned.scale.set(at.scale);
+    this.turned.position.y = f * box.height * (at.out - (1 - at.scale) / 2);
+    this.turned.visible = at.body !== 'none';
     // Food and brackets stay with the tooth.
     const attached = problem === 'crooked';
     this.over.rotation = attached ? turn : 0;
-    this.over.position.y = attached ? this.body.position.y : 0;
+    this.over.position.y = attached ? this.turned.position.y : 0;
 
     const key = `${problem}|${step}|${Math.round(progress * 90)}|${healed}|${party}`;
     if (key !== this.key) {
@@ -110,6 +116,7 @@ export class ToothView {
 
   private draw(w: number, h: number, upper: boolean, step: number, progress: number, problem: ProblemId | null, healed: boolean, shiny: boolean, kind: Body): void {
     const g = this.body.clear();
+    for (const c of this.gloss.removeChildren()) c.destroy();
     const under = this.under.clear();
     const over = this.over.clear();
     this.critter.clear();
@@ -181,6 +188,13 @@ export class ToothView {
     else if (sick === 'icicle') [fill, shade] = [0xcdeeff, 0x8fc6f2];
     else if (sick === 'root') [fill, shade] = [0xffe9e0, 0xf0a9a9];
     inkShape(g, body, { fill, shade, line: 4, lit: 0.8, anchor: [0.2, upper ? 0.35 : 0.3] });
+    // Gold and rot have no enamel, and odd shapes would not fit the drawing.
+    if (shape !== 'pointy' && shape !== 'dino' && !fang && sick !== 'gold' && sick !== 'goldTooth' && (sick !== 'rotten' || step > 1)) {
+      const base = new Graphics();
+      drawEnamel(base, x * slim, y * (long < 1 ? long : 1), f, shiny ? { ...this.enamel, strength: this.enamel.strength * 0.4 } : this.enamel, false, this.index);
+      this.gloss.addChild(base);
+      base.position.x = shift;
+    }
     if (sick !== 'rotten' || step > 1) inkStroke(g, [[-x * 0.55, -y * 0.45], [-x * 0.6, 0], [-x * 0.5, y * 0.4]], 6, 0xffffff);
     if (shiny) {
       g.poly(flat(starPoly(x * 0.35, -y * 0.3, 4, 13, 3.5))).fill(0xffffff);

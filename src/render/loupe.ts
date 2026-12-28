@@ -3,6 +3,7 @@ import type { Stuff } from '../core/content';
 import { GAP, LIP_W, LOUPE, LOUPE_RADIUS, TONGUE_W, TOOTH_H, TOOTH_W, cellCentre, createFine, gumRim, jag, lipEdges, reachOf, steadyAt, toothEdge } from '../core/fine';
 import type { ReadonlyGameState } from '../core/game';
 import type { Look } from '../core/look';
+import { drawEnamel, enamelOf } from './enamel';
 import { drawGerm } from './germs';
 import { lipColorOf } from './mouth';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, smooth, starPoly, wonkyBox } from './ink';
@@ -36,6 +37,10 @@ export class LoupeView {
   private readonly glass = new Container();
   private readonly back = new Graphics();
   private readonly tooth = new Graphics();
+  /** Soft colours and structure of the tooth. */
+  private readonly gloss = new Container();
+  /** The rim of the gum lies on top of them. */
+  private readonly gum = new Graphics();
   private readonly holeInk = new Container();
   private readonly hole = new Container();
   private readonly dirtInk = new Container();
@@ -60,7 +65,7 @@ export class LoupeView {
 
   constructor() {
     const mask = new Graphics().circle(0, 0, R).fill(0xffffff);
-    this.glass.addChild(this.back, this.tooth, this.holeInk, this.hole, this.dirtInk, this.dirt, this.germLayer, this.front, this.aim, mask);
+    this.glass.addChild(this.back, this.tooth, this.gloss, this.gum, this.holeInk, this.hole, this.dirtInk, this.dirt, this.germLayer, this.front, this.aim, mask);
     this.glass.mask = mask;
     const g = this.rim;
     // Handle to the upper right, out of the way of the hand.
@@ -104,6 +109,7 @@ export class LoupeView {
     const film = kind === 'scan';
     const b = this.back.clear();
     const g = this.tooth.clear();
+    for (const c of this.gloss.removeChildren()) c.destroy();
     const at = (points: readonly (readonly number[])[]): Pt[] => points.map(([x, y]): Pt => [x!, y! * f]);
     b.circle(0, 0, R).fill(film ? 0x14233f : shape === 'lips' ? look.skin : 0xb01a4c);
     const gums = (): void => {
@@ -135,7 +141,10 @@ export class LoupeView {
       for (let i = -9; i <= 9; i++) { const t = i / 10.5; const [u, m, d] = lipEdges(t); for (const [from, to] of [[u, m], [m, d]] as const) inkStroke(g, [[t * LIP_W, from + (to - from) * 0.28], [t * LIP_W * 0.98 + 3, from + (to - from) * 0.72]], 5, mix(color, 0x5a1030, 0.3), 0.2); }
     } else if (shape === 'gap') {
       gums();
-      for (const s of [-1, 1]) inkShape(g, TOOTH.map(([x, y]): Pt => [x + s * (TOOTH_W + GAP), y]), enamel);
+      for (const s of [-1, 1]) {
+        inkShape(g, TOOTH.map(([x, y]): Pt => [x + s * (TOOTH_W + GAP), y]), enamel);
+        this.addEnamel(s * (TOOTH_W + GAP), f, look, tooth + s);
+      }
       for (const s of [-1, 1]) inkStroke(g, [[s * 300, -130], [s * 310, 0], [s * 296, 120]], 18, 0xffffff);
     } else if (shape === 'socket') {
       neighbours();
@@ -149,18 +158,20 @@ export class LoupeView {
       const [cx, cy] = [0, shape === 'stump' ? -80 * f : 0];
       const body = shape === 'stump' ? [...cut].sort((p, q) => Math.atan2(p[1] - cy, p[0] - cx) - Math.atan2(q[1] - cy, q[0] - cx)) : TOOTH;
       inkShape(g, body, shape === 'stump' ? { ...enamel, fill: 0xffe9b8, shade: 0xd9a441 } : enamel);
+      if (shape !== 'stump') this.addEnamel(0, f, look, tooth);
       inkStroke(g, at([[-122, -130], [-132, -40], [-124, shape === 'stump' ? -10 : 120]]), 18, 0xffffff);
     }
+    const gum = this.gum.clear();
     if (shape === 'gum') {
       // Swollen and sore as long as there is something under its rim.
       const rim = Array.from({ length: 27 }, (_, i): Pt => { const x = -364 + i * 28; return [x, -gumRim(Math.max(-262, Math.min(262, x))) * f]; });
-      inkShape(g, [[-364, -400 * f], ...rim, [364, -400 * f]], { fill: 0xf0405e, line: 10, shade: true, lit: 0.94 });
-      for (let i = 0; i < 14; i++) g.ellipse(-280 + ((i * 97) % 560), -f * (215 + ((i * 53) % 90)), 9, 6).fill(0xff7f92);
+      inkShape(gum, [[-364, -400 * f], ...rim, [364, -400 * f]], { fill: 0xf0405e, line: 10, shade: true, lit: 0.94 });
+      for (let i = 0; i < 14; i++) gum.ellipse(-280 + ((i * 97) % 560), -f * (215 + ((i * 53) % 90)), 9, 6).fill(0xff7f92);
     }
     if (kind === 'steady') {
       // The needle goes into the gum, so that is what we look at.
-      g.poly(flat(smooth(at([[-360, -360], [360, -360], [360, 80], [205, 128], [150, 34], [0, -14], [-150, 34], [-205, 128], [-360, 80]]), true, 6))).fill(0xff8aa8).stroke({ color: INK, width: 9 });
-      for (let i = 0; i < 26; i++) g.ellipse(-290 + ((i * 131) % 580), -f * (60 + ((i * 47) % 240)), 9, 6).fill(0xffa6bd);
+      gum.poly(flat(smooth(at([[-360, -360], [360, -360], [360, 80], [205, 128], [150, 34], [0, -14], [-150, 34], [-205, 128], [-360, 80]]), true, 6))).fill(0xff8aa8).stroke({ color: INK, width: 9 });
+      for (let i = 0; i < 26; i++) gum.ellipse(-290 + ((i * 131) % 580), -f * (60 + ((i * 47) % 240)), 9, 6).fill(0xffa6bd);
     }
     for (const c of [this.holeInk, this.hole, this.dirtInk, this.dirt, this.germLayer]) for (const x of c.removeChildren()) x.destroy({ children: true });
     const palette = PALETTES[kind === 'fill' ? 'fill' : kind === 'cover' && stuff === 'hole' ? 'seal' : stuff];
@@ -203,6 +214,13 @@ export class LoupeView {
       this.germLayer.addChild(box);
       this.germs.push({ box, body, extra });
     });
+  }
+
+  private addEnamel(x: number, f: 1 | -1, look: Look, index: number): void {
+    const g = new Graphics();
+    drawEnamel(g, TOOTH_W, TOOTH_H, f, enamelOf(look), true, index);
+    g.position.x = x;
+    this.gloss.addChild(g);
   }
 
   /** The hole of the same tooth, only to look at. */
