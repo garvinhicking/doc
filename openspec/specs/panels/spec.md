@@ -19,7 +19,7 @@ Werkzeuge, Patientenanweisungen, Hinweiszettel und die Dauerwerkzeuge als Gruppe
 
 #### Scenario: Gruppe verschieben
 - **WHEN** der Griff der Dauerwerkzeuge gezogen wird
-- **THEN** bewegen sich alle vier gemeinsam und lassen sich an der neuen Stelle nehmen
+- **THEN** bewegen sich alle gemeinsam und lassen sich an der neuen Stelle nehmen
 
 #### Scenario: Über den Rand
 - **WHEN** ein Panel über den Bildschirmrand gezogen wird

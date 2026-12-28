@@ -1,3 +1,4 @@
+import { mirrorPoint } from '../core/mirror';
 import { gameNoteText, gameText } from './game-texts';
 import { Checklist } from './checklist';
 import { hit } from './controls';
@@ -360,7 +361,8 @@ export class Scene {
     switch (step.type) {
       case 'lamp': return LAMP;
       case 'bib': return BIB;
-      case 'greet': case 'germ': case 'mirror': return FINGER;
+      case 'mirror': if (step.go === 'open') return toolSign('mirror', () => new ToolArt('mirror')); return FINGER;
+      case 'greet': case 'germ': return FINGER;
       case 'order': return drawing(`order:${step.order}`, (g) => { orderIcon(g, step.order); g.scale.set(0.92); });
       case 'obstacle': case 'tray': case 'tooth': {
         const { tool } = step;
@@ -493,7 +495,8 @@ export class Scene {
         if (tooth === null) { this.say('Der ist kerngesund!', state, 1.6); break; }
         this.factUntil = 0;
         this.say(COMPLAINTS[state.teeth[tooth]!.problem!], state, 3, 'urgent');
-        this.fx.burst('star', 6, ...this.toothPoint(state, tooth), { speed: 300, gravity: 0, life: 0.5, tint: 0xffffff });
+        const seen = state.mirror && mirrorPoint(state.mirror, tooth, state.patient.mouthOpen);
+        this.fx.burst('star', 6, ...(seen ? [LOUPE.x + seen.x, LOUPE.y + seen.y] as const : this.toothPoint(state, tooth)), { speed: 300, gravity: 0, life: 0.5, tint: 0xffffff });
         break;
       }
       case 'diagnosed': this.praisedUntil = state.time + 2.2; this.say(`Richtig erkannt! ${PROBLEM_NAMES[state.teeth[event.tooth]!.problem!]}.`, state, 2.4); break;
@@ -764,7 +767,7 @@ export class Scene {
   private instruction(state: ReadonlyGameState): string {
     if (state.phase === 'party') return 'Geschafft! Was für ein Lächeln!';
     const step = nextStep(state);
-    if (step.type === 'mirror') return step.go === null ? 'Schieb den Spiegel herum. Tipp auf einen Zahn!' : step.go === 'upper' ? 'Schau dir die oberen Zähne von unten an!' : step.go === 'lower' ? 'Schau dir die unteren Zähne von oben an!' : `Schieb den Spiegel ganz nach ${step.go === 'left' ? 'links' : 'rechts'}!`;
+    if (step.type === 'mirror') return step.go === 'open' ? 'Nimm den Zahnspiegel!' : step.go === null ? 'Schieb den Spiegel herum. Tipp auf einen Zahn!' : step.go === 'upper' ? 'Schau dir die oberen Zähne von unten an!' : step.go === 'lower' ? 'Schau dir die unteren Zähne von oben an!' : `Schieb den Spiegel ganz nach ${step.go === 'left' ? 'links' : 'rechts'}!`;
     if (step.type === 'lamp' && state.phase === 'treat') return 'Huch, dunkel! Lampe wieder an.';
     if (step.type === 'lamp') return step.action === 'switch' ? Scene.SWITCH_TEXT[state.lampModel] : 'Zieh das Licht auf den Mund!';
     if (step.type === 'germ') return `${this.catcher(state)}Fang die Keime! Tipp sie an!`;

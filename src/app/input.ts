@@ -192,7 +192,8 @@ export function attachInput(target: HTMLElement, host: InputHost): { follow(): v
       if (contains({ x: help.x - 4, y: help.y - 16, w: help.w + 8, h: help.h + 32 }, x, y)) return game.dispatch({ type: 'help' });
       if (Math.hypot(world.x - LOUPE.x - CLOSE_BUTTON.x, world.y - LOUPE.y - CLOSE_BUTTON.y) < CLOSE_BUTTON.r + 14) return game.dispatch({ type: 'closeGame' });
       if (s.mirror) for (const view of MIRROR_VIEWS) if (Math.hypot(world.x - LOUPE.x - MIRROR_TABS[view].x, world.y - LOUPE.y - MIRROR_TABS[view].y) < TAB_RADIUS + 10) return game.dispatch({ type: 'turnMirror', view });
-      if (busy) return;
+      // A thumb resting beside the glass blocks nobody.
+      if (busy || Math.hypot(world.x - LOUPE.x, world.y - LOUPE.y) > LOUPE_RADIUS + 20) return;
       pointer = e.pointerId;
       target.setPointerCapture(e.pointerId);
       gesture = { kind: 'tool', touch: e.pointerType === 'touch' };

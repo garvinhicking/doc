@@ -91,7 +91,7 @@ export type NextStep =
   | { type: 'tray'; direction: 1 | -1; tooth: number | null; tool: ToolId }
   | { type: 'tooth'; tooth: number; tool: ToolId }
   /** The mirror is open; `go` is what has not been seen yet if that is the exercise. */
-  | { type: 'mirror'; go: MirrorSight | null }
+  | { type: 'mirror'; go: MirrorSight | 'open' | null }
   | { type: 'none' };
 
 export type GameEvent =
@@ -300,7 +300,7 @@ export interface GameState {
   wallOpen: boolean;
   guests: Guest[];
   /** A single puzzle: no photos, and an obstacle is all there is to do. */
-  practice: 'none' | 'problem' | 'task';
+  practice: 'none' | 'problem' | 'task' | 'mirror';
 }
 
 export const LAMP_SNAP = 95;
@@ -417,7 +417,9 @@ export const openGame = (state: ReadonlyGameState): ReadonlyGameState['teeth'][n
 export const atGlass = (state: ReadonlyGameState): boolean => state.mirror !== null || openGame(state) !== null;
 
 export function nextStep(state: ReadonlyGameState): NextStep {
-  if (state.mirror) return { type: 'mirror', go: state.practice === 'none' ? null : unseen(state.mirror) };
+  const looking = state.practice === 'mirror';
+  if (state.mirror) return { type: 'mirror', go: looking ? unseen(state.mirror) : null };
+  if (looking && state.phase === 'treat' && remainingTeeth(state) > 0) return { type: 'mirror', go: 'open' };
   if (state.phase === 'lights') {
     const hello = state.greetings.find((g) => !g.done);
     if (hello) return { type: 'greet', greeting: hello.id };
@@ -514,6 +516,8 @@ export class Game {
   private readonly motion = new Motion();
   /** On the easy level the next needed tray comes once the tool is lifted. */
   private trayDue = false;
+  /** What was seen in the mirror before it was closed. */
+  private sights: Mirror['seen'] | null = null;
   /** Only a single step is practised. */
   private oneStep = false;
   /** Whether a finger was on the glass of a little game in the last step; null until the one that opened it is gone. */
@@ -729,7 +733,7 @@ export class Game {
       case 'help': {
         if (command.steady && s.hint.until > s.time + STEADY_SECONDS * 0.9) return;
         // Whoever asks how to go on has seen enough.
-        if (s.mirror && s.practice === 'none' && !command.steady) this.closeMirror();
+        if (s.mirror && s.practice !== 'mirror' && !command.steady) this.closeMirror();
         const step = nextStep(s);
         if (step.type === 'none') return;
         s.hint = { step, until: s.time + (command.steady ? STEADY_SECONDS : HINT_SECONDS) };
@@ -942,7 +946,7 @@ export class Game {
       lamps: this.createLamps(setup === 'lamps' ? FULL_ROUTINE.lamps : ['none', 'none', 'none']), greetings: greeting ? [createGreeting(this.rng, greeting)] : [],
       bib: { ...this.createBib(s.bib.style), ...(setup !== 'bib' && { worn: true, wornAt: s.time, pos: { ...BIB_WORN } }) }, tool: this.createTool(),
       tray: 0, lastTooth: null, examined: null, stars: [], helpers: [], hook: null, surprise: surprise ? { ...createSurprise(this.rng, surprise), steps: 0 } : null, closeup: null, hint: { step: { type: 'none' }, until: 0 },
-      partyAt: Infinity, canContinue: false, players: [], player: 0, announcing: false, wallOpen: false, guests: [], practice: step === undefined && !obstacle && !greeting && !setup && !surprise ? 'problem' : 'task',
+      partyAt: Infinity, canContinue: false, players: [], player: 0, announcing: false, wallOpen: false, guests: [], practice: setup === 'mirror' ? 'mirror' : step === undefined && !obstacle && !greeting && !setup && !surprise ? 'problem' : 'task',
     } satisfies Partial<GameState>);
     this.justDone = null;
     this.spent = this.justRemoved = false;
@@ -950,6 +954,7 @@ export class Game {
     this.healedAt = -Infinity;
     this.oneStep = step !== undefined;
     this.emit({ type: 'gameStarted' }, { type: 'patientArrived' });
+    this.sights = null;
     if (setup === 'mirror') return this.openMirror();
     if (step === undefined) return;
     // Right into the loupe with the tool in the hand.
@@ -1385,6 +1390,8 @@ export class Game {
     this.closeFine();
     this.clearHint();
     s.mirror = createMirror(patient.tongueWanted);
+    // The exercise goes on where it was left.
+    if (s.practice === 'mirror' && this.sights) s.mirror.seen = this.sights;
     Object.assign(patient, { mouthWanted: true, tongueWanted: false, asleep: false });
     if (patient.fidgetAt === Infinity) this.scheduleFidget();
     this.emit({ type: 'mirrorOpened' });
@@ -1394,6 +1401,7 @@ export class Game {
     const { s } = this;
     if (!s.mirror) return;
     s.patient.tongueWanted = s.mirror.tongue;
+    this.sights = s.mirror.seen;
     s.mirror = null;
     // The finger that closed it does not touch the patient.
     this.spent = s.tool.down;
@@ -1420,7 +1428,7 @@ export class Game {
       }
       this.emit({ type: 'examined', tooth: ill });
     }
-    if (s.practice === 'task' && s.partyAt === Infinity && unseen(mirror) === null) this.finishTask();
+    if (s.practice === 'mirror' && s.partyAt === Infinity && unseen(mirror) === null) this.finishTask();
   }
 
   private turnTray(direction: 1 | -1): void {
@@ -1724,8 +1732,8 @@ export class Game {
     this.emit({ type: 'stepDone', tooth: index, tool });
     if (s.practice === 'task' && this.oneStep) return this.finishTask();
     if (tooth.step < chain.length) return;
-    if (s.practice === 'task' && s.surprise) {
-      // Only the surprise is practised; the tooth is there to work on meanwhile.
+    if (s.practice === 'mirror' || (s.practice === 'task' && s.surprise)) {
+      // Only the surprise or the mirror is practised; the tooth is there to work on meanwhile.
       tooth.step = 0;
       return;
     }

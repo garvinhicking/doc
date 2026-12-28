@@ -3,7 +3,7 @@ import { LOUPE_RADIUS } from '../core/fine';
 import type { ReadonlyGameState } from '../core/game';
 import { MOUTH, TOOTH_COUNT, isUpper } from '../core/geometry';
 import type { Look } from '../core/look';
-import { MIRROR_PAN, MIRROR_TABS, MIRROR_VIEWS, MIRROR_ZOOM, type MirrorView, TAB_RADIUS, biteSpot, frontAt } from '../core/mirror';
+import { MIRROR_PAN, MIRROR_RISE, MIRROR_TABS, MIRROR_VIEWS, MIRROR_ZOOM, type MirrorView, TAB_RADIUS, biteSpot, frontAt } from '../core/mirror';
 import { label } from './controls';
 import { type Enamel, enamelOf } from './enamel';
 import { drawGerm } from './germs';
@@ -90,6 +90,11 @@ export class MirrorGlass {
       if (mirror.pan * s > MIRROR_PAN - 8) continue;
       const x = s * (278 + Math.sin(time * 4) * 6);
       inkShape(g, [[x - s * 17, -34], [x + s * 17, 0], [x - s * 17, 34]], { fill: 0xffffff, line: 7 });
+    }
+    if (front) for (const s of [-1, 1]) {
+      if (mirror.rise * s > MIRROR_RISE - 6) continue;
+      const y = (s < 0 ? -292 : 218) + s * Math.sin(time * 4) * 6;
+      inkShape(g, [[-30, y - s * 14], [0, y + s * 14], [30, y - s * 14]], { fill: 0xffffff, line: 7 });
     }
     const step = state.time < state.hint.until && state.hint.step.type === 'mirror' ? state.hint.step.go : null;
     for (const view of MIRROR_VIEWS) {

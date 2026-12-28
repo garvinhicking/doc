@@ -1,6 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import { type HelperId, HELPER_HOME, HELPER_IDS } from '../core/assistant';
-import type { ReadonlyGameState } from '../core/game';
+import { atGlass, type ReadonlyGameState } from '../core/game';
 import { label } from './controls';
 import { PLAYER_COLORS } from './gallery';
 import { INK, type Pt, ellipse, inkShape, inkStroke, smooth, wonkyBox } from './ink';
@@ -100,7 +100,8 @@ export class AssistantView {
 
   /** `left` and `right` are the edges of the panels beside the face. */
   update(state: ReadonlyGameState, time: number, dt: number, left: number, right: number): void {
-    const active = state.helpers.length > 0 && state.phase === 'treat';
+    // Behind the mirror and the little games nobody can reach them.
+    const active = state.helpers.length > 0 && state.phase === 'treat' && !atGlass(state);
     this.shown += ((active ? 1 : 0) - this.shown) * (1 - Math.exp(-dt * 6));
     this.view.visible = this.shown > 0.02;
     if (!this.view.visible) return;

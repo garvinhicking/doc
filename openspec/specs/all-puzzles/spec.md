@@ -14,7 +14,7 @@ Das Hauptmenü MUST unten rechts ein kleines Sternsymbol haben, das den Modus �
 - **THEN** erscheint ein Puzzle, das sofort gespielt werden kann
 
 ### Requirement: Alle Aufgaben
-Kein Minispiel und keine Aktion mit eigenem Ziel MUST in dieser Übersicht fehlen: Zahnprobleme, jedes Minispiel unter der Lupe, Hindernisse im Mund, Lampen, Lätzchen, Begrüßungen, Überraschungen, Frisörwünsche, Bauchbeschwerden, alle Fälle der übrigen Berufe, das Rennen und die Schlussspiele. Jedes Puzzle MUST für sich allein lösbar sein und nur diese Aufgabe stellen.
+Kein Minispiel und keine Aktion mit eigenem Ziel MUST in dieser Übersicht fehlen: Zahnprobleme, jedes Minispiel unter der Lupe, Hindernisse im Mund, Lampen, Lätzchen, Zahnspiegel, Begrüßungen, Überraschungen, Frisörwünsche, Bauchbeschwerden, alle Fälle der übrigen Berufe, das Rennen und die Schlussspiele. Jedes Puzzle MUST für sich allein lösbar sein und nur diese Aufgabe stellen.
 
 #### Scenario: Neue Aufgabe
 - **WHEN** ein Beruf eine Aufgabe dazubekommt

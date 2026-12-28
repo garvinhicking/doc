@@ -3,7 +3,7 @@ import { LOUPE, LOUPE_RADIUS } from '../../src/core/fine';
 import { nextStep } from '../../src/core/game';
 import { TOOTH_COUNT, toothBox } from '../../src/core/geometry';
 import { DIFFICULTIES } from '../../src/core/level';
-import { MIRROR_PAN, MIRROR_RISE, MIRROR_TABS, MIRROR_ZOOM, TAB_RADIUS, biteSpot, createMirror, frontAt, toothInMirror } from '../../src/core/mirror';
+import { MIRROR_PAN, MIRROR_RISE, MIRROR_TABS, MIRROR_ZOOM, TAB_RADIUS, biteSpot, createMirror, frontAt, mirrorPoint, toothInMirror } from '../../src/core/mirror';
 import { Driver } from '../support/play';
 
 const open = (d: Driver): Driver => d.do({ type: 'takeTool', tool: 'mirror' }).wait(0.8);
@@ -84,6 +84,39 @@ describe('using the mirror', () => {
     const e = new Driver(7).do({ type: 'practice', level: 'easy', surprise: 'germs' }).wait(0.5);
     open(e);
     expect([e.s.mirror, e.has('mirrorRefused')]).toEqual([null, true]);
+  });
+  it('looking around does not solve another exercise, and the question mark leads back to it', () => {
+    for (const exercise of [{ problem: 'cavity' }, { problem: 'stuck', step: 0 }] as const) {
+      const d = open(new Driver(7).do({ type: 'practice', level: 'easy', ...exercise }));
+      if (!d.s.mirror) throw new Error('closed');
+      for (const sight of ['left', 'right', 'upper', 'lower'] as const) d.look(sight);
+      expect(d.s.partyAt).toBe(Infinity);
+      expect(nextStep(d.s)).toEqual({ type: 'mirror', go: null });
+      d.do({ type: 'help' });
+      expect([d.s.mirror, nextStep(d.s).type === 'mirror']).toEqual([null, false]);
+    }
+  });
+  it('the exercise with the mirror stays one after closing it, and goes on where it was', () => {
+    const d = new Driver(7).do({ type: 'practice', level: 'easy', setup: 'mirror' }).wait(1);
+    d.look('left').look('upper').do({ type: 'closeGame' });
+    expect(nextStep(d.s)).toEqual({ type: 'mirror', go: 'open' });
+    open(d);
+    expect(nextStep(d.s)).toEqual({ type: 'mirror', go: 'right' });
+    d.look('right').look('lower');
+    expect(d.s.partyAt).toBeLessThan(Infinity);
+  });
+  it('a long and wobbly press is a tap, a swipe is not', () => {
+    const d = open(new Driver(3, ['cavity']).ready());
+    const press = (dx: number): number => {
+      const before = d.log.filter((e) => e.type === 'examined').length;
+      let k = 0;
+      const p = mirrorPoint(d.s.mirror!, 3, 1);
+      d.wait(0.05, () => d.game.dispatch({ type: 'pointer', x: 0, y: LOUPE.y, down: false }));
+      d.wait(1, () => { k = Math.min(1, k + 1 / 60); d.game.dispatch({ type: 'pointer', x: LOUPE.x + p.x + dx * k, y: LOUPE.y + p.y, down: true }); });
+      d.wait(0.05, () => d.game.dispatch({ type: 'pointer', x: 0, y: LOUPE.y, down: false }));
+      return d.log.filter((e) => e.type === 'examined').length - before;
+    };
+    expect([press(25), press(120)]).toEqual([1, 0]);
   });
   it('no surprise begins while somebody looks, and the question mark leads back to work', () => {
     const d = open(new Driver(3, ['cavity', 'plaque'], undefined, undefined, 'germs').ready());

@@ -40,7 +40,7 @@ Das aktive Werkzeug MUST an einer Hand der Berührung folgen und arbeiten, solan
 - **THEN** hört das Werkzeug auf zu arbeiten und bleibt aktiv
 
 ### Requirement: Vollständiger Werkzeugsatz
-Tabletts und Dauerwerkzeuge MUST zusammen 26 Werkzeuge enthalten. Jedes hat ein eigenes Bild, eine eigene Bewegung und ein eigenes Geräusch.
+Tabletts und Dauerwerkzeuge MUST zusammen 27 Werkzeuge enthalten. Jedes hat ein eigenes Bild und ein eigenes Geräusch, und jedes in der Hand geführte eine eigene Bewegung.
 
 #### Scenario: Bohren
 - **WHEN** das Tablett Bohren sichtbar ist
@@ -85,7 +85,7 @@ Liegt das nötige Werkzeug auf einem anderen Tablett, MUST die Hilfe zuerst auf 
 - **THEN** zeigt sie auf einen Pfeil und nach dem Blättern auf Zahn und Werkzeug
 
 ### Requirement: Dauerwerkzeuge
-Keimlupe, Schlürfi, Spülbrause und Trockner MUST während der Behandlung neben dem Gesicht immer greifbar sein, unabhängig vom sichtbaren Tablett. Sie lassen sich wie Tablettwerkzeuge aufnehmen und zurücklegen.
+Zahnspiegel, Keimlupe, Schlürfi, Spülbrause und Trockner MUST während der Behandlung neben dem Gesicht immer greifbar sein, unabhängig vom sichtbaren Tablett. Alle außer dem Zahnspiegel lassen sich wie Tablettwerkzeuge aufnehmen und zurücklegen.
 
 #### Scenario: Blättern
 - **WHEN** ein anderes Tablett erscheint
@@ -93,7 +93,7 @@ Keimlupe, Schlürfi, Spülbrause und Trockner MUST während der Behandlung neben
 
 #### Scenario: Stromausfall
 - **WHEN** während der Behandlung eine Lampe ausgeht
-- **THEN** bleiben die Dauerwerkzeuge greifbar
+- **THEN** bleiben die Dauerwerkzeuge greifbar, nur der Zahnspiegel fehlt, bis es wieder hell ist
 
 ### Requirement: Werkzeugregal auf Handys
 Auf Handys im Querformat MUST statt des Tabletts am unteren Rand rechts direkt neben dem Gesicht ein Regal stehen, das alle vier Tabletts untereinander zeigt und senkrecht scrollt. Antippen oder seitliches Herausziehen SHALL ein Werkzeug nehmen, senkrechtes Wischen MUST NOT eines nehmen.

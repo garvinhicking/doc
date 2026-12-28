@@ -1,4 +1,10 @@
-## ADDED Requirements
+# tooth-mirror Specification
+
+## Purpose
+
+TBD - created by archiving change zahnspiegel. Update Purpose after archive.
+
+## Requirements
 
 ### Requirement: Spiegel jederzeit
 Während der Behandlung MUST der Zahnspiegel in jeder Stufe neben Schlürfi liegen. Antippen MUST ihn sofort groß öffnen, dabei geht der Mund auf. Ein Knopf MUST ihn schließen. Fortschritt und Werkzeug in der Hand MUST erhalten bleiben. Der Patient SHALL so lange stillhalten.
@@ -8,8 +14,12 @@ Während der Behandlung MUST der Zahnspiegel in jeder Stufe neben Schlürfi lieg
 - **THEN** ist der Bohrer noch in der Hand und das Loch so weit gebohrt wie vorher
 
 #### Scenario: Geht gerade nicht
-- **WHEN** etwas im Mund steckt, das Licht aus ist oder eine Überraschung läuft
+- **WHEN** etwas im Mund steckt oder eine Überraschung läuft
 - **THEN** bleibt der Spiegel zu, und der Zettel sagt, warum
+
+#### Scenario: Im Minispiel
+- **WHEN** ein Minispiel offen ist
+- **THEN** ist der Spiegel nach dem Verlassen wieder greifbar, und das Minispiel geht danach an derselben Stelle weiter
 
 ### Requirement: Drei Ansichten
 Der Spiegel MUST die Zähne von vorn und die Kauflächen der oberen und der unteren Reihe zeigen. Von vorn MUST er sich mit dem Finger verschieben lassen, bis jeder Zahn zu sehen war. Jede Ansicht MUST den aktuellen Zustand jedes Zahns zeigen.

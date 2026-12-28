@@ -530,6 +530,9 @@ export class Hud {
     } else if (step.type === 'greet') {
       const [x, y] = GREETING_SPOTS[step.greeting][0]!;
       spots.push([[x, step.greeting === 'shades' ? 330 : step.greeting === 'hat' ? 225 : y], step.greeting === 'shades' ? 190 : 120]);
+    } else if (step.type === 'mirror' && step.go === 'open') {
+      const pin = this.layout.pins.find((p) => p.tool === 'mirror');
+      if (pin) spots.push([centre(pin.rect), 74]);
     } else if (step.type === 'bib') {
       spots.push([centre(this.layout.bib), 84]);
     } else if (step.type === 'order') {

@@ -20,7 +20,7 @@ export interface Mirror {
   /** Seconds each part was in view. */
   seen: Record<MirrorSight, number>;
   /** A finger on the glass: where it came down, and how far the view was moved then. */
-  press: { x: number; y: number; pan: number; rise: number; since: number; moved: boolean } | null;
+  press: { x: number; y: number; pan: number; rise: number; moved: boolean } | null;
   /** Whether the touch that opened it is gone. */
   ready: boolean;
   /** Put the tongue out again afterwards. */
@@ -36,8 +36,8 @@ export const MIRROR_RISE = 55;
 const within = (v: number, limit: number): number => Math.min(limit, Math.max(-limit, v));
 const SIDE = 55;
 const SEEN_SECONDS = 0.5;
-const TAP_FAR = 18;
-const TAP_LONG = 0.4;
+/** Children press long and wobble; only a real swipe is no tap. */
+const TAP_FAR = 40;
 /** The three buttons on the lower rim, and the way out is where it is in the little games. */
 export const MIRROR_TABS: Record<MirrorView, Point> = { front: { x: -146, y: 262 }, upper: { x: 0, y: 298 }, lower: { x: 146, y: 262 } };
 export const TAB_RADIUS = 52;
@@ -47,7 +47,7 @@ export const wasSeen = (m: Pick<Mirror, 'seen'>, sight: MirrorSight): boolean =>
 export const unseen = (m: { readonly seen: Readonly<Record<MirrorSight, number>> }): MirrorSight | null => MIRROR_SIGHTS.find((s) => m.seen[s] < SEEN_SECONDS) ?? null;
 
 /** Middle of the mouth in the glass; a little higher, because the buttons lie below. */
-export const frontAt = (open: number): number => { const { topY, bottomY } = mouthShape(open); return (topY + bottomY) / 2 + 12; };
+export const frontAt = (open: number): number => { const { topY, bottomY } = mouthShape(open); return (topY + bottomY) / 2 + 28; };
 
 /** Along the arch from the middle outwards: place, turn, and half the size along and across. */
 const ARCH = [[50, -205, 0.12, 46, 27], [128, -165, 0.6, 38, 35], [186, -82, 1.15, 44, 41], [212, 28, 1.5, 56, 52]] as const;
@@ -63,6 +63,14 @@ export function biteSpot(tooth: number): BiteSpot {
   const side = column < 4 ? -1 : 1;
   const [x, y, turn, w, h] = ARCH[column < 4 ? 3 - column : column - 4]!;
   return tooth < TOOTH_COUNT / 2 ? { x: side * x, y: y + 24, turn: side * turn, w, h } : { x: side * x, y: -y - 44, turn: -side * turn, w, h };
+}
+
+/** Where a tooth is in the glass right now. */
+export function mirrorPoint(m: Pick<Mirror, 'view' | 'pan' | 'rise'>, tooth: number, open: number): Point {
+  if (tooth >= TOOTH_COUNT) return { x: 0, y: 0 };
+  if (m.view !== 'front') return biteSpot(tooth);
+  const b = toothBox(tooth, open);
+  return { x: (b.x - m.pan) * MIRROR_ZOOM, y: (b.y - frontAt(open) - m.rise) * MIRROR_ZOOM };
 }
 
 /** The tooth at this place of the glass, or null. */
@@ -83,14 +91,13 @@ export function lookAround(m: Mirror, finger: Point | null, open: number, dt: nu
   let tapped: number | null = null;
   if (!finger) {
     const { press } = m;
-    if (press && !press.moved && press.since <= TAP_LONG) tapped = toothInMirror(m, press, open);
+    if (press && !press.moved) tapped = toothInMirror({ ...m, pan: press.pan, rise: press.rise }, press, open);
     m.press = null;
     m.ready = true;
   } else if (m.ready) {
-    m.press ??= { x: finger.x, y: finger.y, pan: m.pan, rise: m.rise, since: 0, moved: false };
-    m.press.since += dt;
+    m.press ??= { x: finger.x, y: finger.y, pan: m.pan, rise: m.rise, moved: false };
     if (Math.hypot(finger.x - m.press.x, finger.y - m.press.y) > TAP_FAR) m.press.moved = true;
-    if (m.view === 'front' && m.press.moved) {
+    if (m.view === 'front') {
       m.pan = within(m.press.pan - (finger.x - m.press.x) / MIRROR_ZOOM, MIRROR_PAN);
       m.rise = within(m.press.rise - (finger.y - m.press.y) / MIRROR_ZOOM, MIRROR_RISE);
     }

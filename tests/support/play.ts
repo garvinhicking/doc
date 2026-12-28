@@ -138,7 +138,8 @@ export class Driver {
   }
 
   /** Turns the mirror to one side of the mouth. */
-  look(at: MirrorSight | null): this {
+  look(at: MirrorSight | 'open' | null): this {
+    if (at === 'open') return this.do({ type: 'takeTool', tool: 'mirror' }).wait(0.6);
     if (at === null) return this.do({ type: 'closeGame' }).wait(0.1);
     if (at === 'upper' || at === 'lower') return this.do({ type: 'turnMirror', view: at }).wait(0.7);
     this.do({ type: 'turnMirror', view: 'front' });
