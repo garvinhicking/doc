@@ -1661,6 +1661,10 @@ export class Game {
       // Nobody leaves without clean teeth: all of them are brushed or, if that is not enough, bleached.
       const problem = stainOf(s.patient.look as Look) < BLEACH_FROM ? 'dull' : 'yellow';
       s.teeth[MOUTH]!.problem = problem;
+      // The finger still rests with the last tool, the tongue may be out, and nothing goes wrong any more.
+      this.spent = s.tool.down;
+      s.patient.tongueWanted = false;
+      if (s.surprise?.stage === 'waiting') s.surprise.stage = 'over';
       this.emit({ type: 'finishing', problem });
     }
     if (remainingTeeth(s) === 0) {

@@ -529,9 +529,12 @@ function playSweep(g: Sweep, touch: Touch | null, dt: number, notes: GameNote[])
   // The tool comes first; the finger counts where the tool has nothing to do.
   const own = nearest(touch.tip, true);
   const i = own < 0 ? nearest(touch.finger, true) : own;
+  // The tool is seen where it works.
+  if (own < 0 && i >= 0) g.carry = { ...touch.finger };
   if (i < 0) {
     const clean = nearest(touch.tip, false) >= 0 && nearest(touch.finger, false) >= 0;
-    g.strain = clean && g.level !== 'simple' ? g.strain + dt : 0;
+    // Too much gel does no harm.
+    g.strain = clean && !gelling && g.level !== 'simple' ? g.strain + dt : 0;
     if (g.strain < 2.5) return;
     g.strain = -2;
     g.slips++;

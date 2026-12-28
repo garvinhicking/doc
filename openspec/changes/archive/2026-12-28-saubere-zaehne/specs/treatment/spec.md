@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Saubere Zähne zum Schluss
-Sind alle Probleme geheilt, MUST als letzter Schritt der ganze Mund gesäubert werden. Leicht verfärbte Zähne MUST geputzt, stark verfärbte gebleicht werden. Kinder MUST NOT gebleicht werden. Danach MUST jeder Zahn weiß sein, und erst dann wird gefeiert.
+Sind alle Probleme geheilt, MUST als letzter Schritt der ganze Mund gesäubert werden. Leicht verfärbte Zähne MUST geputzt, stark verfärbte gebleicht werden. Kinder MUST NOT gebleicht werden. Danach MUST jeder Zahn außer Goldzähnen weiß sein, und erst dann wird gefeiert.
 
 #### Scenario: Leicht verfärbt
 - **WHEN** der letzte kranke Zahn geheilt ist und die Zähne nur leicht verfärbt sind

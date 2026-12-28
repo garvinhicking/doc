@@ -40,7 +40,7 @@ Das aktive Werkzeug MUST an einer Hand der Berührung folgen und arbeiten, solan
 - **THEN** hört das Werkzeug auf zu arbeiten und bleibt aktiv
 
 ### Requirement: Vollständiger Werkzeugsatz
-Tabletts und Dauerwerkzeuge MUST zusammen 25 Werkzeuge enthalten. Jedes hat ein eigenes Bild, eine eigene Bewegung und ein eigenes Geräusch.
+Tabletts und Dauerwerkzeuge MUST zusammen 26 Werkzeuge enthalten. Jedes hat ein eigenes Bild, eine eigene Bewegung und ein eigenes Geräusch.
 
 #### Scenario: Bohren
 - **WHEN** das Tablett Bohren sichtbar ist
@@ -52,7 +52,7 @@ Tabletts und Dauerwerkzeuge MUST zusammen 25 Werkzeuge enthalten. Jedes hat ein 
 
 #### Scenario: Ziehen
 - **WHEN** das Tablett Ziehen sichtbar ist
-- **THEN** liegen dort Spritze, Weitungszange, Zahnzange, Ersatzzahn und Spülwasser
+- **THEN** liegen dort Spritze, Weitungszange, Zahnzange, Ersatzzahn, Spülwasser und Bleaching-Lampe
 
 #### Scenario: Schön machen
 - **WHEN** das Tablett Schön machen sichtbar ist

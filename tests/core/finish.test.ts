@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MOUTH_PROBLEMS } from '../../src/core/content';
 import { nextStep } from '../../src/core/game';
-import { MOUTH } from '../../src/core/geometry';
+import { MOUTH, toScenePoint } from '../../src/core/geometry';
 import { BLEACH_FROM, type Look, createLook, isChild, stainOf } from '../../src/core/look';
 import { Rng } from '../../src/core/rng';
 import { Driver } from '../support/play';
@@ -29,6 +29,25 @@ describe('the last step of a visit', () => {
     while (nextStep(d.s).type === 'order') d.do({ type: 'order', order: (nextStep(d.s) as { order: 'aah' }).order }).wait(0.5);
     expect(['tooth', 'tray']).toContain(nextStep(d.s).type);
     expect(nextStep(d.s)).toMatchObject({ tooth: MOUTH });
+  });
+  it('the finger that healed the last tooth may stay where it is', () => {
+    const d = new Driver(3, ['broken']).ready();
+    const i = d.s.teeth.findIndex((t) => t.problem);
+    // The last step is a plain one here, so the finger simply rests until it is done.
+    Object.assign(d.s.teeth[i]!, { problem: 'gums', step: 1 });
+    d.do({ type: 'takeTool', tool: 'mouthwash' });
+    const p = toScenePoint(d.tooth(i), d.s.patient.head);
+    d.wait(12, () => d.game.dispatch({ type: 'pointer', ...p, down: true }));
+    expect(d.has('finishing')).toBe(true);
+    expect([d.has('wrongTool'), d.s.teeth[MOUTH]!.misses, d.s.closeup]).toEqual([false, 0, null]);
+  });
+  it('a tongue that was treated last goes back in by itself', () => {
+    const d = new Driver(3, ['coatedTongue']);
+    d.autoplay();
+    expect(d.s.phase).toBe('party');
+    const at = d.log.findIndex((e) => e.type === 'finishing');
+    expect(at).toBeGreaterThan(0);
+    expect(d.log.slice(at).some((e) => e.type === 'orderGiven' && e.order === 'tongueIn')).toBe(false);
   });
   it('children are never bleached', () => {
     let yellow = 0;
