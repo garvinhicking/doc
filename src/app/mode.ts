@@ -18,8 +18,8 @@ export interface ModeHost {
   snap: Snap;
   /** Ends listeners outside the canvas once the profession is left. */
   signal: AbortSignal;
-  /** One single puzzle instead of whole visits; `finale` is the race or the little game at the end. */
-  practice?: { finale: boolean; next(): void };
+  /** One single puzzle instead of whole visits; `finale` is the race or the little game at the end, `game` which one if there are several. */
+  practice?: { finale: boolean; game?: string; next(): void };
   /** Lets a child choose who comes next. */
   wait(guests: readonly WaitingGuest[], player: string | undefined, done: (choice: number) => void): void;
   aim(fingerY: number): Aim;

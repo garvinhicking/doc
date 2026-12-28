@@ -2,7 +2,7 @@ import type { ReadonlyCase } from '../core/clinic';
 import type { TroubleId } from '../core/belly';
 import type { GreetingId, Setup } from '../core/greetings';
 import type { ObstacleId } from '../core/obstacles';
-import type { Puzzle, PuzzleProfession } from '../core/puzzles';
+import type { BeautyGame, Puzzle, PuzzleProfession } from '../core/puzzles';
 import type { SurpriseId } from '../core/surprises';
 import { BEAUTY_ART } from './beauty-art';
 import { TROUBLE_NAMES } from './belly-scene';
@@ -23,7 +23,8 @@ const OBSTACLE_NAMES: Record<ObstacleId, string> = {
 const GREETING_NAMES: Record<GreetingId, string> = { hat: 'Hut ab!', shades: 'Sonnenbrille ab!', pat: 'Angsthasen streicheln', highfive: 'High five!' };
 const SETUP_NAMES: Record<Setup, string> = { lamps: 'Lampen einrichten', bib: 'Lätzchen umlegen', mirror: 'Alle Zähne im Spiegel ansehen' };
 const SURPRISE_NAMES: Record<SurpriseId, string> = { blackout: 'Stromausfall!', germs: 'Keime auf der Flucht', hiccups: 'Schluckauf' };
-const FINALES: Partial<Record<PuzzleProfession, string>> = { race: 'Ass Zero: das Rennen', ent: 'Popel-Bergwerk', skin: 'Plopp-Parade', optics: 'Brillen-Alarm', beauty: 'Falten-Flucht' };
+const FINALES: Partial<Record<PuzzleProfession, string>> = { race: 'Ass Zero: das Rennen', ent: 'Popel-Bergwerk', skin: 'Plopp-Parade', optics: 'Brillen-Alarm' };
+const BEAUTY_GAME_NAMES: Record<BeautyGame, string> = { wrinkles: 'Falten-Flucht', pump: 'Körperpumpe', lips: 'Schlauchboot-Lippen', belt: 'Nasen-Fließband', cut: 'Spiegel-Schnitt', rubber: 'Gummigesicht' };
 const ARTS: Partial<Record<PuzzleProfession, ClinicArt>> = { trauma: TRAUMA_ART, ent: ENT_ART, skin: SKIN_ART, optics: OPTICS_ART, beauty: BEAUTY_ART };
 
 export function puzzleName({ profession, task }: Puzzle): string {
@@ -35,7 +36,7 @@ export function puzzleName({ profession, task }: Puzzle): string {
     case 'setup': return SETUP_NAMES[task.setup];
     case 'surprise': return SURPRISE_NAMES[task.surprise];
     case 'wish': return wishText(task.wish);
-    case 'finale': return FINALES[profession]!;
+    case 'finale': return task.game ? BEAUTY_GAME_NAMES[task.game] : FINALES[profession]!;
     case 'case': return profession === 'race' ? TROUBLE_NAMES[task.case as TroubleId] : ARTS[profession]!.name({ id: task.case } as ReadonlyCase);
   }
 }

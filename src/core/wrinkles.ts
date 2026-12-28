@@ -8,6 +8,11 @@ export const CHASE_GOALS = { easy: [9, 34], tricky: [12, 40] } as const;
 export const PUG = { x: 0, y: 500, rx: 350, ry: 270 } as const;
 export const PUG_EARS: readonly { x: number; y: number }[] = [{ x: -400, y: 350 }, { x: 400, y: 350 }];
 export const EAR_REACH = 125;
+/** The place behind an ear goes on down the cheek, so a stroke straight outwards gets there too. */
+const EAR_LONG = 190;
+/** At the end everything comes back, one after the other. */
+export const BACK_SECONDS = 1.8;
+const behindEar = (x: number, y: number): boolean => PUG_EARS.some((ear) => Math.hypot(x - ear.x, y - Math.max(ear.y, Math.min(ear.y + EAR_LONG, y))) < EAR_REACH);
 export const STROKE_REACH = 88;
 /** Two that touch become one. */
 export const MERGE = 62;
@@ -34,12 +39,14 @@ export type ChaseEvent =
   | { type: 'tucked'; x: number; y: number; points: number; gold: boolean }
   | { type: 'hopped'; x: number; y: number }
   | { type: 'merged'; x: number; y: number; size: number }
+  /** Time is up, Sir Knautsch wants his face back. */
+  | { type: 'called' }
   | { type: 'finished'; stars: number };
 export interface ChaseState {
   rngState: number;
   time: number;
   level: 'easy' | 'tricky';
-  phase: 'ready' | 'play' | 'done';
+  phase: 'ready' | 'play' | 'back' | 'done';
   since: number;
   wrinkles: Wrinkle[];
   fingers: Record<number, Finger>;
@@ -140,7 +147,7 @@ export class Chase {
     const s = this.data;
     w.x += dx;
     w.y += dy;
-    if (PUG_EARS.some((ear) => Math.hypot(w.x - ear.x, w.y - ear.y) < EAR_REACH)) {
+    if (behindEar(w.x, w.y)) {
       // Big ones are worth more than their parts.
       const points = (w.size * 2 - 1) * (w.gold ? 2 : 1);
       s.points += points;
@@ -165,6 +172,7 @@ export class Chase {
   tick(): void {
     const s = this.data;
     s.time += STEP;
+    if (s.phase === 'back' && s.time - s.since >= BACK_SECONDS) return this.end();
     if (s.phase !== 'play') return;
     const slip = (s.level === 'easy' ? 45 : 85) * STEP;
     const fingers = Object.values(s.fingers);
@@ -176,8 +184,13 @@ export class Chase {
       if (far > slip) { w.x += (dx / far) * slip; w.y += (dy / far) * slip; }
     }
     if (s.time - s.since < CHASE_SECONDS) return;
+    Object.assign(s, { phase: 'back', since: s.time, fingers: {}, wrinkles: [] });
+    this.events.push({ type: 'called' });
+  }
+
+  private end(): void {
+    const s = this.data;
     s.phase = 'done';
-    s.fingers = {};
     const [two, three] = CHASE_GOALS[s.level];
     s.stars = s.points >= three ? 3 : s.points >= two ? 2 : 1;
     this.events.push({ type: 'finished', stars: s.stars });

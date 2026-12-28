@@ -1,6 +1,6 @@
 import { Graphics } from 'pixi.js';
 import type { Head } from '../core/salon-head';
-import { CHASE_GOALS, CHASE_SECONDS, type ChaseEvent, EAR_REACH, PUG, PUG_EARS, type ReadonlyChaseState } from '../core/wrinkles';
+import { BACK_SECONDS, CHASE_GOALS, CHASE_SECONDS, type ChaseEvent, EAR_REACH, PUG, PUG_EARS, type ReadonlyChaseState } from '../core/wrinkles';
 import { CHASE } from './beauty-text';
 import { at } from './clinic-draw';
 import { FinaleFrame } from './finale-frame';
@@ -60,6 +60,7 @@ export class WrinkleScene extends FinaleFrame {
   private pops: { x: number; y: number; at: number }[] = [];
   private jelly = 0;
   private back = 0;
+  private home = 0;
 
   constructor(width: number, compact: boolean) {
     super(width, compact, CHASE.verdicts);
@@ -74,6 +75,7 @@ export class WrinkleScene extends FinaleFrame {
 
   handle(event: ChaseEvent): void {
     if (event.type === 'finished') return this.finish(event.stars);
+    if (event.type === 'called') { this.jelly = 1; return this.say(CHASE.back, BACK_SECONDS); }
     const { x, y } = event;
     this.pops.push({ x, y, at: this.time });
     this.jelly = 1;
@@ -136,14 +138,19 @@ export class WrinkleScene extends FinaleFrame {
     if (!done) {
       this.drawRoom();
       const g = this.pug.clear();
-      const stuffed = Math.min(1, s.tucked / 24);
+      const coming = s.phase === 'back' ? Math.min(1, (s.time - s.since) / (BACK_SECONDS - 0.3)) : 0;
+      const stuffed = Math.min(1, s.tucked / 24) * (1 - coming);
+      // Plop, plop, plop: one fold after the other is home again.
+      const home = Math.floor(coming * 9);
+      if (home > this.home) { const a = home * 2.4; const [px, py] = [PUG.x + Math.cos(a) * 210, PUG.y + Math.sin(a) * 160]; this.pops.push({ x: px, y: py, at: this.time }); this.fx.burst('star', 6, px, py, { speed: 380, life: 0.6 }); this.jelly = 1; }
+      this.home = home;
       const finger = Object.values(s.fingers)[0];
       const eyes: Pt = finger ? [finger.x, finger.y] : [Math.sin(this.time * 0.9) * 300, 560];
       const wob = this.calm ? 0 : Math.sin(this.time * 34) * this.jelly * 5;
-      drawPug(g, PUG.x + wob, PUG.y - 8, 1, 1 - stuffed, stuffed, eyes, false, this.time);
+      drawPug(g, PUG.x + wob, PUG.y - 8, 1, 1 - stuffed, stuffed, eyes, s.phase === 'back', this.time);
       const h = this.life.clear();
       // Where they belong
-      const calling = s.time - s.since < 6 || this.time < this.helpUntil;
+      const calling = s.phase === 'play' && (s.time - s.since < 6 || this.time < this.helpUntil);
       if (calling) for (const ear of PUG_EARS) {
         const out = Math.sign(ear.x);
         const step = Math.sin(this.time * 6) * 14;
@@ -152,7 +159,7 @@ export class WrinkleScene extends FinaleFrame {
       this.pops = this.pops.filter((p) => this.time - p.at < 0.4);
       for (const p of this.pops) { const t = (this.time - p.at) / 0.4; h.circle(p.x, p.y, 30 + t * 90).stroke({ color: 0xffffff, width: 14 * (1 - t) }); }
       for (const w of s.wrinkles) if (w.hidden <= 0) this.drawWrinkle(h, w);
-      this.progress(s.points, CHASE_GOALS[s.level], 1 - (s.time - s.since) / CHASE_SECONDS);
+      this.progress(s.points, CHASE_GOALS[s.level], s.phase === 'back' ? 0 : 1 - (s.time - s.since) / CHASE_SECONDS);
     }
     this.finishFrame(s.points, s.time - s.since < 5 ? CHASE.start : CHASE.go);
   }

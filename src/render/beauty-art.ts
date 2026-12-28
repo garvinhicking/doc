@@ -32,15 +32,18 @@ export function warpOf(state: State): Warp | null {
   const shape = { ...look.shape };
   const shifts: [Pt, Pt, Pt, Pt] = [[0, 0], [0, 0], [0, 0], [0, 0]];
   if (nose) { if (nose.step > 0 || nose.solved) shape.nose = 0; else shape.noseTilt += Math.sin((nose.parts[0] ?? 0) * Math.PI * 4) * 1.6; }
-  if (ears && (ears.step > 0 || ears.solved)) shape.ears = [0, 0];
+  // The one that is being unscrewed is drawn on its own, turning.
+  if (ears) shape.ears = [0, ears.solved || ears.step > 0 ? 0 : shape.ears[1]];
   if (slipped && slipped.step === 0 && !slipped.solved) FEATURES.forEach((home, i) => { const p = slipped.pieces[i] ?? BEAUTY_AILMENTS.slipped.moves[0]!.at[i]!; if (slipped.parts[i] !== 1) shifts[i] = [p.x - home.x, p.y - home.y]; });
+  const tight = tightOf(lift);
+  if (tight > 0) { const even = (shape.eyes[0] + shape.eyes[1]) / 2; shape.eyes = [shape.eyes[0] + (even - shape.eyes[0]) * tight, shape.eyes[1] + (even - shape.eyes[1]) * tight]; }
   const stuck = stuckOf(grimace);
   if (stuck > 0) {
     shifts[0] = [-26 * stuck, -34 * stuck]; shifts[1] = [22 * stuck, 40 * stuck]; shifts[2] = [30 * stuck, -10 * stuck]; shifts[3] = [-46 * stuck, 14 * stuck];
     shape.mouthTilt += 0.42 * stuck; shape.noseTilt -= 1.1 * stuck;
     shape.eyes = [shape.eyes[0] * (1 + 0.22 * stuck), shape.eyes[1] * (1 - 0.32 * stuck)];
   }
-  return { look: { ...look, shape, ...(mono && { brows: 'bushy' as const }) }, shifts, tight: tightOf(lift), browless: Boolean(brows) };
+  return { look: { ...look, shape, ...(mono && { brows: 'bushy' as const }) }, shifts, tight, browless: Boolean(brows), loose: Boolean(slipped && slipped.step === 0 && !slipped.solved) };
 }
 
 function face(g: Graphics, x: number, y: number, k: number, mood: 'calm' | 'scared' | 'glad' | 'asleep', time = 0): void {
@@ -52,7 +55,7 @@ function face(g: Graphics, x: number, y: number, k: number, mood: 'calm' | 'scar
   if (mood === 'scared') g.ellipse(x, y + 21 * k, 6 * k, 8 * k).fill(INK); else inkStroke(g, [[x - 10 * k, y + 17 * k], [x, y + 23 * k], [x + 10 * k, y + 17 * k]], 6 * k, INK, 0.4);
 }
 
-/** Trunk, socket, carrot, snout. The middle of the old nose is at x, y. */
+/** Trunk, socket, carrot, snout; for the belt also clown, duck and a wooden one. The middle of the old nose is at x, y. */
 export function drawNose(g: Graphics, kind: number, x: number, y: number, k: number, time: number): void {
   if (kind === 0) {
     const swing = Math.sin(time * 2.4) * 46;
@@ -60,7 +63,10 @@ export function drawNose(g: Graphics, kind: number, x: number, y: number, k: num
     limb(g, way, 66 * k, 0x9fb0d8, 8 * k);
     for (let i = 0; i < 5; i++) { const [px, py] = [x + (-6 + (i > 2 ? (i - 2) * (12 + swing * 0.24) : 0)) * k, y + (18 + i * 30) * k]; inkStroke(g, [[px - 27 * k, py], [px, py + 9 * k], [px + 27 * k, py]], 6 * k, 0x6f80b0, 0.3); }
     const [ex, ey] = way.at(-1)!;
-    for (const s of [-1, 1]) g.circle(ex + s * 11 * k, ey - 4 * k, 7 * k).fill(INK);
+    // Open at the end, with a finger to grab things
+    inkShape(g, ellipse(ex + 4 * k, ey - 6 * k, 36 * k, 25 * k, 22), { fill: 0xb8c4e6, line: 7 * k });
+    g.ellipse(ex + 4 * k, ey - 6 * k, 23 * k, 14 * k).fill(0xc86a92);
+    inkShape(g, ellipse(ex - 26 * k, ey - 24 * k, 12 * k, 15 * k, 14), { fill: 0x9fb0d8, line: 5 * k });
   } else if (kind === 1) {
     inkShape(g, wonkyBox(x - 58 * k, y - 56 * k, 116 * k, 112 * k, 26 * k, 3 * k), { fill: 0xffffff, line: 8 * k, shade: 0xc9d3f7, lit: 0.92 });
     g.circle(x, y, 41 * k).fill(0xe6ecff).stroke({ color: INK, width: 5 * k });
@@ -69,6 +75,17 @@ export function drawNose(g: Graphics, kind: number, x: number, y: number, k: num
   } else if (kind === 2) {
     inkShape(g, at(smooth([[-34, -30], [16, -40], [52, -8], [150, 66], [176, 92], [120, 82], [4, 44], [-34, 20]], true, 6), x, y, k), { fill: 0xff8a1f, line: 8 * k, shade: true, lit: 0.9 });
     for (const [a, b] of [[20, -8], [60, 26], [104, 52]] as const) inkStroke(g, at([[a - 10, b + 18], [a + 2, b + 4], [a + 8, b - 10]], x, y, k), 7 * k, 0xc95a00, 0.3);
+  } else if (kind === 4) {
+    inkShape(g, ellipse(x, y, 58 * k, 56 * k, 32), { fill: 0xff2f3d, line: 8 * k, shade: true, lit: 0.86 });
+    g.ellipse(x - 20 * k, y - 22 * k, 14 * k, 10 * k).fill(0xffffff);
+  } else if (kind === 5) {
+    inkShape(g, at(smooth([[-86, 10], [-40, -30], [0, -38], [40, -30], [86, 10], [44, 44], [0, 52], [-44, 44]], true, 6), x, y, k), { fill: 0xffb020, line: 8 * k, shade: true, lit: 0.9 });
+    inkStroke(g, at([[-78, 12], [0, 20], [78, 12]], x, y, k), 8 * k, INK, 0.4);
+    for (const s of [-1, 1]) g.ellipse(x + s * 14 * k, y - 16 * k, 5 * k, 7 * k).fill(INK);
+  } else if (kind === 6) {
+    inkShape(g, at(smooth([[-30, -26], [10, -30], [160, -58], [176, -40], [168, -24], [14, 30], [-30, 28]], true, 5), x, y, k), { fill: 0xd99a5a, line: 8 * k, shade: true, lit: 0.9 });
+    inkStroke(g, at([[112, -48], [128, -86], [150, -100]], x, y, k), 11 * k, INK, 0.5);
+    inkShape(g, at(ellipse(160, -106, 20, 12, 16), x, y, k), { fill: 0x5fc43a, line: 5 * k });
   } else {
     inkShape(g, ellipse(x, y, 72 * k, 55 * k, 32), { fill: 0xff9ec4, line: 8 * k, shade: true, lit: 0.9 });
     for (const s of [-1, 1]) g.ellipse(x + s * 25 * k, y + 2 * k, 12 * k, 19 * k).fill(INK);
@@ -146,6 +163,14 @@ export function wearAll(g: Graphics, state: State, time: number, off = 0): void 
   const lift = get('lift');
   if (lift) {
     const tight = tightOf(lift);
+    // Flaps of rubber behind the ears, bigger with every bit that is pulled
+    if (tight > 0.04) STAPLES.forEach((p, i) => {
+      const s = Math.sign(p.x);
+      const pull = i > 1 ? 1 : -1;
+      const f = Math.sin(time * 5 + i) * 4;
+      inkShape(g, smooth([[p.x - s * 84, p.y - 40], [p.x - s * 20, p.y - 52 + pull * 6], [p.x + s * 56 * tight, p.y - 34 + pull * 16 + f], [p.x + s * 62 * tight, p.y + 30 + pull * 16 + f], [p.x - s * 14, p.y + 50], [p.x - s * 84, p.y + 38]], true, 7), { fill: mix(skin, 0xff9ab0, 0.22), line: 8, shade: true, lit: 0.9 });
+      for (const d of [-18, 6, 28]) inkStroke(g, [[p.x - s * 58, p.y + d], [p.x - s * 14, p.y + d + pull * 5], [p.x + s * 34 * tight, p.y + d + pull * 12]], 8, shadeOf(skin, 0.38), 0.2);
+    });
     for (const s of [-1, 1]) for (let i = 0; i < 3; i++) if (tight > i * 0.3) inkStroke(g, [[s * (226 - i * 12), 380 + i * 66], [s * (252 - i * 4), 372 + i * 60], [s * 276, 358 + i * 54]], 10 * tight, shadeOf(skin, 0.45), 0.2);
     STAPLES.forEach((p, i) => {
       if (share(lift, 1, i) < 1) return;
@@ -199,13 +224,25 @@ export function wearAll(g: Graphics, state: State, time: number, off = 0): void 
   });
 
   const ears = get('ears');
-  if (ears && (ears.step > 1 || ears.solved)) {
-    const kind = ears.picked[1] ?? 0;
+  if (ears && ears.step < 2 && !ears.solved) EAR_SPOTS.forEach((p, i) => {
+    const s = i ? 1 : -1;
+    const far = share(ears, i);
+    if (far >= 1) { g.circle(p.x + here(420) - s * 22, p.y, 20).fill(shadeOf(skin, 0.35)).stroke({ color: INK, width: 5 }).circle(p.x + here(420) - s * 22, p.y, 9).stroke({ color: shadeOf(skin, 0.6), width: 4 }); return; }
+    if (i && ears.step === 0) return;
+    // Further out with every turn, like the lid of a jar
+    const [ex, ey] = [p.x + here(420) + s * far * 46, p.y];
+    const size = 0.72 + look.shape.ears[i]! * 0.3;
+    const a = far * Math.PI * 2.8;
+    inkShape(g, turned(smooth([[-22, -30], [22, -74], [70, -44], [62, 34], [10, 66], [-14, 40]], true, 7).map(([q, r]): Pt => [q * s * size, r * size]), a, ex, ey), { fill: skin, line: 7, shade: true, lit: 0.82 });
+    inkStroke(g, turned(([[12, -36], [42, -20], [22, 6], [28, 30]] as Pt[]).map(([q, r]): Pt => [q * s * size, r * size]), a, ex, ey), 8, shadeOf(skin, 0.55));
+  });
+  if (ears && (ears.step > 2 || ears.solved)) {
+    const kind = ears.picked[2] ?? 0;
     EAR_SPOTS.forEach((p, i) => {
       const s = i ? 1 : -1;
-      const loose = ears.step === 2 && !ears.solved && ears.parts[i]! < 1 ? ears.pieces[i]! : null;
-      const hit = ears.step === 3 && !ears.solved ? Math.sin(time * 16) * 5 * (1 - ears.parts[i]!) : 0;
-      if (loose) drawEar(g, kind, loose.x - off, loose.y, s, 0.62, time); else drawEar(g, kind, p.x + here(420) + hit, p.y, s, 1, time);
+      const loose = ears.step === 3 && !ears.solved && ears.parts[i]! < 1 ? ears.pieces[i]! : null;
+      const hit = ears.step === 4 && !ears.solved ? Math.sin(time * 16) * 5 * (1 - ears.parts[i]!) : 0;
+      if (loose) { plate(g, loose.x - off, loose.y + 62); drawEar(g, kind, loose.x - off, loose.y + 10, s, 0.5, time); } else drawEar(g, kind, p.x + here(420) + hit, p.y, s, 1, time);
     });
   }
   const nose = get('nose');
@@ -214,7 +251,7 @@ export function wearAll(g: Graphics, state: State, time: number, off = 0): void 
     const loose = nose.step === 2 && !nose.solved ? nose.pieces[0]! : null;
     const wob = nose.step === 3 && !nose.solved ? Math.sin(time * 16) * 6 * (1 - nose.parts[0]!) : 0;
     if (nose.step < 3 && !nose.solved) { g.circle(x, y, 27).fill(shadeOf(skin, 0.35)).stroke({ color: INK, width: 5 }); for (const r of [18, 9]) g.circle(x, y, r).stroke({ color: shadeOf(skin, 0.6), width: 4 }); }
-    if (loose) drawNose(g, nose.picked[1] ?? 0, loose.x - off, loose.y, 0.9, time);
+    if (loose) { plate(g, loose.x - off, loose.y + 60); drawNose(g, nose.picked[1] ?? 0, loose.x - off, loose.y, 0.8, time); }
     else if (nose.step === 3 || nose.solved) drawNose(g, nose.picked[1] ?? 0, x + wob, y, 1, time);
   }
 
@@ -231,6 +268,19 @@ export function wearAll(g: Graphics, state: State, time: number, off = 0): void 
   }
 }
 
+/** Spare parts are served on a plate. */
+const plate = (g: Graphics, x: number, y: number): void => { inkShape(g, ellipse(x, y, 92, 27, 30), { fill: 0xffffff, line: 7, shade: 0xc9d3f7, lit: 0.92 }); g.poly(flat(ellipse(x, y - 3, 58, 13, 24))).fill(0xdfe6ff); };
+/** A strip that has changed sides: it sticks to the glove now. */
+let glued = { at: -9, x: 0, y: 0 };
+function drawGlued(g: Graphics, time: number): void {
+  const t = time - glued.at;
+  if (t < 0 || t > 1.5) return;
+  const [x, y] = [glued.x + Math.sin(t * 34) * 24, glued.y + 40 + t * 60];
+  limb(g, [[x + 190, y + 420], [x + 90, y + 210], [x + 10, y + 50]], 86, 0xffffff);
+  inkShape(g, ellipse(x, y + 24, 56, 50, 26), { fill: 0x57b8ff, line: 8, shade: true, lit: 0.9 });
+  for (let i = 0; i < 4; i++) limb(g, [[x - 36 + i * 24, y], [x - 48 + i * 32, y - 62]], 25, 0x57b8ff, 6);
+  drawStrip(g, x, y + 4, 1, 0.3 + Math.sin(t * 34) * 0.25);
+}
 /** Honey, more or less. */
 function drawWax(g: Graphics, x: number, y: number, s: number): void {
   if (s <= 0.02) return;
@@ -358,7 +408,7 @@ const zoneCase = (m: Moment): ReadonlyCase | undefined => m.state.cases.find((c)
 const offOf = (m: Moment): number => { const c = zoneCase(m); const y = c && FOCUS[c.id as BeautyId]; return y === undefined ? 0 : -lean(m.state.head.look, y); };
 
 export const BEAUTY_ART: ClinicArt = {
-  shelf: 'Praxis Dr. Knautsch', listTitle: 'Bestellt wurde', cheers: ['Ganz du. Fast!', 'Knautschig!', 'Rechnung folgt!', 'Bitte lächeln!'], nextLabel: 'Auf zur Falten-Flucht!',
+  shelf: 'Praxis Dr. Knautsch', listTitle: 'Bestellt wurde', cheers: ['Ganz du. Fast!', 'Knautschig!', 'Rechnung folgt!', 'Bitte lächeln!'], nextLabel: 'Weiter zum Nachtisch!',
   callAbove: 'Jetzt knautscht', callBelow: (other) => `${other} schreibt die Rechnung`,
   rings: ['original:2', 'monobrow:3'],
   toolNames: BEAUTY_TOOL_NAMES, sounds: BEAUTY_SOUNDS, tool: createBeautyTool,
@@ -369,9 +419,9 @@ export const BEAUTY_ART: ClinicArt = {
   mood: (m) => {
     const c = zoneCase(m);
     if (c && c.id === 'lift' && c.step === 3 && !c.solved) return 'giggle';
-    if (c && c.id === 'lift' && (c.solved || tightOf(c) > 0.5)) return 'shocked';
-    // Whoever has just been tightened looks surprised for the rest of the day.
-    if (m.dancing) return caseOf(m.state, 'lift') ? 'shocked' : 'happy';
+    // Whoever has just been tightened grins for the rest of the day, wide awake.
+    if (caseOf(m.state, 'lift') && (m.dancing || c?.id === 'lift')) return 'calm';
+    if (m.dancing) return 'happy';
     return c?.solved ? 'happy' : null;
   },
   warp: warpOf,
@@ -406,6 +456,7 @@ export const BEAUTY_ART: ClinicArt = {
   },
   near: (back, front, c, m) => {
     const { skin } = m.state.head.look;
+    drawGlued(front, m.time);
     if (c.id in PLACES) return drawHairy(back, c, m, skin);
     if (c.id === 'scar') return drawBelly(back, c, m, skin);
     return c.solved ? sparkles(front, 0, 420, m.time, 320) : undefined;
@@ -423,7 +474,12 @@ export const BEAUTY_ART: ClinicArt = {
         if (event.id === 'lift') { fx.burst('star', 22, event.at.x, event.at.y, { speed: 800, life: 0.8 }); return CALLS.tight; }
         fx.burst('foam', 18, event.at.x, event.at.y, { speed: 600, life: 0.8, tint: 0xffc9a3 });
         return CALLS.dent;
-      case 'slipped': return BEAUTY_AILMENTS[event.id as BeautyId].moves[2]?.way === 'pull' ? CALLS.stuck : null;
+      case 'slipped': {
+        if (!['armpits', 'legs', 'arms', 'monobrow'].includes(event.id)) return null;
+        glued = { at: m.time, x: m.state.tool.x, y: m.state.tool.y };
+        return CALLS.stuck;
+      }
+      case 'toolTaken': return event.tool === 'stapler' ? CALLS.paper : event.tool === 'waxer' ? CALLS.hot : null;
       case 'picked': return event.id === 'nose' ? CALLS.noses[event.index]! : event.id === 'ears' ? CALLS.ears[event.index]! : event.id === 'scar' ? CALLS.scars[event.index]! : null;
       case 'touched':
         if (event.id === 'chin' && event.way === 'tap') { fx.burst('puff', 9, event.at.x, event.at.y + 40, { angle: Math.PI / 2, spread: 1.2, speed: 300, gravity: 0, life: 0.8, tint: 0xd9ff9a }); return CALLS.toot; }

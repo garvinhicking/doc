@@ -541,7 +541,7 @@ async function boot(): Promise<void> {
       layout();
       return begun();
     }
-    const practice = { finale: task.kind === 'finale', next: () => puzzles.next() };
+    const practice = { finale: task.kind === 'finale', ...(task.kind === 'finale' && task.game && { game: task.game }), next: () => puzzles.next() };
     const wanted = task.kind === 'case' ? { wanted: [task.case] } : {};
     open((host) => {
       if (task.kind === 'wish') return new SalonMode(host, task.wish);

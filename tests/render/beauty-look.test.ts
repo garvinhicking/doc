@@ -28,7 +28,7 @@ describe('what Dr. Knautsch makes of a face', () => {
     clinic.dispatch({ type: 'nextPatient' });
     const warp = warpOf(clinic.state);
     expect(clinic.state.cases[0]!.solved).toBe(false);
-    if (warp) expect([warp.look.shape.nose > 0, warp.look.shape.ears[0] > 0, warp.tight]).toEqual([true, true, 0]);
+    if (warp) expect([warp.look.shape.nose > 0, warp.look.shape.ears[1] > 0, warp.tight]).toEqual([true, true, 0]);
   });
   it('the nose and the ears make room for new ones', () => {
     for (const [id, get] of [['nose', (w: NonNullable<ReturnType<typeof warpOf>>) => w.look.shape.nose], ['ears', (w: NonNullable<ReturnType<typeof warpOf>>) => w.look.shape.ears[1]]] as const) { const c = visit(id); healAll(c); expect(get(warpOf(c.state)!)).toBe(0); }

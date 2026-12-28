@@ -1,48 +1,34 @@
 import { BEAUTY } from '../core/beauty';
 import type { ClinicEvent } from '../core/clinic';
-import { Chase, type ChaseEvent } from '../core/wrinkles';
+import { finaleAfter } from '../core/finales';
+import { BEAUTY_GAMES, type BeautyGame } from '../core/puzzles';
 import { BEAUTY_ART, warpOf, wearAll } from '../render/beauty-art';
-import { WrinkleScene } from '../render/wrinkle-scene';
+import { type Game, createGames } from './beauty-games';
 import { type Finale, FinaleMode } from './finale-mode';
 import type { ModeHost } from './mode';
 
-/** A visit to Dr. Knautsch, and then the wrinkles of a pug run away. */
+/** A visit to Dr. Knautsch, and then one of several little games. */
 export class BeautyMode extends FinaleMode {
-  private chase: Chase;
-  protected readonly finale: Finale;
+  private readonly games: Record<BeautyGame, Game>;
+  private game: BeautyGame = 'wrinkles';
 
   constructor(host: ModeHost) {
     super(host, BEAUTY, BEAUTY_ART);
-    const scene = new WrinkleScene(host.width, host.compact);
-    this.chase = new Chase(host.seed);
-    const mode = this;
-    scene.dress = (g, time) => wearAll(g, mode.clinic.state, time);
-    scene.reshape = () => warpOf(mode.clinic.state);
-    this.finale = {
-      frame: scene, fingers: 10,
-      begin: (seed, level) => { mode.chase = new Chase(seed); mode.chase.dispatch({ type: 'start', level }); },
-      get done() { return mode.chase.state.phase === 'done'; },
-      tick: (steps) => {
-        for (let i = 0; i < steps; i++) mode.chase.tick();
-        for (const event of mode.chase.drainEvents()) { scene.handle(event); mode.run(event); }
-      },
-      update: (dt) => scene.update(mode.chase.state, dt),
-      touch: (x, y, _, __, id) => mode.chase.dispatch({ type: 'finger', id, x, y, down: true }),
-      release: (id) => mode.chase.dispatch({ type: 'finger', id, x: 0, y: 0, down: false }),
-    };
-  }
-
-  override get debug(): object { return { ...super.debug, chase: () => this.chase }; }
-
-  private run(event: ChaseEvent): void {
-    const { sound } = this.host;
-    switch (event.type) {
-      case 'tucked': return event.points > 1 ? sound.stars(3) : sound.stars(2);
-      case 'hopped': return sound.plop();
-      case 'merged': return sound.squeak();
-      case 'finished': return sound.party();
+    this.games = createGames({ width: host.width, compact: host.compact, seed: host.seed, sound: host.sound, pitch: () => this.pitch });
+    for (const { frame } of this.finales) {
+      // The patient turns up in the games the way the visit has left them.
+      // Whoever comes straight from the list has had no treatment, so nothing that is still wrong is shown.
+      const kept = (): Parameters<typeof warpOf>[0] => { const { head, cases } = this.clinic.state; return { head, cases: cases.filter((c) => c.solved) }; };
+      frame.dress = (g, time) => wearAll(g, kept(), time);
+      frame.reshape = () => warpOf(kept());
     }
   }
+
+  protected get finale(): Finale { return this.games[this.game]; }
+  protected override get finales(): readonly Finale[] { return Object.values(this.games); }
+  protected override choose(visit: number): void { this.game = (this.host.practice?.game as BeautyGame | undefined) ?? BEAUTY_GAMES[finaleAfter(visit, BEAUTY_GAMES.length, this.host.seed)]!; }
+
+  override get debug(): object { return { ...super.debug, beautyGame: () => this.games[this.game].core, gameName: () => this.game }; }
 
   protected override play(event: ClinicEvent): void {
     const { sound } = this.host;

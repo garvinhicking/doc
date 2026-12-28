@@ -11,6 +11,7 @@ describe('words of the beauty surgeon', () => {
     expect(ALL_TEXTS.filter((text) => BANNED.test(text))).toEqual([]);
   });
   it('every step has its words', () => { for (const id of BEAUTY_IDS) expect(STEPS[id]).toHaveLength(BEAUTY_AILMENTS[id].moves.length); });
+  it('notes stay short enough for a phone', () => { for (const text of [...Object.values(FACTS), ...Object.values(STEPS).flat()]) expect(text.length, text).toBeLessThanOrEqual(104); });
   it('staplers are for paper, scars fade and like sunscreen', () => {
     expect(FACTS.lift).toContain('nur für Papier');
     expect(FACTS.scar).toMatch(/verblassen.*bleiben.*Sonnencreme/);

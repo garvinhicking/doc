@@ -9,7 +9,7 @@ checkPlan('beauty', BEAUTY, BEAUTY_IDS);
 describe('beauty surgeon', () => {
   const tools = (id: BeautyId): (string | null)[] => BEAUTY_AILMENTS[id].moves.map((m) => m.tool);
   const ways = (id: BeautyId): string[] => BEAUTY_AILMENTS[id].moves.map((m) => m.way);
-  it('old parts are unscrewed before anybody chooses new ones', () => { for (const id of ['nose', 'ears'] as const) expect(ways(id)).toEqual(['turn', 'choose', 'fit', 'tap']); });
+  it('old parts are unscrewed before anybody chooses new ones', () => { expect(ways('nose')).toEqual(['turn', 'choose', 'fit', 'tap']); expect(ways('ears')).toEqual(['turn', 'turn', 'choose', 'fit', 'tap']); });
   it('a face is pulled, stapled, tied and tested by laughing', () => { expect(ways('lift')).toEqual(['press', 'tap', 'turn', 'beat']); expect(tools('lift')).toEqual([null, 'stapler', null, 'feather']); });
   it('wax comes first, then the strip, then one pull', () => { for (const id of ['armpits', 'legs', 'arms', 'monobrow'] as const) { expect(tools(id).slice(0, 3)).toEqual(['waxer', 'strip', null]); expect(ways(id)[2]).toBe('pull'); } });
   it('a scar is creamed and massaged before anybody decides what becomes of it', () => expect(ways('scar')).toEqual(['rub', 'turn', 'choose', 'trace']));

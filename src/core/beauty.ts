@@ -20,14 +20,15 @@ const tap = (tool: BeautyTool | null, at: readonly Point[], amount: number, reac
 
 /** Eyes, nose and mouth: where they have slipped to, and where they belong. */
 export const FEATURES: readonly Point[] = [p(-94, 322), p(94, 322), p(0, 420), p(0, 566)];
-const ASTRAY: readonly Point[] = [p(-200, 560), p(190, 180), p(-150, 250), p(150, 480)];
+const ASTRAY: readonly Point[] = [p(-195, 560), p(190, 215), p(-120, 235), p(150, 470)];
+/** Behind them hangs what has been pulled back. */
 export const EAR_SPOTS: readonly Point[] = [p(-300, 420), p(300, 420)];
 export const BROW_SPOTS: readonly Point[] = [p(-104, 226), p(104, 226)];
 /** Where the runaway brows sit. */
 export const BROW_ESCAPE: readonly Point[] = [p(-200, 500), p(215, 610)];
 /** What the bargain doctor has stuck on: lashes, a cheekbone, lips, a dimple. */
 export const STUCK: readonly Point[] = [p(-120, 270), p(190, 470), p(0, 570), p(-190, 520)];
-export const STAPLES: readonly Point[] = [p(-272, 300), p(272, 300), p(-262, 540), p(262, 540)];
+export const STAPLES: readonly Point[] = [p(-330, 262), p(330, 262), p(-316, 576), p(316, 576)];
 export const SCAR_LINE: readonly Point[] = [p(-190, 330), p(-90, 390), p(0, 420), p(95, 460), p(190, 530)];
 export const PITS: readonly Point[] = [p(-120, 400), p(70, 420)];
 export const SHIN: readonly Point[] = [p(-10, 230), p(0, 430), p(10, 630)];
@@ -44,8 +45,7 @@ export const BEAUTY_AILMENTS: Record<BeautyId, Ailment> = {
     { tool: null, way: 'fit', at: [p(250, 690)], to: [CENTRE], amount: 1, reach: 115 }, tap('mallet', [CENTRE], 3),
   ] },
   ears: { zone: 'ear', moves: [
-    // One turn for both, they are connected inside.
-    { tool: 'wrench', way: 'turn', at: [CENTRE], amount: 2, reach: 340 }, choose,
+    { tool: 'wrench', way: 'turn', at: [EAR_SPOTS[0]!], amount: 1.4, reach: 240 }, { tool: 'wrench', way: 'turn', at: [EAR_SPOTS[1]!], amount: 1.4, reach: 240 }, choose,
     { tool: null, way: 'fit', at: [p(-250, 710), p(250, 710)], to: EAR_SPOTS, amount: 1, reach: 115 }, tap('mallet', EAR_SPOTS, 2),
   ] },
   chin: { zone: 'chin', moves: [

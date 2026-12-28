@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHASE_SECONDS, Chase, type ChaseEvent, type ChaseState, PUG_EARS, type Wrinkle } from '../../src/core/wrinkles';
+import { BACK_SECONDS, CHASE_SECONDS, Chase, type ChaseEvent, type ChaseState, PUG_EARS, type Wrinkle } from '../../src/core/wrinkles';
 
 const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
 const begin = (seed = 1, level: 'easy' | 'tricky' = 'easy'): Chase => { const c = new Chase(seed); c.dispatch({ type: 'start', level }); return c; };
@@ -8,7 +8,8 @@ const finger = (c: Chase, id: number, x: number, y: number, down = true): void =
 /** Strokes one wrinkle after the other behind the nearer ear, with a rest in between. */
 function play(c: Chase, rest: number): number {
   const wait = (seconds: number): void => { for (let i = 0; i < seconds * 120; i++) c.tick(); };
-  while (c.state.phase === 'play') {
+  while (c.state.phase !== 'done') {
+    if (c.state.phase === 'back') { wait(0.1); continue; }
     const w = c.state.wrinkles.find((e) => e.hidden <= 0);
     if (!w) { wait(0.1); continue; }
     const ear = PUG_EARS[w.x < 0 ? 0 : 1]!;
@@ -68,10 +69,18 @@ describe('wrinkle chase', () => {
   it.each(seeds)('always ends with a fair number of stars (seed %i)', (seed) => {
     const idle = begin(seed);
     const events: ChaseEvent[] = [];
-    for (let i = 0; i < CHASE_SECONDS * 120 + 5; i++) { idle.tick(); events.push(...idle.drainEvents()); }
-    expect(events).toEqual([{ type: 'finished', stars: 1 }]);
+    for (let i = 0; i < (CHASE_SECONDS + BACK_SECONDS) * 120 + 5; i++) { idle.tick(); events.push(...idle.drainEvents()); }
+    expect(events).toEqual([{ type: 'called' }, { type: 'finished', stars: 1 }]);
     for (const level of ['easy', 'tricky'] as const) expect(play(begin(seed, level), 0.5)).toBe(3);
     expect(play(begin(seed), 3.2)).toBe(2);
+  });
+  it('a stroke straight outwards tucks it as well', () => {
+    for (let y = 330; y <= 600; y += 30) for (const side of [-1, 1]) {
+      const c = begin();
+      put(c, [side * 120, y]);
+      finger(c, 1, side * 120, y); finger(c, 1, side * 560, y);
+      expect(c.state.tucked, `${y}`).toBe(1);
+    }
   });
   it('is the same for the same seed and ignores nonsense', () => {
     const run = (): string => { const c = begin(7); play(c, 0.6); return JSON.stringify(c.state); };

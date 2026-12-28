@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 const [out, id, size = '1180x820', at = '1,6,20'] = process.argv.slice(2);
 const [width, height] = size.split('x').map(Number);
-const server = await preview({ preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
+const server = await preview({ ...(process.env.DIST && { build: { outDir: process.env.DIST } }), preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width, height } });
 page.on('pageerror', (e) => console.error(String(e)));

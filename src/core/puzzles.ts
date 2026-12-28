@@ -17,6 +17,10 @@ import { TRAUMA } from './trauma';
 export const PUZZLE_PROFESSIONS = ['dentist', 'salon', 'race', 'trauma', 'ent', 'skin', 'optics', 'beauty'] as const;
 export type PuzzleProfession = (typeof PUZZLE_PROFESSIONS)[number];
 
+/** The little games that take turns after a visit to the beauty surgeon; the first one always opens. */
+export const BEAUTY_GAMES = ['wrinkles', 'pump', 'lips', 'belt', 'cut', 'rubber'] as const;
+export type BeautyGame = (typeof BEAUTY_GAMES)[number];
+
 export type PuzzleTask =
   | { kind: 'problem'; problem: ProblemId }
   | { kind: 'obstacle'; obstacle: ObstacleId }
@@ -28,8 +32,8 @@ export type PuzzleTask =
   | { kind: 'wish'; wish: Wish }
   /** A complaint of the clinics or the tummy practice. */
   | { kind: 'case'; case: string }
-  /** The race or the little game after a visit. */
-  | { kind: 'finale' };
+  /** The race or the little game after a visit; `game` if a profession has several. */
+  | { kind: 'finale'; game?: BeautyGame };
 
 export interface Puzzle {
   /** Never changes, ticks are stored under it. */
@@ -89,6 +93,7 @@ export const PUZZLES: readonly Puzzle[] = [
     const profession = name as keyof typeof CLINIC_PLANS;
     const cases = Object.entries(plan.ailments).map(([id, { moves }]) => puzzle(profession, id, { kind: 'case', case: id }, moves.map((m) => [m.tool, m.way, m.at.length, m.free ?? false, m.look ?? false])));
     // The emergency room has its emergency instead of a little game.
+    if (profession === 'beauty') return [...cases, ...BEAUTY_GAMES.map((game) => puzzle(profession, game === 'wrinkles' ? 'finale' : game, { kind: 'finale', game }, null))];
     return profession === 'trauma' ? cases : [...cases, puzzle(profession, 'finale', { kind: 'finale' }, null)];
   }),
 ];

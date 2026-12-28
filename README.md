@@ -85,7 +85,14 @@ Das ist kein echter Sehtest.
 2. Beim Straffen zieht ihr die Haut nach hinten, lasst im grünen Feld los und tackert die Gummihaut fest. Wachsstreifen in einem Zug abziehen, sonst kleben sie wieder an.
 3. Bei der Falten-Flucht schiebt ihr die Falten von Mops Sir Knautsch hinter seine Ohren, gern mit mehreren Fingern. Nur gedrückt hüpfen sie woanders hin. Zwei zusammengeschoben zählen mehr. Am Ende will er alle zurück.
 
-Echte Tacker sind nur für Papier, und kein Gesicht muss repariert werden.
+4. Nach jedem weiteren Besuch wechseln sich die Schlussspiele ab:
+   - **Körperpumpe:** Körperteil antippen, Hebel halten. Pumpen macht prall, „Luft raus“ geht bis zum Skelett. Links hängt die Bestellung. „Schlauch ab!“ macht alles wieder normal.
+   - **Schlauchboot-Lippen:** Jeder Hub zählt mehr. Zittern die Lippen, schnell sichern.
+   - **Nasen-Fließband:** Jedem Kopf die bestellte Nase ins Gesicht ziehen, oder Nase und Kopf antippen.
+   - **Spiegel-Schnitt:** An der Linie schneiden, die zweite Schere macht es spiegelverkehrt nach. Zu zweit schneidet jeder eine Seite.
+   - **Gummigesicht:** In die Schattenform ziehen. Kurz stillhalten setzt eine Klammer, Antippen löst sie.
+
+Echte Tacker sind nur für Papier, Luftpumpen nur für Reifen und Bälle, und kein Gesicht muss repariert werden.
 
 ## Noch nicht überall
 

@@ -1508,7 +1508,7 @@ async function leafThrough(part, parts) {
     const bad = await page.evaluate(async () => {
       const d = window.debug;
       const id = d.puzzles().id;
-      const s = () => (d.playing?.() ? (d.mine ?? d.parade ?? d.hunt ?? d.chase)().state : d.clinic ?? d.salon ?? (d.belly ? d.belly : d.race) ?? d.game).state ?? { time: performance.now() };
+      const s = () => (d.playing?.() ? (d.mine ?? d.parade ?? d.hunt ?? d.beautyGame)().state : d.clinic ?? d.salon ?? (d.belly ? d.belly : d.race) ?? d.game).state ?? { time: performance.now() };
       const at = s().time;
       // A busy computer draws late, a dead picture never.
       for (let n = 0; n < 40 && !(s().time > at); n++) d.skip(50, false);
@@ -1647,25 +1647,122 @@ async function hunt({ page, touch, client, wait, name }) {
 
 /** The wrinkle chase: two fingers tuck two wrinkles behind two ears, a tap makes one hop, and the visit ends. */
 async function chase({ page, touch, client, wait, name }) {
-  await page.waitForFunction(() => window.debug.playing() && window.debug.chase().state.phase === 'play', null, { timeout: 5000 });
-  await page.evaluate(() => { const { wrinkles } = window.debug.chase().state; wrinkles.splice(3); [[-180, 420], [180, 420], [0, 640]].forEach(([x, y], i) => Object.assign(wrinkles[i], { x, y, homeX: x, homeY: y, size: 1, gold: false, hidden: 0 })); });
+  await page.waitForFunction(() => window.debug.playing() && window.debug.beautyGame().state.phase === 'play', null, { timeout: 5000 });
+  await page.evaluate(() => { const { wrinkles } = window.debug.beautyGame().state; wrinkles.splice(3); [[-180, 420], [180, 420], [0, 640]].forEach(([x, y], i) => Object.assign(wrinkles[i], { x, y, homeX: x, homeY: y, size: 1, gold: false, hidden: 0 })); });
   const cdp = await page.context().newCDPSession(page);
   const both = async (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [{ ...(await client(-x, y)), id: 1 }, { ...(await client(x, y)), id: 2 }] });
   await both('touchStart', 180, 420);
   await both('touchMove', 280, 390);
   await both('touchMove', 400, 350);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await page.waitForFunction(() => window.debug.chase().state.points >= 2, null, { timeout: 5000 }).catch(() => { throw new Error(`${name}: two fingers do not tuck two wrinkles`); });
-  const last = await page.evaluate(() => { const w = window.debug.chase().state.wrinkles[0]; return { id: w.id, x: w.x, y: w.y }; });
+  await page.waitForFunction(() => window.debug.beautyGame().state.points >= 2, null, { timeout: 5000 }).catch(() => { throw new Error(`${name}: two fingers do not tuck two wrinkles`); });
+  const last = await page.evaluate(() => { const w = window.debug.beautyGame().state.wrinkles[0]; return { id: w.id, x: w.x, y: w.y }; });
   await touch('touchStart', await client(last.x, last.y));
   await touch('touchEnd');
-  check(await page.evaluate(({ id, x, y }) => { const w = window.debug.chase().state.wrinkles.find((e) => e.id === id); return Math.hypot(w.x - x, w.y - y) > 40; }, last), `${name}: a pressed wrinkle stays where it is`);
-  await page.evaluate(() => { window.debug.chase().state.since -= 45; });
-  await page.waitForFunction(() => window.debug.chase().state.phase === 'done', null, { timeout: 5000 });
+  check(await page.evaluate(({ id, x, y }) => { const w = window.debug.beautyGame().state.wrinkles.find((e) => e.id === id); return Math.hypot(w.x - x, w.y - y) > 40; }, last), `${name}: a pressed wrinkle stays where it is`);
+  await page.evaluate(() => { window.debug.beautyGame().state.since -= 45; });
+  await page.waitForFunction(() => window.debug.beautyGame().state.phase === 'done', null, { timeout: 5000 });
   await wait(1200);
   const button = await page.evaluate(() => { const r = window.debug.finaleLayout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
   await touch('touchStart', button);
   await touch('touchEnd');
+}
+
+/** The body pump, opened from the list: hose, both levers with a second finger, hose off, everybody as before. */
+async function bodyPump(width, height) {
+  const name = `bodyPump ${width}`;
+  const { page, jump, ticked } = await puzzleMode(name, width, height);
+  await jump('Körperpumpe');
+  await page.waitForFunction(() => window.debug.playing?.() && window.debug.beautyGame().state.phase === 'play', null, { timeout: 5000 });
+  const cdp = await page.context().newCDPSession(page);
+  const spots = await page.evaluate(() => { const l = window.debug.finaleLayout(); const h = l.width / 2; const at = (x, y) => window.debug.toClient(x, y); return { arm: at(-149, 509), belly: at(0, 550), pump: at(h - 146, 285), drain: at(h - 146, 520), off: at(h - 146, 730) }; });
+  const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([p, id]) => ({ ...p, id })) });
+  const until = (test) => page.waitForFunction(`(${test})(window.debug.beautyGame().state)`, null, { timeout: 6000 }).catch(() => { throw new Error(`${name}: never ${test}`); });
+  await touch('touchStart', [spots.arm, 1]); await touch('touchEnd');
+  await until('(s) => s.hose === "armLeft"');
+  await touch('touchStart', [spots.pump, 1]);
+  await until('(s) => s.air.armLeft > 0.3');
+  // Another finger moves the hose while the lever is held.
+  await touch('touchStart', [spots.pump, 1], [spots.belly, 2]);
+  await until('(s) => s.hose === "belly" && s.air.belly > 0.2 && s.flow === 1');
+  await touch('touchEnd');
+  await until('(s) => s.flow === 0');
+  await touch('touchStart', [spots.drain, 3]);
+  await until('(s) => s.air.belly < -0.5');
+  await touch('touchEnd');
+  check(!(await ticked()), `${name}: done before the hose is off`);
+  await touch('touchStart', [spots.off, 4]); await touch('touchEnd');
+  await until('(s) => s.phase === "done" && Object.values(s.air).every((v) => v === 0)');
+  await page.waitForFunction(() => document.querySelector('#puzzlebar .tick').classList.contains('done'), null, { timeout: 4000 }).catch(() => check(false, `${name}: no tick`));
+}
+
+/** The other little games of the beauty surgeon, opened from the list and played with real touches. */
+async function beautyGame(game, width, height) {
+  const title = { lips: 'Schlauchboot-Lippen', belt: 'Nasen-Fließband', cut: 'Spiegel-Schnitt', rubber: 'Gummigesicht' }[game];
+  const name = `${game} ${width}`;
+  const { page, jump, ticked } = await puzzleMode(name, width, height);
+  await jump(title);
+  await page.waitForFunction((g) => window.debug.playing?.() && window.debug.gameName() === g && window.debug.beautyGame().state.phase !== 'ready', game, { timeout: 5000 });
+  const cdp = await page.context().newCDPSession(page);
+  const at = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
+  const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([p, id]) => ({ ...p, id })) });
+  const state = (read) => page.evaluate(`(${read})(window.debug.beautyGame().state)`);
+  const until = (test) => page.waitForFunction(`(${test})(window.debug.beautyGame().state)`, null, { timeout: 6000 }).catch(() => { throw new Error(`${name}: never ${test}`); });
+  const half = await page.evaluate(() => window.debug.finaleLayout().width / 2);
+  if (game === 'lips') {
+    const [pump, stop] = [await at(half - 160, 500), await at(160 - half, 540)];
+    await touch('touchStart', [pump, 1]); await touch('touchEnd');
+    await until('(s) => s.strokes === 1');
+    await page.waitForTimeout(350);
+    await touch('touchStart', [pump, 1]); await touch('touchEnd');
+    await until('(s) => s.strokes === 2');
+    await touch('touchStart', [stop, 1]); await touch('touchEnd');
+    await until('(s) => s.points === 3');
+  } else if (game === 'belt') {
+    // Hold the belt still, so only the fingers count.
+    await page.evaluate(() => { const { riders } = window.debug.beautyGame().state; riders[0].x = 200; riders[1].x = -130; });
+    const wants = await state('(s) => s.riders.map((r) => r.want)');
+    const shelf = (nose) => at((nose - 2.5) * 184, 742);
+    await touch('touchStart', [await shelf(wants[0]), 1]);
+    await touch('touchMove', [await at(100, 560), 1]);
+    await touch('touchMove', [await at(await state('(s) => s.riders[0].x + 20'), 440), 1]);
+    await touch('touchEnd');
+    await until('(s) => s.points === 1');
+    // Tapping the nose and then the head does as well.
+    await touch('touchStart', [await shelf(wants[1]), 1]); await touch('touchEnd');
+    await touch('touchStart', [await at(await state('(s) => s.riders[1].x + 10'), 440), 1]); await touch('touchEnd');
+    await until('(s) => s.points === 2');
+  } else if (game === 'cut') {
+    const way = await state('(s) => s.line.map((far, row) => [far, 210 + (570 * row) / 23 + 3])');
+    await touch('touchStart', [await at(-way[0][0], way[0][1]), 1]);
+    for (const [far, y] of way.slice(1, 8)) await touch('touchMove', [await at(-far, y), 1]);
+    await until('(s) => s.cuts[0][7] !== null && s.cuts[1][7] !== null');
+    // A second child takes the other side.
+    const both = async (type, row) => touch(type, [await at(-way[row][0], way[row][1]), 1], [await at(150, way[row][1]), 2]);
+    await both('touchStart', 7);
+    for (let row = 8; row < 24; row++) await both('touchMove', row);
+    await until('(s) => s.phase === "show" && s.cuts[1][15] !== s.cuts[0][15]');
+    await touch('touchEnd');
+  } else {
+    await page.evaluate(() => { window.debug.beautyGame().state.shape = 'pancake'; });
+    const [l, r] = [[-215, 450], [215, 450]];
+    await touch('touchStart', [await at(...l), 1], [await at(...r), 2]);
+    await touch('touchMove', [await at(-300, 450), 1], [await at(300, 450), 2]);
+    await touch('touchMove', [await at(-355, 450), 1], [await at(355, 450), 2]);
+    await until('(s) => s.points === 1');
+    await touch('touchEnd');
+    await page.waitForTimeout(500);
+    const chin = await state('(s) => [s.handles.chin.x, s.handles.chin.y]');
+    await touch('touchStart', [await at(...chin), 1]);
+    await touch('touchMove', [await at(chin[0], chin[1] + 90), 1]);
+    await until('(s) => s.pegs.includes("chin")');
+    await touch('touchEnd');
+    await page.waitForTimeout(300);
+    check(await state('(s) => s.handles.chin.y > 740'), `${name}: the peg does not hold`);
+  }
+  check(!(await ticked()), `${name}: done too early`);
+  await page.evaluate(() => { for (let i = 0; i < 100 && !window.debug.over(); i++) window.debug.skip(1000, false); });
+  await page.waitForFunction(() => document.querySelector('#puzzlebar .tick').classList.contains('done'), null, { timeout: 4000 }).catch(() => check(false, `${name}: no tick`));
 }
 
 /** Two players in a clinic: the call waits for a touch and hides the options. */
@@ -1853,6 +1950,16 @@ const tests = [
   () => clinic('fingerBeauty', 'beauty', 844, 390, '&seed=4', 'slipped,chin,legs', chase, true),
   () => clinic('aimBeauty', 'beauty', 1180, 820, '&seed=5', 'grimace,monobrow', chase, false, true),
   () => sizes('beauty'),
+  () => bodyPump(1180, 820),
+  () => bodyPump(844, 390),
+  () => beautyGame('lips', 1180, 820),
+  () => beautyGame('lips', 844, 390),
+  () => beautyGame('belt', 1180, 820),
+  () => beautyGame('belt', 844, 390),
+  () => beautyGame('cut', 1180, 820),
+  () => beautyGame('cut', 844, 390),
+  () => beautyGame('rubber', 1180, 820),
+  () => beautyGame('rubber', 844, 390),
   () => drawn('drawnTorch', 'colour', 1, 'easy'),
   () => drawn('drawnDrops', 'fundus', 0, 'tricky'),
   () => home('optics', 1180, 820),

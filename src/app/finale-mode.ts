@@ -36,6 +36,10 @@ export abstract class FinaleMode extends ClinicMode {
   /** The touch that opened the game is not meant for it. */
   private opened = 0;
   protected abstract readonly finale: Finale;
+  /** All of them, if there are several to take turns. */
+  protected get finales(): readonly Finale[] { return [this.finale]; }
+  /** Which one comes next; `visit` counts from 0. */
+  protected choose(_visit: number): void { /* There is only one. */ }
 
   constructor(host: ModeHost, plan: Plan, art: ClinicArt) {
     super(host, plan, art);
@@ -58,11 +62,11 @@ export abstract class FinaleMode extends ClinicMode {
   }
   override resize(width: number, compact: boolean): void {
     super.resize(width, compact);
-    this.finale.frame.resize(width, compact);
+    for (const { frame } of this.finales) frame.resize(width, compact);
   }
   override apply(settings: Settings): void {
     super.apply(settings);
-    Object.assign(this.finale.frame, { readable: settings.readable, calm: settings.calm });
+    for (const { frame } of this.finales) Object.assign(frame, { readable: settings.readable, calm: settings.calm });
   }
 
   override setLevel(level: 'easy' | 'tricky'): void {
@@ -84,6 +88,7 @@ export abstract class FinaleMode extends ClinicMode {
 
   private open(): void {
     const { head, patient } = this.clinic.state;
+    this.choose(patient - 1);
     this.playing = true;
     this.opened = performance.now();
     this.finale.begin(this.host.seed + patient * 7919, this.level);

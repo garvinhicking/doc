@@ -15,6 +15,7 @@ Setzt `schoenheitschirurg` und `koerperpumpe` voraus. Dort entstehen die Liste d
 - **Finger bekommen eine Kennung.** `Finale` meldet Aufsetzen, Bewegen und Loslassen optional je Finger. Gummigesicht und Spiegel-Schnitt brauchen das, bestehende Schlussspiele bleiben unverändert.
 - **Gummigesicht mit acht Griffpunkten und Federn** in `src/core/rubber.ts`. Gezeichnet wird ein eigenes vereinfachtes Gesicht mit Farben und Haaren des Patienten, dessen Umriss und Züge aus den Punkten entstehen. Alternative: `SalonHeadView` als Bild über ein Netz verzerren, das verschmiert die Tuschelinien.
 - **Drei Klammern, höchstens vier verlangte Punkte je Form.** So reicht ein Finger: drei klammern, den vierten halten. Ein Test löst jede Form auf diese Weise.
+- **Klammern setzen sich von selbst**, wenn ein gezogener Punkt kurz stillgehalten wird, Antippen löst sie. Eine eigene Taste bräuchte einen zweiten Finger.
 - **Spiegel-Schnitt mit einer Linie als Höhe-Abstand-Kurve** ab der Mittelachse. Spiegeln ist damit nur ein Vorzeichen, der Vergleich zweier Hälften eine Differenz.
 - **Schlauchboot-Lippen: Grenze wird je Runde vorab gewürfelt**, nicht je Hub. Nur so kann das Warnzeichen ehrlich sein.
 - **Nasen-Fließband:** Vorrat enthält immer jede Nase, die gerade auf dem Band bestellt ist. Das macht jede Lage lösbar.
