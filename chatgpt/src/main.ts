@@ -14,6 +14,7 @@ import {
   type Patient,
 } from './game'
 import { fixture, lightsLayer, directLights, anatomy } from './lights'
+import { movedPanelPosition } from './panels'
 import {
   instrument,
   cloth,
@@ -36,6 +37,7 @@ let level = 0,
   patients: Patient[],
   screen = 'home'
 let audio: AudioContext | undefined
+let panelPositions: Record<string, { left: number; top: number }> = {}
 function fx(
   freq = 550,
   end = 850,
@@ -58,6 +60,8 @@ function fx(
 }
 const button = (id: string, label: string, html: string, cls = 'round') =>
   `<button id="${id}" aria-label="${label}" class="${cls}">${html}</button>`
+const panelHandle = (label: string) =>
+  `<span class="panel-handle" role="button" tabindex="0" aria-label="${label} verschieben"><i></i><i></i><i></i><i></i><i></i><i></i></span>`
 const sparkle = (x: number, y: number, n: number) =>
   `<i class="spark" style="left:${x}%;top:${y}%;width:${n}vmin;animation-delay:-${x / 5}s">${svg(star)}</i>`
 function page(name: string, content: string) {
@@ -97,7 +101,7 @@ function home() {
  <h2>Wie viele Spieler?</h2>
  <div class="choices">${button('one', '1 Spieler', svg(person) + '1 Spieler', 'big yellow')}${button('two', '2 Spieler', svg(person + `<g transform="translate(48 12) scale(.87)">${person}</g>`, '0 0 135 100') + '2 Spieler', 'big coral')}</div>
  <div class="levels">${['Leicht', 'Mittel', 'Schwer'].map((l, i) => button('level' + i, l, (level === i ? icon(13) : '') + l, level === i ? 'selected' : '')).join('')}</div>
- </section>`,
+ </section><div class="build-info" aria-label="Build ${__BUILD_NUMBER__}, ${__BUILD_DATE__}">Build ${__BUILD_NUMBER__} · ${__BUILD_DATE__}</div>`,
   )
 }
 function names() {
@@ -142,6 +146,7 @@ function gallery() {
 function trayContents() {
   const tray = trays[game.tray]
   return (
+    panelHandle('Werkzeugtablett') +
     button('prevTray', 'Vorheriges Tablett', icon(11), 'tray-nav') +
     `<span class="tray-name">${tray.name} · ${game.tray + 1}/${trays.length}</span>` +
     tray.ids
@@ -182,18 +187,28 @@ function chair() {
   page(
     'chair',
     `
- <div id="count">${svg(tooth)} <strong>${g.teethLeft}</strong>${g.tasks.length > g.teethLeft ? '<small>+ Mund</small>' : ''}</div>
+ <div id="count" data-panel="count">${panelHandle('Zahnzähler')}${svg(tooth)} <strong>${g.teethLeft}</strong>${g.tasks.length > g.teethLeft ? '<small>+ Mund</small>' : ''}</div>
  <div id="patient" class="${g.open ? 'zoom' : ''}">${face(g.patient, g)}</div>
  ${lightsLayer()}
  ${g.lamps.map((v, i) => button('lamp' + i, 'Lampe ' + (i + 1) + [' einschalten', ' ausrichten', ' ausschalten'][v], fixture(g.models[i], i, v, g.brightness[i]), 'lamp l' + i + ' state' + v)).join('')}
  ${g.draped && !g.bib ? button('fasten', 'Lätzchen schließen', clasp(g.fastening), 'fasten') : ''}
- ${g.bib ? `<aside>${commands.map((c, i) => button('cmd' + i, c, icon(15 + i) + `<span>${c}</span>`, 'cmd')).join('')}</aside>` : ''}
- <div id="status" aria-live="polite">${g.bib && g.ready ? 'Wähle ein Werkzeug' : g.hint().text}</div>
- <div class="tray">${g.bib ? trayContents() : g.draped ? '' : button('bib', 'Lätzchen anlegen', svg(cloth(g), '114 435 272 127') + 'Lätzchen', 'tool bib')}</div>
+ ${g.bib ? `<aside data-panel="actions">${panelHandle('Aktionsgruppe')}${commands.map((c, i) => button('cmd' + i, c, icon(15 + i) + `<span>${c}</span>`, 'cmd')).join('')}</aside>` : ''}
+ <div id="status" data-panel="status" aria-live="polite">${panelHandle('Hinweis')}<span class="status-text">${g.bib && g.ready ? 'Wähle ein Werkzeug' : g.hint().text}</span></div>
+ <div class="tray" data-panel="tray">${g.bib ? trayContents() : g.draped ? '' : panelHandle('Werkzeugtablett') + button('bib', 'Lätzchen anlegen', svg(cloth(g), '114 435 272 127') + 'Lätzchen', 'tool bib')}</div>
  ${button('help', 'Hilfe', '?', 'round yellow')}
  <div id="hand"></div><div id="progress"></div>`,
   )
   directLights(g)
+  for (const [id, position] of Object.entries(panelPositions)) {
+    const panel = app.querySelector<HTMLElement>(`[data-panel="${id}"]`)
+    if (panel) {
+      panel.style.right = 'auto'
+      panel.style.bottom = 'auto'
+      panel.style.translate = 'none'
+      panel.style.left = position.left + 'px'
+      panel.style.top = position.top + 'px'
+    }
+  }
   if ((!g.ready || g.tongue) && !g.won) showHint()
   if (g.won) celebrate()
 }
@@ -210,7 +225,7 @@ function showHint() {
   get(key)?.classList.add('hint')
   if (id !== undefined)
     app.querySelector(`[data-tooth="${id}"]`)?.classList.add('hint')
-  get('status').textContent = text
+  get('status').querySelector('.status-text')!.textContent = text
 }
 function celebrate() {
   session.complete(game)
@@ -281,6 +296,7 @@ function act(id: string) {
   else if (id === 'next') waiting()
   else if (id.startsWith('patient')) {
     game = session.admit(patients[n], seed())
+    panelPositions = {}
     chair()
   } else if (id.startsWith('lamp')) {
     game.lamp(n)
@@ -331,7 +347,7 @@ function act(id: string) {
       .forEach((el) =>
         el.classList.toggle('active', el.id === 'tool' + game.tool),
       )
-    get('status').textContent =
+    get('status').querySelector('.status-text')!.textContent =
       game.ready && game.tongue === (game.tool === 13)
         ? game.tool < 0
           ? 'Wähle ein Werkzeug'
@@ -362,6 +378,15 @@ type Drag = {
   angle: number
 }
 let drag: Drag | undefined
+type PanelDrag = {
+  pointer: number
+  panel: HTMLElement
+  startX: number
+  startY: number
+  left: number
+  top: number
+}
+let panelDrag: PanelDrag | undefined
 function finish() {
   if (!drag) return
   if (drag.source === 'bib')
@@ -446,13 +471,13 @@ function apply(d: Drag, now: number, release = false) {
           '</div>',
       )
     }
-    if (game.ready) get('status').textContent = 'Huch! Versuch’s noch mal.'
+    if (game.ready) get('status').querySelector('.status-text')!.textContent = 'Huch! Versuch’s noch mal.'
   } else if (!game.won) {
     flash('happy')
     fx(570, 1050)
     if (game.tongue) showHint()
     else if (game.ready)
-      get('status').textContent =
+      get('status').querySelector('.status-text')!.textContent =
         id === 13
           ? result === 'step'
             ? 'Noch einmal eincremen!'
@@ -487,7 +512,7 @@ function tick(now: number) {
         'scaleY(' + (1 + Math.max(0, Math.min(0.6, dy))) + ')',
       ][model]
       part.style.filter = value ? 'drop-shadow(0 0 7px #92ff56)' : ''
-      get('status').textContent = value
+      get('status').querySelector('.status-text')!.textContent = value
         ? model === 4
           ? 'Licht ' + Math.round(value * 100) + ' %'
           : 'Loslassen!'
@@ -536,6 +561,29 @@ app.onpointerdown = (e) => {
   if (drag?.auto) finish()
   if (drag) return
   const target = e.target as Element
+  const handle = target.closest('.panel-handle') as HTMLElement | null
+  if (handle) {
+    const panel = handle.closest('[data-panel]') as HTMLElement | null
+    if (!panel) return
+    const rect = panel.getBoundingClientRect()
+    const parent = app.getBoundingClientRect()
+    panelDrag = {
+      pointer: e.pointerId,
+      panel,
+      startX: e.clientX,
+      startY: e.clientY,
+      left: rect.left - parent.left,
+      top: rect.top - parent.top,
+    }
+    panel.style.right = 'auto'
+    panel.style.bottom = 'auto'
+    panel.style.translate = 'none'
+    panel.style.left = panelDrag.left + 'px'
+    panel.style.top = panelDrag.top + 'px'
+    handle.setPointerCapture?.(e.pointerId)
+    e.preventDefault()
+    return
+  }
   const source = target.closest('button')?.id || ''
   if (
     !/^(tool|lamp|bib)/.test(source) &&
@@ -568,6 +616,16 @@ app.onpointerdown = (e) => {
   }
 }
 window.onpointermove = (e) => {
+  if (panelDrag?.pointer === e.pointerId) {
+    const position = movedPanelPosition(
+      { x: panelDrag.left, y: panelDrag.top },
+      { x: panelDrag.startX, y: panelDrag.startY },
+      { x: e.clientX, y: e.clientY },
+    )
+    panelDrag.panel.style.left = position.x + 'px'
+    panelDrag.panel.style.top = position.y + 'px'
+    return
+  }
   if (drag?.pointer === e.pointerId) {
     if (drag.pivot) {
       const { x, y, width } = drag.pivot
@@ -581,6 +639,14 @@ window.onpointermove = (e) => {
   }
 }
 window.onpointerup = (e) => {
+  if (panelDrag?.pointer === e.pointerId) {
+    panelPositions[panelDrag.panel.dataset.panel!] = {
+      left: parseFloat(panelDrag.panel.style.left),
+      top: parseFloat(panelDrag.panel.style.top),
+    }
+    panelDrag = undefined
+    return
+  }
   const d = drag
   if (!d || e.pointerId !== d.pointer) return
   const moved =
@@ -607,7 +673,7 @@ window.onpointerup = (e) => {
           .querySelectorAll('.hint')
           .forEach((el) => el.classList.remove('hint'))
         get(d.source).classList.add('hint')
-        get('status').textContent =
+        get('status').querySelector('.status-text')!.textContent =
           directions[game.models[index]] + ' oder tippen'
       }
     } else if (d.source === 'bib') {
@@ -643,6 +709,7 @@ window.onpointerup = (e) => {
   finish()
 }
 window.onpointercancel = () => {
+  panelDrag = undefined
   if (drag?.source.startsWith('tool')) {
     game.tool = drag.previous
     app
