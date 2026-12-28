@@ -113,7 +113,15 @@ async function pair() {
     const i = s.teeth.findIndex((t) => t.problem);
     for (const tool of ['pick', 'floss']) {
       game.dispatch({ type: 'takeTool', tool });
-      for (let k = 0; k < 640; k++) { const b = toothBox(i, s.patient.mouthOpen); game.dispatch({ type: 'pointer', x: b.x + s.patient.head.x, y: b.y + s.patient.head.y, down: true }); game.tick(); }
+      const { step } = s.teeth[i];
+      for (let k = 0; k < 9000 && s.teeth[i].step === step && !s.teeth[i].healed; k++) {
+        if (!s.patient.mouthWanted || s.patient.tongueWanted) game.dispatch({ type: 'order', order: 'aah' });
+        const b = toothBox(i, s.patient.mouthOpen);
+        const rest = window.debug.fineAim();
+        game.dispatch({ type: 'pointer', x: (rest ? rest.x : b.x + s.patient.head.x) + ((k >> 3) % 2 ? 9 : -9), y: rest ? rest.y : b.y + s.patient.head.y, down: true });
+        game.tick();
+      }
+      game.dispatch({ type: 'pointer', x: 0, y: 300, down: false });
     }
   });
   await state('(s) => s.canContinue && s.photos.length === 1');
@@ -532,7 +540,7 @@ async function techniques() {
   check(await step(plaque.i) === 2, 'rubbing did not finish the brush step');
   await page.evaluate(() => window.debug.game.dispatch({ type: 'takeTool', tool: 'crown' }));
   const broken = await spot('broken');
-  for (let k = 0; k < 9 && await step(broken.i) === 2; k++) { await touch('touchStart', broken.x, broken.y); await page.waitForTimeout(90); await touch('touchEnd'); await page.waitForTimeout(60); }
+  for (let k = 0; k < 20 && await step(broken.i) === 2; k++) { await touch('touchStart', broken.x, broken.y); await page.waitForTimeout(90); await touch('touchEnd'); await page.waitForTimeout(60); }
   check(await step(broken.i) === 3, 'tapping did not finish the crown');
 }
 
@@ -557,8 +565,11 @@ async function assistant() {
   await touch('touchStart', home);
   await touch('touchMove', cheek);
   await touch('touchStart', cheek, tooth);
-  for (let k = 0; k < 25; k++) { await touch('touchMove', { ...cheek, x: cheek.x + (k % 2) * 20 }, tooth); await page.waitForTimeout(20); }
-  await page.waitForFunction(() => { const s = window.debug.game.state; return s.closeup !== null && s.tool.down && s.helpers[0].working; }, null, { timeout: 5000 }).catch(async () => { throw new Error('both at once: ' + await page.evaluate(() => { const s = window.debug.game.state; return JSON.stringify([s.phase, s.tool, s.helpers, s.patient.mouthOpen]); })); });
+  // The teddy only helps while it is moved, so it goes on until the loupe is open as well.
+  const both = () => page.evaluate(() => { const s = window.debug.game.state; return s.closeup !== null && s.tool.down && s.helpers[0].working; });
+  let together = false;
+  for (let k = 0; k < 150 && !together; k++) { await touch('touchMove', { ...cheek, x: cheek.x + (k % 2) * 20 }, tooth); await page.waitForTimeout(20); together = await both(); }
+  check(together, `both at once: ${await page.evaluate(() => { const s = window.debug.game.state; return JSON.stringify([s.phase, s.tool, s.helpers, s.closeup]); })}`);
   // Only the finger with the drill lifts.
   await touch('touchEnd', tooth);
   await page.waitForFunction(() => { const s = window.debug.game.state; return !s.tool.down && s.helpers[0].held; }, null, { timeout: 5000 });

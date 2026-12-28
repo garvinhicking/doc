@@ -9,9 +9,9 @@ import { AssistantView } from './assistant';
 import { germAt } from '../core/surprises';
 import { GREETING_SPOTS } from '../core/greetings';
 import { Container } from 'pixi.js';
-import { type FineKind, type Order, PROBLEMS, type ProblemId, TRAYS, type ToolId } from '../core/content';
+import { type FineKind, type Stuff, type Order, PROBLEMS, type ProblemId, TRAYS, type ToolId } from '../core/content';
 import { type GameEvent, type ReadonlyGameState, fineAim, isSecret, nextStep, canHook, remainingTeeth, toolNow } from '../core/game';
-import { TOOTH_COUNT, mouthShape, spotBox, toFace, toScenePoint } from '../core/geometry';
+import { LIPS, TONGUE, TOOTH_COUNT, mouthShape, spotBox, toFace, toScenePoint } from '../core/geometry';
 import { BibView } from './bib';
 import { Fx } from './fx';
 import { Germs } from './germs';
@@ -98,7 +98,13 @@ const NEEDED_FOR: Partial<Record<ProblemId, Partial<Record<ToolId, string>>>> = 
 const TECHNIQUE_TEXT = { hold: 'dranhalten.', rub: 'hin und her reiben!', tug: 'dranhalten und ruckeln!', tap: 'mehrmals festklopfen!', steady: 'ganz ruhig halten.' } as const;
 const FINE_TEXT: Record<FineKind, string> = {
   drill: 'Alles Braune wegbohren! Mach Pausen, sonst wird er heiß.', fill: 'Fülle das ganze Loch. Nicht kleckern!', scrub: 'Erwischst du jede Stelle? Auch am Rand!',
+  rinse: 'Spül alles weg!', dry: 'Puste jeden Tropfen weg!', cover: 'Alles eindecken, auch an den Rändern!',
   hunt: 'Leuchte die Keime ruhig an! Die mit Herz sind nett.', scan: 'Such die wunden Stellen! Je näher, desto schneller piept es.', steady: 'Bleib ganz ruhig im Kreis!',
+};
+const STUFF_TEXT: Partial<Record<Stuff, string>> = {
+  paste: 'Schäum den ganzen Zahn ein, auch an den Rändern!', foam: 'Reib allen Schaum weg, auch am Rand!', fur: 'Schab den ganzen Pelz von der Zunge!', suds: 'Spül die Zunge sauber!',
+  flakes: 'Bürste die losen Hautfetzen sanft ab!', balm: 'Creme die Lippen ganz ein, bis in die Ecken!', crumbs: 'Zahnseide auf und ab, bis alle Krümel draußen sind!', gumline: 'Kratz den Rand am Zahnfleisch frei!',
+  stump: 'Streich die ganze Bruchstelle mit Kleber ein!', socket: 'Kleber in die ganze Lücke!', carrot: 'Bürste alle Möhrenreste weg!',
 };
 const NOTE_TEXT = {
   slip: 'Ups! Da ist der Zahn gesund.', spill: 'Platsch! Da ist schon genug.', friend: 'He, der ist nett! Lass ihn leben.', hot: 'Puh, heiß! Kurz warten, bis er abkühlt.',
@@ -247,7 +253,8 @@ export class Scene {
     if (this.laid) {
       // The small tools come to the tray like all others; only the sucker keeps its place, it can be hung up at any time.
       layout.pins = layout.pins.filter((p) => p.tool === 'suction');
-      layout.handles = layout.handles.filter((h) => h.panel !== 'pins');
+      const empty = this.laid.length === 0;
+      layout.handles = layout.handles.filter((h) => h.panel !== 'pins' && !(empty && h.panel === 'tools'));
     }
     return layout;
   }
@@ -761,9 +768,9 @@ export class Scene {
     if (step.type === 'tray') return `${step.tooth === null ? 'Wo ist der Mund? Bart ab' : PROBLEM_NAMES[state.teeth[step.tooth]!.problem!]}! ${TOOL_NAMES[step.tool]} suchen: ${step.direction > 0 ? 'weiterblättern' : 'zurückblättern'}.`;
     if (step.type === 'tooth') {
       const { problem, step: at } = state.teeth[step.tooth]!;
-      if (state.closeup !== null) return FINE_TEXT[PROBLEMS[problem!][at]!.fine!];
+      if (state.closeup !== null) { const { fine, stuff } = PROBLEMS[problem!][at]!; return (fine === 'cover' && stuff === 'hole' ? 'Dichte das ganze Loch ab!' : stuff && STUFF_TEXT[stuff]) || FINE_TEXT[fine!]; }
       const name = PROBLEM_NAMES[problem!];
-      return state.tool.active === step.tool ? `${name}! ${TOOL_NAMES[step.tool]}: ${PROBLEMS[problem!][at]!.fine ? 'an den Zahn halten.' : TECHNIQUE_TEXT[techniqueOf(step.tool)]}` : this.hud.wayTo(step.tool) ? `${name}! ${TOOL_NAMES[step.tool]}: weiter ${this.hud.wayTo(step.tool) < 0 ? 'unten' : 'oben'} im Regal!` : `${name}! Nimm: ${TOOL_NAMES[step.tool]}.`;
+      return state.tool.active === step.tool ? `${name}! ${TOOL_NAMES[step.tool]}: ${PROBLEMS[problem!][at]!.fine ? step.tooth === TONGUE ? 'an die Zunge halten.' : step.tooth === LIPS ? 'an die Lippen halten.' : 'an den Zahn halten.' : TECHNIQUE_TEXT[techniqueOf(step.tool)]}` : this.hud.wayTo(step.tool) ? `${name}! ${TOOL_NAMES[step.tool]}: weiter ${this.hud.wayTo(step.tool) < 0 ? 'unten' : 'oben'} im Regal!` : `${name}! Nimm: ${TOOL_NAMES[step.tool]}.`;
     }
     return '';
   }

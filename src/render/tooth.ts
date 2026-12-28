@@ -19,6 +19,9 @@ interface Pose {
   scale: number;
 }
 
+/** What is left of one of `n` things that are taken away one after the other: 1 whole, 0 gone. */
+const rest = (i: number, n: number, progress: number): number => Math.min(1, Math.max(0, i + 1 - progress * n));
+
 const REST: Pose = { body: 'whole', out: 0, turn: 0, scale: 1 };
 
 function pose(problem: ProblemId | null, step: number, progress: number, healed: boolean): Pose {
@@ -87,7 +90,7 @@ export class ToothView {
     this.over.rotation = attached ? turn : 0;
     this.over.position.y = attached ? this.body.position.y : 0;
 
-    const key = `${problem}|${step}|${Math.round(progress * 24)}|${healed}|${party}`;
+    const key = `${problem}|${step}|${Math.round(progress * 90)}|${healed}|${party}`;
     if (key !== this.key) {
       this.key = key;
       this.draw(box.width, box.height, box.upper, step, progress, problem, healed, healed || party, at.body);
@@ -208,9 +211,10 @@ export class ToothView {
     }
     const washing = (sick === 'rotten' && step === 2) || (sick === 'wobbly' && step === 1);
     for (let i = 0; i < 6 && washing; i++) {
-      if (i / 6 < progress) continue;
+      const left = rest(i, 6, progress);
+      if (left <= 0) continue;
       const a = i * 2.2;
-      g.circle(Math.cos(a) * x * 0.6, (-y * 0.6 + Math.sin(a) * y * 0.25) * f, 5 + (i % 3) * 2).fill(i % 2 ? 0x9be02b : 0x9be7ff).stroke({ color: INK, width: 2 });
+      g.circle(Math.cos(a) * x * 0.6, (-y * 0.6 + Math.sin(a) * y * 0.25) * f, (5 + (i % 3) * 2) * left).fill(i % 2 ? 0x9be02b : 0x9be7ff).stroke({ color: INK, width: 2 });
     }
   }
 
@@ -229,7 +233,7 @@ export class ToothView {
 
   private drawCrowning(g: Graphics, x: number, y: number, f: number, step: number, progress: number): void {
     if (step === 0) {
-      for (let i = 0; i < 5; i++) if (i / 5 >= progress) inkShape(g, ellipse(-x * 0.7 + i * x * 0.35, (((i * 3) % 4) * 8 - 18) * f, 5, 7), { fill: 0x39b6ff, line: 2.5 });
+      for (let i = 0; i < 8; i++) { const left = rest(i, 8, progress); if (left > 0) inkShape(g, ellipse(-x * 0.75 + i * x * 0.21, (((i * 3) % 4) * 8 - 18) * f, 5 * left, 7 * left), { fill: 0x39b6ff, line: 2.5 * left }); }
     } else {
       this.drawGlue(g, x, 0, f, step === 1 ? progress : 1);
       if (step === 2 && progress > 0) this.drawCrown(g, x, y, f, (1 - progress) * y * 1.3);
@@ -282,7 +286,7 @@ export class ToothView {
   private drawCarrot(g: Graphics, x: number, y: number, f: number, step: number, progress: number): void {
     const cx = (this.index % 8 < 4 ? -1 : 1) * x * 0.9;
     if (step === 1) {
-      for (let i = 0; i < 8; i++) if (i / 8 >= progress) inkShape(g, ellipse(cx * 0.4 + Math.cos(i * 2.3) * x * 0.7, Math.sin(i * 1.7) * y * 0.7, 5 + (i % 3) * 2, 5), { fill: 0xff8a1f, line: 2.5 });
+      for (let i = 0; i < 8; i++) if (rest(i, 8, progress) > 0) inkShape(g, ellipse(cx * 0.4 + Math.cos(i * 2.3) * x * 0.7, Math.sin(i * 1.7) * y * 0.7, (5 + (i % 3) * 2) * rest(i, 8, progress), 5 * rest(i, 8, progress)), { fill: 0xff8a1f, line: 2.5 });
       return;
     }
     const cy = (y * 0.5 + progress * y * 0.8) * f;
@@ -295,7 +299,7 @@ export class ToothView {
   private drawFishbone(g: Graphics, x: number, y: number, f: number, step: number, progress: number): void {
     const cx = (this.index % 8 < 4 ? -1 : 1) * x * 0.9;
     if (step === 1) {
-      for (let i = 0; i < 6; i++) if (i / 6 >= progress) inkShape(g, starPoly(cx * 0.5 + Math.cos(i * 2.2) * x * 0.7, Math.sin(i * 1.9) * y * 0.7, 6, 8, 4, i), { fill: 0x9be02b, line: 2 });
+      for (let i = 0; i < 6; i++) if (rest(i, 6, progress) > 0) inkShape(g, starPoly(cx * 0.5 + Math.cos(i * 2.2) * x * 0.7, Math.sin(i * 1.9) * y * 0.7, 6, 8 * rest(i, 6, progress), 4 * rest(i, 6, progress), i), { fill: 0x9be02b, line: 2 });
       return;
     }
     const cy = (y * 0.45 + progress * y * 0.8) * f;
@@ -322,7 +326,7 @@ export class ToothView {
   private drawFood(g: Graphics, x: number, y: number, f: number, step: number, progress: number): void {
     const cx = (this.index % 8 < 4 ? 1 : -1) * x;
     if (step === 1) {
-      for (let i = 0; i < 6; i++) if (i / 6 >= progress) g.circle(cx + Math.cos(i * 2.6) * 8, (Math.sin(i * 1.9) * y * 0.6), 3.5 + (i % 2)).fill([0x4fae2b, 0xffb03a, 0xff5b5b][i % 3]!).stroke({ color: INK, width: 1.5 });
+      for (let i = 0; i < 6; i++) if (rest(i, 6, progress) > 0) g.circle(cx + Math.cos(i * 2.6) * 8, (Math.sin(i * 1.9) * y * 0.6), (3.5 + (i % 2)) * rest(i, 6, progress)).fill([0x4fae2b, 0xffb03a, 0xff5b5b][i % 3]!).stroke({ color: INK, width: 1.5 });
       return;
     }
     const cy = y * (0.1 + progress * 0.7) * f;
@@ -363,13 +367,13 @@ export class ToothView {
     const size = 1 - heal * 0.6;
     for (const [a, r] of [[-0.85, 17], [0.85, 17], [0, 21]] as const) inkShape(g, ellipse(a * x, top, r * 1.15 * size, r * size), { fill: mix(0xe3122e, 0xff6f91, heal), line: 4, shade: true, lit: 0.75 });
     if (step === 0) {
-      for (let i = 0; i < 5; i++) if (i / 5 >= progress) inkShape(g, ellipse(-x * 0.8 + i * x * 0.4, top + 22 * f, 7, 6), { fill: 0xb9a254, line: 3 });
+      for (let i = 0; i < 5; i++) if (rest(i, 5, progress) > 0) inkShape(g, ellipse(-x * 0.8 + i * x * 0.4, top + 22 * f, 7 * rest(i, 5, progress), 6 * rest(i, 5, progress)), { fill: 0xb9a254, line: 3 });
       const c = this.critter;
       c.circle(-7, top - 1, 5).circle(8, top - 1, 6).fill(0xffffff).stroke({ color: INK, width: 1.5 });
       c.circle(-6, top, 2.4).circle(7, top, 2.6).fill(INK);
       inkStroke(c, [[-14, top - 9], [-3, top - 4]], 4, INK, 0.7);
       inkStroke(c, [[15, top - 10], [4, top - 4]], 4, INK, 0.7);
-    } else for (let i = 0; i < 6; i++) if (i / 6 >= progress) g.circle(-x + i * x * 0.4, top + ((i % 3) * 7 - 4) * f, 6).fill(0x9ff3c4).stroke({ color: INK, width: 1.5 });
+    } else for (let i = 0; i < 6; i++) if (rest(i, 6, progress) > 0) g.circle(-x + i * x * 0.4, top + ((i % 3) * 7 - 4) * f, 6 * rest(i, 6, progress)).fill(0x9ff3c4).stroke({ color: INK, width: 1.5 });
   }
 
   /** Rocky crust with moss, then foam. */
@@ -377,9 +381,10 @@ export class ToothView {
   private drawMicrobes(g: Graphics, x: number, y: number, step: number, progress: number): void {
     const amount = step === 0 ? 1 - progress : 0.4 * (1 - progress);
     for (let i = 0; i < 9; i++) {
-      if (i / 9 > amount) continue;
+      const left = Math.min(1, amount * 9 - i);
+      if (left <= 0) continue;
       const [a, b] = [Math.cos(i * 2.4) * x * 0.62, Math.sin(i * 2.4 + 0.6) * y * 0.68];
-      g.circle(a, b, 8 + (i % 3) * 2).fill({ color: 0x8ee04a, alpha: 0.42 });
+      g.circle(a, b, (8 + (i % 3) * 2) * left).fill({ color: 0x8ee04a, alpha: 0.42 });
       if (step === 0) g.circle(a - 2.5, b - 1, 2.2).circle(a + 3, b - 1, 2.2).fill(INK);
     }
   }
@@ -388,8 +393,9 @@ export class ToothView {
     if (step === 0) {
       const rocks: [number, number, number][] = [[-0.62, -0.62, 15], [0.6, -0.6, 16], [0, -0.7, 18], [-0.35, -0.1, 12], [0.42, 0, 11], [0.05, 0.3, 9]];
       rocks.forEach(([a, b, r], i) => {
-        if (i / rocks.length < progress) return;
-        inkShape(g, starPoly(a * x, b * y * f, 6, r * 1.15, r * 0.85, i), { fill: i % 2 ? 0xb59a5a : 0xcdb878, line: 3.5, shade: true, lit: 0.74 });
+        const left = rest(i, rocks.length, progress);
+        if (left <= 0) return;
+        inkShape(g, starPoly(a * x, b * y * f, 6, r * 1.15 * left, r * 0.85 * left, i), { fill: i % 2 ? 0xb59a5a : 0xcdb878, line: 3.5, shade: true, lit: 0.74 });
         if (i % 3 === 0) g.circle(a * x + 3, b * y * f - 5, 4).fill(0x6fae2b);
       });
       return;
@@ -399,8 +405,9 @@ export class ToothView {
 
   private drawFoam(g: Graphics, x: number, y: number, amount: number): void {
     for (let i = 0; i < 10; i++) {
-      if (i / 10 >= amount) continue;
-      g.circle(Math.cos(i * 2.4) * x * 0.65, Math.sin(i * 2.4) * y * 0.65, 8 + (i % 3) * 3).fill(0xffffff).stroke({ color: 0x8fb4ff, width: 2 });
+      const size = Math.min(1, amount * 10 - i);
+      if (size <= 0) continue;
+      g.circle(Math.cos(i * 2.4) * x * 0.65, Math.sin(i * 2.4) * y * 0.65, (8 + (i % 3) * 3) * size).fill(0xffffff).stroke({ color: 0x8fb4ff, width: 2 });
     }
   }
 

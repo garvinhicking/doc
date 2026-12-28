@@ -76,6 +76,11 @@ export function laidSlots<T extends string>(tray: Rect, tools: readonly T[]): { 
   const left = tray.x + tray.w / 2 - (w * tools.length) / 2;
   return tools.map((tool, i) => ({ tool, rect: { x: left + i * w, y: tray.y + 4, w: w - 2, h: 134 } }));
 }
+/** The tray is only as wide as what lies on it. */
+export function laidTray(tray: Rect, count: number): Rect {
+  const w = count ? Math.min(tray.w, count * 260 + 60) : 0;
+  return { ...tray, x: tray.x + (tray.w - w) / 2, w };
+}
 /** How much bigger they are than usual. */
 export const LAID_SCALE = 1.35;
 
@@ -116,7 +121,7 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
   const pinEnd = caption.y - 12;
   const pinH = Math.min(shelf ? 172 : compact ? 200 : 146, (pinEnd - 2 - name.y - name.h - 18) / 2);
   const reach = Math.min(half - 14, column > 400 ? 800 : 640);
-  const tray: Rect = rail?.view ?? { x: -reach, y: 862, w: 2 * reach, h: 150 };
+  const tray: Rect = rail?.view ?? (laid ? laidTray({ x: -reach, y: 862, w: 2 * reach, h: 150 }, tools.length) : { x: -reach, y: 862, w: 2 * reach, h: 150 });
   const arrowW = compact ? 128 : 104;
   const first = tray.x + arrowW + 16;
   const slotW = (tray.w - 2 * (arrowW + 16)) / tools.length;
@@ -157,5 +162,6 @@ export function createLayout(width: number, tools: readonly ToolId[], compact = 
     wallNext: { x: 200, y: 876, w: 130, h: 104 },
   };
   const still = (): Offset => ({ x: 0, y: 0 });
-  return { ...layout, loose: false, offsets: { tools: still(), orders: still(), note: still(), pins: still() }, base: panelRects(layout), handles: findHandles({ ...layout, loose: false, base: panelRects(layout) }) };
+  // A tray that is not as wide as the screen has something beside it.
+  return { ...layout, loose: laid, offsets: { tools: still(), orders: still(), note: still(), pins: still() }, base: panelRects(layout), handles: findHandles({ ...layout, loose: false, base: panelRects(layout) }) };
 }

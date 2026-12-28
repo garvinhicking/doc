@@ -1,11 +1,12 @@
 import { Container, Graphics } from 'pixi.js';
-import type { Look } from '../core/look';
+import { type Look, isAnimal } from '../core/look';
 import type { ReadonlyGameState } from '../core/game';
 import { LIPS, TONGUE, TOOTH_COUNT, mouthShape, toothBox } from '../core/geometry';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, outline, smooth, starPoly } from './ink';
 import { ToothView } from './tooth';
 
 const GUM = 0xff6f91;
+export const lipColorOf = (look: Look): number => look.makeup?.lipstick ?? (isAnimal(look) ? mix(look.skin, 0x4a1838, 0.55) : mix(look.skin, 0xe0455f, 0.5));
 
 function mouthPoly(open: number, smile: number): Pt[] {
   const m = mouthShape(open);
@@ -89,7 +90,7 @@ export class MouthView {
       this.drawTongue(open, p.tongueOut, time, state.teeth[TONGUE]!);
       this.drawPool(open, p.saliva, time);
     }
-    this.updateLips(state.teeth[LIPS]!, open, smile);
+    this.updateLips(state.teeth[LIPS]!, open, smile, p.mood);
     this.tongueFront.visible = visible && p.tongueOut > 0.05;
     this.drawDrool(open, p.drooling, time);
   }
@@ -131,8 +132,8 @@ export class MouthView {
     gum(this.gumsLower, false);
   }
 
-  private drawClosed(mood: string): void {
-    const g = this.line.clear();
+  /** The closed mouth for every mood. */
+  private curveOf(mood: string): Pt[] {
     const y = 556;
     const w = 118;
     const curves: Record<string, Pt[]> = {
@@ -143,7 +144,13 @@ export class MouthView {
       sad: [[-w, y + 24], [-w * 0.4, y - 8], [w * 0.4, y - 8], [w, y + 24]],
       angry: [[-w, y + 18], [-w * 0.3, y - 6], [w * 0.4, y - 2], [w, y + 22]],
     };
-    const curve = curves[mood] ?? curves.calm!;
+    return curves[mood] ?? curves.calm!;
+  }
+
+  private drawClosed(mood: string): void {
+    const g = this.line.clear();
+    const y = 556;
+    const curve = this.curveOf(mood);
     inkStroke(g, curve, 30, INK, 0.45);
     inkStroke(g, curve, 18, this.lipColor, 0.35);
     inkStroke(g, curve, 7, INK, 0.5);
@@ -154,39 +161,65 @@ export class MouthView {
     }
   }
 
-  /** Cracks and flakes along the lips, a shine once healed. */
-  private updateLips(lips: ReadonlyGameState['teeth'][number], open: number, smile: number): void {
+  /** Dry skin that peels off right on the lips, a shine once healed. */
+  private updateLips(lips: ReadonlyGameState['teeth'][number], open: number, smile: number, mood: string): void {
     if (!lips.problem) return;
     const { problem, step, progress, healed } = lips;
-    const key = `${open.toFixed(3)}|${smile.toFixed(2)}|${step}|${Math.round(progress * 30)}|${healed}`;
+    const wide = open > 0.05;
+    const key = `${open.toFixed(3)}|${smile.toFixed(2)}|${wide ? '' : mood}|${step}|${Math.round(progress * 60)}|${healed}`;
     if (key === this.soreKey) return;
     this.soreKey = key;
     const g = this.sore.clear();
-    const wide = open > 0.05;
-    const ring = wide ? outline(mouthPoly(open, smile), 9) : [];
-    const at = (t: number): Pt => (wide ? ring[Math.floor((((t % 1) + 1) % 1) * ring.length)]! : [-106 + Math.abs(((t * 2) % 2) - 1) * 212, 552 + (t > 0.5 ? 7 : -3)]);
+    // A closed mouth is tilted, and its lips follow the mood.
+    const { pivot, position, rotation } = this.line;
+    this.sore.pivot.set(wide ? 0 : pivot.x, wide ? 0 : pivot.y);
+    this.sore.position.set(wide ? 0 : position.x, wide ? 0 : position.y);
+    this.sore.rotation = wide ? 0 : rotation;
+    // Exactly the middle of the lips as they are drawn: between the opening and their outer edge.
+    const inner = wide ? mouthPoly(open, smile) : [];
+    const outer = wide ? outline(inner, 17) : [];
+    const path: Pt[] = wide ? inner.map(([x, y], i): Pt => [(x * 0.42 + outer[i]![0] * 0.58), (y * 0.42 + outer[i]![1] * 0.58)]) : smooth(this.curveOf(mood), false, 8);
+    if (wide) path.push(path[0]!);
+    const far = [0];
+    for (let i = 1; i < path.length; i++) far.push(far[i - 1]! + Math.hypot(path[i]![0] - path[i - 1]![0], path[i]![1] - path[i - 1]![1]));
+    const total = far.at(-1)!;
+    /** Place and direction, evenly along the lips. */
+    const at = (t: number): { x: number; y: number; turn: number } => {
+      const d = Math.min(0.9999, Math.max(0, t)) * total;
+      const i = Math.max(1, far.findIndex((v) => v > d));
+      const [a, b] = [path[i - 1]!, path[i]!];
+      const k = (d - far[i - 1]!) / Math.max(0.001, far[i]! - far[i - 1]!);
+      return { x: a[0] + (b[0] - a[0]) * k, y: a[1] + (b[1] - a[1]) * k, turn: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+    };
+    const shape = (t: number, k: number, points: readonly (readonly [number, number])[]): Pt[] => {
+      const { x, y, turn } = at(t);
+      const [c, n] = [Math.cos(turn) * k, Math.sin(turn) * k];
+      return points.map(([u, v]): Pt => [x + u * c - v * n, y + u * n + v * c]);
+    };
     if (healed) {
-      for (const t of [0.12, 0.3, 0.62, 0.8]) inkStroke(g, [at(t - 0.022), at(t), at(t + 0.022)], 7, 0xffffff, 0.2);
+      for (const t of [0.12, 0.3, 0.62, 0.8]) inkStroke(g, [0, 0.012, 0.024].map((d): Pt => { const p = at(t + d); return [p.x, p.y]; }), 7, 0xffffff, 0.2);
       return;
     }
     const balm = problem === 'dryLips' || step === 1;
-    const left = balm ? 1 - progress : 1;
-    const count = 22;
+    const count = wide ? 26 : 9;
+    // Pale and dull all over, balm brings the colour back bit by bit.
     for (let i = 0; i < count; i++) {
-      if (i / count >= left) {
-        inkStroke(g, [at(i / count), at((i + 0.7) / count)], 9, 0xff9ac4, 0.8);
-        continue;
-      }
-      const [x, y] = at(i / count);
-      inkStroke(g, [at(i / count), at((i + 0.8) / count)], 13, 0xe9c9b4, 0.7);
-      inkStroke(g, [[x - 3, y - 11], [x + 4, y - 2], [x - 3, y + 3], [x + 3, y + 12]], 4.5, 0x8c1d3a, 0.4);
+      const dry = balm ? Math.min(1, Math.max(0, (i + 1) - progress * count)) : 1;
+      const dull = [0, 0.35, 0.7, 1.05].map((d): Pt => { const p = at((i + d) / count); return [p.x, p.y]; });
+      if (dry < 1) inkStroke(g, dull, 9, 0xff9ac4, 0.8);
+      if (dry > 0) inkStroke(g, dull, (wide ? 12 : 13) * dry, mix(this.lipColor, 0xf6dfd0, 0.55), 0.8);
     }
-    if (problem !== 'chappedLips' || step > 0) return;
-    for (let i = 0; i < 11; i++) {
-      if (i / 11 < progress) continue;
-      const [x, y] = at(i / 11 + 0.03);
-      const s = i % 2 ? 1 : -1;
-      inkShape(g, [[x - 9, y - 3], [x + 9, y - 4], [x + 13 * s, y + 13], [x + 3 * s, y + 20]], { fill: 0xfff0dc, line: 3 });
+    const loose = problem === 'chappedLips' && step === 0 ? 1 - progress : balm && problem === 'dryLips' ? (1 - progress) * 0.55 : 0;
+    const flakes = wide ? 22 : 8;
+    for (let i = 0; i < flakes; i++) {
+      const left = Math.min(1, Math.max(0, loose * flakes - ((i * 7) % flakes)));
+      if (left <= 0) continue;
+      const t = (i + 0.5 + Math.sin(i * 5.3) * 0.25) / flakes;
+      const k = (0.62 + ((i * 37) % 10) / 22) * (0.35 + left * 0.65) * (i % 2 ? 1 : -1);
+      // The raw place below, and the skin that comes off with a curled corner.
+      g.poly(flat(shape(t, k, [[-10, -4], [2, -7], [12, -3], [9, 5], [-4, 7], [-12, 3]]))).fill(mix(this.lipColor, 0xb01238, 0.55));
+      inkShape(g, shape(t, k, [[-11, -6], [-3, -9], [4, -6], [13, -8], [15, 0], [8, 3], [10, 9], [1, 6], [-5, 10], [-8, 4], [-14, 3]]), { fill: 0xfbe6d8, line: 2 });
+      g.poly(flat(shape(t, k, [[8, 3], [10, 9], [1, 6]]))).fill(0xe2b79f);
     }
   }
 

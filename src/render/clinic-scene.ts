@@ -1,5 +1,5 @@
 import { laidOut } from '../core/level';
-import { LAID_SCALE } from './layout';
+import { LAID_SCALE, laidTray } from './layout';
 import { FINGER, NoteSign, SECRET, type Sign, toolSign } from './note-sign';
 import { Container, Graphics } from 'pixi.js';
 import type { LoopTool } from '../audio/tool-sounds';
@@ -283,7 +283,8 @@ export class ClinicScene {
 
   private buildTray(tools: readonly string[]): void {
     for (const c of this.work.removeChildren()) c.destroy({ children: true });
-    const { tray, compact } = this.layout;
+    const { compact } = this.layout;
+    const tray = this.lean ? laidTray(this.layout.tray, tools.length) : this.layout.tray;
     this.slots = toolSlots(this.layout, tools, this.lean);
     const shelf = new Graphics();
     inkShape(shelf, wonkyBox(tray.x, tray.y, tray.w, tray.h + 240, 34, 4), { fill: 0xb9c5f5, line: 9 });
@@ -462,7 +463,7 @@ export class ClinicScene {
     if (tray !== this.trayKey) { this.trayKey = tray; this.buildTray(tools); }
     this.sign.show(this.needed(state, m));
     this.hud.visible = state.phase !== 'call' && state.phase !== 'title';
-    this.work.visible = c !== null && state.tray.length > 0;
+    this.work.visible = c !== null && tools.length > 0;
     this.backButton.visible = c !== null && c.id !== this.clinic.plan.urgent && !c.solved;
     this.nextButton.visible = state.phase === 'party' && state.time - state.since > 1;
     this.nextButton.rotation = Math.sin(m.time * 4) * 0.02;

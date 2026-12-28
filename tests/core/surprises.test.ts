@@ -76,8 +76,8 @@ describe('surprises', () => {
   it('the drill goes on while germs are caught', () => {
     const d = surprised('germs');
     const i = d.firstSick();
-    d.hold('shower', () => { d.game.dispatch({ type: 'tapGerm', germ: 0 }); return d.tooth(i); }, 0.4);
-    expect([d.s.teeth[i]!.progress > 0.1, d.has('germCaught')]).toEqual([true, true]);
+    d.hold('shower', () => { d.game.dispatch({ type: 'tapGerm', germ: 0 }); return d.tooth(i); }, 0.8);
+    expect([d.s.teeth[i]!.progress > 0.04, d.has('germCaught')]).toEqual([true, true]);
   });
 
   it('hiccups make the head jump until two swallows', () => {

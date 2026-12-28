@@ -32,26 +32,26 @@ const still = (): number => 0;
 const swing = (tick: number): number => (Math.abs((tick % 24) - 12) - 6) * 6;
 
 describe('techniques', () => {
-  it.each([['carrot', 1, 'brush'], ['rotten', 1, 'pliers']] as const)('%s: moving beats holding, holding still works', (problem, step, tool) => {
+  it.each([['wobbly', 0, 'floss'], ['rotten', 1, 'pliers']] as const)('%s: moving beats holding, holding still works', (problem, step, tool) => {
     const lazy = gain(problem, step, tool, still);
-    expect(lazy).toBeGreaterThan(0.04);
+    expect(lazy).toBeGreaterThan(0.015);
     expect(gain(problem, step, tool, swing)).toBeGreaterThan(lazy * 2.5);
   });
 
   it('every tap pushes the crown on', () => {
     const lazy = gain('broken', 2, 'crown', still);
-    expect(gain('broken', 2, 'crown', still, (tick) => tick % 20 < 12)).toBeGreaterThan(lazy + 0.4);
+    expect(gain('broken', 2, 'crown', still, (tick) => tick % 20 < 12)).toBeGreaterThan(lazy + 0.12);
   });
 
   it('counts the same at 60 and 120 touch points per second', () => {
     const smooth = (tick: number): number => Math.sin(tick / 6) * 30;
-    const fine = gain('carrot', 1, 'brush', smooth);
-    const coarse = gain('carrot', 1, 'brush', (tick) => smooth(tick - (tick % 2)));
+    const fine = gain('wobbly', 0, 'floss', smooth);
+    const coarse = gain('wobbly', 0, 'floss', (tick) => smooth(tick - (tick % 2)));
     expect(Math.abs(fine - coarse)).toBeLessThan(fine * 0.1);
   });
 
-  it('stays on the tooth when the brush swings past it', () => {
-    const { d, i, press } = at('carrot', 1, 'brush');
+  it('stays on the tooth when the floss swings past it', () => {
+    const { d, i, press } = at('wobbly', 0, 'floss');
     let tick = 0;
     d.wait(0.3, () => {
       press(Math.sin(tick++ / 8) * 85);
@@ -87,7 +87,8 @@ describe('levels', () => {
   it('easy brings the tray, tricky does not', () => {
     const easy = played('easy');
     const { d, i } = { d: easy, i: easy.firstSick(() => true, 'broken') };
-    d.hold('dryer', () => d.tooth(i), 3).wait(0.1);
+    for (let n = 0; n < 9; n++) { if (!d.s.patient.mouthWanted || d.s.patient.tongueWanted) d.do({ type: 'order', order: 'aah' }).wait(0.8); if (d.s.teeth[i]!.step === 0) d.hold('dryer', () => d.tooth(i), 1); }
+    d.wait(0.1);
     expect(d.s.teeth[i]!.step).toBe(1);
     expect(atHand(d.s.tray, 'glue')).toBe(true);
 

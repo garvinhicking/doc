@@ -140,6 +140,8 @@ export class SalonHud {
     inkStroke(back, [[shelf.x + 40, shelf.y + 22], [0, shelf.y + 18], [shelf.x + shelf.w - 60, shelf.y + 23]], 7, 0xffffff, 0.2);
     const trayBox = new Container();
     trayBox.addChild(back, this.toolLayer, this.traySign);
+    // An empty shelf would only be in the way.
+    trayBox.visible = !(lean && layout.slots.length === 0);
     for (const [direction, rect] of [[-1, trayPrev], [1, trayNext]] as const) {
       const b = button(rect, 0xffd21f);
       const arrow = new Graphics();

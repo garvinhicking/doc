@@ -95,7 +95,7 @@ Jede Behandlung MUST jederzeit zu Ende geführt werden können. Es gibt kein Ver
 
 #### Scenario: Automatisch spielen
 - **WHEN** ein automatischer Spieler nur dem Hilfe-Hinweis folgt
-- **THEN** heilt er den Patienten bei jedem getesteten Seed in höchstens fünf Minuten Spielzeit
+- **THEN** heilt er den Patienten bei jedem getesteten Seed in höchstens sieben Minuten Spielzeit
 
 ### Requirement: Fauler Zahn
 Ein fauler Zahn MUST mit dieser Kette geheilt werden: betäuben, mit der Zahnzange ziehen, antibakteriell spülen, Ersatzzahn einsetzen.
@@ -223,3 +223,17 @@ Ein Zahn mit Blaubeerflecken MUST mit dieser Kette sauber werden: abbrausen, ein
 #### Scenario: Wieder weiß
 - **WHEN** alle Schritte in dieser Reihenfolge abgeschlossen werden
 - **THEN** ist das Problem geheilt
+
+### Requirement: Zeit für jeden Schritt
+Jeder Schritt MUST lange genug dauern, um seine Wirkung zu erleben: Bohren, Füllen, Kratzen und Bürsten etwa eine Viertelminute, alles Übrige etwa fünf bis zehn Sekunden. Die Dauer MUST in allen Stufen gleich sein.
+
+#### Scenario: Sehr leicht
+- **WHEN** derselbe Schritt bei „Sehr leicht“ und bei „Leicht“ gleich gut ausgeführt wird
+- **THEN** dauert er gleich lang
+
+### Requirement: Spröde Lippen sehen aus wie Haut
+Spröde und trockene Stellen MUST genau auf den Lippen liegen, bei offenem und geschlossenem Mund und jeder Stimmung, und wie blasse, lose Haut aussehen.
+
+#### Scenario: Mund geht auf
+- **WHEN** der Mund mit spröden Lippen auf- oder zugeht
+- **THEN** wandern die Hautfetzen mit den Lippen mit

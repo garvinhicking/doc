@@ -1,5 +1,5 @@
 import { BELLY_TOOLS, type BellyTool } from '../core/belly';
-import { type Rect, laidSlots } from './layout';
+import { type Rect, laidSlots, laidTray } from './layout';
 
 /** Screen layout of the tummy practice; corner, note, list and tools are where the other professions have them. */
 export interface BellyLayout {
@@ -21,7 +21,8 @@ export function createBellyLayout(width: number, compact = false, laid: readonly
   const icon = Math.min(120, (column - 24) / 3.7);
   const small = (n: number): Rect => ({ x: -outer + icon * 1.5 + 8 + n * (icon + 8), y: 16, w: icon, h: icon });
   const reach = Math.min(half - 14, compact ? 1000 : 700);
-  const tray: Rect = { x: -reach, y: 862, w: 2 * reach, h: 150 };
+  const whole: Rect = { x: -reach, y: 862, w: 2 * reach, h: 150 };
+  const tray = laid ? laidTray(whole, laid.length) : whole;
   const slotW = (tray.w - 40) / BELLY_TOOLS.length;
   return {
     width, compact, tray,

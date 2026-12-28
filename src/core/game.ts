@@ -1496,9 +1496,9 @@ export class Game {
   private openFine(index: number): void {
     const { s } = this;
     const tooth = s.teeth[index]!;
-    const { fine: kind, tool } = PROBLEMS[tooth.problem!][tooth.step]!;
+    const { fine: kind, tool, seconds, stuff } = PROBLEMS[tooth.problem!][tooth.step]!;
     // Drilling and filling share the seed, so the paste fits the hole.
-    tooth.fine ??= createFine(kind!, tool, s.patientNumber * 20 + index, isUpper(index) ? 1 : -1, s.level === 'tricky');
+    tooth.fine ??= createFine(kind!, tool, s.patientNumber * 20 + index, isUpper(index) || index >= TOOTH_COUNT ? 1 : -1, s.level === 'tricky', seconds, stuff);
     tooth.fine.begun = false;
     s.closeup = index;
     this.openedAt = s.time;
@@ -1519,7 +1519,9 @@ export class Game {
     const { tool, patient } = s;
     const tooth = s.teeth[index]!;
     const fine = tooth.fine!;
-    if (!patient.mouthWanted || (patient.tongueWanted && !isUpper(index))) return this.closeFine();
+    // Lips can be reached in any case, the tongue only while it sticks out.
+    const away = index === LIPS ? false : !patient.mouthWanted || (index === TONGUE ? !patient.tongueWanted : patient.tongueWanted && !isUpper(index));
+    if (away) return this.closeFine();
     // Whoever sees the loupe holds still.
     patient.fidgetAt += STEP;
     tool.contact = { kind: 'tooth', tooth: index };

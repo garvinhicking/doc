@@ -53,11 +53,8 @@ export class SalonScene {
   private layOut(state: ReadonlySalonState, task: ReturnType<typeof nextTask>): void {
     const laid = this.lean ? laidOut(task && task.view === state.view ? task.tool : null, state.tool.active) : null;
     if (laid?.join() === this.laid?.join()) return;
-    const both = laid !== null && this.laid !== null;
     this.laid = laid;
-    if (!both) return this.resize(this.layout.width, this.layout.compact, state);
-    this.layout = createSalonLayout(this.layout.width, state.tray, this.layout.compact, this.roomy, laid);
-    this.hud.showTray(this.layout, state.tray, 0);
+    this.resize(this.layout.width, this.layout.compact, state);
   }
 
   /** What is needed next, as a picture for the note. */

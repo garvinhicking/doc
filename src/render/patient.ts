@@ -5,7 +5,7 @@ import { NECK, toFace } from '../core/geometry';
 import { GUISES } from '../core/guises';
 import { LEAN_LINE, type Look, colorDistance, eyeBoxes, isAnimal, isChild, leanX } from '../core/look';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, shadeOf, smooth, starPoly, wonkyBox } from './ink';
-import { MouthView, visibleOpen } from './mouth';
+import { MouthView, visibleOpen, lipColorOf } from './mouth';
 import { drawAnimalNose, drawCostume, drawMuzzle, keepsHair } from './guises';
 import { GreetingView } from './greetings';
 import { ObstacleView } from './obstacles';
@@ -74,7 +74,7 @@ export class PatientView {
   constructor(private readonly look: Look) {
     this.pace = look.guise ? GUISES[look.guise].tempo : 1;
     this.exit = look.guise === 'sloth' ? 2.4 : 0.9;
-    this.mouth = new MouthView(look.makeup?.lipstick ?? (isAnimal(look) ? mix(look.skin, 0x4a1838, 0.55) : mix(look.skin, 0xe0455f, 0.5)), look.teeth, look.shape.mouthTilt);
+    this.mouth = new MouthView(lipColorOf(look), look.teeth, look.shape.mouthTilt);
     this.mouth.panting = look.guise === 'dog';
     this.greeting = new GreetingView(look);
     this.obstacle = new ObstacleView(look.beardColor, look.skin);

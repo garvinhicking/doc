@@ -61,49 +61,54 @@ export function trayDirection(from: number, to: number): 1 | -1 {
   return ahead <= TRAYS.length / 2 ? 1 : -1;
 }
 
-/** Steps that are done on the magnified tooth. */
-export type FineKind = 'drill' | 'fill' | 'scrub' | 'hunt' | 'scan' | 'steady';
+/** Steps that are done under the loupe: take something off, cover something, or one of the special jobs. */
+export type FineKind = 'drill' | 'fill' | 'scrub' | 'rinse' | 'dry' | 'cover' | 'hunt' | 'scan' | 'steady';
+/** What lies on the magnified place, and with it which place that is. */
+export type Stuff =
+  | 'hole' | 'dust' | 'drops' | 'paste' | 'foam' | 'tartar' | 'carrot' | 'germs' | 'none'
+  /** The rim of the gum, a broken tooth, the empty place of a tooth, the gap between two teeth. */
+  | 'gumline' | 'stump' | 'socket' | 'crumbs'
+  | 'fur' | 'suds' | 'flakes' | 'balm';
 
 export interface TreatmentStep {
   tool: ToolId;
-  /** Working time; for fine work only a rough guide. */
+  /** Working time of somebody who does it well. */
   seconds: number;
   fine?: FineKind;
+  stuff?: Stuff;
 }
+const step = (tool: ToolId, seconds: number): TreatmentStep => ({ tool, seconds });
+const fine = (tool: ToolId, seconds: number, kind: FineKind, stuff: Stuff = 'none'): TreatmentStep => ({ tool, seconds, fine: kind, stuff });
+const RINSE = step('shower', 7);
+const WASH = step('mouthwash', 7);
+const PASTE = fine('toothpaste', 10, 'cover', 'paste');
+const BRUSH = fine('brush', 17, 'scrub', 'foam');
+const BALM = fine('lipBalm', 11, 'cover', 'balm');
+/** A dozen taps. */
+const CROWN = step('crown', 5);
 
 export const PROBLEMS: Record<ProblemId, readonly TreatmentStep[]> = {
-  cavity: [
-    { tool: 'drill', seconds: 2.2, fine: 'drill' },
-    { tool: 'shower', seconds: 1.4 },
-    { tool: 'dryer', seconds: 1.4 },
-    { tool: 'filling', seconds: 1.8, fine: 'fill' },
-  ],
-  plaque: [{ tool: 'toothpaste', seconds: 1.3 }, { tool: 'brush', seconds: 2, fine: 'scrub' }, { tool: 'shower', seconds: 1.2 }],
-  rotten: [{ tool: 'syringe', seconds: 1.4, fine: 'steady' }, { tool: 'pliers', seconds: 2 }, { tool: 'mouthwash', seconds: 1.2 }, { tool: 'spareTooth', seconds: 1.3 }],
-  broken: [{ tool: 'dryer', seconds: 1.2 }, { tool: 'glue', seconds: 1.3 }, { tool: 'crown', seconds: 1.4 }],
-  missing: [{ tool: 'glue', seconds: 1.4 }, { tool: 'bridge', seconds: 1.6 }],
-  stuck: [{ tool: 'pick', seconds: 1.8 }, { tool: 'floss', seconds: 1.6 }],
-  wobbly: [{ tool: 'floss', seconds: 2 }, { tool: 'mouthwash', seconds: 1.3 }],
-  gums: [{ tool: 'scraper', seconds: 1.8 }, { tool: 'mouthwash', seconds: 1.5 }],
-  tartar: [{ tool: 'scraper', seconds: 2, fine: 'scrub' }, { tool: 'toothpaste', seconds: 1 }, { tool: 'brush', seconds: 1.4 }],
-  root: [
-    { tool: 'xray', seconds: 1.4, fine: 'scan' },
-    { tool: 'syringe', seconds: 1.3 },
-    { tool: 'drill', seconds: 1.6, fine: 'drill' },
-    { tool: 'shower', seconds: 1.1 },
-    { tool: 'sealant', seconds: 1.4 },
-  ],
-  crooked: [{ tool: 'spreader', seconds: 1.8 }, { tool: 'braces', seconds: 1.8 }],
-  blueberry: [{ tool: 'shower', seconds: 1.3 }, { tool: 'toothpaste', seconds: 1.1 }, { tool: 'brush', seconds: 1.8, fine: 'scrub' }],
-  microbes: [{ tool: 'loupe', seconds: 6, fine: 'hunt' }, { tool: 'mouthwash', seconds: 1.3 }],
-  coatedTongue: [{ tool: 'tongueCleaner', seconds: 2.2 }, { tool: 'shower', seconds: 1.2 }],
-  dryLips: [{ tool: 'lipBalm', seconds: 2 }],
-  carrot: [{ tool: 'pick', seconds: 2 }, { tool: 'brush', seconds: 1.4 }],
-  fishbone: [{ tool: 'pick', seconds: 1.8 }, { tool: 'mouthwash', seconds: 1.3 }],
-  icicle: [{ tool: 'dryer', seconds: 2.4 }],
-  goldTooth: [{ tool: 'pliers', seconds: 2 }, { tool: 'glue', seconds: 1.3 }, { tool: 'crown', seconds: 1.5 }],
-  brokenFang: [{ tool: 'shower', seconds: 1.2 }, { tool: 'glue', seconds: 1.3 }, { tool: 'spareTooth', seconds: 1.5 }],
-  chappedLips: [{ tool: 'brush', seconds: 1.4 }, { tool: 'lipBalm', seconds: 1.8 }],
+  cavity: [fine('drill', 16, 'drill', 'hole'), fine('shower', 7, 'rinse', 'dust'), fine('dryer', 7, 'dry', 'drops'), fine('filling', 16, 'fill', 'hole')],
+  plaque: [PASTE, BRUSH, RINSE],
+  rotten: [fine('syringe', 10, 'steady'), step('pliers', 7), WASH, step('spareTooth', 5)],
+  broken: [step('dryer', 7), fine('glue', 8, 'cover', 'stump'), CROWN],
+  missing: [step('glue', 7), step('bridge', 5)],
+  stuck: [step('pick', 6), fine('floss', 11, 'scrub', 'crumbs')],
+  wobbly: [step('floss', 8), WASH],
+  gums: [fine('scraper', 16, 'scrub', 'gumline'), WASH],
+  tartar: [fine('scraper', 17, 'scrub', 'tartar'), PASTE, BRUSH],
+  root: [fine('xray', 9, 'scan'), fine('syringe', 10, 'steady'), fine('drill', 16, 'drill', 'hole'), fine('shower', 7, 'rinse', 'dust'), fine('sealant', 8, 'cover', 'hole')],
+  crooked: [step('spreader', 7), step('braces', 7)],
+  blueberry: [RINSE, PASTE, BRUSH],
+  microbes: [fine('loupe', 14, 'hunt', 'germs'), WASH],
+  coatedTongue: [fine('tongueCleaner', 18, 'scrub', 'fur'), fine('shower', 8, 'rinse', 'suds')],
+  dryLips: [BALM],
+  carrot: [step('pick', 6), fine('brush', 11, 'scrub', 'carrot')],
+  fishbone: [step('pick', 6), WASH],
+  icicle: [step('dryer', 9)],
+  goldTooth: [step('pliers', 7), fine('glue', 8, 'cover', 'socket'), CROWN],
+  brokenFang: [RINSE, fine('glue', 8, 'cover', 'stump'), step('spareTooth', 5)],
+  chappedLips: [fine('brush', 12, 'scrub', 'flakes'), BALM],
 };
 
 /** Only fun characters bring these, always on these upper teeth. */

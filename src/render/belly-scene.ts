@@ -492,7 +492,7 @@ export class BellyScene {
     if (!inPrep) this.drawPatient(state, dt);
     this.drawBehind(state);
 
-    this.work.visible = state.phase === 'treat' || state.phase === 'relief';
+    this.work.visible = (state.phase === 'treat' || state.phase === 'relief') && this.layout.slots.length > 0;
     this.list.visible = !inPrep;
     const key = `${state.patient}|${state.troubles.map((t) => `${t.id}${t.step > 0 || t.solved}`).join()}|${this.layout.width}`;
     if (key !== this.listKey) { this.listKey = key; this.buildList(state); }

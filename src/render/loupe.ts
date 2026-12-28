@@ -1,9 +1,10 @@
 import { Container, Graphics, GraphicsContext, Text } from 'pixi.js';
-import type { ToolId } from '../core/content';
-import { COLS, LOUPE, LOUPE_RADIUS, ROWS, cellCentre, reachOf, steadyAt, toothEdge } from '../core/fine';
+import type { Stuff } from '../core/content';
+import { GAP, LIP_W, LOUPE, LOUPE_RADIUS, TONGUE_W, TOOTH_H, TOOTH_W, cellCentre, createFine, gumRim, jag, lipEdges, reachOf, steadyAt, toothEdge } from '../core/fine';
 import type { ReadonlyGameState } from '../core/game';
-import { isUpper } from '../core/geometry';
+import type { Look } from '../core/look';
 import { drawGerm } from './germs';
+import { lipColorOf } from './mouth';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, smooth, starPoly, wonkyBox } from './ink';
 
 const R = LOUPE_RADIUS;
@@ -14,19 +15,20 @@ const VERDICTS = { 3: 'Meisterhaft!', 2: 'Sauber!', 1: 'Geschafft!' } as const;
 const TOOTH: Pt[] = Array.from({ length: 56 }, (_, i): Pt => {
   const a = (i / 56) * Math.PI * 2;
   const [x, y] = [Math.cos(a), Math.sin(a)];
-  const r = toothEdge(x, y) ** (-1 / 3.2);
+  const r = (Math.abs(x / TOOTH_W) ** 3.2 + Math.abs(y / TOOTH_H) ** 3.2) ** (-1 / 3.2);
   return [x * r, y * r];
 });
 
-/** Dirt colours vary a little from cell to cell. */
-const PALETTES = {
-  drill: [0x6b3f1d, 0x7d4a20, 0x5a3318],
-  fill: [0x7fe3d4, 0x8eeadd, 0x72d8c8],
-  brush: [0xd6dc2c, 0xe4e85a, 0xc2c91f],
-  berry: [0x5a34b8, 0x6d47cc, 0x4a2a9c],
-  scraper: [0xb59a5a, 0xcdb878, 0x9c8248],
-  hunt: [0xa9e05a, 0xbdea78, 0x97d048],
-} as const;
+/** Colours vary a little from cell to cell. */
+const PALETTES: Record<Stuff | 'fill' | 'seal' | 'plaque' | 'berry', readonly [number, number, number]> = {
+  hole: [0x6b3f1d, 0x7d4a20, 0x5a3318], fill: [0x7fe3d4, 0x8eeadd, 0x72d8c8], seal: [0xc7a6ff, 0xd4baff, 0xb892fa],
+  dust: [0xe6d3a8, 0xd2b682, 0xf2e6c6], drops: [0x5cc8ff, 0x86dcff, 0x3fb4f2], paste: [0x9ff3e4, 0xffffff, 0x7fe6d6], foam: [0xffffff, 0xeaf6ff, 0xd9f0ff],
+  plaque: [0xd6dc2c, 0xe4e85a, 0xc2c91f], berry: [0x5a34b8, 0x6d47cc, 0x4a2a9c], tartar: [0xb59a5a, 0xcdb878, 0x9c8248], carrot: [0xff8a1f, 0xffa64a, 0xe87412], germs: [0xa9e05a, 0xbdea78, 0x97d048],
+  gumline: [0xb9a254, 0xcfbb70, 0x9c8a40], stump: [0x9fd8ff, 0xb8e4ff, 0x86caf5], socket: [0x9fd8ff, 0xb8e4ff, 0x86caf5], crumbs: [0x4fae2b, 0xffb03a, 0xff5b5b],
+  fur: [0xb9d66a, 0xd9e8a0, 0x9cc04a], suds: [0xffffff, 0xe2f4ff, 0xcdeaff], flakes: [0xfbe3d2, 0xf3d3bd, 0xffeee2], balm: [0xff9ac4, 0xffb3d3, 0xff86b8], none: [0xffffff, 0xffffff, 0xffffff],
+};
+/** These are put on, all others are taken off. */
+const COVERS: readonly string[] = ['fill', 'cover'];
 
 /** The big magnifying glass with the tooth surface in it. Only looks at the state. */
 export class LoupeView {
@@ -46,6 +48,10 @@ export class LoupeView {
   private readonly gauge = new Graphics();
   private readonly verdict = new Container();
   private readonly dot = new GraphicsContext().poly(flat(ellipse(0, 0, 17, 17, 9))).fill(0xffffff);
+  /** Loose skin with a rolled up corner. */
+  private readonly flake = new GraphicsContext().poly([-19, -7, -9, -15, 3, -11, 15, -14, 20, -2, 11, 4, 15, 13, 2, 10, -7, 16, -12, 6, -20, 4]).fill(0xffffff);
+  /** A drop that hangs. */
+  private readonly drop = new GraphicsContext().poly(flat(smooth([[0, -21], [11, 0], [13, 10], [0, 19], [-13, 10], [-11, 0]], true, 4))).fill(0xffffff);
   private cells: { index: number; ink: Graphics; fill: Graphics; size: number }[] = [];
   private key = '';
   private shown = 0;
@@ -90,56 +96,100 @@ export class LoupeView {
     this.verdict.addChild(g, text);
   }
 
-  private build(state: ReadonlyGameState, tooth: number, tool: ToolId): void {
-    const fine = state.teeth[tooth]!.fine!;
-    const f = isUpper(tooth) ? 1 : -1;
-    const { kind } = fine;
+  private build(state: ReadonlyGameState, tooth: number): void {
+    const { fine: job, problem } = state.teeth[tooth]!;
+    const fine = job!;
+    const { kind, stuff, shape, up: f } = fine;
+    const look = state.patient.look as Look;
     const film = kind === 'scan';
-    this.back.clear();
-    this.back.circle(0, 0, R).fill(film ? 0x14233f : 0xb01a4c);
-    if (!film) {
-      // Gums around the neck of the tooth, neighbours at the sides.
-      for (const s of [-1, 1]) inkShape(this.back, TOOTH.map(([x, y]): Pt => [x * 0.9 + s * 322, y * 0.94 + f * 14]), { fill: 0xf1ead6, line: 9, shade: 0xb9bfe6, lit: 0.9 });
-      const gum = smooth([[-360, -360], [360, -360], [360, -150], [250, -118], [170, -176], [0, -204], [-170, -176], [-250, -118], [-360, -150]].map(([x, y]): Pt => [x!, y! * f]), true, 6);
-      this.back.poly(flat(gum)).fill(0xff7fa0);
-      for (let i = 0; i < 16; i++) this.back.ellipse(-290 + ((i * 97) % 580), -f * (225 + ((i * 53) % 80)), 8, 5).fill(0xff9db6);
-    }
+    const b = this.back.clear();
     const g = this.tooth.clear();
-    if (film) g.poly(flat(TOOTH)).fill(0x203a63);
-    else {
-      inkShape(g, TOOTH, { fill: kind === 'drill' ? 0xfff3c9 : 0xfffdf2, line: 11, shade: 0xc9d3f7, lit: 0.93, anchor: [0.3, 0.3] });
-      inkStroke(g, [[-122, -130], [-132, 0], [-118, 120]], 18, 0xffffff);
-    }
+    const at = (points: readonly (readonly number[])[]): Pt[] => points.map(([x, y]): Pt => [x!, y! * f]);
+    b.circle(0, 0, R).fill(film ? 0x14233f : shape === 'lips' ? look.skin : 0xb01a4c);
+    const gums = (): void => {
+      const gum = smooth(at([[-360, -360], [360, -360], [360, -150], [250, -118], [170, -176], [0, -204], [-170, -176], [-250, -118], [-360, -150]]), true, 6);
+      b.poly(flat(gum)).fill(0xff7fa0);
+      for (let i = 0; i < 16; i++) b.ellipse(-290 + ((i * 97) % 580), -f * (225 + ((i * 53) % 80)), 8, 5).fill(0xff9db6);
+    };
+    const neighbours = (): void => { for (const s of [-1, 1]) inkShape(b, TOOTH.map(([x, y]): Pt => [x * 0.9 + s * 322, y * 0.94 + f * 14]), { fill: 0xf1ead6, line: 9, shade: 0xb9bfe6, lit: 0.9 }); };
+    const enamel = { fill: kind === 'drill' ? 0xfff3c9 : 0xfffdf2, line: 11, shade: 0xc9d3f7, lit: 0.93, anchor: [0.3, 0.3] as [number, number] };
     if (film) {
+      g.poly(flat(TOOTH)).fill(0x203a63);
       // A molar with two roots and its canals.
-      const shape = (points: number[][], fill: number): void => { g.poly(flat(smooth(points.map(([x, y]): Pt => [x!, -y! * f]), true, 6))).fill(fill).stroke({ color: 0x6f9bd6, width: 5 }); };
-      shape([[-140, -30], [-120, -150], [-60, -186], [0, -168], [60, -186], [120, -150], [140, -30], [118, 60], [92, 160], [66, 222], [36, 190], [26, 90], [0, 46], [-26, 90], [-36, 190], [-66, 222], [-92, 160], [-118, 60]], 0x3a5f98);
-      shape([[-70, -90], [0, -70], [70, -90], [78, 0], [66, 110], [62, 190], [50, 110], [30, 20], [0, 0], [-30, 20], [-50, 110], [-62, 190], [-66, 110], [-78, 0]], 0x18294a);
+      const root = (points: number[][], fill: number): void => { g.poly(flat(smooth(points.map(([x, y]): Pt => [x!, -y! * f]), true, 6))).fill(fill).stroke({ color: 0x6f9bd6, width: 5 }); };
+      root([[-140, -30], [-120, -150], [-60, -186], [0, -168], [60, -186], [120, -150], [140, -30], [118, 60], [92, 160], [66, 222], [36, 190], [26, 90], [0, 46], [-26, 90], [-36, 190], [-66, 222], [-92, 160], [-118, 60]], 0x3a5f98);
+      root([[-70, -90], [0, -70], [70, -90], [78, 0], [66, 110], [62, 190], [50, 110], [30, 20], [0, 0], [-30, 20], [-50, 110], [-62, 190], [-66, 110], [-78, 0]], 0x18294a);
+    } else if (shape === 'tongue') {
+      const edge: Pt[] = [[-TONGUE_W, -360], [TONGUE_W, -360], ...Array.from({ length: 21 }, (_, i): Pt => { const a = (i / 20) * Math.PI; return [Math.cos(a) * (TONGUE_W + 8), 70 + Math.sin(a) * 164]; })];
+      inkShape(g, edge, { fill: 0xff5f8a, line: 12, shade: 0xd42a63, lit: 0.92, anchor: [0.4, 0.3] });
+      inkStroke(g, [[0, -330], [4, -80], [-3, 90], [0, 170]], 16, 0xb81d55);
+      for (let i = 0; i < 44; i++) g.ellipse(-165 + ((i * 83) % 330), -290 + ((i * 131) % 470), 8, 6).fill(0xff8fb0);
+    } else if (shape === 'lips') {
+      const line = Array.from({ length: 41 }, (_, i) => -1 + i / 20);
+      const [top, mid, bottom] = [0, 1, 2].map((k) => line.map((t): Pt => [t * LIP_W, lipEdges(t)[k]!])) as [Pt[], Pt[], Pt[]];
+      const color = lipColorOf(look);
+      inkShape(g, [...mid, ...[...bottom].reverse()], { fill: color, line: 11, shade: true, lit: 0.9 });
+      inkShape(g, [...top, ...[...mid].reverse()], { fill: mix(color, 0x5a1030, 0.12), line: 11, shade: true, lit: 0.92 });
+      inkStroke(g, mid, 13, INK, 0.3);
+      // Fine furrows as real lips have them.
+      for (let i = -9; i <= 9; i++) { const t = i / 10.5; const [u, m, d] = lipEdges(t); for (const [from, to] of [[u, m], [m, d]] as const) inkStroke(g, [[t * LIP_W, from + (to - from) * 0.28], [t * LIP_W * 0.98 + 3, from + (to - from) * 0.72]], 5, mix(color, 0x5a1030, 0.3), 0.2); }
+    } else if (shape === 'gap') {
+      gums();
+      for (const s of [-1, 1]) inkShape(g, TOOTH.map(([x, y]): Pt => [x + s * (TOOTH_W + GAP), y]), enamel);
+      for (const s of [-1, 1]) inkStroke(g, [[s * 300, -130], [s * 310, 0], [s * 296, 120]], 18, 0xffffff);
+    } else if (shape === 'socket') {
+      neighbours();
+      b.poly(flat(smooth(at([[-360, -360], [360, -360], [360, 90], [215, 96], [150, 34], [0, 24], [-150, 34], [-215, 96], [-360, 90]]), true, 6))).fill(0xff7fa0).stroke({ color: INK, width: 9 });
+      inkShape(g, at(ellipse(0, -70, 146, 112, 36)), { fill: 0x8f1240, line: 10 });
+    } else {
+      // Gums around the neck of the tooth, neighbours at the sides.
+      neighbours();
+      gums();
+      const cut = shape === 'stump' ? [...TOOTH.filter(([x, y]) => y * f < jag(x)), ...Array.from({ length: 15 }, (_, i): Pt => { const x = -160 + (i * 320) / 14; return [f > 0 ? x : -x, jag(f > 0 ? x : -x) * f]; })] : TOOTH;
+      const [cx, cy] = [0, shape === 'stump' ? -80 * f : 0];
+      const body = shape === 'stump' ? [...cut].sort((p, q) => Math.atan2(p[1] - cy, p[0] - cx) - Math.atan2(q[1] - cy, q[0] - cx)) : TOOTH;
+      inkShape(g, body, shape === 'stump' ? { ...enamel, fill: 0xffe9b8, shade: 0xd9a441 } : enamel);
+      inkStroke(g, at([[-122, -130], [-132, -40], [-124, shape === 'stump' ? -10 : 120]]), 18, 0xffffff);
+    }
+    if (shape === 'gum') {
+      // Swollen and sore as long as there is something under its rim.
+      const rim = Array.from({ length: 27 }, (_, i): Pt => { const x = -364 + i * 28; return [x, -gumRim(Math.max(-262, Math.min(262, x))) * f]; });
+      inkShape(g, [[-364, -400 * f], ...rim, [364, -400 * f]], { fill: 0xf0405e, line: 10, shade: true, lit: 0.94 });
+      for (let i = 0; i < 14; i++) g.ellipse(-280 + ((i * 97) % 560), -f * (215 + ((i * 53) % 90)), 9, 6).fill(0xff7f92);
     }
     if (kind === 'steady') {
       // The needle goes into the gum, so that is what we look at.
-      g.poly(flat(smooth([[-360, -360], [360, -360], [360, 80], [205, 128], [150, 34], [0, -14], [-150, 34], [-205, 128], [-360, 80]].map(([x, y]): Pt => [x!, y! * f]), true, 6))).fill(0xff8aa8).stroke({ color: INK, width: 9 });
+      g.poly(flat(smooth(at([[-360, -360], [360, -360], [360, 80], [205, 128], [150, 34], [0, -14], [-150, 34], [-205, 128], [-360, 80]]), true, 6))).fill(0xff8aa8).stroke({ color: INK, width: 9 });
       for (let i = 0; i < 26; i++) g.ellipse(-290 + ((i * 131) % 580), -f * (60 + ((i * 47) % 240)), 9, 6).fill(0xffa6bd);
     }
     for (const c of [this.holeInk, this.hole, this.dirtInk, this.dirt, this.germLayer]) for (const x of c.removeChildren()) x.destroy({ children: true });
-    const palette = PALETTES[kind === 'drill' || kind === 'fill' || kind === 'hunt' ? kind : tool === 'scraper' ? 'scraper' : state.teeth[tooth]!.problem === 'blueberry' ? 'berry' : 'brush'];
+    const palette = PALETTES[kind === 'fill' ? 'fill' : kind === 'cover' && stuff === 'hole' ? 'seal' : stuff];
+    // Below the foam it still has the colour of what is wrong.
+    const stain = stuff === 'foam' ? (problem === 'blueberry' ? PALETTES.berry : problem === 'plaque' ? PALETTES.plaque : problem === 'tartar' ? PALETTES.tartar : null) : null;
+    const form = stuff === 'flakes' ? this.flake : stuff === 'drops' ? this.drop : this.dot;
     this.cells = [];
-    for (let index = 0; index < COLS * ROWS; index++) {
-      if (!fine.job[index]) continue;
+    const holed = stuff === 'hole';
+    // What was drilled before is still there while it is rinsed.
+    if (stuff === 'dust') this.stampHole(fine, state.patientNumber * 20 + tooth);
+    for (const index of fine.cells) {
       const p = cellCentre(index);
-      const at = (layer: Container, tint: number, scale: number): Graphics => {
-        const d = new Graphics(this.dot);
+      const stamp = (layer: Container, tint: number, scale: number, context = this.dot): Graphics => {
+        const d = new Graphics(context);
         d.position.set(p.x + ((index * 37) % 9) - 4, p.y + ((index * 53) % 9) - 4);
+        if (context === this.flake) d.rotation = (index * 1.7) % 6.28;
         d.tint = tint;
         d.scale.set(scale);
         layer.addChild(d);
         return d;
       };
-      if (kind === 'drill' || kind === 'fill') {
-        at(this.holeInk, INK, 1.4);
-        at(this.hole, kind === 'drill' ? 0xffd9b0 : index % 3 ? 0x7a2a4a : 0x6a2241, 1.05);
+      if (holed) {
+        stamp(this.holeInk, INK, 1.4);
+        stamp(this.hole, kind === 'drill' ? 0xffd9b0 : index % 3 ? 0x7a2a4a : 0x6a2241, 1.05);
       }
-      this.cells.push({ index, ink: at(this.dirtInk, kind === 'hunt' ? 0x4e8f1a : INK, 0), fill: at(this.dirt, palette[(index * 7) % 3]!, 0), size: -1 });
+      // Big drops and flakes stand apart, everything else closes to a surface.
+      if ((form === this.drop && index % 3) || (form === this.flake && index % 2)) continue;
+      const tint = stain && (index * 13) % 5 < 3 ? stain[index % 3]! : palette[(index * 7) % 3]!;
+      this.cells.push({ index, ink: stamp(this.dirtInk, kind === 'hunt' ? 0x4e8f1a : form === this.flake ? 0xa8506a : INK, 0, form), fill: stamp(this.dirt, tint, 0, form), size: -1 });
     }
     this.dirt.alpha = this.dirtInk.alpha = 1;
     this.germs.length = 0;
@@ -153,6 +203,19 @@ export class LoupeView {
       this.germLayer.addChild(box);
       this.germs.push({ box, body, extra });
     });
+  }
+
+  /** The hole of the same tooth, only to look at. */
+  private stampHole(fine: { readonly up: 1 | -1; readonly hard: boolean }, seed: number): void {
+    const { cells } = createFine('drill', 'drill', seed, fine.up, fine.hard);
+    for (const index of cells) for (const [layer, tint, scale] of [[this.holeInk, INK, 1.4], [this.hole, index % 3 ? 0x7a2a4a : 0x6a2241, 1.05]] as const) {
+      const p = cellCentre(index);
+      const d = new Graphics(this.dot);
+      d.position.set(p.x + ((index * 37) % 9) - 4, p.y + ((index * 53) % 9) - 4);
+      d.tint = tint;
+      d.scale.set(scale);
+      layer.addChild(d);
+    }
   }
 
   /** Useful bacteria: round, blue, with a heart. */
@@ -186,21 +249,24 @@ export class LoupeView {
     const key = `${state.patientNumber}|${closeup}|${state.teeth[closeup]!.step}`;
     if (key !== this.key) {
       this.key = key;
-      this.build(state, closeup, tool.active);
+      this.build(state, closeup);
     }
     const { kind } = fine;
-    const late = fine.progress > 0.8 || fine.worked > 12;
+    const late = fine.progress > 0.85 || fine.worked > fine.seconds * 1.6;
+    const covers = COVERS.includes(kind);
     for (const cell of this.cells) {
       const left = fine.dirt[cell.index]!;
-      const amount = kind === 'fill' ? 1 - left : left;
+      const amount = covers ? 1 - left : left;
       // The last rests twinkle.
-      const beg = late && left > 0 && kind !== 'fill' ? 1 + Math.sin(time * 9 + cell.index) * 0.22 : 1;
-      const wanted = amount <= 0 ? 0 : (0.55 + amount * 0.55) * beg;
+      const beg = late && left > 0 && !covers ? 1 + Math.sin(time * 9 + cell.index) * 0.22 : 1;
+      // It gets less bit by bit, so all the work can be seen.
+      const wanted = amount <= 0 ? 0 : (covers ? 0.3 + amount * 0.8 : 0.24 + amount * 0.86) * beg;
       if (wanted === cell.size) continue;
       cell.size = wanted;
       cell.fill.visible = cell.ink.visible = wanted > 0;
       cell.fill.scale.set(wanted);
-      cell.ink.scale.set(wanted + (kind === 'hunt' ? 0.14 : 0.34));
+      cell.ink.scale.set(wanted + (kind === 'hunt' ? 0.14 : amount < 0.15 ? 0.12 : 0.34));
+      cell.fill.alpha = cell.ink.alpha = Math.min(1, 0.25 + amount * 1.6);
     }
     this.drawCritters(state, fine);
     this.drawFront(state, fine, late);
@@ -253,8 +319,9 @@ export class LoupeView {
       // The numb patch grows.
       g.poly(flat(starPoly(p.x, p.y, 9, 12 + fine.progress * 20, 8 + fine.progress * 14, time))).fill({ color: 0xc27bff, alpha: 0.8 });
     }
-    if (late && fine.kind === 'fill') fine.dirt.forEach((d, i) => {
-      if (d <= 0) return;
+    // Bare places twinkle, above all at the edge.
+    if (COVERS.includes(fine.kind) && fine.progress > 0.55) fine.cells.forEach((i) => {
+      if (fine.dirt[i]! <= 0 || (!late && i % 3)) return;
       const p = cellCentre(i);
       g.poly(flat(starPoly(p.x, p.y, 4, 12 + Math.sin(time * 9 + i) * 4, 4))).fill(0xffffff);
     });

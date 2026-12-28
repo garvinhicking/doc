@@ -4,6 +4,7 @@ import { Clinic, type Plan } from '../../src/core/clinic';
 import { ENT } from '../../src/core/ent';
 import type { ProblemId } from '../../src/core/content';
 import { PROBLEMS } from '../../src/core/content';
+import { fineAim } from '../../src/core/game';
 import { Hunt, LOOK_SECONDS } from '../../src/core/hunt';
 import { OPTICS } from '../../src/core/optics';
 import { Salon, type SalonState } from '../../src/core/salon';
@@ -97,7 +98,7 @@ describe('dentist', () => {
   it.each(Object.keys(PROBLEMS) as ProblemId[])('%s is healed with the finger alone, also under the loupe', (problem) => {
     const d = new Driver(1, [problem]).ready();
     fingerOnly(d.game);
-    d.autoplay(200);
+    d.autoplay(400);
     expect(d.s.phase).toBe('party');
   });
   it('the finger on a tooth that needs something else does nothing', () => {
@@ -120,7 +121,8 @@ describe('dentist', () => {
     d.do({ type: 'takeTool', tool });
     const at = { x: spot.x + d.s.patient.head.x, y: spot.y + d.s.patient.head.y };
     // Works until the step is done and simply stays there.
-    for (let n = 0; n < 40; n++) { d.do({ type: 'pointer', x: at.x + (n % 2 ? 8 : -8), y: at.y, down: true }).wait(0.2); }
+    for (let n = 0; n < 500 && !d.has('stepDone'); n++) { const { fine } = d.s.teeth[sick]!; if (fine) { const p = fineAim(d.s); d.do({ type: 'pointer', x: p!.x, y: p!.y, down: true }).wait(0.1); continue; } d.do({ type: 'pointer', x: at.x + (n % 2 ? 8 : -8), y: at.y, down: true }).wait(0.2); }
+    for (let n = 0; n < 10; n++) d.do({ type: 'pointer', x: at.x + (n % 2 ? 8 : -8), y: at.y, down: true }).wait(0.2);
     expect([d.has('wrongTool'), d.has('reaction'), d.has('stepDone')]).toEqual([false, false, true]);
   });
   it('the finger shaves the beard in the way, but no brows', () => {

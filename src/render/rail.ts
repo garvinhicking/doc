@@ -20,8 +20,9 @@ const LEAST = 100;
 /** `laid` are the only tools on it, without names of trays. */
 export function createRail(view: Rect, laid?: readonly ToolId[]): Rail {
   if (laid) {
-    const top = Math.max(0, (view.h - laid.length * CELL) / 2);
-    return { view, heads: [], max: 0, scroll: 0, items: laid.map((tool, i) => ({ tool, tray: 0, rect: { x: view.x + 8, y: top + i * CELL, w: view.w - 26, h: CELL - 4 } })) };
+    const h = laid.length ? laid.length * CELL + 12 : 0;
+    const low = { ...view, y: view.y + (view.h - h) / 2, h };
+    return { view: low, heads: [], max: 0, scroll: 0, items: laid.map((tool, i) => ({ tool, tray: 0, rect: { x: view.x + 8, y: 8 + i * CELL, w: view.w - 26, h: CELL - 4 } })) };
   }
   const items: Rail['items'] = [];
   const heads: Rail['heads'] = [];

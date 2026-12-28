@@ -1,6 +1,6 @@
 import { CHOICES, SALON_TRAYS, type SalonTool } from '../core/salon-content';
 import { VIEWS, type View } from '../core/salon-head';
-import { type Rect, laidSlots } from './layout';
+import { type Rect, laidSlots, laidTray } from './layout';
 import { triggerSize } from './trigger-layout';
 
 /** Screen layout of the hair salon, in the same places as in the dentist's practice. */
@@ -45,7 +45,7 @@ export function createSalonLayout(width: number, tray: number, compact = false, 
   const viewY = finish.y - 12 - 2 * viewH - 8;
   const viewW = (column - 8) / 2;
   const reach = Math.min(half - 14, compact ? 900 : 640);
-  const shelf: Rect = { x: -reach, y: 862, w: 2 * reach, h: 150 };
+  const shelf: Rect = laid ? laidTray({ x: -reach, y: 862, w: 2 * reach, h: 150 }, laid.length) : { x: -reach, y: 862, w: 2 * reach, h: 150 };
   const arrowW = compact ? 128 : 104;
   const tools = SALON_TRAYS[tray]!;
   const slotW = (shelf.w - 2 * (arrowW + 16)) / tools.length;

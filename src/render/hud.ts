@@ -406,7 +406,8 @@ export class Hud {
     // While a lamp is out, light comes first.
     this.bubble.visible = treat && this.layout.lit;
     this.side.visible = this.corner.visible = state.phase !== 'title';
-    this.tray.visible = !party;
+    // An empty shelf would only be in the way.
+    this.tray.visible = !party && !(this.lean && this.layout.slots.length === 0);
     this.knob.visible = !this.lean;
     this.next.visible = party && state.canContinue;
     this.wall.visible = this.next.visible && state.practice === 'none';
