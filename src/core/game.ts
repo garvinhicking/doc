@@ -1,3 +1,4 @@
+import { type GameKind, type GameNote, type MiniGame, createGame, gameStars, playGame } from './minigame';
 import { atHand, EASY_PROBLEMS, PINNED, LIP_PROBLEMS, type Order, PROBLEMS, TONGUE_PROBLEMS, SPECIAL_SPOTS, TOOTH_PROBLEMS, type ProblemId, TOOLS, TRAYS, type ToolId, trayDirection } from './content';
 import { FULL_ROUTINE, type Greeting, type GreetingId, type LampChore, PULL_OFF, STROKES, STROKE_LENGTH, TAP_PROGRESS, isPulled, prepare } from './greetings';
 import { FACT_PAUSE, HICCUP_BEAT, SURPRISE_SECONDS, type Surprise, type SurpriseId, createSurprise, drawSurprise, hiccup } from './surprises';
@@ -62,6 +63,8 @@ export type Command =
   | { type: 'level'; level: Level }
   /** The finger with the tool is gone; the sucker stays where it can be hung up. */
   | { type: 'letGo' }
+  /** Out of a little game; it goes on where it was once the tool is back at the tooth. */
+  | { type: 'closeGame' }
   | { type: 'practice'; level: Level; problem?: ProblemId; obstacle?: ObstacleId }
   /** `steady` is the help that is always on. */
   | { type: 'help'; steady?: boolean }
@@ -110,6 +113,7 @@ export type GameEvent =
   | { type: 'obstacleTugged'; obstacle: ObstacleId }
   | { type: 'obstacleGone'; obstacle: ObstacleId; pull: Point }
   | { type: 'suckerHooked'; side: Side }
+  | { type: 'gameNote'; note: Exclude<GameNote, 'done'>; game: GameKind }
   /** The mouth has closed, or it was taken back. */
   | { type: 'suckerGone'; side: Side; fell: boolean }
   | { type: 'fidget'; what: 'mouth' | 'tongue' | 'sleep' }
@@ -172,6 +176,8 @@ export interface Tooth {
   healed: boolean;
   /** Unfinished fine work of the current step. */
   fine: Fine | null;
+  /** The little game of the current step, once it has begun. */
+  game: MiniGame | null;
   /** Wrong tools tried at the current step. */
   misses: number;
   /** Nobody helped with this tooth yet and its treatment has not begun. */
@@ -380,6 +386,9 @@ export function treatmentList(state: ReadonlyGameState): ListEntry[] {
   });
 }
 
+/** The little game that is open. */
+export const openGame = (state: ReadonlyGameState): ReadonlyGameState['teeth'][number]['game'] => (state.closeup === null ? null : state.teeth[state.closeup]!.game);
+
 export function nextStep(state: ReadonlyGameState): NextStep {
   if (state.phase === 'lights') {
     const hello = state.greetings.find((g) => !g.done);
@@ -476,6 +485,8 @@ export class Game {
   private readonly motion = new Motion();
   /** On the easy level the next needed tray comes once the tool is lifted. */
   private trayDue = false;
+  /** Whether a finger was on the glass of a little game in the last step; null until the one that opened it is gone. */
+  private touched: boolean | null = null;
   private readonly regulars: Regular[] = [];
   private lastHard = -Infinity;
   private openedAt = -Infinity;
@@ -662,6 +673,12 @@ export class Game {
           this.justRemoved = false;
         }
         return;
+      case 'closeGame':
+        if (!openGame(s)) return;
+        this.closeFine();
+        // Nobody touches the patient, so the next touch counts again.
+        this.spent = s.tool.down;
+        return;
       case 'letGo': return this.hookSucker();
       case 'pullObstacle':
         return this.pullObstacle(command.dx, command.dy);
@@ -772,7 +789,7 @@ export class Game {
 
   /** Spreads the problems over both jaws, tongue and lips. */
   private createTeeth(problems: readonly ProblemId[]): Tooth[] {
-    const teeth: Tooth[] = Array.from({ length: SPOT_COUNT }, () => ({ problem: null, step: 0, progress: 0, healed: false, fine: null, misses: 0, untold: true }));
+    const teeth: Tooth[] = Array.from({ length: SPOT_COUNT }, () => ({ problem: null, step: 0, progress: 0, healed: false, fine: null, game: null, misses: 0, untold: true }));
     const half = TOOTH_COUNT / 2;
     const upper = this.rng.shuffle(Array.from({ length: half }, (_, i) => i));
     const lower = this.rng.shuffle(Array.from({ length: half }, (_, i) => i + half));
@@ -1465,7 +1482,7 @@ export class Game {
       tooth.untold = false;
       if (s.level === 'tricky') this.emit({ type: 'diagnosed', tooth: index });
     }
-    if (chain[tooth.step]!.fine) {
+    if (chain[tooth.step]!.fine || chain[tooth.step]!.game) {
       s.tool.working = false;
       if (s.tool.dwell > 0.12) this.openFine(index);
       return;
@@ -1496,7 +1513,15 @@ export class Game {
   private openFine(index: number): void {
     const { s } = this;
     const tooth = s.teeth[index]!;
-    const { fine: kind, tool, seconds, stuff } = PROBLEMS[tooth.problem!][tooth.step]!;
+    const { fine: kind, game, tool, seconds, stuff } = PROBLEMS[tooth.problem!][tooth.step]!;
+    if (game) {
+      tooth.game ??= createGame(game, s.patientNumber * 20 + index + s.stars.length, s.level);
+      // The touch that opened it is not meant for it.
+      this.touched = null;
+      s.closeup = index;
+      this.openedAt = s.time;
+      return this.emit({ type: 'fineOpened', tooth: index });
+    }
     // Drilling and filling share the seed, so the paste fits the hole.
     tooth.fine ??= createFine(kind!, tool, s.patientNumber * 20 + index, isUpper(index) || index >= TOOTH_COUNT ? 1 : -1, s.level === 'tricky', seconds, stuff);
     tooth.fine.begun = false;
@@ -1514,11 +1539,31 @@ export class Game {
     this.emit({ type: 'fineClosed', tooth: closeup });
   }
 
+  /** Without a tool: the finger takes the parts of the game itself. */
+  private updateGame(index: number, game: MiniGame): void {
+    const { s } = this;
+    const { tool } = s;
+    if (this.touched === null) this.touched = tool.down ? null : false;
+    const down = tool.down && this.touched !== null;
+    const inLoupe = (p: Point): Point => ({ x: p.x - LOUPE.x, y: p.y - LOUPE.y });
+    const tip = inLoupe(tool.tip);
+    const notes = playGame(game, down ? { tip, finger: tool.finger ? inLoupe(tool.finger) : tip } : null, down && !this.touched, STEP);
+    if (this.touched !== null) this.touched = down;
+    s.teeth[index]!.progress = Math.min(0.99, game.progress);
+    tool.working = false;
+    for (const note of notes) if (note !== 'done') this.emit({ type: 'gameNote', note, game: game.kind });
+    if (!notes.includes('done')) return;
+    const stars = gameStars(game);
+    this.emit({ type: 'fineDone', tooth: index, tool: tool.active!, stars });
+    s.stars.push(stars);
+    this.closeFine();
+    this.finishStep(index, tool.active!);
+  }
+
   private updateFine(index: number): void {
     const { s } = this;
     const { tool, patient } = s;
     const tooth = s.teeth[index]!;
-    const fine = tooth.fine!;
     // Lips can be reached in any case, the tongue only while it sticks out.
     const away = index === LIPS ? false : !patient.mouthWanted || (index === TONGUE ? !patient.tongueWanted : patient.tongueWanted && !isUpper(index));
     if (away) return this.closeFine();
@@ -1526,6 +1571,8 @@ export class Game {
     patient.fidgetAt += STEP;
     tool.contact = { kind: 'tooth', tooth: index };
     s.lastTooth = index;
+    if (tooth.game) return this.updateGame(index, tooth.game);
+    const fine = tooth.fine!;
     const active = tool.down && s.time > this.openedAt + FINE_START;
     const inLoupe = (p: Point): Point => ({ x: p.x - LOUPE.x, y: p.y - LOUPE.y });
     const own = tool.finger && inLoupe(tool.finger);
@@ -1550,7 +1597,7 @@ export class Game {
     const { s } = this;
     const tooth = s.teeth[index]!;
     const chain = PROBLEMS[tooth.problem!];
-    tooth.fine = null;
+    tooth.fine = tooth.game = null;
     tooth.misses = 0;
     tooth.progress = 0;
     tooth.step++;

@@ -8,15 +8,71 @@ const url = server.resolvedUrls.local[0] + '?debug&seed=1';
 const errors = [];
 const check = (ok, text) => ok || errors.push(text);
 
-async function open(name, init, query = '', begin = (page) => page.click('#start')) {
+/** The clock of the page runs ahead by whatever was skipped, so that everything measured in real time fits as well. */
+const CLOCK = () => { const real = performance.now.bind(performance); let ahead = 0; performance.now = () => real() + ahead; window.runAhead = (ms) => { ahead += ms; }; const stamp = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp').get; Object.defineProperty(Event.prototype, 'timeStamp', { get() { return stamp.call(this) + ahead; } }); };
+/**
+ * Time in the game only passes when a test waits, and then at once: long animations do not hold up the tests, and a busy
+ * computer does not change what happens. `page.real(ms)` waits for things outside the game, such as storage.
+ */
+function skipTime(page) {
+  const [wait, forFunction, forSelector, click] = ['waitForTimeout', 'waitForFunction', 'waitForSelector', 'click'].map((key) => page[key].bind(page));
+  // Only the last picture is painted, and none at all between two moves of a finger.
+  // The clock moves along picture by picture, for whoever looks at it in between.
+  // The browser hands on the last move of a finger with its own next picture; nothing is skipped before that.
+  let moved = false;
+  const skip = async (ms) => { const late = moved; moved = false; return page.evaluate(async ([time, late]) => { const { skip } = window.debug ?? {}; if (!skip) return false; if (late) await new Promise((ok) => requestAnimationFrame(ok)); for (let left = time; left > 0; left -= 100) { const part = Math.min(left, 100); window.runAhead(part); skip(part, left <= 100 && time > 30); } return true; }, [ms, late]); };
+  page.real = wait;
+  page.waitForTimeout = async (ms) => { if (!(await skip(ms))) await wait(ms); };
+  page.waitForFunction = async (test, arg, options = {}) => {
+    const { timeout = 30000 } = options;
+    const from = Date.now();
+    for (let gone = 0; gone < timeout || Date.now() - from < Math.min(timeout, 5000); gone += 50) {
+      const value = await page.evaluate(test, arg);
+      if (value) return { jsonValue: async () => value };
+      await skip(50);
+      if (gone > 1000) await wait(5);
+    }
+    return forFunction(test, arg, { ...options, timeout: 100 });
+  };
+  /** Goes on until something in the page has happened. */
+  const meanwhile = async (promise) => {
+    let open = true;
+    const done = promise.finally(() => { open = false; });
+    done.catch(() => {});
+    while (open) { await Promise.race([done.catch(() => {}), wait(40)]); if (open) await skip(50).catch(() => {}); }
+    return done;
+  };
+  // Between two touches a picture passes, as with a real finger.
+  const picture = () => page.evaluate(() => { if (!window.debug?.skip) return; window.runAhead(16); window.debug.skip(16, false); }).catch((e) => { if (!/context was destroyed/.test(e)) throw e; });
+  const context = page.context();
+  const newSession = context.newCDPSession.bind(context);
+  context.newCDPSession = async (target) => {
+    const cdp = await newSession(target);
+    const send = cdp.send.bind(cdp);
+    cdp.send = async (method, params) => { const result = await send(method, params); if (method === 'Input.dispatchTouchEvent') { moved = params.type === 'touchMove'; await picture(); } return result; };
+    return cdp;
+  };
+  // The browser tells about a new size with its own next picture.
+  const resize = page.setViewportSize.bind(page);
+  page.setViewportSize = async (size) => { await resize(size); await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())))); };
+  const tap = page.touchscreen.tap.bind(page.touchscreen);
+  page.touchscreen.tap = async (x, y) => { await tap(x, y); await picture(); };
+  page.waitForSelector = (...args) => meanwhile(forSelector(...args));
+  page.click = (...args) => meanwhile(click(...args));
+}
+
+/** `live`: with the real clock, as on a tablet. */
+async function open(name, init, query = '', begin = (page) => page.click('#start'), live = false) {
   const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
   const page = await context.newPage();
   page.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`));
   page.on('console', (m) => /deprecat/i.test(m.text()) && errors.push(`${name}: ${m.text()}`));
   page.on('pageerror', (e) => errors.push(`${name}: ${e}`));
   if (init) await page.addInitScript(init);
+  await page.addInitScript(CLOCK);
   await page.goto(url + query);
   await page.waitForSelector('html[data-ready=true]', { timeout: 20000 });
+  if (!live) skipTime(page);
   await begin(page);
   await page.waitForSelector('#title', { state: 'hidden', timeout: 5000 });
   return page;
@@ -24,7 +80,7 @@ async function open(name, init, query = '', begin = (page) => page.click('#start
 
 /** Plays with real touch events only: lamps, "aah", drilling one tooth, returning the tool. */
 async function treatment() {
-  const page = await open('treatment');
+  const page = await open('treatment', undefined, '', undefined, true);
   const cdp = await page.context().newCDPSession(page);
   const client = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
   const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
@@ -607,16 +663,17 @@ async function germs() {
 
 /** Turned phone: the browser first reports a height that is too tall and corrects it without an event. */
 async function rotation() {
+  // The browser reports new sizes in its own time, so this one really waits.
   // iPhones have no fullscreen for pages.
   const page = await open('rotation', () => { Element.prototype.requestFullscreen = undefined; });
   await page.setViewportSize({ width: 390, height: 664 });
-  await page.waitForTimeout(200);
+  await page.real(200);
   await page.addStyleTag({ content: '#stage.tall { bottom: auto !important; height: 664px !important; }' });
   await page.evaluate(() => document.getElementById('stage').classList.add('tall'));
   await page.setViewportSize({ width: 844, height: 340 });
-  await page.waitForTimeout(200);
+  await page.real(200);
   await page.evaluate(() => document.getElementById('stage').classList.remove('tall'));
-  await page.waitForTimeout(600);
+  await page.real(600);
   const [w, h, tray] = await page.evaluate(() => { const c = document.querySelector('canvas').getBoundingClientRect(); return [c.width, c.height, window.debug.toClient(0, 1000).y]; });
   check(w === 844 && h === 340 && tray <= 341, `after turning the canvas is ${w}x${h}, the tray ends at ${tray}`);
 }
@@ -912,14 +969,16 @@ async function sizes(profession) {
   page.on('console', (m) => m.type() === 'error' && errors.push(`sizes ${profession}: ${m.text()}`));
   page.on('pageerror', (e) => errors.push(`sizes ${profession}: ${e}`));
   await page.addInitScript(() => { Element.prototype.requestFullscreen = undefined; });
+  await page.addInitScript(CLOCK);
   await page.goto(url);
   await page.waitForSelector('html[data-ready=true]', { timeout: 20000 });
+  skipTime(page);
   await page.click(`[data-profession=${profession}]`);
   await page.click('#start');
   const shake = async (part) => {
     for (const [width, height] of [[844, 390], [1024, 768], [1180, 820]]) { await page.setViewportSize({ width, height }); await page.waitForTimeout(120); }
     // A picture that stands still has died.
-    const alive = await page.evaluate(() => new Promise((resolve) => { const { salon, race, belly, racing, clinic } = window.debug; const s = (clinic ?? salon ?? (racing() ? race : belly)).state; const at = s.time; setTimeout(() => resolve(s.time > at), 200); }));
+    const alive = await page.evaluate(() => new Promise((resolve) => { const { salon, race, belly, racing, clinic } = window.debug; const s = (clinic ?? salon ?? (racing() ? race : belly)).state; const at = s.time; window.debug.skip(200); resolve(s.time > at); }));
     check(alive, `sizes ${profession}: stands still after ${part}`);
   };
   await page.waitForTimeout(1800);
@@ -1055,6 +1114,71 @@ async function levels(width, height, settings) {
   await page.reload();
   await page.waitForSelector('html[data-ready=true]');
   check(await page.getAttribute('#level [data-level=tricky]', 'aria-checked') === 'true', `${name}: the level is forgotten`);
+}
+
+/** A little game under the loupe with real touches: follows the hint, leaves in between and comes back. */
+async function littleGame(problem, width, height, settings) {
+  const name = `littleGame ${problem} ${width}`;
+  const page = await open(name, `localStorage.setItem('wackelzahn.options', '${JSON.stringify({ fullscreen: false, ...settings })}'); Element.prototype.requestFullscreen = undefined;`, `&problems=${problem}&seed=3`, async (p) => { await p.setViewportSize({ width, height }); await p.click('#start'); });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const wait = (ms) => page.waitForTimeout(ms);
+  await page.evaluate(() => {
+    const { game, problems } = window.debug;
+    const s = game.state;
+    s.greetings.length = 0;
+    s.obstacle = null;
+    game.dispatch({ type: 'wearBib' });
+    for (const lamp of [0, 1, 2]) { game.dispatch({ type: 'toggleLamp', lamp }); game.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
+    game.dispatch({ type: 'order', order: 'aah' });
+    const tooth = s.teeth.find((t) => t.problem);
+    tooth.step = 1;
+    window.wanted = problems[tooth.problem][1].tool;
+  });
+  await wait(1100);
+  const opened = () => page.evaluate(() => window.debug.gameHint() !== null);
+  /** Puts the tool to the tooth. */
+  const enter = async () => {
+    await page.evaluate(() => window.debug.game.dispatch({ type: 'takeTool', tool: window.wanted }));
+    const at = await page.evaluate(() => { const { game, spotBox, camera, toClient, fingerFor } = window.debug; const s = game.state; const i = s.teeth.findIndex((t) => t.problem); const b = spotBox(i, 1); const p = camera.toScreen({ x: b.x + s.patient.head.x, y: b.y + s.patient.head.y }); return toClient(...fingerFor(p.x, p.y)); });
+    await touch('touchStart', at);
+    if (settings.trigger) await page.evaluate(() => { const { game } = window.debug; const { x, y } = game.state.tool.tip; for (let i = 0; i < 40; i++) { game.dispatch({ type: 'pointer', x, y, down: true }); game.tick(); } game.dispatch({ type: 'pointer', x, y, down: false }); });
+    await wait(400);
+    await touch('touchEnd');
+    await wait(600);
+    check(await opened(), `${name}: does not open`);
+  };
+  await enter();
+  check(!(await page.isVisible('#trigger')), `${name}: the button of the tools is in the way`);
+  const place = (p, aimed) => page.evaluate(([x, y, tip]) => { const { camera, toClient, fingerFor } = window.debug; const q = camera.toScreen({ x, y: y + 490 }); return toClient(...(tip ? fingerFor(q.x, q.y) : [q.x, q.y])); }, [p.x, p.y, aimed]);
+  const step = async () => {
+    const hint = await page.evaluate(() => window.debug.gameHint());
+    const from = await place(hint.at, false);
+    await touch('touchStart', from);
+    if (hint.to) {
+      const to = await place(hint.to, true);
+      for (let i = 1; i <= 8; i++) { await touch('touchMove', { x: from.x + ((to.x - from.x) * i) / 8, y: from.y + ((to.y - from.y) * i) / 8 }); await wait(24); }
+      await wait(280);
+    } else await wait(50);
+    await touch('touchEnd');
+    await wait(60);
+  };
+  // The whole game but its clock: a part may need several turns, and the hint stays the same meanwhile.
+  const told = () => page.evaluate(() => JSON.stringify({ ...window.debug.game.state.teeth.find((t) => t.game)?.game, clock: 0 }));
+  const first = await told();
+  await step();
+  check((await told()) !== first, `${name}: the first move does nothing`);
+  const before = await told();
+  const out = await place({ x: -258, y: -246 }, false);
+  await touch('touchStart', out);
+  await touch('touchEnd');
+  await wait(500);
+  check(!(await opened()), `${name}: the way out does not work`);
+  await enter();
+  check((await told()) === before, `${name}: the work is lost`);
+  for (let n = 0; n < 30 && await opened(); n++) await step();
+  await page.waitForFunction(() => window.debug.game.state.teeth.some((t) => t.healed), null, { timeout: 6000 }).catch(() => check(false, `${name}: never finished`));
+  check(await page.evaluate(() => window.debug.game.state.stars.at(-1) === 3), `${name}: slips although every move was right`);
 }
 
 /** `direct`: the finger itself goes to the places, not the tip.
@@ -1294,7 +1418,7 @@ async function leafThrough(part, parts) {
       const s = () => (d.playing?.() ? (d.mine ?? d.parade ?? d.hunt)().state : d.clinic ?? d.salon ?? (d.belly ? d.belly : d.race) ?? d.game).state ?? { time: performance.now() };
       const at = s().time;
       // A busy computer draws late, a dead picture never.
-      for (let n = 0; n < 40 && !(s().time > at); n++) await new Promise((ok) => setTimeout(ok, 50));
+      for (let n = 0; n < 40 && !(s().time > at); n++) d.skip(50, false);
       const bar = document.getElementById('puzzlebar').getBoundingClientRect();
       const wall = d.toClient(0, 1000).y;
       return [s().time > at ? '' : `${id} stands still`, wall <= bar.top + 1 ? '' : `${id} lies below the bar`, document.querySelector('#puzzlebar .name').textContent ? '' : `${id} has no name`, document.querySelectorAll('.pad').length > 1 ? `${id}: old panes stay` : ''].filter(Boolean);
@@ -1643,6 +1767,10 @@ const tests = [
   () => clinic('simpleSkin', 'skin', 1180, 820, '&seed=8', 'pimple,wart', parade),
   () => belly('simpleBelly', 1180, 820, 5),
   () => clinic('simpleTrauma', 'trauma', 844, 390, '&seed=6', 'fracture,cut'),
+  () => littleGame('crooked', 1180, 820, {}),
+  () => littleGame('crooked', 844, 390, { handOffset: 'left', level: 'tricky' }),
+  () => littleGame('missing', 1180, 820, { trigger: true, level: 'simple' }),
+  () => littleGame('missing', 844, 390, { level: 'tricky' }),
   () => aiming('salon', 1180, 820),
   () => belly('aimBelly', 1180, 820, 3, true),
   () => clinic('aimTrauma', 'trauma', 1180, 820, '&seed=6', 'fracture,cut', undefined, false, true),

@@ -1,5 +1,7 @@
 import type { ProblemId, ToolId } from '../../src/core/content';
-import { Game, type Command, type GameEvent, eyeAreas, fineAim, nextStep } from '../../src/core/game';
+import { LOUPE } from '../../src/core/fine';
+import { Game, type Command, type GameEvent, eyeAreas, fineAim, nextStep, openGame } from '../../src/core/game';
+import { gameHint } from '../../src/core/minigame';
 import { MOUTH_TARGET, type Point, spotBox, toScenePoint } from '../../src/core/geometry';
 import type { Look } from '../../src/core/look';
 import type { GuiseId } from '../../src/core/guises';
@@ -99,8 +101,28 @@ export class Driver {
   /** Works on a tooth until the current step is finished. */
   work(tool: ToolId, tooth: number, limit = 30): this {
     const { step } = this.s.teeth[tooth]!;
-    for (let t = 0; t < limit && this.s.teeth[tooth]!.step === step; t += 0.25) this.hold(tool, () => this.tooth(tooth), 0.25);
+    for (let t = 0; t < limit && this.s.teeth[tooth]!.step === step; t += 0.25) if (openGame(this.s)) this.play(); else this.hold(tool, () => this.tooth(tooth), 0.25);
     return this;
+  }
+
+  /** Follows the hint of a little game; `moves` is how many things are done at most. */
+  play(moves = 60): this {
+    const at = (p: Point, down: boolean): void => this.game.dispatch({ type: 'pointer', x: p.x + LOUPE.x, y: p.y + LOUPE.y, down });
+    this.wait(0.1, () => at({ x: 0, y: -290 }, false));
+    // The tip may be anywhere if only the finger plays.
+    for (let n = 0; n < moves; n++) {
+      const game = openGame(this.s);
+      const hint = game && gameHint(game);
+      if (!hint) break;
+      const { at: from, to } = hint;
+      this.wait(0.06, () => at(from, true));
+      if (to) {
+        let k = 0;
+        this.wait(0.7, () => { k = Math.min(1, k + 1 / 40); at({ x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k }, true); });
+      }
+      this.wait(0.1, () => at(to ?? from, false));
+    }
+    return this.wait(1.5, () => at({ x: 0, y: -290 }, false));
   }
 
   eye(index: number): Point {
@@ -134,6 +156,7 @@ export class Driver {
       else if (step.type === 'obstacle' && step.tool) this.hold(step.tool, { x: 20, y: 620 }, 0.5);
       else if (step.type === 'obstacle') this.do({ type: 'tapObstacle' }).wait(0.5);
       else if (step.type === 'tray') this.do({ type: 'turnTray', direction: step.direction }).wait(0.5);
+      else if (step.type === 'tooth' && openGame(this.s)) this.play();
       else if (step.type === 'tooth') this.hold(step.tool, () => this.tooth(step.tooth), 0.5);
       else this.wait(0.2);
     }

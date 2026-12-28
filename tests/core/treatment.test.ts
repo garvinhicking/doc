@@ -56,7 +56,7 @@ describe('treatment', () => {
     const i = d.firstSick(undefined, problem);
     const left = remainingTeeth(d.s);
     for (const step of PROBLEMS[problem]) {
-      if (!step.fine) { treat(d, i, step.tool, step.seconds + 1.5); continue; }
+      if (!step.fine && !step.game) { treat(d, i, step.tool, step.seconds + 1.5); continue; }
       d.do({ type: 'order', order: i === TONGUE ? 'tongueOut' : 'aah' }).wait(0.8).work(step.tool, i, 60);
     }
     expect(d.s.teeth[i]!.healed).toBe(true);

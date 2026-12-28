@@ -1,3 +1,4 @@
+import { gameHint } from '../core/minigame';
 import { hitHelp, updateSprings } from '../render/controls';
 import { boxAt } from '../render/panels';
 import '@fontsource/bangers';
@@ -9,7 +10,7 @@ import { Application, Container, type Texture } from 'pixi.js';
 import { Sound } from '../audio/sound';
 import { Speaker } from '../audio/speaker';
 import { TOOL_SOUNDS } from '../audio/tool-sounds';
-import { fineAim, Game, type GameEvent, type Guest, eyeAreas, toolNow } from '../core/game';
+import { fineAim, Game, type GameEvent, type Guest, eyeAreas, openGame, toolNow } from '../core/game';
 import { PROBLEMS, type ProblemId } from '../core/content';
 import { hookSpot, spotBox, toScenePoint, toothBox } from '../core/geometry';
 import { GUISES, type GuiseId } from '../core/guises';
@@ -153,6 +154,17 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'helperWanted': case 'helperTaken': return sound.squeak();
     case 'teamwork': return sound.step();
     case 'fineOpened': case 'fineClosed': return sound.swish();
+    case 'gameNote':
+      switch (event.note) {
+        case 'taken': return sound.pop();
+        case 'hooked': return sound.click(true);
+        case 'snapped': return sound.snap();
+        case 'twang': sound.boing(); return sound.giggle(pitch);
+        case 'turned': return sound.swish();
+        case 'clicked': return sound.clink();
+        case 'bounced': return sound.squeak();
+      }
+      return undefined;
     case 'fineNote':
       switch (event.note) {
         case 'ping': return sound.ping(game.state.closeup === null ? 0 : game.state.teeth[game.state.closeup]!.fine?.near ?? 0);
@@ -184,6 +196,9 @@ function stayAwake(): void {
 
 /** The call for the next player, as it is spoken. */
 const callText = (state: Game['state']): string => `Jetzt operiert ${state.players[state.player]}! ${state.players[1 - state.player]} hilft mit Teddy und Sauger.`;
+
+/** Length of a picture while time is skipped. */
+const SKIP_MS = 1000 / 30;
 
 async function boot(): Promise<void> {
   const app = new Application();
@@ -585,13 +600,12 @@ async function boot(): Promise<void> {
   const portrait = matchMedia('(orientation: portrait)');
   let zoomed = 1;
   app.ticker.maxFPS = 0;
-  app.ticker.add((t) => {
-    if (quality.frame(t.elapsedMS)) app.renderer.resize(app.screen.width, app.screen.height, quality.resolution);
+  const frame = (t: { elapsedMS: number }): void => {
     const steps = stepper.advance(t.elapsedMS / 1000);
     updateSprings(Math.min(t.elapsedMS / 1000, 0.05));
     const paused = Boolean(optionsPage?.open) || puzzles.open;
     const { tool: held, phase, announcing, wallOpen } = game.state;
-    const tool = paused || lobby.open || portrait.matches || !title.hidden ? null : mode ? mode.tool ?? null : phase === 'treat' && !announcing && !wallOpen ? held.active : null;
+    const tool = paused || lobby.open || portrait.matches || !title.hidden ? null : mode ? mode.tool ?? null : phase === 'treat' && !announcing && !wallOpen && !openGame(game.state) ? held.active : null;
     triggerButton.update(tool === null ? null : { tool, bench: !mode ? 'dentist' : mode instanceof SalonMode ? 'salon' : 'clinic', layout: (mode?.layout ?? scene.layout) as Surroundings, screen: viewport });
     if (puzzles.current) puzzles.solved(puzzleDone());
     if (lobby.open) {
@@ -662,7 +676,17 @@ async function boot(): Promise<void> {
     const now = performance.now() / 1000;
     speaker.update(state.phase === 'title' || state.wallOpen || document.hidden || (scene.tone === 'silent' && !state.announcing) ? '' : state.announcing ? callText(state) : scene.hint, now, state.announcing || scene.tone === 'urgent');
     sound.duckForVoice(speaker.speaking);
+  };
+  app.ticker.add((t) => {
+    if (quality.frame(t.elapsedMS)) app.renderer.resize(app.screen.width, app.screen.height, quality.resolution);
+    frame(t);
   });
+  /** For the browser tests: from now on time only passes when it is told to, as fast as the computer can. */
+  const skip = (ms: number, draw = true): void => {
+    app.ticker.stop();
+    for (let left = ms; left > 0; left -= SKIP_MS) frame({ elapsedMS: Math.min(left, SKIP_MS) });
+    if (draw) app.render();
+  };
   /** Where a finger has to be for the tip to work at this place of the screen. */
   const fingerFor = (x: number, y: number): [number, number] => {
     let low = -300;
@@ -670,7 +694,7 @@ async function boot(): Promise<void> {
     return [x - aim(low).x, low];
   };
   // Read-only access for the browser smoke test.
-  const basics = { boxAt, shownGrip: () => scene.shownGrip, listOpen: () => scene.checklist.open, game, toolNow, hook: (state: Game['state'], side: 1 | -1) => toScenePoint(hookSpot(side, state.patient.mouthOpen), state.patient.head), germAt, spotBox, aim, fingerFor, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null) };
+  const basics = { skip, gameHint: () => { const g = openGame(game.state); return g && gameHint(g); }, boxAt, shownGrip: () => scene.shownGrip, listOpen: () => scene.checklist.open, game, toolNow, hook: (state: Game['state'], side: 1 | -1) => toScenePoint(hookSpot(side, state.patient.mouthOpen), state.patient.head), germAt, spotBox, aim, fingerFor, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null) };
   if (params.has('debug')) Object.assign(window, { debug: basics });
   document.getElementById('build')!.textContent = __BUILD__;
   startButton.textContent = '1 Spieler';

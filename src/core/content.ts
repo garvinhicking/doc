@@ -1,3 +1,4 @@
+import type { GameKind } from './minigame';
 export type ToolId =
   | 'drill' | 'shower' | 'dryer' | 'filling' | 'sealant' | 'suction'
   | 'toothpaste' | 'brush' | 'floss' | 'pick' | 'scraper' | 'tongueCleaner'
@@ -76,6 +77,8 @@ export interface TreatmentStep {
   seconds: number;
   fine?: FineKind;
   stuff?: Stuff;
+  /** A little game under the loupe instead. */
+  game?: GameKind;
 }
 const step = (tool: ToolId, seconds: number): TreatmentStep => ({ tool, seconds });
 const fine = (tool: ToolId, seconds: number, kind: FineKind, stuff: Stuff = 'none'): TreatmentStep => ({ tool, seconds, fine: kind, stuff });
@@ -92,13 +95,13 @@ export const PROBLEMS: Record<ProblemId, readonly TreatmentStep[]> = {
   plaque: [PASTE, BRUSH, RINSE],
   rotten: [fine('syringe', 10, 'steady'), step('pliers', 7), WASH, step('spareTooth', 5)],
   broken: [step('dryer', 7), fine('glue', 8, 'cover', 'stump'), CROWN],
-  missing: [step('glue', 7), step('bridge', 5)],
+  missing: [step('glue', 7), { ...step('bridge', 25), game: 'build' }],
   stuck: [step('pick', 6), fine('floss', 11, 'scrub', 'crumbs')],
   wobbly: [step('floss', 8), WASH],
   gums: [fine('scraper', 16, 'scrub', 'gumline'), WASH],
   tartar: [fine('scraper', 17, 'scrub', 'tartar'), PASTE, BRUSH],
   root: [fine('xray', 9, 'scan'), fine('syringe', 10, 'steady'), fine('drill', 16, 'drill', 'hole'), fine('shower', 7, 'rinse', 'dust'), fine('sealant', 8, 'cover', 'hole')],
-  crooked: [step('spreader', 7), step('braces', 7)],
+  crooked: [step('spreader', 7), { ...step('braces', 25), game: 'bands' }],
   blueberry: [RINSE, PASTE, BRUSH],
   microbes: [fine('loupe', 14, 'hunt', 'germs'), WASH],
   coatedTongue: [fine('tongueCleaner', 18, 'scrub', 'fur'), fine('shower', 8, 'rinse', 'suds')],

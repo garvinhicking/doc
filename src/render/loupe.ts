@@ -1,9 +1,10 @@
 import { Container, Graphics, GraphicsContext, Text } from 'pixi.js';
 import type { Stuff } from '../core/content';
 import { GAP, LIP_W, LOUPE, LOUPE_RADIUS, TONGUE_W, TOOTH_H, TOOTH_W, cellCentre, createFine, gumRim, jag, lipEdges, reachOf, steadyAt, toothEdge } from '../core/fine';
-import type { ReadonlyGameState } from '../core/game';
+import { type ReadonlyGameState, openGame } from '../core/game';
 import type { Look } from '../core/look';
 import { drawEnamel, enamelOf } from './enamel';
+import { GameView } from './games';
 import { drawGerm } from './germs';
 import { lipColorOf } from './mouth';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, smooth, starPoly, wonkyBox } from './ink';
@@ -52,6 +53,7 @@ export class LoupeView {
   private readonly rim = new Graphics();
   private readonly gauge = new Graphics();
   private readonly verdict = new Container();
+  readonly games = new GameView();
   private readonly dot = new GraphicsContext().poly(flat(ellipse(0, 0, 17, 17, 9))).fill(0xffffff);
   /** Loose skin with a rolled up corner. */
   private readonly flake = new GraphicsContext().poly([-19, -7, -9, -15, 3, -11, 15, -14, 20, -2, 11, 4, 15, 13, 2, 10, -7, 16, -12, 6, -20, 4]).fill(0xffffff);
@@ -76,7 +78,8 @@ export class LoupeView {
       const a = i * 0.785 + 0.4;
       g.circle(Math.cos(a) * (R + 12), Math.sin(a) * (R + 12), 6).fill(INK);
     }
-    this.view.addChild(this.glass, this.rim, this.gauge, this.verdict);
+    this.glass.addChildAt(this.games.view, this.glass.getChildIndex(this.aim));
+    this.view.addChild(this.glass, this.rim, this.gauge, this.games.front, this.verdict);
     this.view.position.set(LOUPE.x, LOUPE.y);
     this.view.visible = false;
   }
@@ -246,7 +249,8 @@ export class LoupeView {
   update(state: ReadonlyGameState, dt: number): void {
     const { closeup, time, tool } = state;
     const fine = closeup === null ? null : state.teeth[closeup]!.fine;
-    this.shown += ((fine ? 1 : 0) - this.shown) * (1 - Math.exp(-dt * (fine ? 10 : 7)));
+    const game = openGame(state);
+    this.shown += ((fine || game ? 1 : 0) - this.shown) * (1 - Math.exp(-dt * (fine || game ? 10 : 7)));
     this.praise = Math.max(0, this.praise - dt);
     this.jolt *= Math.exp(-dt * 7);
     const visible = this.shown > 0.02;
@@ -257,13 +261,23 @@ export class LoupeView {
     this.verdict.scale.set(pop + Math.sin(pop * Math.PI) * 0.4);
     this.verdict.alpha = Math.min(1, this.praise * 4);
     this.verdict.rotation = -0.05 + Math.sin(time * 5) * 0.03;
+    this.games.front.visible = game !== null;
     if (!visible) return;
     const size = this.shown + Math.sin(this.shown * Math.PI) * 0.06;
     for (const c of [this.glass, this.rim, this.gauge]) {
       c.scale.set(size);
       c.position.set(Math.sin(time * 61) * this.jolt * 10, Math.cos(time * 53) * this.jolt * 7);
     }
+    if (game) {
+      this.key = 'game';
+      this.games.view.visible = true;
+      this.gauge.clear();
+      this.aim.clear();
+      this.games.front.scale.set(size);
+      return this.games.update(state, game, dt);
+    }
     if (!fine || closeup === null || !tool.active) return;
+    this.games.view.visible = false;
     const key = `${state.patientNumber}|${closeup}|${state.teeth[closeup]!.step}`;
     if (key !== this.key) {
       this.key = key;

@@ -1,3 +1,4 @@
+import type { GameNote } from '../core/minigame';
 import { Checklist } from './checklist';
 import { hit } from './controls';
 import { SuckerView } from './sucker';
@@ -10,7 +11,7 @@ import { germAt } from '../core/surprises';
 import { GREETING_SPOTS } from '../core/greetings';
 import { Container } from 'pixi.js';
 import { type FineKind, type Stuff, type Order, PROBLEMS, type ProblemId, TRAYS, type ToolId } from '../core/content';
-import { type GameEvent, type ReadonlyGameState, fineAim, isSecret, nextStep, canHook, remainingTeeth, toolNow } from '../core/game';
+import { type GameEvent, type ReadonlyGameState, fineAim, isSecret, nextStep, canHook, remainingTeeth, openGame, toolNow } from '../core/game';
 import { LIPS, TONGUE, TOOTH_COUNT, mouthShape, spotBox, toFace, toScenePoint } from '../core/geometry';
 import { BibView } from './bib';
 import { Fx } from './fx';
@@ -106,6 +107,8 @@ const STUFF_TEXT: Partial<Record<Stuff, string>> = {
   flakes: 'Bürste die losen Hautfetzen sanft ab!', balm: 'Creme die Lippen ganz ein, bis in die Ecken!', crumbs: 'Zahnseide auf und ab, bis alle Krümel draußen sind!', gumline: 'Kratz den Rand am Zahnfleisch frei!',
   stump: 'Streich die ganze Bruchstelle mit Kleber ein!', socket: 'Kleber in die ganze Lücke!', carrot: 'Bürste alle Möhrenreste weg!',
 };
+const GAME_TEXT = { bands: 'Leg die Gummis um die Häkchen, wie die Striche es zeigen!', build: 'Bau die Brücke! Antippen dreht, ziehen setzt ein.' } as const;
+const GAME_NOTES: Partial<Record<GameNote, string>> = { twang: 'Flitsch! Direkt auf die Nase.', snapped: 'Pling! Der Zahn rückt gerader.', bounced: 'Quietsch! So passt es nicht.', clicked: 'Klick! Das sitzt.' };
 const NOTE_TEXT = {
   slip: 'Ups! Da ist der Zahn gesund.', spill: 'Platsch! Da ist schon genug.', friend: 'He, der ist nett! Lass ihn leben.', hot: 'Puh, heiß! Kurz warten, bis er abkühlt.',
   cool: 'Abgekühlt! Weiter geht es.', found: 'Gefunden! Da ist noch eine Stelle.', astray: 'Huch! Zurück in den Kreis.',
@@ -362,6 +365,7 @@ export class Scene {
         const { tool } = step;
         if (!tool) return FINGER;
         const secret = step.type !== 'obstacle' && step.tooth !== null && state.closeup === null && isSecret(state, step.tooth);
+        if (openGame(state)) return FINGER;
         return secret ? SECRET : toolSign(tool, () => new ToolArt(tool));
       }
       default: return null;
@@ -551,6 +555,13 @@ export class Scene {
         for (const { id } of state.helpers) this.fx.burst('star', 8, HELPER_HOME[id].x, HELPER_HOME[id].y, { speed: 420, gravity: 300, life: 0.7 });
         break;
       case 'fineOpened': if (state.time >= this.praisedUntil) this.captionUntil = 0; break;
+      case 'gameNote': {
+        const game = openGame(state);
+        if (game) this.loupe.games.handle(event.note, game);
+        const text = GAME_NOTES[event.note];
+        if (text) this.say(text, state, 1.6);
+        break;
+      }
       case 'fineNote': {
         const { note, at } = event;
         if (note === 'ping') break;
@@ -668,8 +679,8 @@ export class Scene {
 
     const { tool } = state;
     const touched = tool.contact.kind === 'tooth' ? state.teeth[tool.contact.tooth]! : null;
-    const progress = (tool.working || state.closeup !== null) && touched ? touched.progress : null;
-    this.hand.setTool(tool.active);
+    const progress = (tool.working || state.closeup !== null) && touched && !openGame(state) ? touched.progress : null;
+    this.hand.setTool(openGame(state) ? null : tool.active);
     this.hand.ghost = state.closeup !== null;
     const tip = this.visibleTip(state);
     const { rail, tray, loose } = this.layout;
@@ -768,9 +779,10 @@ export class Scene {
     if (step.type === 'tray') return `${step.tooth === null ? 'Wo ist der Mund? Bart ab' : PROBLEM_NAMES[state.teeth[step.tooth]!.problem!]}! ${TOOL_NAMES[step.tool]} suchen: ${step.direction > 0 ? 'weiterblättern' : 'zurückblättern'}.`;
     if (step.type === 'tooth') {
       const { problem, step: at } = state.teeth[step.tooth]!;
+      if (state.closeup !== null && PROBLEMS[problem!][at]!.game) return GAME_TEXT[PROBLEMS[problem!][at]!.game!];
       if (state.closeup !== null) { const { fine, stuff } = PROBLEMS[problem!][at]!; return (fine === 'cover' && stuff === 'hole' ? 'Dichte das ganze Loch ab!' : stuff && STUFF_TEXT[stuff]) || FINE_TEXT[fine!]; }
       const name = PROBLEM_NAMES[problem!];
-      return state.tool.active === step.tool ? `${name}! ${TOOL_NAMES[step.tool]}: ${PROBLEMS[problem!][at]!.fine ? step.tooth === TONGUE ? 'an die Zunge halten.' : step.tooth === LIPS ? 'an die Lippen halten.' : 'an den Zahn halten.' : TECHNIQUE_TEXT[techniqueOf(step.tool)]}` : this.hud.wayTo(step.tool) ? `${name}! ${TOOL_NAMES[step.tool]}: weiter ${this.hud.wayTo(step.tool) < 0 ? 'unten' : 'oben'} im Regal!` : `${name}! Nimm: ${TOOL_NAMES[step.tool]}.`;
+      return state.tool.active === step.tool ? `${name}! ${TOOL_NAMES[step.tool]}: ${PROBLEMS[problem!][at]!.fine || PROBLEMS[problem!][at]!.game ? step.tooth === TONGUE ? 'an die Zunge halten.' : step.tooth === LIPS ? 'an die Lippen halten.' : 'an den Zahn halten.' : TECHNIQUE_TEXT[techniqueOf(step.tool)]}` : this.hud.wayTo(step.tool) ? `${name}! ${TOOL_NAMES[step.tool]}: weiter ${this.hud.wayTo(step.tool) < 0 ? 'unten' : 'oben'} im Regal!` : `${name}! Nimm: ${TOOL_NAMES[step.tool]}.`;
     }
     return '';
   }

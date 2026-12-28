@@ -3,7 +3,7 @@ import { germAt } from '../core/surprises';
 import { GREETING_SPOTS } from '../core/greetings';
 import { Container, Graphics, type Text } from 'pixi.js';
 import { type Order, TRAYS, type ToolId } from '../core/content';
-import { type ReadonlyGameState, isAwayFromTray, remainingTeeth } from '../core/game';
+import { type ReadonlyGameState, isAwayFromTray, remainingTeeth, openGame } from '../core/game';
 import { button, centre, label, helpButton, hit } from './controls';
 import type { Camera } from './camera';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
@@ -404,10 +404,13 @@ export class Hud {
     const party = state.phase === 'party';
     const left = remainingTeeth(state);
     // While a lamp is out, light comes first.
-    this.bubble.visible = treat && this.layout.lit;
+    // A little game has the screen for itself.
+    const playing = openGame(state) !== null;
+    this.counter.visible = !playing;
+    this.bubble.visible = treat && this.layout.lit && !playing;
     this.side.visible = this.corner.visible = state.phase !== 'title';
     // An empty shelf would only be in the way.
-    this.tray.visible = !party && !(this.lean && this.layout.slots.length === 0);
+    this.tray.visible = !party && !playing && !(this.lean && this.layout.slots.length === 0);
     this.knob.visible = !this.lean;
     this.next.visible = party && state.canContinue;
     this.wall.visible = this.next.visible && state.practice === 'none';
@@ -452,14 +455,14 @@ export class Hud {
       const grip = this.grips.get(panel)!;
       const by = carried?.panel === panel ? carried.by : { x: 0, y: 0 };
       grip.position.set(x + by.x + (panel === 'note' ? this.side : this.panel(panel)).position.x, y + by.y);
-      grip.visible = (panel === this.shownGrip || carried?.panel === panel) && loose.includes(panel) && !covered && !state.announcing;
+      grip.visible = (panel === this.shownGrip || carried?.panel === panel) && !playing && loose.includes(panel) && !covered && !state.announcing;
       grip.tint = carried?.panel === panel ? 0xffd21f : 0xffffff;
     }
     if (carried) {
       const { position } = this.panel(carried.panel);
       position.set(position.x + carried.by.x, position.y + carried.by.y);
     }
-    this.pins.visible = treat;
+    this.pins.visible = treat && !playing;
     this.toolLayer.alpha = 1 - Math.abs(this.traySlide) * 0.8;
     this.updateSign(state);
     this.signPop *= Math.exp(-dt * 8);
@@ -542,7 +545,7 @@ export class Hud {
       const seen = slots.find((s) => s.tool === step.tool);
       if (seen) spots.push([centre(seen.rect), 74]);
       else if (!rail) spots.push([centre(step.direction > 0 ? trayNext : trayPrev), 62]);
-    } else if (step.type === 'tooth') {
+    } else if (step.type === 'tooth' && !openGame(state)) {
       if (this.hintTooth) spots.push([this.hintTooth, 50]);
       const slot = [...this.layout.slots, ...this.layout.pins].find((s) => s.tool === step.tool);
       if (slot && state.tool.active !== step.tool) spots.push([centre(slot.rect), 74]);

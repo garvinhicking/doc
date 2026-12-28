@@ -61,7 +61,7 @@ function puzzle(profession: PuzzleProfession, name: string, task: PuzzleTask, ru
 }
 
 export const PUZZLES: readonly Puzzle[] = [
-  ...(Object.keys(PROBLEMS) as ProblemId[]).map((problem) => puzzle('dentist', problem, { kind: 'problem', problem }, PROBLEMS[problem].map((s) => [s.tool, s.fine ?? null, s.stuff ?? null]))),
+  ...(Object.keys(PROBLEMS) as ProblemId[]).map((problem) => puzzle('dentist', problem, { kind: 'problem', problem }, PROBLEMS[problem].map((s) => [s.tool, s.fine ?? null, s.stuff ?? null, s.game ?? null]))),
   ...(Object.keys(OBSTACLES) as ObstacleId[]).map((obstacle) => puzzle('dentist', `mouth-${obstacle}`, { kind: 'obstacle', obstacle }, [OBSTACLES[obstacle].distance === null])),
   ...Object.entries(WISHES).map(([name, wish]) => puzzle('salon', name, { kind: 'wish', wish }, wish)),
   ...TROUBLES.map((id) => puzzle('race', id, { kind: 'case', case: id }, CURES[id].steps.map((s) => [s.tool, s.way]))),
