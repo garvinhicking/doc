@@ -1,7 +1,7 @@
 import { type Look, isChild } from './look';
 import { Rng } from './rng';
 import { type Head, createHead } from './salon-head';
-import { Seats, isHead, isListOf, readSeats } from './seats';
+import { Seats, copyOf, isHead, isListOf, readSeats } from './seats';
 import { STEADY_SECONDS, STEP } from './stepper';
 
 /**
@@ -286,7 +286,7 @@ export class Clinic {
 
   /** Before the start: this one is the first patient. Returns whether they can be treated here. */
   admit(card: unknown): boolean {
-    const [guest] = readSeats([structuredClone(card)], (kept) => this.readGuest(kept));
+    const [guest] = readSeats([copyOf(card)], (kept) => this.readGuest(kept));
     if (this.data.phase !== 'title' || !guest) return false;
     this.data.head = guest.head;
     this.chosen = guest;

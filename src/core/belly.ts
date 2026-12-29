@@ -1,7 +1,7 @@
 import type { Look } from './look';
 import { Rng } from './rng';
 import { type Head, createHead } from './salon-head';
-import { Seats, isHead, isListOf, readSeats } from './seats';
+import { Seats, copyOf, isHead, isListOf, readSeats } from './seats';
 import { STEADY_SECONDS, STEP } from './stepper';
 
 /** The practice for tummy troubles. Coordinates are those of the scene, the belly is round `BELLY`. */
@@ -233,7 +233,7 @@ export class Belly {
 
   /** Before the start: this one is the first patient. Returns whether they can be treated here. */
   admit(card: unknown): boolean {
-    const [guest] = readSeats([structuredClone(card)], readGuest);
+    const [guest] = readSeats([copyOf(card)], readGuest);
     if (this.data.phase !== 'title' || !guest) return false;
     this.data.head = guest.head;
     this.first = guest.ids;

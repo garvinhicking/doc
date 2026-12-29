@@ -68,3 +68,6 @@ export function readSeats<G>(raw: unknown, read: (value: Record<string, unknown>
 /** A list of known names without doubles. */
 export const isListOf = (known: readonly string[], value: unknown): value is string[] =>
   Array.isArray(value) && value.length > 0 && new Set(value).size === value.length && value.every((id) => known.includes(id as string));
+
+/** A card as it comes back from the device, so that treating somebody does not change it. */
+export const copyOf = (card: unknown): unknown => (card === undefined ? null : JSON.parse(JSON.stringify(card)));
