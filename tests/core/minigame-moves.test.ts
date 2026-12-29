@@ -269,9 +269,9 @@ describe('blowing drops away', () => {
   const drop = (x: number, y: number, water = 1): Drop => ({ x, y, vx: 0, vy: 0, water, tail: { x, y } });
   const wet = (level: Difficulty, ...drops: Drop[]): Blow => { last = null; return Object.assign(make<Blow>('blow', level, 'hole'), { drops, total: drops.reduce((a, d) => a + d.water, 0) }); };
   it('starts with all drops on the tooth, more of them on higher levels', () => {
-    for (const thing of ['hole', 'stump'] as const) for (const [level, n] of [['simple', 5], ['easy', 8], ['tricky', 11]] as const) for (let seed = 0; seed < 40; seed++) {
+    for (const thing of ['hole', 'stump'] as const) for (const [level, n] of [['simple', [5, 4]], ['easy', [8, 6]], ['tricky', [11, 8]]] as const) for (let seed = 0; seed < 40; seed++) {
       const g = make<Blow>('blow', level, thing, seed);
-      expect(g.drops).toHaveLength(n);
+      expect(g.drops).toHaveLength(n[thing === 'hole' ? 0 : 1]);
       for (const d of g.drops) expect(wetEdge(thing, d.x, d.y)).toBeLessThan(0.75);
     }
   });
@@ -347,6 +347,21 @@ describe('whirlpool', () => {
     expect(g.out).toBe(0);
     glide(g, { x: 0, y: -80 }, { x: 0, y: 60 }, 0.4);
     expect(g.progress).toBe(1);
+  });
+  it('short swipes down add up, and small circles spit as well', () => {
+    for (const level of DIFFICULTIES) {
+      last = null;
+      const g = make<Swirl>('swirl', level);
+      g.dizzy.fill(1);
+      stay(g, null, 0.7);
+      for (let i = 0; i < 4; i++) { glide(g, { x: 0, y: 0 }, { x: 0, y: 40 }, 0.2); touch(g, null); }
+      expect(g.progress).toBe(1);
+      last = null;
+      const small = make<Swirl>('swirl', level);
+      const n = Math.round(60 / STEP);
+      for (let i = 0; i < n && small.progress < 1; i++) touch(small, { x: POOL.x + Math.cos(i * STEP * 6) * 32, y: POOL.y + Math.sin(i * STEP * 6) * 32 });
+      expect(small.progress).toBe(1);
+    }
   });
   it('minds only long and very wild stirring, never with simple', () => {
     for (const [level, turns, slips] of [['simple', 14, 0], ['easy', 14, 1], ['easy', 7, 0]] as const) {

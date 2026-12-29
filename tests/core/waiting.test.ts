@@ -232,4 +232,15 @@ describe('kept characters', () => {
       }
     }
   });
+  it('nobody who waits has the name of the first patient after loading', () => {
+    for (let seed = 1; seed < 30; seed++) {
+      const room = ROOMS.dentist!(seed);
+      room.open();
+      const kept = JSON.parse(JSON.stringify(room.waiting())) as { name: string }[];
+      const first = new Driver(seed + 50);
+      kept[0]!.name = first.s.patient.name;
+      first.do({ type: 'seat', seats: kept });
+      expect(kept.map((g) => g.name)).not.toContain(first.s.patient.name);
+    }
+  });
 });

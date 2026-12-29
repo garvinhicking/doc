@@ -19,6 +19,8 @@ Vier Kerne (`game`, `salon`, `clinic`, `belly`) füllen bei `invite` je selbst `
 - **„Alle raus!“ im Kern als `everybodyOut`**, damit Spaßfiguren in den Vorrat zurückkehren.
 - **Wer bleibt, behält auch seine Albernheit**, solange die Seite offen ist. Neue rutschen von der Seite herein, mit „Weniger wackeln“ sitzen sie einfach da.
 
+- **Beschwerden bleiben auch nach einem Stufenwechsel**, wie sie im Wartezimmer angesagt wurden. Wer mit drei Beschwerden wartet, bringt sie auch bei „Leicht“ mit. Kürzen würde das Versprechen aus der Sprechblase brechen.
+
 ## Risks / Trade-offs
 
 - [Zwei offene Fenster überschreiben sich] → Der letzte Stand gilt, beide sind gültig.

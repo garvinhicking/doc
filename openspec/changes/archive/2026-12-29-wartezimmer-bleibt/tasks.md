@@ -9,13 +9,13 @@
 ## 2. Anwendung
 
 - [x] 2.1 Ablage je Beruf in `src/app`; Tests für fehlenden, vollen und kaputten Speicher
-- [ ] 2.2 Knopf „Alle raus!“, Hinausgehen und Hereinrutschen; Browsertest mit Neuladen, Prüfung mit Bildschirmfoto auf Tablet und Handy
+- [x] 2.2 Knopf „Alle raus!“, Hinausgehen und Hereinrutschen; Browsertest mit Neuladen, Prüfung mit Bildschirmfoto auf Tablet und Handy
 - [x] 2.3 README ergänzt; Prüfung durch Lesen
 
 ## 3. Abschluss
 
-- [ ] 3.1 `npm run check` ist grün
-- [ ] 3.2 Review-Runde durch Sonnet in review.md, Befunde umgesetzt
+- [x] 3.1 `npm run check` ist grün
+- [x] 3.2 Review-Runde durch Sonnet in review.md, Befunde umgesetzt
 
 ## Workflow follow-up
 

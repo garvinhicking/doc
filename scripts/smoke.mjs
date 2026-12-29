@@ -1,9 +1,14 @@
 // Plays the built game in a real browser and fails on any console error.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
 const server = await preview({ preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+/** What a test has opened, to be closed when it is done; pages left open go on drawing. */
+const opened = new AsyncLocalStorage();
+const newContext = browser.newContext.bind(browser);
+browser.newContext = async (options) => { const context = await newContext(options); opened.getStore()?.push(context); return context; };
 const url = server.resolvedUrls.local[0] + '?debug&seed=1';
 const errors = [];
 const check = (ok, text) => ok || errors.push(text);
@@ -1997,16 +2002,25 @@ const tests = [
   () => drawn('drawnDrops', 'fundus', 0, 'tricky'),
   () => home('optics', 1180, 820),
   () => home('dentist', 667, 375),
-  () => leafThrough(0, 4),
-  () => leafThrough(1, 4),
-  () => leafThrough(2, 4),
-  () => leafThrough(3, 4),
+  () => leafThrough(0, 10),
+  () => leafThrough(1, 10),
+  () => leafThrough(2, 10),
+  () => leafThrough(3, 10),
+  () => leafThrough(4, 10),
+  () => leafThrough(5, 10),
+  () => leafThrough(6, 10),
+  () => leafThrough(7, 10),
+  () => leafThrough(8, 10),
+  () => leafThrough(9, 10),
   () => puzzleTicks(1180, 820),
   () => puzzleTicks(667, 375),
   () => lobby(1180, 820),
   () => lobby(844, 390),
   () => homePhotos(),
-  () => Promise.all(['dentist', 'salon', 'race', 'optics'].map(steadyHelp)),
+  () => steadyHelp('dentist'),
+  () => steadyHelp('salon'),
+  () => steadyHelp('race'),
+  () => steadyHelp('optics'),
   () => sliderWithTool(),
   () => clinic('entPhone', 'ent', 844, 390, '&seed=9', 'hearing,bug', mine),
   () => sizes('ent'),
@@ -2084,7 +2098,19 @@ const share = () => {
   for (const run of [...tests].sort((a, b) => weight(b) - weight(a))) { const least = loads.reduce((a, b) => (b.sum < a.sum ? b : a)); least.sum += weight(run); least.runs.push(run); }
   return loads[part - 1].runs;
 };
-const results = await Promise.allSettled(share().map(async (run) => { const from = Date.now(); await run().finally(() => { if (process.env.TIMES) console.log(((Date.now() - from) / 1000).toFixed(1), String(run).slice(6)); }); }));
+/** Only a few pages at a time: too many at once keep each other from even starting. Whoever is done makes room. */
+const waiting = share();
+const results = [];
+await Promise.all(Array.from({ length: Number(process.env.JOBS ?? 3) }, async () => {
+  for (let run = waiting.shift(); run; run = waiting.shift()) {
+    const from = Date.now();
+    const contexts = [];
+    const [result] = await Promise.allSettled([opened.run(contexts, run)]);
+    await Promise.allSettled(contexts.map((c) => c.close()));
+    results.push(result);
+    if (process.env.TIMES) console.log(((Date.now() - from) / 1000).toFixed(1), result.status, String(run).slice(6));
+  }
+}));
 for (const r of results) if (r.status === 'rejected') errors.push(r.reason?.stack ?? String(r.reason));
 await browser.close();
 await server.close();

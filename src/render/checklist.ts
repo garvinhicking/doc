@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
-import { type ListEntry, type ReadonlyGameState, treatmentList } from '../core/game';
+import { type ListEntry, type ReadonlyGameState, glowingTooth, treatmentList } from '../core/game';
 import { LIPS, MOUTH, TONGUE, TOOTH_COUNT } from '../core/geometry';
 import { label } from './controls';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, smooth, starPoly, wonkyBox } from './ink';
@@ -53,8 +53,8 @@ export class Checklist {
   /** A finger came down on it. */
   at(x: number, y: number): boolean { return this.view.visible && contains(this.rect, x, y); }
 
-  /** The line under a finger, or null beside them. */
-  rowAt(x: number, y: number): { readonly tooth: number | null } | null { return this.view.visible ? this.rows.find((r) => contains(r.rect, x, y)) ?? null : null; }
+  /** The line under a finger, or null beside them; there are no gaps between lines. */
+  rowAt(x: number, y: number): { readonly tooth: number | null } | null { return this.view.visible ? this.rows.find(({ rect: r }) => x >= r.x && x <= r.x + r.w && y >= r.y - 4 && y < r.y + r.h + 4) ?? null : null; }
   /** Middle of every line, for the browser test. */
   get places(): { tooth: number | null; x: number; y: number }[] { return this.rows.map(({ tooth, rect: r }) => ({ tooth, x: r.x + r.w / 2, y: r.y + r.h / 2 })); }
 
@@ -92,7 +92,8 @@ export class Checklist {
     for (const c of this.now) c.scale.set(1.08 + pulse * 0.12);
     const g = this.marker.clear();
     const current = list.find((e) => e.current && e.tooth !== null);
-    if (!current) return;
+    // One sign is enough where the gum glows.
+    if (!current || current.tooth === glowingTooth(state)) return;
     const [x, y] = tooth(current.tooth!);
     const r = (current.tooth! < TOOTH_COUNT ? 52 : 92) + pulse * 8;
     for (const [width, color] of [[17, INK], [8, 0xffd21f]] as const) g.poly(flat(ellipse(x, y, r, r, 30))).stroke({ color, width });

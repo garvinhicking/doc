@@ -19,6 +19,8 @@ export type Antic = (typeof ANTICS)[number];
 export interface Puppet {
   view: Container;
   look: Look;
+  /** The same object as long as the same person waits; somebody who comes back another day is a new one. */
+  who: object;
   update(time: number, dt: number, mood: 'calm' | 'happy' | 'asleep'): void;
 }
 export interface WaitingGuest {
@@ -34,12 +36,12 @@ export function headPuppet(head: Head, dress?: { warp: Warp | null; wear(g: Grap
   const view = new SalonHeadView(head, true);
   const model = new Salon(1).state;
   view.warp = dress?.warp ?? null;
-  return { view: view.view, look: head.look, update: (time, dt, mood) => { view.update({ ...model, phase: 'style', mood: mood === 'asleep' ? 'wet' : mood, tool: { ...model.tool, x: 0, y: 420 } }, time, dt, 'front'); dress?.wear(view.worn.clear(), time); } };
+  return { view: view.view, look: head.look, who: head, update: (time, dt, mood) => { view.update({ ...model, phase: 'style', mood: mood === 'asleep' ? 'wet' : mood, tool: { ...model.tool, x: 0, y: 420 } }, time, dt, 'front'); dress?.wear(view.worn.clear(), time); } };
 }
 export function patientPuppet(guest: Guest, state: ReadonlyGameState): Puppet {
   const view = new PatientView(guest.patient.look);
   const still = { ...state, patient: { ...guest.patient, eyesShutUntil: -1, moodUntil: -1, shockUntil: -1, quirkUntil: -1 }, teeth: guest.teeth, obstacle: guest.obstacle, greetings: [], phase: 'treat', closeup: null, surprise: null, tool: { ...state.tool, active: null, down: false, working: false, contact: { kind: 'none' }, target: null } } as unknown as ReadonlyGameState;
-  return { view: view.view, look: guest.patient.look, update: (time, dt, mood) => view.update({ ...still, patient: { ...still.patient, eyelids: mood === 'asleep' ? 1 : 0 }, time: state.time + 9 + time }, time, dt) };
+  return { view: view.view, look: guest.patient.look, who: guest.patient, update: (time, dt, mood) => view.update({ ...still, patient: { ...still.patient, eyelids: mood === 'asleep' ? 1 : 0 }, time: state.time + 9 + time }, time, dt) };
 }
 
 const SCALE = 0.42;
@@ -97,13 +99,13 @@ export class WaitingScene {
     this.picked = -1;
     this.title.text = question;
     this.spoken = [question, ...guests.map((g) => g.says)].join(' ');
-    const known = guests.map(({ puppet }) => this.antics.get(puppet.look));
+    const known = guests.map(({ puppet }) => this.antics.get(puppet.who));
     const strangers = others || known.some(Boolean);
     // Everybody does something else.
     const antics = [...ANTICS].sort((a, b) => ((ANTICS.indexOf(a) + 1) * 7919 * seed) % 101 - ((ANTICS.indexOf(b) + 1) * 7919 * seed) % 101).filter((a) => !known.includes(a));
     this.seats = guests.map((guest, i) => {
       const antic = known[i] ?? antics.shift()!;
-      this.antics.set(guest.puppet.look, antic);
+      this.antics.set(guest.puppet.who, antic);
       const seat = { guest, antic, x: 0, back: new Graphics(), body: new Container(), front: new Graphics(), bubble: new Container(), sneezed: 0, arrives: strangers && !known[i] };
       guest.puppet.view.scale.set(SCALE);
       const cover = new Graphics().rect(-300, -600, 600, NECK + 600).fill(0xffffff);

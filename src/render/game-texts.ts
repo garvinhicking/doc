@@ -35,7 +35,7 @@ const NOTES: Record<GameKind, Partial<Record<GameNote, string>>> = {
   screw: { bounced: 'Mir wird ganz schwindelig! Loslassen!', clicked: 'Fest! Jetzt loslassen.', snapped: 'Der sitzt!' },
   spread: { twang: 'Schnapp! Zu weit. Noch mal.', clicked: 'Genau richtig!', snapped: 'Platz geschafft!' },
   thaw: { bounced: 'Knacks! Fang unten an der Spitze an.', snapped: 'Aufgetaut!' },
-  blow: { bounced: 'Heiß! Da ist es doch schon trocken.', snapped: 'Knochentrocken! Nicht ein Tröpfchen.' },
+  blow: { bounced: 'Heiß! Hier ist es trocken. Puste dicht neben die Tropfen!', snapped: 'Knochentrocken! Nicht ein Tröpfchen.' },
   swirl: { bounced: 'Platsch! Du machst ja alles nass. Etwas sanfter.', clicked: 'Allen ist schwindlig! Wisch nach unten: ausspucken!', snapped: 'Pfffft! Ab ins Becken!' },
 };
 export const gameNoteText = (game: GameKind, note: GameNote): string | undefined => NOTES[game][note];

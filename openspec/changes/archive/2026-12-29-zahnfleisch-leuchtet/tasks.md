@@ -12,11 +12,11 @@
 
 ## 3. Zusammenspiel
 
-- [ ] 3.1 `npm run check` ist grün
+- [x] 3.1 `npm run check` ist grün
 
 ## 4. Review
 
-- [ ] 4.1 Mindestens eine Review-Runde durch Sonnet zur Erkennbarkeit auf dem Tablet, Ergebnis in review.md, Befunde umgesetzt und `npm run check` erneut grün
+- [x] 4.1 Mindestens eine Review-Runde durch Sonnet zur Erkennbarkeit auf dem Tablet, Ergebnis in review.md, Befunde umgesetzt und `npm run check` erneut grün
 
 ## Workflow follow-up
 

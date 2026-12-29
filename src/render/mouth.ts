@@ -98,7 +98,7 @@ export class MouthView {
       this.drawTongue(open, p.tongueOut, time, state.teeth[TONGUE]!);
       this.drawPool(open, p.saliva, time);
     }
-    this.drawGlow(visible ? glowingTooth(state) : null, open, time);
+    this.drawGlow(state, visible ? glowingTooth(state) : null, open, time);
     this.updateLips(state.teeth[LIPS]!, open, smile, p.mood);
     this.tongueFront.visible = visible && p.tongueOut > 0.05;
     this.drawDrool(open, p.drooling, time);
@@ -142,10 +142,12 @@ export class MouthView {
   }
 
   /** Once a second it gets brighter and a little bigger, and it never goes out. */
-  private drawGlow(tooth: number | null, open: number, time: number): void {
+  private drawGlow(state: ReadonlyGameState, tooth: number | null, open: number, time: number): void {
     this.glow.visible = tooth !== null;
     if (tooth === null) return;
-    const key = `${tooth}|${open.toFixed(3)}`;
+    // Sore gum is what has to be treated, so it stays in sight and only gets a glowing rim.
+    const sore = state.teeth[tooth]!.problem === 'gums' && state.teeth[tooth]!.step === 0;
+    const key = `${tooth}|${open.toFixed(3)}|${sore}`;
     if (key !== this.glowKey) {
       this.glowKey = key;
       const { x, y, width, height, upper } = toothBox(tooth, open);
@@ -156,11 +158,18 @@ export class MouthView {
       const at = (points: readonly Pt[]): Pt[] => points.map(([a, b]): Pt => [a * w, b * f]);
       const gum = smooth(at([[-1, -20], [-0.6, -5], [0, 1], [0.6, -5], [1, -20], [1.12, 6], [0.72, 25], [0, 32], [-0.72, 25], [-1.12, 6]]), true, 5);
       this.halo.clear();
-      for (const [grow, alpha] of [[40, 0.16], [28, 0.24], [16, 0.4]] as const) this.halo.ellipse(0, (16 + grow * 0.3) * f, w + grow * 0.9, 18 + grow * 0.8).fill({ color: 0xfff04a, alpha });
+      if (!sore) for (const [grow, alpha] of [[40, 0.16], [28, 0.24], [16, 0.4]] as const) this.halo.ellipse(0, (16 + grow * 0.3) * f, w + grow * 0.9, 18 + grow * 0.8).fill({ color: 0xfff04a, alpha });
       this.pad.clear();
-      inkShape(this.pad, gum, { fill: 0xff4f86, line: 5, shade: 0xd42a63, lit: 0.85 });
-      this.light.clear().poly(flat(gum)).fill(0xfff86b);
-      inkStroke(this.light, at([[-0.62, 12], [-0.3, 20], [0.1, 22]]), 6, 0xffffff, 0.6);
+      this.light.clear();
+      if (sore) {
+        const rim = flat(ellipse(0, 6 * f, w + 17, 40, 34));
+        this.pad.poly(rim).stroke({ color: INK, width: 15 }).poly(rim).stroke({ color: 0xff8a1f, width: 8 });
+        this.light.poly(rim).stroke({ color: 0xfff86b, width: 8 });
+      } else {
+        inkShape(this.pad, gum, { fill: 0xff4f86, line: 5, shade: 0xd42a63, lit: 0.85 });
+        this.light.poly(flat(gum)).fill(0xfff86b);
+        inkStroke(this.light, at([[-0.62, 12], [-0.3, 20], [0.1, 22]]), 6, 0xffffff, 0.6);
+      }
     }
     const pulse = 0.5 + 0.5 * Math.sin(time * Math.PI * 2);
     this.light.alpha = pulse * 0.92;

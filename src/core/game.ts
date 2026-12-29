@@ -778,6 +778,8 @@ export class Game {
       }
       case 'seat':
         this.seats.put(readSeats(command.seats, (kept) => this.readGuest(kept)));
+        // The first patient was there before anybody knew who waits.
+        if (s.phase === 'title' && this.seats.people.some((g) => g.patient.name === s.patient.name)) s.patient.name = patientName(s.patient.look, s.patientNumber, this.seats.people.map((g) => g.patient.name));
         return;
       case 'choose':
         if (!isChoosable(s, command.tooth)) return;

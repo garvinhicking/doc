@@ -14,8 +14,8 @@
 
 ## 3. Abschluss
 
-- [ ] 3.1 Browsertest mit echten Berührungen für beide Spiele; `npm run check` ist grün
-- [ ] 3.2 Review-Runde durch Sonnet in review.md, Befunde umgesetzt
+- [x] 3.1 Browsertest mit echten Berührungen für beide Spiele; `npm run check` ist grün
+- [x] 3.2 Review-Runde durch Sonnet in review.md, Befunde umgesetzt
 
 ## Workflow follow-up
 

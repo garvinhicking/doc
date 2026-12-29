@@ -144,7 +144,7 @@ export interface Swirl extends Base {
   strain: number;
   /** Since when all are dizzy, on the clock of the game. */
   since: number;
-  /** Highest place of the finger while it swipes down, and how far it came. */
+  /** Where the finger was while everything is spat out, and how far all swipes down came together. */
   grip: Point | null;
   out: number;
 }
@@ -227,15 +227,15 @@ export const isGelling = (g: Loose<Sweep>): boolean => g.kind === 'bleach' && g.
 /** Air reaches this far. */
 const AIR = 135;
 const ROLL = 165;
-/** Water a drop loses in a second of warm air. */
-const WARMTH = 0.42;
+/** Water a drop loses in a second of warm air; with `tricky` it has to be pushed over the edge. */
+const WARMTH = { simple: 0.42, easy: 0.42, tricky: 0.26 } as const;
 /** Seconds beside all drops until it is too much. */
 const DRY_STRAIN = 2;
 export const dropSize = (water: number): number => 8 + 28 * Math.sqrt(water);
 /** 1 at the edge of the wet tooth, less inside; beyond it drops fall off. */
-export const wetEdge = (thing: Blow['thing'], x: number, y: number): number => (thing === 'hole' ? Math.abs(x / 186) ** 3 + Math.abs((y - 6) / 208) ** 3 : Math.abs(x / 186) ** 3 + Math.abs((y + 46) / 128) ** 3);
+export const wetEdge = (thing: Blow['thing'], x: number, y: number): number => (thing === 'hole' ? Math.abs(x / 186) ** 3 + Math.abs((y - 6) / 208) ** 3 : Math.abs(x / 186) ** 3 + Math.abs((y + 72) / 106) ** 3);
 /** Middle of the wet part. */
-export const wetMiddle = (thing: Blow['thing']): Point => ({ x: 0, y: thing === 'hole' ? 6 : -46 });
+export const wetMiddle = (thing: Blow['thing']): Point => ({ x: 0, y: thing === 'hole' ? 6 : -72 });
 
 /** The mouth full of water. */
 export const POOL: Point = { x: 0, y: 36 };
@@ -286,11 +286,11 @@ export function createMove(kind: MoveKind, base: Base, rng: Rng, thing: Thing | 
       const on = (thing as Blow['thing']) ?? 'hole';
       const middle = wetMiddle(on);
       const drops: Drop[] = [];
-      while (drops.length < many(5, 8, 11)) {
+      while (drops.length < (on === 'hole' ? many(5, 8, 11) : many(4, 6, 8))) {
         // Not on top of each other as far as there is room.
         let p = middle;
         for (let i = 0; i < 24; i++) {
-          p = { x: rng.range(-150, 150), y: middle.y + rng.range(-1, 1) * (on === 'hole' ? 165 : 90) };
+          p = { x: rng.range(-150, 150), y: middle.y + rng.range(-1, 1) * (on === 'hole' ? 165 : 78) };
           if (wetEdge(on, p.x, p.y) < 0.5 && drops.every((d) => dist(d, p) > 74)) break;
           p = { x: p.x * 0.6, y: middle.y + (p.y - middle.y) * 0.6 };
         }
@@ -617,7 +617,7 @@ function playBlow(g: Blow, touch: Touch | null, dt: number, notes: GameNote[]): 
       const k = Math.min(1, dt * 7);
       d.vx += (dx * push - d.vx) * k;
       d.vy += (dy * push - d.vy) * k;
-      d.water -= dt * WARMTH;
+      d.water -= dt * WARMTH[g.level];
     } else {
       const k = Math.exp(-dt * 3.5);
       d.vx *= k;
@@ -646,7 +646,8 @@ function playBlow(g: Blow, touch: Touch | null, dt: number, notes: GameNote[]): 
   if (before > g.drops.length || g.blowing || !air) { g.strain = Math.min(g.strain, 0); return; }
   g.strain = g.level === 'simple' ? 0 : g.strain + dt;
   if (g.strain < DRY_STRAIN) return;
-  g.strain = -2;
+  // Said once, it may take a while to find out.
+  g.strain = -5;
   g.slips++;
   notes.push('bounced');
 }
@@ -658,8 +659,9 @@ function playSwirl(g: Swirl, touch: Touch | null, fresh: boolean, dt: number, no
     g.spin *= Math.exp(-dt * 0.8);
     g.turn += g.spin * 0.5 * dt;
     if (!finger || g.clock - g.since < SPIT_PAUSE) { g.grip = null; return; }
-    if (!g.grip || fresh || finger.y < g.grip.y) g.grip = { ...finger };
-    g.out = Math.max(g.out, clamp((finger.y - g.grip.y) / SPIT));
+    // Several short swipes do it as well as a long one.
+    if (g.grip && !fresh) g.out = clamp(g.out + Math.max(0, finger.y - g.grip.y) / SPIT);
+    g.grip = { ...finger };
     g.progress = g.out === 1 ? 1 : 0.85 + 0.14 * g.out;
     if (g.out === 1) notes.push('snapped');
     return;
