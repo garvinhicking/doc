@@ -6,11 +6,11 @@ import { INK, type Pt, ellipse, inkShape, inkStroke, smooth, wonkyBox } from './
 
 export const TRAUMA_TOOL_NAMES: Record<TraumaTool, string> = {
   sponge: 'Tupfer', tweezers: 'Pinzette', needle: 'Nadel', xray: 'Röntgen', plaster: 'Gips', saw: 'Gipssäge', water: 'Wasser', ice: 'Eisbeutel', salve: 'Salbe',
-  bandage: 'Verband', tape: 'Sportband', strap: 'Stauband', spray: 'Spray', tube: 'Röhrchen', torch: 'Lampe', hammer: 'Hämmerchen', soap: 'Seife', bag: 'Beatmung',
+  bandage: 'Verband', tape: 'Sportband', strap: 'Stauband', spray: 'Spray', syringe: 'Spritze', cuff: 'Manschette', gel: 'Gel', probe: 'Schallkopf', torch: 'Lampe', hammer: 'Hämmerchen', soap: 'Seife', bag: 'Beatmung',
 };
 export const TRAUMA_SOUNDS: Record<TraumaTool, LoopTool | undefined> = {
   sponge: 'massage', tweezers: 'pick', needle: 'floss', xray: 'xray', plaster: 'filling', saw: 'saw', water: 'shower', ice: 'ice', salve: 'lipBalm',
-  bandage: 'bandage', tape: 'bandage', strap: 'spreader', spray: 'foam', tube: 'tube', torch: undefined, hammer: undefined, soap: 'shampoo', bag: 'bag',
+  bandage: 'bandage', tape: 'bandage', strap: 'spreader', spray: 'foam', syringe: 'tube', cuff: 'spreader', gel: 'lipBalm', probe: 'xray', torch: undefined, hammer: undefined, soap: 'shampoo', bag: 'bag',
 };
 
 /** Two legs with fine tips, shared by all professions that pull something out. */
@@ -89,10 +89,30 @@ const DRAW: Record<TraumaTool, (g: Graphics) => void> = {
     handle(g, 0x7d5bd0, 40, 14);
   },
   spray: (g) => drawSpray(g, 0x5fd0ff),
-  tube: (g) => {
-    inkStroke(g, [[0, 0], [2, 30], [0, 60]], 11, INK, 0.3);
-    inkShape(g, wonkyBox(-30, 54, 60, 34, 8, 1), { fill: 0xb14dff, line: 6 });
-    inkShape(g, wonkyBox(-24, 86, 48, 170, 22, 1), { fill: 0xeaffff, line: 7 });
+  syringe: (g) => {
+    inkStroke(g, [[0, 0], [1, 30], [0, 62]], 9, INK, 0.2);
+    inkShape(g, wonkyBox(-12, 56, 24, 24, 5, 1), { fill: 0xff8a1f, line: 5 });
+    inkShape(g, wonkyBox(-27, 78, 54, 132, 9, 1), { fill: 0xeaffff, line: 7 });
+    for (let i = 0; i < 5; i++) g.rect(6, 96 + i * 22, i % 2 ? 12 : 18, 4).fill(INK);
+    inkShape(g, wonkyBox(-46, 204, 92, 18, 8, 1), { fill: 0xffffff, line: 6 });
+    inkShape(g, wonkyBox(-9, 220, 18, 54, 4, 1), { fill: 0xff3d8b, line: 5 });
+    inkShape(g, wonkyBox(-32, 268, 64, 22, 9, 1), { fill: 0xff3d8b, line: 6 });
+  },
+  cuff: (g) => {
+    inkShape(g, wonkyBox(-96, -36, 192, 92, 22, 4), { fill: 0x3a7bff, line: 8, shade: true, lit: 0.88 });
+    inkShape(g, wonkyBox(40, -26, 44, 72, 8, 2), { fill: 0xb9c5f5, line: 5 });
+    for (const x of [-52, -12]) { g.circle(x, 2, 13).fill(0xffffff).stroke({ color: INK, width: 5 }); g.circle(x + 2, 4, 5).fill(INK); }
+    handle(g, 0x4b3b7a, 66, 12);
+  },
+  gel: (g) => {
+    inkShape(g, [[-9, 0], [9, 0], [20, 44], [-20, 44]], { fill: 0xffffff, line: 6 });
+    inkShape(g, smooth([[-28, 42], [28, 42], [56, 90], [54, 292], [-54, 292], [-56, 90]], true, 6), { fill: 0x8fe4ff, line: 7, shade: true, lit: 0.88 });
+    for (const [x, y, r] of [[-20, 140, 12], [16, 184, 15], [-12, 232, 9]] as const) g.circle(x, y, r).fill({ color: 0xffffff, alpha: 0.7 });
+  },
+  probe: (g) => {
+    inkShape(g, smooth([[-62, 0], [0, -14], [62, 0], [54, 52], [30, 84], [-30, 84], [-54, 52]], true, 6), { fill: 0xffffff, line: 8, shade: 0xb9c5f5, lit: 0.88 });
+    inkStroke(g, [[-50, 6], [0, -5], [50, 6]], 11, 0x3a7bff, 0);
+    handle(g, 0x8a7fc0, 82, 22);
   },
   torch: (g) => {
     inkShape(g, smooth([[-38, 0], [38, -2], [26, 56], [-26, 56]], true, 5), { fill: 0xfff27a, line: 7 });
@@ -126,11 +146,7 @@ export const createTraumaTool = (id: string): SimpleTool => {
       inkShape(moving, smooth([[-22, 88], [22, 88], [66 - squeeze * 42, 160], [54 - squeeze * 26, 270], [0, 300], [-54 + squeeze * 26, 270], [-66 + squeeze * 42, 160]], true, 6), { fill: 0x2f9bff, line: 8, shade: true, lit: 0.88 });
       if (!working) moving.rotation = Math.sin(time * 2) * 0.01;
     });
-    case 'tube': return new SimpleTool(id, draw, (_, moving, time, working, progress) => {
-      moving.parent?.setChildIndex(moving, 1);
-      const h = 150 * (working ? progress : 0);
-      if (h > 4) moving.roundRect(-17, 246 - h, 34, h, 14).fill([0xb9f08a, 0xff9ac4, 0x9fd8ff, 0xffd21f][Math.floor(time * 3) % 4]!);
-    });
+    case 'probe': return new SimpleTool(id, draw, (_, moving, time, working) => { if (working) for (let i = 0; i < 3; i++) { const t = (time * 1.6 + i / 3) % 1; moving.arc(0, 0, 40 + t * 90, -2.4, -0.74).stroke({ color: 0x3a7bff, width: 8 * (1 - t) + 2, alpha: 1 - t }); } });
     case 'torch': return new SimpleTool(id, draw, (_, moving, time) => { moving.poly([-34, 0, 34, 0, 92, -130, -92, -130]).fill({ color: 0xfff9b0, alpha: 0.45 + Math.sin(time * 9) * 0.05 }); });
     case 'bandage': case 'tape': return new SimpleTool(id, draw, (base, _, time, working) => { base.rotation = working ? Math.sin(time * 12) * 0.12 : 0; });
     default: return new SimpleTool(id, draw, shiver(26, 5));

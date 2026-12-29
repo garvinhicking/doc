@@ -1,12 +1,13 @@
 import type { Graphics } from 'pixi.js';
 import type { Doctor } from '../core/hospital';
+import type { Look } from '../core/look';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
 
 /**
  * What shows from afar which doctor somebody needs, drawn over any head. Places are those of a sitting guest in the
  * waiting room: eyes at about 400, nose 455, mouth 510, lap 690.
  */
-export function drawSymptom(g: Graphics, doctor: Doctor, skin: number, time: number, calm: boolean): void {
+export function drawSymptom(g: Graphics, doctor: Doctor, { skin, hairColor }: Look, time: number, calm: boolean): void {
   const beat = calm ? 0.5 : 0.5 + 0.5 * Math.sin(time * 5);
   switch (doctor) {
     case 'dentist': {
@@ -18,6 +19,18 @@ export function drawSymptom(g: Graphics, doctor: Doctor, skin: number, time: num
       inkShape(g, ellipse(88, 484, 40 + beat * 5, 36 + beat * 5, 24), { fill: 0xff6f91, line: 6, shade: true, lit: 0.88 });
       for (const s of [-1, 1]) inkShape(g, smooth([[0, 288], [s * 34, 236 + s * 6], [s * 70, 246], [s * 58, 288], [s * 30, 304]], true, 5), { fill: 0xffffff, line: 7, shade: 0xc9d3f7, lit: 0.86 });
       inkShape(g, ellipse(0, 290, 18, 16), { fill: 0xffffff, line: 6 });
+      return;
+    }
+    case 'salon': {
+      // Hair that has exploded, with somebody living in it and a comb that gave up.
+      const wild = Array.from({ length: 34 }, (_, i): Pt => { const a = Math.PI * (1.04 + (i / 33) * 0.92); const r = (i % 2 ? 214 : 150) + Math.sin(i * 2.7) * 18 + beat * (i % 2 ? 7 : 0); return [Math.cos(a) * r, 372 + Math.sin(a) * r * 0.86]; });
+      inkShape(g, [...wild, [132, 366], [96, 326], [0, 312], [-96, 326], [-132, 366]], { fill: hairColor, line: 8, shade: true, lit: 0.88 });
+      inkShape(g, smooth([[-52, 232], [0, 250], [52, 232], [40, 262], [0, 272], [-40, 262]], true, 5), { fill: 0xd99a4a, line: 6 });
+      inkShape(g, ellipse(0, 214 - beat * 7, 25, 22, 22), { fill: 0xffd21f, line: 6, shade: true, lit: 0.88 });
+      for (const s of [-1, 1]) g.circle(s * 8, 210 - beat * 7, 3.5).fill(INK);
+      inkShape(g, [[-6, 216 - beat * 7], [6, 216 - beat * 7], [0, 226 - beat * 7]], { fill: 0xff8a1f, line: 3 });
+      inkShape(g, [[88, 236], [168, 268], [160, 288], [80, 256]], { fill: 0xff3d8b, line: 6 });
+      for (let i = 0; i < 6; i++) inkStroke(g, [[88 + i * 13, 262 + i * 5], [84 + i * 13, 274 + i * 5], [80 + i * 13, 286 + i * 5]], 7, INK, 0);
       return;
     }
     case 'race': {

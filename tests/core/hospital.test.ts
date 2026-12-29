@@ -4,6 +4,7 @@ import { Clinic, type ClinicGuest } from '../../src/core/clinic';
 import { Game } from '../../src/core/game';
 import { type Card, DOCTORS, Hospital } from '../../src/core/hospital';
 import { CLINIC_PLANS } from '../../src/core/puzzles';
+import { Salon } from '../../src/core/salon';
 import { cureAll } from '../support/belly-play';
 import { healAll } from '../support/clinic-play';
 import { Driver } from '../support/play';
@@ -56,7 +57,7 @@ describe('the hospital', () => {
   it('takes nobody it cannot read', () => {
     const hospital = new Hospital(1);
     const good = JSON.parse(JSON.stringify(hospital.fill('easy'))) as Card[];
-    for (const raw of [null, 7, 'x', {}, [1, null, 'a'], good.map((c) => ({ ...c, doctor: 'salon' })), good.map((c) => ({ ...c, guest: {} })), good.map((c) => ({ ...c, guest: null })), good.map((_, i) => ({ doctor: good[(i + 1) % 5]!.doctor, guest: { ids: ['x'] } }))]) {
+    for (const raw of [null, 7, 'x', {}, [1, null, 'a'], good.map((c) => ({ ...c, doctor: 'baker' })), good.map((c) => ({ ...c, guest: {} })), good.map((c) => ({ ...c, guest: null })), good.map((_, i) => ({ doctor: good[(i + 1) % 5]!.doctor, guest: { ids: ['x'] } }))]) {
       const later = new Hospital(2);
       later.seat(raw);
       expect(later.cards).toHaveLength(0);
@@ -73,6 +74,14 @@ describe('whoever is sent to a doctor', () => {
   it('is the first patient there, with the same trouble, and can be healed', () => {
     for (const { doctor, guest } of cards) {
       if (doctor === 'dentist') continue;
+      if (doctor === 'salon') {
+        const customer = structuredClone(guest) as { head: { look: unknown }; wishes: unknown[] };
+        const salon = new Salon(5);
+        expect(salon.admit(guest)).toBe(true);
+        salon.dispatch({ type: 'start', level: 'easy' });
+        expect([salon.state.head.look, salon.state.wishes.map((w) => w.wish)]).toEqual([customer.head.look, customer.wishes]);
+        continue;
+      }
       const { head, ids } = guest as ClinicGuest;
       const look = structuredClone(head.look);
       if (doctor === 'race') {

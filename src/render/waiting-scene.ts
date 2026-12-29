@@ -12,6 +12,7 @@ import { type Rect, contains } from './layout';
 import { PatientView } from './patient';
 import { SalonHeadView, type Warp } from './salon-head';
 import { drawSymptom } from './symptoms';
+import { type Exit, LIFT_OFF, exitPose, pickExit } from './waiting-exits';
 
 /** What somebody does to pass the time. */
 export const ANTICS = ['legs', 'sleep', 'sneeze', 'paper', 'bounce', 'balloon', 'fly'] as const;
@@ -62,8 +63,9 @@ const FEET = 905;
 const RAISED = 838;
 const TROUSERS = [0x4b3b7a, 0x2f6bff, 0xff7a1a] as const;
 const PICK_SECONDS = 0.8;
-/** Everybody hops out, chair and all; somebody new hops in the same way. */
-const LEAVE_SECONDS = 1;
+/** Everybody leaves in their own way, somebody new hops in. The chairs stay. */
+const LEAVE_SECONDS = 2.3;
+const STAGGER = 0.1;
 const ARRIVE_SECONDS = 0.8;
 
 /** Three people wait, fool around and hope to be next. */
@@ -82,7 +84,9 @@ export class WaitingScene {
   private readonly signs = new Container();
   private readonly fx = new Fx();
   private readonly title = label('', 84, 'Bangers', 0xffd21f);
-  private seats: { guest: WaitingGuest; antic: Antic; x: number; back: Graphics; body: Container; front: Graphics; bubble: Container; symptom: Graphics; sneezed: number; arrives: boolean }[] = [];
+  private seats: { guest: WaitingGuest; antic: Antic; x: number; back: Graphics; body: Container; front: Graphics; bubble: Container; symptom: Graphics; sneezed: number; arrives: boolean; rear: Container; fore: Container; cushion: Graphics; wings: Graphics; halo: Graphics; exit: Exit; started: boolean }[] = [];
+  /** Only while testing: these ways out, chair by chair. */
+  exits: readonly Exit[] | null = null;
   /** Size of everybody; five have to share the room. */
   private size = 1;
   private time = 0;
@@ -102,7 +106,9 @@ export class WaitingScene {
   get choice(): number { return this.picked; }
 
   /** All chairs are empty and others may come. */
-  get cleared(): boolean { return this.leftAt >= 0 && (this.calm || this.time - this.leftAt > LEAVE_SECONDS); }
+  get cleared(): boolean { return this.leftAt >= 0 && (this.calm || this.time - this.leftAt > LEAVE_SECONDS * 0.9 + STAGGER * (this.seats.length - 1)); }
+  /** How they are leaving, for the sounds. */
+  get leaving(): readonly Exit[] { return this.leftAt < 0 || this.calm ? [] : this.seats.map((s) => s.exit); }
 
   /** `others` tells that they come in the place of those who were sent out. */
   open(guests: readonly WaitingGuest[], question: string, seed: number, others = false): void {
@@ -119,7 +125,7 @@ export class WaitingScene {
     this.seats = guests.map((guest, i) => {
       const antic = known[i] ?? antics.shift()!;
       this.antics.set(guest.puppet.who, antic);
-      const seat = { guest, antic, x: 0, back: new Graphics(), body: new Container(), front: new Graphics(), bubble: new Container(), symptom: new Graphics(), sneezed: 0, arrives: strangers && !known[i] };
+      const seat = { guest, antic, x: 0, back: new Graphics(), body: new Container(), front: new Graphics(), bubble: new Container(), symptom: new Graphics(), sneezed: 0, arrives: strangers && !known[i], rear: new Container(), fore: new Container(), cushion: new Graphics(), wings: new Graphics(), halo: new Graphics(), exit: 'hop' as Exit, started: false };
       guest.puppet.view.scale.set(SCALE);
       const cover = new Graphics().rect(-300, -600, 600, NECK + 600).fill(0xffffff);
       const { look } = guest.puppet;
@@ -136,7 +142,10 @@ export class WaitingScene {
       paper.poly([-15, h / 2 - 12, 21, h / 2 - 12, 8, h / 2 + 8]).fill(0xffffff);
       seat.bubble.addChild(paper, words);
       const group = new Container();
-      group.addChild(seat.back, seat.body, seat.front, seat.bubble);
+      // The person is in two layers, behind and in front of the seat of the chair.
+      seat.rear.addChild(seat.wings, seat.body);
+      seat.fore.addChild(seat.front, seat.halo);
+      group.addChild(seat.back, seat.rear, seat.cushion, seat.fore, seat.bubble);
       this.people.addChild(group);
       if (guest.sign) this.signs.addChild(this.signOf(guest.sign));
       return seat;
@@ -200,6 +209,7 @@ export class WaitingScene {
   tapOut(x: number, y: number): boolean {
     if (this.picked >= 0 || this.leftAt >= 0 || this.time < 1 || !contains(this.layout.out, x, y)) return false;
     this.leftAt = this.time;
+    this.seats.forEach((seat, i) => { seat.exit = this.exits?.[i % this.exits.length] ?? pickExit(Math.random); });
     return true;
   }
 
@@ -252,23 +262,41 @@ export class WaitingScene {
   private drawSeat(seat: (typeof this.seats)[number], i: number, time: number, dt: number, calm: boolean): void {
     const { guest, back, front, body, bubble } = seat;
     const t0 = time + i * 1.7;
+    const group = back.parent!;
+    group.position.set(seat.x, this.size === 1 ? 0 : RAISED - FEET * this.size);
+    group.scale.set(this.size);
     // To the door on their side, or in through it.
-    const side = i === 0 ? -1 : 1;
-    const gone = this.leftAt >= 0 ? Math.max(0, (time - this.leftAt - i * 0.08) / LEAVE_SECONDS) : 0;
-    const missing = seat.arrives ? Math.max(0, 1 - time / ARRIVE_SECONDS) : 0;
-    const away = calm ? 0 : Math.max(gone ** 1.6, missing ** 1.6);
-    body.parent!.position.set(seat.x + side * away * (this.width * 0.75 + 400), (away > 0 ? -Math.abs(Math.sin(time * 13 + i)) * 54 : 0) + (this.size === 1 ? 0 : RAISED - FEET * this.size));
-    body.parent!.scale.set(this.size);
+    const side = seat.x < -1 || (seat.x < 1 && i % 2) ? -1 : 1;
+    const gone = this.leftAt >= 0 && !calm ? Math.max(0, (time - this.leftAt - i * STAGGER) / LEAVE_SECONDS) : 0;
+    const missing = seat.arrives && !calm ? Math.max(0, 1 - time / ARRIVE_SECONDS) : 0;
+    const far = (this.width / 2 + Math.abs(seat.x) + 420) / this.size;
+    const pose = gone > 0 ? exitPose(seat.exit, gone, side, far, 1250 / this.size) : exitPose('hop', missing, side, far, 0);
+    for (const layer of [seat.rear, seat.fore]) {
+      layer.pivot.set(0, FEET);
+      layer.position.set(pose.x, FEET + pose.y);
+      layer.rotation = pose.turn;
+      layer.scale.set(pose.wide, pose.tall);
+    }
+    if (gone > (seat.exit === 'rocket' ? LIFT_OFF : 0) && !seat.started) {
+      seat.started = true;
+      if (seat.exit === 'rocket') this.fx.burst('puff', 16, seat.x, 860, { speed: 460, gravity: -40, life: 0.9 });
+      if (seat.exit === 'angel') this.fx.burst('star', 14, seat.x, 420, { speed: 380, gravity: 60, life: 1.1 });
+    }
+    this.drawWings(seat, gone, time);
+    const up0 = Math.max(Math.min(1, gone * 7), Math.min(1, missing * 5));
     const sign = this.signs.children[i];
-    if (sign) sign.alpha = this.leftAt >= 0 ? 1 - Math.min(1, gone * 2) : 1 - missing;
-    if (guest.sign) drawSymptom(seat.symptom.clear(), guest.sign.id, guest.puppet.look.skin, t0, calm);
+    if (sign) sign.alpha = this.leftAt >= 0 ? 1 - Math.min(1, gone * 3) : 1 - missing;
+    if (guest.sign) drawSymptom(seat.symptom.clear(), guest.sign.id, guest.puppet.look, t0, calm);
     const chosen = this.picked === i;
     const others = this.picked >= 0 && !chosen;
-    const antic = this.picked >= 0 ? 'none' : seat.antic;
+    /** On the way out or in nobody sits. */
+    const standing = chosen || up0 > 0;
+    const antic = this.picked >= 0 || up0 > 0 ? 'none' : seat.antic;
     const t = t0;
     const up = chosen ? Math.min(1, (time - this.pickedAt) / 0.35) : 0;
     let [lift, tilt, swing] = [0, 0, Math.sin(t * 2) * 0.1];
     if (chosen) lift = up * 70 + Math.abs(Math.sin((time - this.pickedAt) * 11)) * 46;
+    else if (up0 > 0) lift = up0 * 70;
     else if (others) tilt = 0.07;
     const cycle = t % 3.6;
     switch (antic) {
@@ -285,9 +313,9 @@ export class WaitingScene {
       case 'fly': tilt = Math.sin(t * 2.3) * 0.1; break;
       default: break;
     }
-    if (calm) { lift = chosen ? 40 : 0; tilt *= 0.4; }
+    if (calm && !up0) { lift = chosen ? 40 : 0; tilt *= 0.4; }
     const seatY = SEAT - lift;
-    guest.puppet.update(time, dt, chosen ? 'happy' : antic === 'sleep' ? 'asleep' : 'calm');
+    guest.puppet.update(time, dt, chosen || seat.exit === 'angel' && gone > 0 ? 'happy' : antic === 'sleep' ? 'asleep' : 'calm');
     body.position.set(0, -lift);
     // Bends at the waist.
     body.pivot.set(0, SEAT);
@@ -305,20 +333,38 @@ export class WaitingScene {
     const g = front.clear();
     const skin = guest.puppet.look.skin;
     const trousers = TROUSERS[(i + guest.puppet.look.variant) % 3]!;
-    if (chosen) for (const s of [-1, 1] as const) this.leg(g, s, seatY + 30, 0.05 * s, trousers, true);
-    inkShape(g, wonkyBox(-172, 716 - jump, 344, 54, 24, 4), { fill: mix(chair, 0xffffff, 0.2), line: 9, shade: true, lit: 0.9 });
-    if (!chosen) for (const s of [-1, 1] as const) this.leg(g, s, seatY + 22, swing * s, trousers, false);
+    const kick = gone > 0 && seat.exit === 'crawl' ? Math.sin(time * 22) * 0.5 : 0;
+    if (standing) for (const s of [-1, 1] as const) this.leg(g, s, seatY + 30, 0.05 * s + kick * s, trousers, true);
+    inkShape(seat.cushion.clear(), wonkyBox(-172, 716 - jump, 344, 54, 24, 4), { fill: mix(chair, 0xffffff, 0.2), line: 9, shade: true, lit: 0.9 });
+    if (!standing) for (const s of [-1, 1] as const) this.leg(g, s, seatY + 22, swing * s, trousers, false);
     inkShape(g, smooth([[-122, seatY - 24], [0, seatY - 34], [122, seatY - 24], [130, seatY + 40], [0, seatY + 56], [-130, seatY + 40]], true, 6), { fill: trousers, line: 8, shade: true, lit: 0.92 });
-    if (guest.cactus && !chosen) this.cactus(g, 132, seatY + 26, t);
+    if (guest.cactus && !standing) this.cactus(g, 132, seatY + 26, t);
     this.prop(g, antic, t, seatY, skin);
-    bubble.visible = !others && this.leftAt < 0;
+    bubble.visible = !others && this.leftAt < 0 && missing === 0;
     bubble.position.set(0, (this.compact ? 178 : 200) - lift * 0.4);
     bubble.rotation = Math.sin(t * 1.4) * 0.02;
-    bubble.scale.set(Math.min(1, Math.max(0, time * 3 - i * 0.6)));
+    bubble.scale.set(Math.min(1, Math.max(0, (time - (seat.arrives && !calm ? ARRIVE_SECONDS : 0)) * 3 - i * 0.6)));
     if (chosen) for (const s of [-1, 1] as const) {
       limb(g, [[s * 110, seatY - 90], [s * 190, seatY - 170], [s * (200 + Math.sin(time * 16) * 20), seatY - 290]], 46, guest.puppet.look.skin);
       inkShape(g, ellipse(s * (200 + Math.sin(time * 16) * 20), seatY - 300, 34, 32, 20), { fill: skin, line: 6, shade: true, lit: 0.88 });
     }
+  }
+
+  /** White wings, a ring over the head and a wave for everybody who has to stay down here. */
+  private drawWings(seat: (typeof this.seats)[number], gone: number, time: number): void {
+    const [w, h] = [seat.wings.clear(), seat.halo.clear()];
+    if (seat.exit !== 'angel' || gone <= 0) return;
+    const grown = Math.min(1, gone * 6);
+    const flap = Math.sin(time * 13) * 0.24;
+    for (const s of [-1, 1]) for (const [k, long] of [[0, 1], [1, 0.78], [2, 0.56]] as const) {
+      const a = -0.75 + k * 0.42 + flap;
+      const tip: Pt = [s * (70 + Math.cos(a) * 250 * long * grown), 560 + Math.sin(a) * 250 * long * grown];
+      inkShape(w, smooth([[s * 60, 528 + k * 16], [(s * 60 + tip[0]) / 2, (528 + tip[1]) / 2 - 34], tip, [(s * 60 + tip[0]) / 2, (590 + tip[1]) / 2 + 22], [s * 60, 596 + k * 10]], true, 5), { fill: 0xffffff, line: 7, shade: 0xc9d3f7, lit: 0.9 });
+    }
+    const y = 214 + Math.sin(time * 5) * 6;
+    h.ellipse(0, y, 84 * grown, 24 * grown).stroke({ color: INK, width: 22 }).ellipse(0, y, 84 * grown, 24 * grown).stroke({ color: 0xffd21f, width: 11 });
+    const hand = Math.sin(time * 10) * 26;
+    limb(h, [[112, 590], [176, 520], [186 + hand, 424]], 40, seat.guest.puppet.look.skin);
   }
 
   private leg(g: Graphics, s: 1 | -1, y: number, swing: number, color: number, standing: boolean): void {

@@ -16,6 +16,7 @@ const MOVES: Record<Move['way'], Move> = {
   turn: { tool: 'a', way: 'turn', at: [p(0, 400)], amount: 1 },
   dial: { tool: null, way: 'dial', at: [p(-200, 500)], to: [p(200, 500)], amount: 1 },
   guess: { tool: null, way: 'guess', at: [p(-100, 600), p(100, 600)], amount: 3 },
+  seek: { tool: 'a', way: 'seek', at: [p(-200, 300), p(200, 300)], amount: 0.5, reach: 40 },
   choose: { tool: null, way: 'choose', at: [p(-100, 600), p(100, 600)], amount: 1 },
 };
 const WAYS = Object.keys(MOVES) as Move['way'][];

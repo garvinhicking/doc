@@ -38,7 +38,9 @@ export type Way =
   /** Pick one of the places. */
   | 'choose'
   /** Find the right one of the places, `amount` rounds. */
-  | 'guess';
+  | 'guess'
+  /** One of the places is right: find it, guided by how close the tip is, and stay there for `amount` seconds. */
+  | 'seek';
 
 export interface Move {
   /** `null` is the bare finger. */
@@ -50,8 +52,12 @@ export interface Move {
   reach?: number;
   /** Pulling in any direction counts, `amount` is the length of the way. */
   free?: boolean;
-  /** When guessing, the look of the case is the answer. */
+  /** When guessing or seeking, the look of the case is the answer. */
   look?: boolean;
+  /** Everybody can see where it is, so staying beside it is a miss. */
+  strict?: boolean;
+  /** Pulling takes at least `amount` seconds, and what was let go stays where it is. */
+  slow?: boolean;
 }
 /** Fingers may miss a place in the overview by this much. */
 export const ZONE_SLACK = 34;
@@ -82,7 +88,7 @@ export interface Case {
   parts: number[];
   /** Where the pieces lie. */
   pieces: Point[];
-  /** Pressure or slider. */
+  /** Pressure, slider, where a slow thing is pulled to, or how near the tip is. */
   value: number;
   target: number;
   /** The right places when guessing, by round. */
@@ -129,6 +135,8 @@ export type ClinicEvent =
   | { type: 'toolReturned' }
   /** One place of a step is finished. */
   | { type: 'partDone'; id: string; way: Way; tool: string | null; index: number; at: Point }
+  /** Something is being sought; `near` is 1 on the spot. */
+  | { type: 'sought'; id: string; near: number }
   | { type: 'touched'; id: string; way: Way; tool: string | null; at: Point }
   | { type: 'slipped'; id: string }
   /** Guessed wrong. */
@@ -208,6 +216,13 @@ const onSlider = (from: Point, to: Point, reach: number, x: number, y: number): 
 };
 const DIAL_EXACT = 0.07;
 const SAMPLE = 14;
+/** From here on it gets warmer. */
+const EARSHOT = 260;
+/** Where a thing is that is pulled slowly. */
+export const handleOf = (c: { readonly parts: readonly number[] }, move: { readonly at: readonly Point[]; readonly to?: readonly Point[] }, i: number): Point => {
+  const [a, b, k] = [move.at[i]!, move.to![i]!, c.parts[i] ?? 0];
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+};
 
 const dist = (a: Point, x: number, y: number): number => Math.hypot(a.x - x, a.y - y);
 
@@ -226,6 +241,9 @@ export class Clinic {
   private spot: Point = { x: 0, y: 0 };
   private doneAt: Point | null = null;
   private idle = 0;
+  /** Seconds beside something everybody can see, and when the last hint was heard. */
+  private astray = 0;
+  private soughtAt = -9;
   /** The place a tapping tool is on, and since when. */
   private over = -1;
   private tapped = -1;
@@ -509,8 +527,8 @@ export class Clinic {
     const move = this.moveOf(c);
     if (!move) return;
     this.over = this.tapped = -1;
-    c.parts = ['turn', 'beat', 'dial', 'choose'].includes(move.way) ? [0] : move.way === 'guess' ? Array.from({ length: move.amount }, () => 0) : move.at.map(() => 0);
-    c.answers = move.way === 'guess' ? c.parts.map(() => (move.look ? c.variant : this.rng.int(0, move.at.length - 1))) : [];
+    c.parts = ['turn', 'beat', 'dial', 'choose', 'seek'].includes(move.way) ? [0] : move.way === 'guess' ? Array.from({ length: move.amount }, () => 0) : move.at.map(() => 0);
+    c.answers = move.way === 'guess' || move.way === 'seek' ? c.parts.map(() => (move.look ? c.variant : this.rng.int(0, move.at.length - 1))) : [];
     c.pieces = move.way === 'fit' ? move.at.map((p) => ({ x: p.x, y: p.y })) : [];
     c.value = 0;
     if (move.way === 'beat') this.data.beat = { at: -9, good: false, inTime: 0 };
@@ -531,8 +549,8 @@ export class Clinic {
     const c = this.current;
     const move = c && this.moveOf(c);
     if (!c || !move) return;
-    if (move.way === 'press') c.value = 0;
-    if (move.way === 'pull') c.parts = c.parts.map((p) => (p < 1 ? 0 : p));
+    if (move.way === 'press' || move.way === 'seek') c.value = 0;
+    if (move.way === 'pull' && !move.slow) c.parts = c.parts.map((p) => (p < 1 ? 0 : p));
   }
 
   private point(x: number, y: number, down: boolean, finger?: Point): void {
@@ -605,6 +623,7 @@ export class Clinic {
       case 'choose': case 'guess': return move.at.some((p) => dist(p, x, y) <= reach);
       case 'turn': { const far = dist(first!, x, y); return far >= HUB && far <= (move.reach ?? 300); }
       case 'dial': return onSlider(first!, move.to![0]!, reach, x, y);
+      case 'seek': return dist(move.at[c.answers[0]!]!, x, y) <= reach;
     }
   }
 
@@ -613,7 +632,7 @@ export class Clinic {
     const reach = move.reach ?? REACH;
     let best = -1;
     let near = Infinity;
-    (move.way === 'fit' ? c.pieces : move.at).forEach((p, i) => {
+    (move.way === 'fit' ? c.pieces : move.slow ? move.at.map((_, i) => handleOf(c, move, i)) : move.at).forEach((p, i) => {
       const d = dist(p, x, y);
       if ((c.parts[i] ?? 0) < 1 && d <= reach && d < near) { best = i; near = d; }
     });
@@ -662,6 +681,7 @@ export class Clinic {
       }
       case 'pull': case 'fit': case 'press':
         this.held = this.placeAt(c, move, x, y);
+        if (move.slow && this.held >= 0) c.value = c.parts[this.held]!;
         if (this.held >= 0) touched(move.way === 'fit' ? c.pieces[this.held]! : move.at[this.held]!);
         return;
       case 'dial': case 'trace': return this.drag(c, x, y, x, y);
@@ -732,6 +752,7 @@ export class Clinic {
         const [from, to] = [move.at[held]!, move.to![held]!];
         const [dx, dy] = [to.x - from.x, to.y - from.y];
         const far = ((x - from.x) * dx + (y - from.y) * dy) / (dx * dx + dy * dy);
+        if (move.slow) { c.value = Math.max(0, Math.min(1, far)); return; }
         tool.working = true;
         this.idle = 0;
         c.parts[held] = Math.max(0, Math.min(0.999, far));
@@ -775,7 +796,7 @@ export class Clinic {
     } else if (move.way === 'dial') {
       if (Math.abs(c.value - c.target) <= DIAL_EXACT) this.grow(c, move, 0, 1);
       else this.emit({ type: 'slipped', id: c.id });
-    } else if (move.way === 'pull' && c.parts[this.held]! < 1) this.emit({ type: 'slipped', id: c.id });
+    } else if (move.way === 'pull' && !move.slow && c.parts[this.held]! < 1) this.emit({ type: 'slipped', id: c.id });
   }
 
   private grow(c: Case, move: Move, i: number, by: number): void {
@@ -786,7 +807,7 @@ export class Clinic {
     this.held = -1;
     this.doneAt = this.spot;
     c.value = move.way === 'dial' ? c.target : 0;
-    const at = move.to?.[i] ?? move.at[Math.min(i, move.at.length - 1)]!;
+    const at = move.to?.[i] ?? move.at[move.way === 'seek' ? c.answers[0]! : Math.min(i, move.at.length - 1)]!;
     this.emit({ type: 'partDone', id: c.id, way: move.way, tool: move.tool, index: i, at: { x: at.x, y: at.y } });
     if (c.parts.some((p) => p < 1)) return;
     this.emit({ type: 'stepDone', id: c.id, step: c.step });
@@ -850,6 +871,15 @@ export class Clinic {
       if (i >= 0) { this.idle = 0; return this.grow(c, move, i, STEP / move.amount); }
     } else if (move?.way === 'tap' && move.tool !== null && this.over >= 0) {
       if (s.time - this.tappedAt > TAP_AGAIN && this.placeAt(c, move, at.x, at.y) === this.over) this.tap(c, move, this.over);
+    } else if (move?.way === 'seek') {
+      this.seek(c, move, dist(move.at[c.answers[0]!]!, at.x, at.y));
+    } else if (move?.slow && this.held >= 0) {
+      const part = c.parts[this.held]!;
+      tool.working = c.value > part;
+      if (!tool.working) return;
+      this.idle = 0;
+      c.parts[this.held] = Math.min(c.value, part + STEP / move.amount, 0.999);
+      if (c.parts[this.held]! >= 0.97) this.grow(c, move, this.held, 1);
     } else if (move?.way === 'press' && this.held >= 0) {
       tool.working = true;
       c.value += STEP / move.amount;
@@ -864,6 +894,29 @@ export class Clinic {
     } else if ((this.idle += STEP) > 0.12) tool.working = false;
   }
 
+  /** One moment of looking for the right spot, `far` away from it. */
+  private seek(c: Case, move: Move, far: number): void {
+    const s = this.data;
+    s.tool.working = true;
+    this.idle = 0;
+    c.value = Math.max(0, 1 - far / EARSHOT);
+    if (far <= (move.reach ?? REACH)) {
+      this.astray = 0;
+      return this.grow(c, move, 0, STEP / move.amount);
+    }
+    // A short slip does not cost everything.
+    c.parts[0] = Math.max(0, c.parts[0]! - STEP / move.amount / 2);
+    if (move.strict) {
+      this.astray += STEP;
+      if (this.astray < 1.1 || far > EARSHOT) return;
+      this.astray = -2;
+      return this.emit({ type: 'missed', id: c.id, index: -1 });
+    }
+    if (s.time < this.soughtAt + 0.62 - c.value * 0.5) return;
+    this.soughtAt = s.time;
+    this.emit({ type: 'sought', id: c.id, near: c.value });
+  }
+
   /** What to do next. The help, the note and the test player all follow it. */
   next(): Hint | null {
     const s = this.data;
@@ -876,7 +929,7 @@ export class Clinic {
     if (!c || !move) return null;
     const index = Math.max(0, c.parts.findIndex((p) => p < 1));
     const [from, to] = [move.at[0]!, move.to?.[0]];
-    const at = move.way === 'fit' ? c.pieces[index]! : move.way === 'dial' ? { x: from.x + (to!.x - from.x) * c.value, y: from.y + (to!.y - from.y) * c.value } : move.way === 'guess' ? move.at[c.answers[index]!]! : move.at[index]!;
+    const at = move.way === 'fit' ? c.pieces[index]! : move.way === 'dial' ? { x: from.x + (to!.x - from.x) * c.value, y: from.y + (to!.y - from.y) * c.value } : move.way === 'guess' || move.way === 'seek' ? move.at[c.answers[index]!]! : move.slow ? handleOf(c, move, index) : move.at[index]!;
     return { kind: 'move', id: c.id, move, index, at };
   }
 }

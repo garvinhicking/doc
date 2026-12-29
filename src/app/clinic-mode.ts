@@ -103,6 +103,7 @@ export class ClinicMode implements Mode {
       case 'toolReturned': return sound.put();
       case 'partDone': return event.way === 'pull' ? sound.plop() : event.way === 'fit' ? sound.snap() : event.way === 'trace' ? sound.click(true) : event.way === 'press' ? sound.splat() : undefined;
       case 'touched': return event.way === 'sequence' ? sound.key(event.at.x) : event.way === 'tap' ? sound.boing() : sound.squeak();
+      case 'sought': return sound.ping(event.near);
       case 'slipped': return sound.boing();
       case 'missed': return this.art.gentle?.includes(event.id) ? sound.pop() : sound.nope();
       case 'revived': return sound.fanfare();

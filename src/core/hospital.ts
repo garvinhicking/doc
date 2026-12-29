@@ -6,11 +6,12 @@ import { Game } from './game';
 import { OPTICS } from './optics';
 import { Rng } from './rng';
 import { Seats, readSeats } from './seats';
+import { Salon } from './salon';
 import { SKIN } from './skin';
 import { TRAUMA } from './trauma';
 
-/** Who works in the hospital. A hairdresser does not. */
-export const DOCTORS = ['dentist', 'race', 'trauma', 'ent', 'skin', 'optics', 'beauty'] as const;
+/** Who works in the hospital. Even a hairdresser, because hair can be an emergency. */
+export const DOCTORS = ['dentist', 'salon', 'race', 'trauma', 'ent', 'skin', 'optics', 'beauty'] as const;
 export type Doctor = (typeof DOCTORS)[number];
 export const HOSPITAL_SEATS = 5;
 
@@ -20,16 +21,18 @@ export interface Card {
   guest: unknown;
 }
 
-const PLANS: Record<Exclude<Doctor, 'dentist' | 'race'>, Plan> = { trauma: TRAUMA, ent: ENT, skin: SKIN, optics: OPTICS, beauty: BEAUTY };
+const PLANS: Record<Exclude<Doctor, 'dentist' | 'salon' | 'race'>, Plan> = { trauma: TRAUMA, ent: ENT, skin: SKIN, optics: OPTICS, beauty: BEAUTY };
 
 /** Everybody is made by the rules of the doctor they are going to see. */
 function newcomer(doctor: Doctor, seed: number, level: 'easy' | 'tricky'): unknown {
   if (doctor === 'dentist') return new Game(seed).newcomer();
   if (doctor === 'race') return new Belly(seed).newcomer(level);
+  if (doctor === 'salon') return new Salon(seed).newcomer(level);
   return new Clinic(PLANS[doctor], seed).newcomer(level);
 }
 function isTreatable(doctor: Doctor, guest: unknown): boolean {
   if (doctor === 'dentist') return new Game(1).meet(guest) !== null;
+  if (doctor === 'salon') return new Salon(1).admit(guest);
   return doctor === 'race' ? new Belly(1).admit(guest) : new Clinic(PLANS[doctor], 1).admit(guest);
 }
 

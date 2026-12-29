@@ -4,17 +4,19 @@ import { BONE, HEART, type InjuryId, LIPS, NEEDLES, PHONE_KEYS, SHARDS } from '.
 import { partBox } from '../core/salon-head';
 import { drawBody, shirtOf } from './body-art';
 import { at, birds, cactusFace, drawBandage, drawMotif, drawPalm, drawPlaster, limb, sparkles, turned } from './clinic-draw';
+import { drawBlood, drawCt, drawEcg, drawFind, drawOxygen, drawPressure, drawSonar, pointing, slideOf } from './exam-art';
 import { type ClinicArt, type Moment, tiledRoom } from './clinic-scene';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, shadeOf, smooth, starPoly, wonkyBox } from './ink';
 import { TRAUMA_SOUNDS, TRAUMA_TOOL_NAMES, createTraumaTool } from './trauma-tools';
 
 const NAMES: Record<InjuryId, string> = {
   fracture: 'Arm gebrochen', cut: 'Knie zerkratzt', cactus: 'Bauch voller Stacheln', burn: 'Hand verbrannt', muscle: 'Wade gezerrt', blood: 'Blut abnehmen', bump: 'Riesenbeule',
-  shoulder: 'Schulter ausgekugelt', bottle: 'Finger in der Flasche', splinter: 'Splitter im Fuß', cpr: 'Notfall!',
+  shoulder: 'Schulter ausgekugelt', bottle: 'Finger in der Flasche', splinter: 'Splitter im Fuß', pressure: 'Blutdruck messen', sonar: 'Ultraschall', ecg: 'EKG', oxygen: 'Sauerstoff messen', ct: 'CT im Riesen-Donut', cpr: 'Notfall!',
 };
 const COMPLAINTS: Record<InjuryId, string> = {
   fracture: '„Ich bin vom Einhorn gefallen!“', cut: '„Die Rutsche war kürzer als gedacht.“', cactus: '„Ich hab mit dem Kaktus gekuschelt.“', burn: '„Der Toaster hat zurückgetoastet!“', muscle: '„Ich hab gegen eine Schnecke verloren.“',
-  blood: '„Pieksen? Ich? Och nö …“', bump: '„Die Tür war zu. Ich nicht.“', shoulder: '„Mein Drachen wollte in den Urlaub.“', bottle: '„Da war noch ein Tropfen drin!“', splinter: '„Barfuß übers Piratenschiff gerannt.“', cpr: 'Tatütata! Hier geht es um Sekunden!',
+  blood: '„Pieksen? Ich? Och nö …“', bump: '„Die Tür war zu. Ich nicht.“', shoulder: '„Mein Drachen wollte in den Urlaub.“', bottle: '„Da war noch ein Tropfen drin!“', splinter: '„Barfuß übers Piratenschiff gerannt.“', pressure: '„Mein Herz ist Achterbahn gefahren.“', sonar: '„In meinem Bauch quietscht was!“', ecg: '„Mein Herz macht Hampelmänner.“', oxygen: '„Ich hab 100 Kerzen ausgepustet!“', ct: '„Mein Helm hat eine Delle. Und ich?“',
+  cpr: 'Tatütata! Hier geht es um Sekunden!',
 };
 const STEPS: Record<InjuryId, readonly string[]> = {
   fracture: ['Röntgen: Halt das Gerät über den Arm!', 'Knochen-Puzzle! Zieh jedes Stück an seinen Platz.', 'Gips drauf! Verstreich ihn auf dem ganzen Arm.', 'Welches Bild soll auf den Gips?', 'Sechs Wochen später: Säg den Gips auf! Die Säge kitzelt nur.'],
@@ -22,7 +24,15 @@ const STEPS: Record<InjuryId, readonly string[]> = {
   cactus: ['Zieh jeden Stachel mit der Pinzette raus!', 'Jetzt kühlende Salbe auf die Pikser reiben!', 'Welches Pflaster soll drauf?'],
   burn: ['Lange kühlen! Halt lauwarmes Wasser auf jede rote Stelle.', 'Leg das saubere Brandtuch auf die Hand!', 'Kreise um die Hand: lockerer Verband!'],
   muscle: ['Kühl die Wade mit dem Eisbeutel!', 'Kleb das Sportband rund um den Muskel!', 'Bein hoch! Schieb das Kissen unter die Wade.'],
-  blood: ['Kreise um den Arm: Stauband anlegen!', 'Klopf drei Mal, dann zeigt sich die Ader.', 'Sauber machen: Spray in Kreisen verreiben!', 'Kleiner Pieks! Halt still, bis das Röhrchen voll ist.', 'Voll! Zieh das Stauband ab.', 'Tapfer! Welches Pflaster soll drauf?'],
+  blood: [
+    'Kreise um den Arm: Stauband anlegen!', 'Taste mit dem Finger: Wo wölbt sich die Ader? Da kurz bleiben!', 'Sauber machen: Spray in Kreisen verreiben!', 'Ziel genau auf die blaue Ader und halt still. Kleiner Pieks!',
+    'Zieh den Kolben auf, schön langsam!', 'Voll! Erst das Stauband abziehen.', 'Nadel raus! Drück den Tupfer drauf.', 'Tapfer! Welches Pflaster soll drauf?',
+  ],
+  pressure: ['Kreise um den Arm: Manschette anlegen!', 'Pump die Manschette auf!', 'Halten lässt Luft ab. Lass los, wenn es klopft, dann, wenn es still ist!', 'Ratsch! Zieh die Manschette ab.'],
+  sonar: ['Brrr, kalt! Verreib das Gel auf dem Bauch.', 'Fahr mit dem Schallkopf über den Bauch. Wo wird das Bild klar?', 'Was war da auf dem Bildschirm?', 'Wisch das Gel wieder ab!'],
+  ecg: ['Kleb jeden Punkt auf seine Farbe!', 'Das Herz malt eine Linie. Fahr sie mit dem Finger nach!', 'Plopp! Zieh alle Punkte wieder ab.'],
+  oxygen: ['Steck das Krokodil auf den Finger! Es beißt nicht.', 'Zwei Mal tief einatmen: halten und im grünen Feld loslassen!', 'Welches Pflaster möchte der Finger?'],
+  ct: ['Kein Metall im Riesen-Donut! Leg alles in die Kisten.', 'Schieb die Liege in den Donut!', 'Ganz still! Halt den roten Knopf gedrückt.', 'Schieb den Regler, bis das Bild scharf ist!'],
   bump: ['Kühl die Beule mit dem Eisbeutel!', 'Leucht in beide Augen! Werden die Pupillen klein?', 'Welches Pflaster soll drauf?'],
   shoulder: ['Röntgen: Wo ist die Kugel hin?', 'Zieh den Arm zurück ins Gelenk, bis es ploppt!', 'Kreise um die Schulter: Armschlinge binden!'],
   bottle: ['Seif den Finger ein, dann flutscht es!', 'Dreh die Flasche im Kreis, bis sie locker ist!', 'Und jetzt zieh! Hau ruck!'],
@@ -33,13 +43,14 @@ const FACTS: Record<InjuryId, string> = {
   fracture: 'Wie neu! Ein Knochen baut an der Bruchstelle neues Gewebe und wächst zusammen.', cut: 'Super genäht! Steckt bei dir mal etwas tief drin: drin lassen und zum Arzt.', cactus: 'Alle raus! Kakteen lieber nur mit den Augen streicheln.',
   burn: 'Gut gemacht! In echt etwa 10 Minuten lauwarm kühlen. Kein Eis, keine Salbe, Erwachsene holen!', muscle: 'Pause, Eis, Druck, Hochlagern: So wird der Muskel wieder munter.', blood: 'Fertig! Dein Körper macht das bisschen Blut schnell wieder nach.',
   bump: 'Beule gebändigt! Wird dir danach übel oder schwindlig: sofort zum Arzt.', shoulder: 'Plopp, drin! Das dürfen nur Profis, niemals selbst versuchen.', bottle: 'Frei! Seife macht alles flutschig.', splinter: 'Raus damit! Das Knie zuckt ganz von allein, das heißt Reflex.',
+  pressure: 'Alles prima! Die erste Zahl ist der Druck, wenn das Herz pumpt, die zweite, wenn es ausruht.', sonar: 'Ultraschall macht aus Tönen Bilder, ganz ohne Pieks. Hast du mal etwas verschluckt? Sofort Erwachsenen sagen!',
+  ecg: 'Dein Herz macht winzigen Strom. Das EKG malt ihn auf. Weh tut das nie.', oxygen: 'Mit rotem Licht sieht der Clip, wie viel Sauerstoff im Blut ist. 95 bis 100 ist super.', ct: 'Das CT macht viele Röntgenbilder rundherum. Gemacht wird es nur, wenn es sein muss.',
   cpr: 'Gerettet! 112 wählen, drücken, nicht aufhören: Das kann jeder lernen.',
 };
 const FUNNY = ['„Hihi, das kitzelt!“', '„Damit repariert mein Opa sein Fahrrad!“', '„Falsche Baustelle!“', '„Bist du sicher, dass du Arzt bist?“', '„Das ist mein Lieblingskörperteil!“'] as const;
 const SPECIAL: Record<string, string> = {
   'ice:burn': 'Kein Eis auf Verbrennungen! Das tut der Haut noch mehr weh. Nimm Wasser.', 'saw:burn': '„Die Säge? Nur über meinen Gips!“', 'hammer:bump': '„Noch eine Beule? Nein danke!“', 'salve:burn': 'Keine Salbe auf frische Verbrennungen! Erst Wasser, dann ein sauberes Tuch.', 'sponge:cut': 'Halt, da stecken noch Scherben! Zieh sie zuerst raus.', 'water:muscle': '„Jetzt ist meine Wade geduscht.“', 'needle:cactus': '„Noch mehr Stacheln? Echt jetzt?“',
 };
-const JUICE = [0xb9f08a, 0xff9ac4, 0x9fd8ff, 0xffd21f] as const;
 
 /** How far everything before is done: 1 if the step is behind us, the share of the place while it runs. */
 const share = (c: ReadonlyCase, step: number, part = 0): number => (c.solved || c.step > step ? 1 : c.step === step ? c.parts[part] ?? 0 : 0);
@@ -205,30 +216,6 @@ function drawCalf(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void {
   if (c.solved) sparkles(g, 0, 380, m.time, 220);
 }
 
-function drawElbow(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void {
-  const y = 420;
-  limb(g, [[-1500, y - 40], [-560, y - 10], [-100, y], [120, y + 6], [560, y - 20], [1500, y - 60]], 230, skin);
-  inkStroke(g, [[20, y - 86], [44, y - 60], [30, y - 30]], 9, shadeOf(skin, 0.4), 0.2);
-  const found = c.solved ? 0 : share(c, 1);
-  const loose = c.step === 4 && !c.solved ? c.parts[0]! : 0;
-  const strapped = c.solved || c.step > 4 ? 0 : share(c, 0);
-  if (found > 0) {
-    const swell = 12 + found * 18 + Math.sin(m.time * 7) * 3;
-    inkStroke(g, [[-120, y + 26], [-30, y - 12], [60, y + 6], [180, y - 26]], swell, mix(skin, 0x3a6bff, 0.25 + found * 0.4), 0.3);
-    if (found === 1) for (const s of [-1, 1]) g.circle(40 + s * 12, y - 6, 5).fill(INK);
-  }
-  if (strapped > 0) drawBandage(g, -210, y - loose * 230, 110 + loose * 60, 262 * (1 - loose * 0.5), strapped, false, 0x9b7be8);
-  if (c.step === 2 && !c.solved) for (let i = 0; i < 7; i++) if (c.parts[0]! > i / 7) { g.circle(40 + Math.cos(i * 2.2) * 60, y + Math.sin(i * 2.2) * 48, 15).fill({ color: 0xffffff, alpha: 0.75 }); }
-  if (c.step >= 3 && !c.solved) {
-    // The juice runs into a glass that everybody can see.
-    const s = c.step === 3 ? c.parts[0]! : 1;
-    inkShape(g, wonkyBox(-326, 580, 78, 210, 30, 2), { fill: 0xeaffff, line: 8 });
-    if (s > 0) g.roundRect(-316, 780 - 188 * s, 58, 188 * s, 22).fill(JUICE[c.variant % 4]!);
-    for (let i = 0; i < 4; i++) if (s > i / 4) g.circle(-300 + (i % 2) * 24, 768 - i * 40 * s - ((m.time * 30 + i * 9) % 12), 6).fill({ color: 0xffffff, alpha: 0.8 });
-  }
-  if (c.solved) { drawPlaster(g, c.picked[5] ?? 0, 40, y, 1.3); sparkles(g, 40, y, m.time, 200); }
-}
-
 function drawShoulder(g: Graphics, c: ReadonlyCase, m: Moment, skin: number, shirt: number): void {
   const pulled = share(c, 1);
   const { tool } = m.state;
@@ -273,12 +260,7 @@ function drawBottle(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void
   const off = share(c, 2);
   const spin = c.step === 1 && !c.solved ? c.parts[0]! * Math.PI * 4 : 0;
   const jig = Math.sin(m.time * 20) * m.jelly * 6;
-  // A fist with one finger up
-  limb(g, [[0, 1080], [0, 700]], 190, skin);
-  limb(g, [[0, 640], [4 + jig, 380], [0, 250]], 84, c.solved ? skin : mix(skin, 0xff5f7a, 0.35));
-  for (let i = 0; i < 3; i++) limb(g, [[-66 + i * 74, 600], [-70 + i * 78, 690]], 72, skin, 8);
-  inkShape(g, smooth([[-140, 610], [0, 580], [140, 606], [156, 720], [110, 820], [-110, 820], [-158, 720]], true, 7), { fill: skin, line: 9, shade: true, lit: 0.94 });
-  limb(g, [[-130, 740], [-30, 700], [60, 712]], 66, skin, 8);
+  pointing(g, skin, c.solved ? skin : mix(skin, 0xff5f7a, 0.35), jig, 580);
   if (c.solved) { for (const s of [-1, 1]) g.circle(s * 14, 272, 6).fill(INK); inkStroke(g, [[-14, 296], [0, 306], [14, 296]], 7, INK, 0.4); sparkles(g, 0, 320, m.time, 200); }
   const y = c.solved ? 150 : -240 * off;
   const x = c.solved ? 250 : jig;
@@ -385,7 +367,7 @@ function digit(g: Graphics, n: number, x: number, y: number, k: number): void {
 export const TRAUMA_ART: ClinicArt = {
   shelf: 'Notaufnahme', listTitle: 'Aua-Liste', cheers: ['Knochenstark!', 'Aua ade!', 'Geflickt!', 'Heile, heile!'],
   callAbove: 'Jetzt verarztet', callBelow: (other) => `${other} hält Händchen`,
-  rings: ['fracture:0', 'shoulder:0'],
+  rings: ['fracture:0', 'shoulder:0', 'blood:6'],
   toolNames: TRAUMA_TOOL_NAMES, sounds: TRAUMA_SOUNDS, tool: createTraumaTool,
   name: (c) => NAMES[c.id as InjuryId], complaint: (c) => COMPLAINTS[c.id as InjuryId], steps: (id) => STEPS[id as InjuryId], fact: (id) => FACTS[id as InjuryId],
   funny: (tool, id, n) => SPECIAL[`${tool}:${id}`] ?? FUNNY[n % FUNNY.length]!,
@@ -393,6 +375,8 @@ export const TRAUMA_ART: ClinicArt = {
   headPlace: (zone, m) => {
     const scale = 0.42;
     if (zone === null) return { x: 0, y: 0, scale };
+    const ct = zone === 'head' ? m.state.cases.find((c) => c.zone === zone && c.id === 'ct') : undefined;
+    if (ct) return { x: 0, y: 400 - 250 * slideOf(ct), scale };
     if (zone === 'head') return { x: 0, y: 0, scale: 1 };
     if (zone === 'shoulder') return { x: -110, y: 0, scale: 0.5 };
     if (zone === 'chest') return { x: 0, y: 0, scale, tilt: m.move && m.jelly > 0.1 ? Math.sin(m.time * 30) * 0.02 * m.jelly : 0 };
@@ -415,7 +399,7 @@ export const TRAUMA_ART: ClinicArt = {
     const down = m.state.phase === 'alarm';
     if (down && !m.calm) for (const s of [-1, 1]) back.circle(s * 900, 500, 700).fill({ color: 0x3a7bff, alpha: Math.max(0, s * Math.sin(m.time * 5)) * 0.3 });
     drawBody(back, front, m);
-    if (down || m.state.cases.some((c) => c.zone === 'head' && !c.solved)) birds(front, 0, 60, 150, m.time, 3);
+    if (down || m.state.cases.some((c) => c.id === 'bump' && !c.solved)) birds(front, 0, 60, 150, m.time, 3);
   },
   near: (back, front, c, m) => {
     const { look } = m.state.head;
@@ -427,7 +411,12 @@ export const TRAUMA_ART: ClinicArt = {
       case 'cactus': return drawBellyUp(back, c, m, skin, shirt);
       case 'burn': return drawBurn(back, c, m, skin);
       case 'muscle': return drawCalf(back, c, m, skin);
-      case 'blood': return drawElbow(back, c, m, skin);
+      case 'blood': return drawBlood(back, c, m, skin);
+      case 'pressure': return drawPressure(back, front, c, m, skin);
+      case 'sonar': return drawSonar(back, front, c, m, skin, shirt);
+      case 'ecg': return drawEcg(back, front, c, m, skin, shirt);
+      case 'oxygen': return drawOxygen(back, front, c, m, skin);
+      case 'ct': return drawCt(back, front, c, m, skin, shirt);
       case 'bump': return drawHeadCase(front, c, m, skin);
       case 'shoulder': return drawShoulder(front, c, m, skin, shirt);
       case 'bottle': return drawBottle(back, c, m, skin);
@@ -435,12 +424,15 @@ export const TRAUMA_ART: ClinicArt = {
       case 'cpr': return drawChest(back, front, c, m, skin, shirt);
     }
   },
-  tile: (g, c, i, x, y) => { if (c.id === 'fracture') drawMotif(g, i, x, y, 1.7); else drawPlaster(g, i, x, y, 0.62); },
+  tile: (g, c, i, x, y) => { if (c.id === 'fracture') drawMotif(g, i, x, y, 1.7); else if (c.id === 'sonar') drawFind(g, i, x, y, 0.95, [0xffd21f, 0xdfe6ff, 0xff8ac6, 0x5fd0ff][i]!); else drawPlaster(g, i, x, y, 0.62); },
   react: (event, fx, m) => {
     const { x, y } = m.state.tool;
     switch (event.type) {
       case 'collapsed': return 'Huch! Umgekippt! Schnell, ein Notfall!';
-      case 'splashed': fx.burst('puff', 14, LIPS.x, LIPS.y, { speed: 420, gravity: -80, life: 0.9 }); return 'Pffft! Etwas viel Luft. Macht nichts!';
+      case 'splashed':
+        if (event.id === 'pressure') return 'Pffft! Ein bisschen weit. Macht nichts!';
+        if (event.id === 'oxygen') { fx.burst('puff', 14, 0, 560, { speed: 420, gravity: -80, life: 0.9 }); return 'Puuuh! Das war viel Luft. Macht nichts!'; }
+        fx.burst('puff', 14, LIPS.x, LIPS.y, { speed: 420, gravity: -80, life: 0.9 }); return 'Pffft! Etwas viel Luft. Macht nichts!';
       case 'beat':
         if (event.good) fx.burst('star', 3, HEART.x, HEART.y - 60, { speed: 380, gravity: 200, life: 0.5 });
         return event.count > 4 && !event.good && event.count % 6 === 0 ? 'Achte auf den Ring: Drück, wenn er das Herz trifft!' : null;
@@ -448,8 +440,15 @@ export const TRAUMA_ART: ClinicArt = {
         if (event.id === 'cpr' && event.way === 'tap') return '„Hallo! Hörst du mich?“';
         if (event.id === 'splinter' && event.way === 'tap') fx.burst('star', 4, event.at.x, event.at.y, { speed: 300, life: 0.5 });
         return null;
-      case 'partDone': if (event.id === 'bump' && event.tool === 'torch') return 'Pupille wird klein. Sehr gut!'; return null;
+      case 'missed': return event.id === 'blood' ? '„Hihi, daneben!“ Ziel auf die blaue Ader.' : null;
+      case 'partDone':
+        if (event.id === 'pressure' && event.way === 'press') return event.index ? 'Still! Das ist die zweite Zahl.' : 'Es klopft! Das ist die erste Zahl. Jetzt weiter ablassen!';
+        if (event.id === 'ecg' && event.way === 'pull') fx.burst('star', 5, event.at.x, event.at.y, { speed: 320, life: 0.5 });
+        if (event.id === 'bump' && event.tool === 'torch') return 'Pupille wird klein. Sehr gut!'; return null;
       case 'stepDone':
+        if (event.id === 'blood' && event.step === 1) return 'Da ist sie! Hallo, Ader!';
+        if (event.id === 'sonar' && event.step === 1) return 'Da ist ja was!';
+        if (event.id === 'ct' && event.step === 3) return ['Ein Hamster im Rad! Daher die vielen Ideen.', 'Popcorn! Da oben ist immer was los.', 'Eine Discokugel! Jetzt ist alles klar.', 'Ein Goldfisch! Deshalb vergisst du die Mütze.'][m.state.cases.find((e) => e.id === 'ct')!.variant] ?? null;
         if (event.id === 'fracture' && event.step === 4) fx.burst('dust', 24, 0, 420, { speed: 520, life: 0.9 });
         if (event.id === 'shoulder' && event.step === 1) { fx.burst('star', 16, -20, 430, { speed: 520, life: 0.8 }); return 'PLOPP! Wieder drin!'; }
         if (event.id === 'bottle' && event.step === 2) { fx.burst('foam', 16, x, y, { speed: 420, life: 0.8 }); return 'PLOPP! Freiheit!'; }

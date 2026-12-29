@@ -29,8 +29,14 @@ for (let i = 2; i < 7 && met.size < 7; i++) {
   if (met.size === 7) break;
   const at = await page.evaluate(() => { const r = window.debug.everybodyOut(); return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
   await page.mouse.click(at.x, at.y);
-  await skip(3300);
+  await skip(5600);
   await snap(`raum-${i}`);
+}
+if (process.env.EXITS) {
+  await page.evaluate(() => { window.debug.lobby.exits = ['crawl', 'hop', 'angel', 'rocket', 'crawl']; });
+  const at = await page.evaluate(() => { const r = window.debug.everybodyOut(); return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  await page.mouse.click(at.x, at.y);
+  for (let i = 1; i <= 8; i++) { await skip(400); await snap(`raus-${i}`); }
 }
 await browser.close();
 await server.close();

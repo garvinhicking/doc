@@ -6,7 +6,7 @@ import {
   BEARD_SHAPES, type BeardShape, FACE_PARTS, type FacePart, type Hairdo, type Head, LEAST_FOR_HAIRDO, LOCK_REACH, type Lock, type Paint, SPOTS, type Spot, STUBBLE,
   type View, createHead, hang, inShape, lockAt, locksAt, partBox, spotPoint, tuftPoint,
 } from './salon-head';
-import { Seats, isHead, readSeats } from './seats';
+import { Seats, copyOf, isHead, readSeats } from './seats';
 import { type Task, type Wish, createWishes, fulfilled, isWish, suits, guardLength, taskFor } from './salon-wishes';
 
 export type SalonLevel = 'easy' | 'tricky';
@@ -110,6 +110,9 @@ const MOVED = 40;
 /** Whether this make-up belongs there. */
 const paints = (tool: SalonTool, part: FacePart): boolean => (tool === 'lipstick' ? part === 'lips' : part.startsWith(tool === 'blush' ? 'cheek' : 'eye'));
 
+interface SalonGuest { head: Head; wishes: Wish[] }
+const readGuest = ({ head, wishes }: Record<string, unknown>): SalonGuest | null => (isHead(head) && Array.isArray(wishes) && wishes.length > 0 && wishes.every(isWish) ? { head, wishes } : null);
+
 export class Salon {
   private readonly data: SalonState;
   private readonly rng: Rng;
@@ -126,7 +129,9 @@ export class Salon {
   /** Lock under the finger that was finished in this stroke; it must be left before the tool works on it again. */
   private finished = -1;
   private readonly wanted: readonly Wish[] | undefined;
-  private readonly seats = new Seats<{ head: Head; wishes: Wish[] }>();
+  private readonly seats = new Seats<SalonGuest>();
+  /** Wishes of somebody who was sent here. */
+  private first: readonly Wish[] | undefined;
 
   constructor(seed: number, options: { wishes?: readonly Wish[]; fitting?: boolean } = {}) {
     this.wanted = options.wishes;
@@ -158,10 +163,27 @@ export class Salon {
 
   private fillSeats(): void {
     const s = this.data;
-    s.guests = this.seats.fill((others) => {
-      const head = createHead(this.rng, (others.at(-1) ?? s).head.look);
-      return { head, wishes: this.wanted ? [...this.wanted] : createWishes(this.rng, head, this.count(s.customer + 1)) };
-    });
+    s.guests = this.seats.fill((others) => this.createGuest((others.at(-1) ?? s).head.look));
+  }
+
+  private createGuest(previous: Head['look']): SalonGuest {
+    const head = createHead(this.rng, previous);
+    return { head, wishes: this.wanted ? [...this.wanted] : createWishes(this.rng, head, this.count(this.data.customer + 1)) };
+  }
+
+  /** Somebody for the hospital's waiting room. */
+  newcomer(level: SalonState['level']): SalonGuest {
+    this.data.level = level;
+    return this.createGuest(this.data.head.look);
+  }
+
+  /** Before the start: this one is the first customer. Returns whether their wishes can be read. */
+  admit(card: unknown): boolean {
+    const [guest] = readSeats([copyOf(card)], readGuest);
+    if (this.data.phase !== 'title' || !guest) return false;
+    this.data.head = guest.head;
+    this.first = guest.wishes;
+    return true;
   }
 
   private emit(event: SalonEvent): void {
@@ -177,7 +199,7 @@ export class Salon {
       return;
     }
     if (command.type === 'seat') {
-      this.seats.put(readSeats(command.seats, ({ head, wishes }) => (isHead(head) && Array.isArray(wishes) && wishes.length > 0 && wishes.every(isWish) ? { head, wishes } : null)));
+      this.seats.put(readSeats(command.seats, readGuest));
       return;
     }
     if (command.type === 'start') {
@@ -186,7 +208,7 @@ export class Salon {
       s.players = (command.players ?? []).slice(0, 2).map((name, i) => name.trim().slice(0, 12) || ['Schnippel', 'Lockenkopf'][i]!);
       if (s.players.length === 2 && s.players[0] === s.players[1]) s.players[1] = `${s.players[1]!.slice(0, 10)} 2`;
       this.emit({ type: 'started' });
-      return this.welcome();
+      return this.welcome(this.first);
     }
     if (s.announcing) {
       if (command.type !== 'beginTurn' || s.time - s.announcedAt < CALL_SECONDS) return;

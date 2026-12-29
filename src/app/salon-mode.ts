@@ -20,6 +20,7 @@ export class SalonMode implements Mode {
 
   constructor(private readonly host: ModeHost, wish?: Wish) {
     this.salon = new Salon(host.seed, wish && { wishes: [wish], fitting: true });
+    if (host.hospital) this.salon.admit(host.hospital.guest);
     if (host.seats) this.salon.dispatch({ type: 'seat', seats: host.seats.kept });
     this.scene = new SalonScene(host.width, host.compact, this.salon.state, host.snap);
     this.scene.trigger = host.trigger;
@@ -56,6 +57,7 @@ export class SalonMode implements Mode {
 
   private invite(): void {
     const { salon } = this;
+    if (this.host.hospital) return this.host.hospital.leave();
     salon.dispatch({ type: 'invite' });
     const { guests, players, player } = salon.state;
     if (!guests.length) return;

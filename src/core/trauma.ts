@@ -1,9 +1,9 @@
 import type { Move, Plan, Point } from './clinic';
 
 /** The emergency room: funny accidents, no blood, and everybody gets well. Places are those of the close-up. */
-export const TRAUMA_TOOLS = ['sponge', 'tweezers', 'needle', 'xray', 'plaster', 'saw', 'water', 'ice', 'salve', 'bandage', 'tape', 'strap', 'spray', 'tube', 'torch', 'hammer', 'soap', 'bag'] as const;
+export const TRAUMA_TOOLS = ['sponge', 'tweezers', 'needle', 'xray', 'plaster', 'saw', 'water', 'ice', 'salve', 'bandage', 'tape', 'strap', 'spray', 'syringe', 'cuff', 'gel', 'probe', 'torch', 'hammer', 'soap', 'bag'] as const;
 export type TraumaTool = (typeof TRAUMA_TOOLS)[number];
-export const INJURIES = ['fracture', 'cut', 'cactus', 'burn', 'muscle', 'blood', 'bump', 'shoulder', 'bottle', 'splinter', 'cpr'] as const;
+export const INJURIES = ['fracture', 'cut', 'cactus', 'burn', 'muscle', 'blood', 'bump', 'shoulder', 'bottle', 'splinter', 'pressure', 'sonar', 'ecg', 'oxygen', 'ct', 'cpr'] as const;
 export type InjuryId = (typeof INJURIES)[number];
 
 const p = (x: number, y: number): Point => ({ x, y });
@@ -27,6 +27,19 @@ export const LIPS: Point = p(0, 236);
 export const EMERGENCY = '112';
 export const COMPRESSIONS = 30;
 export const BREATHS = 2;
+
+/** Where the vein can be; everybody has it somewhere else. */
+export const VEINS: readonly Point[] = [p(-20, 376), p(62, 452), p(138, 396), p(16, 468)];
+/** The bulb of the blood pressure cuff. */
+export const BULB: Point = p(170, 690);
+/** Where something can be in the belly. */
+export const FINDS: readonly Point[] = [p(-170, 360), p(130, 330), p(-90, 560), p(170, 540)];
+/** Red, yellow, green and black, on the sides where they belong: red is the right arm of the patient. */
+export const PADS: readonly Point[] = [p(-150, 330), p(150, 330), p(150, 540), p(-150, 540)];
+export const HEARTLINE: readonly Point[] = [p(-280, 710), p(-190, 710), p(-140, 676), p(-90, 710), p(-46, 736), p(-6, 590), p(40, 790), p(86, 710), p(140, 670), p(200, 710), p(280, 710)];
+/** What has to stay outside the big ring, and where it is put. */
+export const METAL: readonly Point[] = [p(-150, 590), p(0, 430), p(150, 590)];
+export const BOXES: readonly Point[] = [p(-290, 690), p(290, 560), p(290, 700)];
 
 /** Pulls straight away from the skin, a little to the side the thing leans to. */
 const outwards = (points: readonly Point[], far: number): Point[] => points.map(({ x, y }) => p(x + Math.sign(x || 1) * far * 0.45, y - far));
@@ -75,11 +88,13 @@ export const AILMENTS: Record<InjuryId, Plan['ailments'][string]> = {
   blood: {
     zone: 'elbow', variants: 4, moves: [
       { tool: 'strap', way: 'turn', at: [p(-210, 420)], amount: 2, reach: 230 },
-      { tool: null, way: 'tap', at: [p(40, 420)], amount: 3, reach: 90 },
-      wipe('spray', [p(40, 420)], 380),
-      { tool: 'tube', way: 'hold', at: [p(40, 420)], amount: 2.2, reach: 80 },
+      { tool: null, way: 'seek', at: VEINS, amount: 0.8, reach: 46, look: true },
+      wipe('spray', [p(50, 420)], 380, 150),
+      { tool: 'syringe', way: 'seek', at: VEINS, amount: 0.6, reach: 36, look: true, strict: true },
+      { tool: null, way: 'pull', at: [p(60, 690)], to: [p(250, 690)], amount: 3, reach: 90, slow: true },
       // The strap comes off before the needle does.
       { tool: null, way: 'pull', at: [p(-210, 340)], to: [p(-210, 110)], amount: 1, reach: 120 },
+      { tool: 'sponge', way: 'hold', at: [p(50, 420)], amount: 1.6, reach: 140 },
       motif,
     ],
   },
@@ -112,6 +127,45 @@ export const AILMENTS: Record<InjuryId, Plan['ailments'][string]> = {
       motif,
     ],
   },
+  pressure: {
+    zone: 'arm', moves: [
+      { tool: 'cuff', way: 'turn', at: [p(-150, 420)], amount: 2, reach: 240 },
+      { tool: null, way: 'tap', at: [BULB], amount: 7, reach: 95 },
+      // Once when the knocking begins, once when it ends.
+      { tool: null, way: 'press', at: [BULB, BULB], amount: 2.6, reach: 95 },
+      { tool: null, way: 'pull', at: [p(-150, 330)], to: [p(-150, 110)], amount: 1, reach: 120 },
+    ],
+  },
+  sonar: {
+    zone: 'belly', variants: 4, moves: [
+      wipe('gel', [p(-90, 430), p(90, 440)], 380, 125),
+      { tool: 'probe', way: 'seek', at: FINDS, amount: 1, reach: 58, look: true },
+      { tool: null, way: 'guess', at: TILES, amount: 1, reach: TILE_REACH, look: true },
+      wipe('sponge', [p(-90, 430), p(90, 440)], 380, 125),
+    ],
+  },
+  ecg: {
+    zone: 'heart', moves: [
+      { tool: null, way: 'fit', at: [p(78, 740), p(-234, 740), p(234, 740), p(-78, 740)], to: PADS, amount: 1, reach: 76 },
+      { tool: null, way: 'trace', at: HEARTLINE, amount: 1, reach: 60 },
+      { tool: null, way: 'pull', at: PADS, to: PADS.map(({ x, y }) => p(x + Math.sign(x) * 120, y - 90)), amount: 1, reach: 80 },
+    ],
+  },
+  oxygen: {
+    zone: 'finger', moves: [
+      { tool: null, way: 'fit', at: [p(230, 700)], to: [p(0, 290)], amount: 1, reach: 110 },
+      { tool: null, way: 'press', at: [p(0, 690), p(0, 690)], amount: 2.4, reach: 130 },
+      motif,
+    ],
+  },
+  ct: {
+    zone: 'head', variants: 4, moves: [
+      { tool: null, way: 'fit', at: METAL, to: BOXES, amount: 1, reach: 85 },
+      { tool: null, way: 'pull', at: [p(0, 740)], to: [p(0, 520)], amount: 1, reach: 130 },
+      { tool: null, way: 'hold', at: [p(0, 720)], amount: 2.5, reach: 110 },
+      { tool: null, way: 'dial', at: [p(-220, 740)], to: [p(220, 740)], amount: 1, reach: 90 },
+    ],
+  },
   cpr: {
     zone: 'chest', moves: [
       { tool: null, way: 'tap', at: [p(-190, 400)], amount: 3, reach: 105 },
@@ -127,7 +181,7 @@ export const TRAUMA: Plan = {
   tools: TRAUMA_TOOLS,
   zones: {
     head: { at: p(6, 92), r: 74 }, shoulder: { at: p(150, 405), r: 62 }, elbow: { at: p(232, 510), r: 62 }, finger: { at: p(300, 625), r: 62 },
-    arm: { at: p(-226, 500), r: 62 }, hand: { at: p(-300, 625), r: 62 }, belly: { at: p(0, 545), r: 85 }, chest: { at: p(0, 420), r: 60 },
+    arm: { at: p(-226, 500), r: 62 }, hand: { at: p(-300, 625), r: 62 }, belly: { at: p(0, 545), r: 85 }, chest: { at: p(0, 420), r: 60 }, heart: { at: p(-42, 398), r: 56 },
     knee: { at: p(-92, 745), r: 58 }, calf: { at: p(-104, 865), r: 58 }, foot: { at: p(108, 880), r: 70 },
   },
   ailments: AILMENTS,

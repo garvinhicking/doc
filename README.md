@@ -1,6 +1,6 @@
 # Dr. Wackelzahn
 
-Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr „Krankenhaus“ oder „Facharzt“. Im Krankenhaus warten fünf Leute auf fünf verschiedene Ärzte. Wen ihr hereinholt, der bestimmt, was ihr als Nächstes seid. Beim Facharzt klappt die Leiste auf, und ihr bleibt bei einem Beruf: Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt, Schönheitschirurg oder in der Augen-Werkstatt. Es läuft im Browser, am besten auf einem Tablet im Querformat.
+Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr „Krankenhaus“ oder „Facharzt“. Im Krankenhaus warten fünf Leute auf fünf verschiedene Ärzte, manche auch auf den Frisör. Wen ihr hereinholt, der bestimmt, was ihr als Nächstes seid. Beim Facharzt klappt die Leiste auf, und ihr bleibt bei einem Beruf: Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt, Schönheitschirurg oder in der Augen-Werkstatt. Es läuft im Browser, am besten auf einem Tablet im Querformat.
 
 Nach jedem Besuch beim Facharzt sucht ihr im Wartezimmer aus, wer als Nächstes drankommt. Wer nicht drankommt, bleibt sitzen, auch nach dem Neuladen, und nur ein Stuhl wird neu besetzt. „Alle raus!“ tauscht alle drei aus. Der kleine Stern unten rechts im Hauptmenü öffnet „Alle Puzzles“: jede Aufgabe aller Berufe einzeln, mit Häkchen, die auf dem Gerät bleiben.
 
@@ -52,8 +52,9 @@ Wem beim Rennen schwindelig wird, der schaltet in den Optionen „Weniger wackel
 
 1. Rote Sterne zeigen, wo es wehtut. Antippen holt die Stelle groß heran, „Zurück“ führt wieder zum ganzen Patienten.
 2. Unten liegt, was hier gebraucht wird, bei „Knifflig“ auch einiges, das nicht hilft. Der Zettel nennt den nächsten Schritt, das Fragezeichen zeigt ihn.
-3. Knochen puzzeln, Gips bemalen, Stacheln ziehen, nähen, verbinden: Gearbeitet wird mit dem Werkzeug oder dem bloßen Finger.
-4. Manchmal kippt jemand um oder kommt mit Blaulicht: nachsehen, 112 wählen, 30 Mal im Takt drücken, zwei Mal beatmen. Das gelingt immer.
+3. Untersucht wird auch: Blut abnehmen (Ader ertasten, genau treffen, langsam aufziehen), Blutdruck, Ultraschall, EKG, Sauerstoff-Krokodil und CT im Riesen-Donut.
+4. Knochen puzzeln, Gips bemalen, Stacheln ziehen, nähen, verbinden: Gearbeitet wird mit dem Werkzeug oder dem bloßen Finger.
+5. Manchmal kippt jemand um oder kommt mit Blaulicht: nachsehen, 112 wählen, 30 Mal im Takt drücken, zwei Mal beatmen. Das gelingt immer.
 
 Das Spiel ersetzt keinen Erste-Hilfe-Kurs.
 

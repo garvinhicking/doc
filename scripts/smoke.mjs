@@ -1351,12 +1351,12 @@ async function clinic(name, profession, width, height, query, cases, after, dire
       for (const p of places) await touch('touchMove', p);
     };
     await touch('touchStart', await under(at.x, at.y), true);
-    if (move.way === 'hold') await wait(move.amount * 1000 + 120);
+    if (move.way === 'hold' || move.way === 'seek') await wait(move.amount * 1000 + 120);
     else if (move.way === 'press') await wait(move.amount * 760);
     else if (move.way === 'rub') await line(Array.from({ length: 9 }, (_, i) => ({ x: at.x + (i % 2 ? -62 : 62), y: at.y })));
     else if (move.way === 'turn') await line(Array.from({ length: 12 }, (_, i) => ({ x: at.x + Math.cos(i * 0.9) * 120, y: at.y + Math.sin(i * 0.9) * 100 })));
     else if (move.free) await line([0, 1, 2, 3].map((i) => (i % 2 ? at : move.to[index])));
-    else if (move.way === 'pull' || move.way === 'fit') await line([{ x: (at.x + move.to[index].x) / 2, y: (at.y + move.to[index].y) / 2 }, move.to[index]]);
+    else if (move.way === 'pull' || move.way === 'fit') await line([{ x: (at.x + move.to[index].x) / 2, y: (at.y + move.to[index].y) / 2 }, move.to[index]]).then(() => move.slow && wait(move.amount * 1000 + 200));
     else if (move.way === 'trace') await line(move.at.slice(index));
     else if (move.way === 'dial') { const [a, b] = [move.at[0], move.to[0]]; await line([{ x: a.x + (b.x - a.x) * next.target, y: a.y + (b.y - a.y) * next.target }]); }
     await touch('touchEnd');
@@ -1488,11 +1488,30 @@ async function lobby(width, height) {
   await page.waitForTimeout(1400);
   const out = await page.evaluate(() => { const r = window.debug.everybodyOut(); return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
   await page.touchscreen.tap(out.x, out.y);
-  await page.waitForTimeout(2600);
+  await page.waitForTimeout(4800);
   const others = await seated();
+  // The chairs never move, and nobody is seen on a chair before they have hopped in.
+  const swap = await page.evaluate(() => {
+    const { lobby, skip, everybodyOut } = window.debug;
+    lobby.exits = ['hop', 'rocket', 'crawl', 'angel'];
+    const r = everybodyOut();
+    if (!lobby.tapOut(r.x + r.w / 2, r.y + r.h / 2)) return ['the button does nothing'];
+    const bad = [];
+    const chairs = lobby.seats.map((s) => s.x).join();
+    const guests = lobby.seats.map((s) => s.guest);
+    let fresh = 0;
+    for (let i = 0; i < 260; i++) {
+      skip(16, false);
+      if (lobby.seats.map((s) => s.x).join() !== chairs || lobby.seats.some((s) => s.back.parent.x !== s.x)) bad.push(`chairs move at ${i}`);
+      if (lobby.seats[0].guest !== guests[0] && !fresh++) for (const s of lobby.seats) if (Math.abs(s.rear.x) < 400 || !s.back.context.instructions.length || !s.front.context.instructions.length) bad.push('somebody flashes up');
+    }
+    return fresh ? bad : ['nobody new came'];
+  });
+  check(!swap.length, `${name}: ${swap.slice(0, 3).join(', ')}`);
   check(others.length === 3 && others.every((n) => !later.includes(n)), `${name}: ${others} instead of others than ${later}`);
+  const last = await seated();
   await callIn(page, name);
-  check((await page.evaluate(() => window.debug.game.state.patient.name)) === others[1], `${name}: somebody else than ${others[1]} was called in`);
+  check((await page.evaluate(() => window.debug.game.state.patient.name)) === last[1], `${name}: somebody else than ${last[1]} was called in`);
 }
 
 /** The hospital: five people for five doctors, visits at different doctors in turn, and everybody is still there after loading. */
@@ -1526,14 +1545,15 @@ async function hospital(width, height, players) {
     check(!players || new RegExp(players[visit % 2]).test(await page.evaluate(() => window.debug.question())), `${name}: not the turn of ${players?.[visit % 2]}`);
     // Once the dentist, then whoever is there.
     const dentist = before.findIndex((c) => doctorOf(c) === 'dentist');
-    const chosen = dentist >= 0 ? dentist : visit * 2;
+    const salon = before.findIndex((c) => doctorOf(c) === 'salon');
+    const chosen = salon >= 0 ? salon : dentist >= 0 ? dentist : visit * 2;
     await page.waitForTimeout(1400);
     const p = await page.evaluate(([x, y]) => window.debug.toClient(x, y), at[chosen]);
     await page.touchscreen.tap(p.x, p.y);
     await page.waitForFunction(() => !window.debug.waiting(), null, { timeout: 6000 });
     const doctor = doctorOf(before[chosen]);
     const { guest } = JSON.parse(before[chosen]);
-    const met = await page.evaluate((d) => { const { game, clinic, belly } = window.debug; return d === 'dentist' ? game.state.patient.name : JSON.stringify((clinic ?? belly).state.head.look); }, doctor);
+    const met = await page.evaluate((d) => { const { game, clinic, belly, salon } = window.debug; return d === 'dentist' ? game.state.patient.name : JSON.stringify((clinic ?? salon ?? belly).state.head.look); }, doctor);
     check(met === (doctor === 'dentist' ? guest.name : JSON.stringify(guest.head.look)), `${name}: somebody else is at the ${doctor}`);
     await page.waitForTimeout(400);
     // Not only the name: the face in the chair is the one that was called in.
@@ -2039,6 +2059,11 @@ const tests = [
   () => sizes('trauma'),
   () => titles(),
   () => clinic('trauma', 'trauma', 1180, 820, '&seed=5'),
+  () => clinic('blood', 'trauma', 1180, 820, '&seed=5', 'blood,ecg'),
+  () => clinic('bloodPhone', 'trauma', 844, 390, '&seed=4', 'blood,sonar'),
+  () => clinic('examsPhone', 'trauma', 667, 375, '&seed=8', 'pressure,oxygen'),
+  () => clinic('exams', 'trauma', 1180, 820, '&seed=9', 'ct,sonar,pressure'),
+  () => clinic('aimBlood', 'trauma', 844, 390, '&seed=6', 'blood', undefined, false, true),
   () => clinic('traumaPhone', 'trauma', 844, 390, '&seed=6', 'fracture'),
   () => clinicPair('trauma'),
   () => faint(),
