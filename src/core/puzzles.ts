@@ -14,6 +14,7 @@ import type { Wish } from './salon-wishes';
 import { SKIN } from './skin';
 import { SURPRISE_IDS, type SurpriseId } from './surprises';
 import { LAB_GAMES, type LabGame } from './lab';
+import { RIDES, type RideKind } from './ride';
 import { TRAUMA } from './trauma';
 
 /** Every single task of every profession, to be leafed through one by one. */
@@ -22,7 +23,7 @@ export type PuzzleProfession = (typeof PUZZLE_PROFESSIONS)[number];
 
 /** The little games that take turns after a visit to the beauty surgeon; the first one always opens. */
 export const BEAUTY_GAMES = ['wrinkles', 'pump', 'lips', 'belt', 'cut', 'rubber'] as const;
-export type FinaleGame = BeautyGame | LabGame;
+export type FinaleGame = BeautyGame | LabGame | RideKind;
 export type BeautyGame = (typeof BEAUTY_GAMES)[number];
 
 export type PuzzleTask =
@@ -99,7 +100,7 @@ export const PUZZLES: readonly Puzzle[] = [
     if (profession === 'beauty') return [...cases, ...BEAUTY_GAMES.map((game) => puzzle(profession, game === 'wrinkles' ? 'finale' : game, { kind: 'finale', game }, null))];
     // A round through the stations ends with a full book of stamps.
     if (profession === 'checkup') return cases;
-    if (profession === 'trauma') return [...cases, ...LAB_GAMES.map((game) => puzzle(profession, `lab-${game}`, { kind: 'finale', game }, null))];
+    if (profession === 'trauma') return [...cases, ...RIDES.map((game) => puzzle(profession, `ride-${game}`, { kind: 'finale', game }, null)), ...LAB_GAMES.map((game) => puzzle(profession, `lab-${game}`, { kind: 'finale', game }, null))];
     return [...cases, puzzle(profession, 'finale', { kind: 'finale' }, null)];
   }),
 ];

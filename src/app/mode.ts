@@ -16,6 +16,8 @@ export interface ModeHost {
   sound: Sound;
   /** Only while testing: these cases and no others. */
   wanted?: readonly string[];
+  /** Only while testing: whether visits begin with a ride, instead of leaving it to chance. */
+  rides?: boolean;
   /** What was played here before, on this device. */
   past: Past;
   snap: Snap;

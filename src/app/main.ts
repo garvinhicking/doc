@@ -548,7 +548,7 @@ async function boot(): Promise<void> {
     stage.append(pane);
     room = new AbortController();
     const wanted = wish.get('cases')?.split(',');
-    mode = create({ past: recent.of(who), ...(wanted && { wanted }), ...extra, canvas: pane, signal: room.signal, width: viewport.width, compact: viewport.scale < 0.55, seed: extra.seed ?? (extra.practice ? crypto.getRandomValues(new Uint32Array(1))[0]! : seed), sound, aim, trigger, wait, onNote: readNote, toScene: place, snap: snap(0.6), goHome });
+    mode = create({ past: recent.of(who), ...(wanted && { wanted }), ...(wish.has('ride') && { rides: wish.get('ride') !== '0' }), ...extra, canvas: pane, signal: room.signal, width: viewport.width, compact: viewport.scale < 0.55, seed: extra.seed ?? (extra.practice ? crypto.getRandomValues(new Uint32Array(1))[0]! : seed), sound, aim, trigger, wait, onNote: readNote, toScene: place, snap: snap(0.6), goHome });
     root.addChild(mode.view);
     settle();
     mode.start(playing, players);

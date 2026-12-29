@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 190">
+  <!-- Antenne, liegt hinter dem Teig -->
+  <path d="M137 66 L149 20 L155 22 L145 68 Z" fill="#1d1033"/>
+  <circle cx="153" cy="18" r="10" fill="#ff4b4b" stroke="#1d1033" stroke-width="5"/>
+  <!-- Teig: Schattenfarbe mit Kontur, darauf die hellere Fläche -->
+  <ellipse cx="100" cy="118" rx="84" ry="66" fill="#b27468" stroke="#1d1033" stroke-width="8"/>
+  <ellipse cx="95" cy="112" rx="75" ry="58" fill="#d89a5a"/>
+  <!-- Zuckerguss mit Tropfen -->
+  <path d="M24 112 Q30 56 100 54 Q170 56 176 112 Q168 140 152 130 Q138 116 126 130 Q112 146 98 132 Q84 120 70 134 Q54 146 46 128 Q34 130 24 112 Z" fill="#ff7ac0" stroke="#1d1033" stroke-width="5"/>
+  <!-- Loch -->
+  <ellipse cx="106" cy="102" rx="25" ry="16" fill="#2a1858" stroke="#1d1033" stroke-width="5"/>
+  <!-- Streusel -->
+  <path d="M52 86 L66 78 L69 84 L55 92 Z" fill="#ffd21f"/>
+  <path d="M80 66 L95 72 L92 78 L77 72 Z" fill="#57d8ff"/>
+  <path d="M122 70 L138 66 L140 72 L124 76 Z" fill="#ffffff"/>
+  <path d="M146 94 L158 104 L154 109 L142 99 Z" fill="#a5e04a"/>
+  <!-- Augen -->
+  <circle cx="48" cy="114" r="12" fill="#ffffff" stroke="#1d1033" stroke-width="4"/>
+  <circle cx="70" cy="111" r="9" fill="#ffffff" stroke="#1d1033" stroke-width="4"/>
+  <circle cx="44" cy="115" r="4" fill="#1d1033"/>
+  <circle cx="68" cy="113" r="4" fill="#1d1033"/>
+  <!-- Beleuchtete Fenster -->
+  <circle cx="62" cy="156" r="7" fill="#ffe03a" stroke="#1d1033" stroke-width="4"/>
+  <circle cx="88" cy="164" r="7" fill="#ffe03a" stroke="#1d1033" stroke-width="4"/>
+  <circle cx="114" cy="164" r="7" fill="#ffe03a" stroke="#1d1033" stroke-width="4"/>
+  <circle cx="140" cy="156" r="7" fill="#ffe03a" stroke="#1d1033" stroke-width="4"/>
+</svg>

@@ -34,11 +34,15 @@ self.addEventListener('fetch', (event) => {
 /** Writes a service worker that knows every built file. */
 export function offline(): Plugin {
   let out = 'dist';
+  let failed = false;
   return {
     name: 'offline',
     apply: 'build',
     configResolved(config) { out = config.build.outDir; },
+    buildEnd(error) { failed = error !== undefined; },
     closeBundle() {
+      // Nothing was built, and the reason must stay readable.
+      if (failed) return;
       const files = readdirSync(out, { recursive: true, withFileTypes: true })
         .filter((f) => f.isFile() && f.name !== 'sw.js')
         .map((f) => join(f.parentPath, f.name))

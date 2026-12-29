@@ -1,4 +1,5 @@
 import { Container } from 'pixi.js';
+import type { Mood } from '../audio/music';
 import type { Plan } from '../core/clinic';
 import type { Head } from '../core/salon-head';
 import type { ClinicArt } from '../render/clinic-scene';
@@ -24,6 +25,8 @@ export interface Finale {
   /** The last finger is gone. */
   lift?(): void;
   key?(key: string): boolean;
+  /** What is played meanwhile, instead of the pulse. */
+  readonly mood?: Mood;
   /** Several fingers at the same time. */
   readonly fingers: number;
 }
@@ -89,7 +92,7 @@ export abstract class FinaleMode extends ClinicMode {
     this.open();
   }
 
-  private open(): void {
+  protected open(): void {
     const { head, patient } = this.clinic.state;
     this.choose();
     this.playing = true;
@@ -100,11 +103,17 @@ export abstract class FinaleMode extends ClinicMode {
     this.host.sound.swish();
   }
 
-  private back(): void {
+  /** Out of the little game. */
+  protected back(): void {
     if (this.host.practice) return this.host.practice.next();
+    this.close();
+    this.invite();
+  }
+
+  /** The practice is on the screen again. */
+  protected close(): void {
     this.playing = false;
     this.show(this.scene.view);
-    this.invite();
   }
 
   private attach(canvas: HTMLElement): void {
@@ -143,7 +152,7 @@ export abstract class FinaleMode extends ClinicMode {
     this.noted = finale.done;
     if (!paused) finale.tick(steps);
     this.host.sound.tool(null, 0);
-    this.host.sound.play(finale.done ? 'dance' : 'pulse');
+    this.host.sound.play(finale.done ? 'dance' : finale.mood ?? 'pulse');
     if (!paused) finale.update(dt);
   }
 }

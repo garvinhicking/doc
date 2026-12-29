@@ -52,6 +52,8 @@ Wem beim Rennen schwindelig wird, der schaltet in den Optionen „Weniger wackel
 
 ## So wird gespielt: Unfallchirurg
 
+Etwa jeder zweite Besuch beginnt mit einer Rettungsfahrt: Krankenwagen, Boot, Hubschrauber, Schlitten oder Raumschiff. Tippt auf eine der drei Spuren (oder Pfeil hoch und runter) und weicht aus. Nach vier Treffern wird der Patient zum Engel, und jemand anderes kommt dran.
+
 1. Rote Sterne zeigen, wo es wehtut. Antippen holt die Stelle groß heran, „Zurück“ führt wieder zum ganzen Patienten.
 2. Unten liegt, was hier gebraucht wird, bei „Knifflig“ auch einiges, das nicht hilft. Der Zettel nennt den nächsten Schritt, das Fragezeichen zeigt ihn.
 3. Untersucht wird auch: Blut abnehmen (Ader ertasten, genau treffen, langsam aufziehen), Blutdruck, Ultraschall, EKG, Sauerstoff-Krokodil und CT im Riesen-Donut.

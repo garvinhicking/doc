@@ -75,7 +75,8 @@ async function open(name, init, query = '', begin = (page) => page.click('#start
   page.on('pageerror', (e) => errors.push(`${name}: ${e}`));
   if (init) await page.addInitScript(init);
   await page.addInitScript(CLOCK);
-  await page.goto(url + query);
+  // Visits to the emergency room only begin with a ride where that is what is tested.
+  await page.goto(url + query + (query.includes('ride=') ? '' : '&ride=0'));
   await page.waitForSelector('html[data-ready=true]', { timeout: 20000 });
   if (!live) skipTime(page);
   await begin(page);
@@ -1731,7 +1732,7 @@ async function leafThrough(part, parts) {
     const bad = await page.evaluate(async () => {
       const d = window.debug;
       const id = d.puzzles().id;
-      const s = () => (d.playing?.() ? (d.mine ?? d.parade ?? d.hunt ?? d.recall ?? d.lab ?? d.beautyGame)().state : d.clinic ?? d.salon ?? (d.belly ? d.belly : d.race) ?? d.game).state ?? { time: performance.now() };
+      const s = () => (d.riding?.() ? d.ride() : d.playing?.() ? (d.mine ?? d.parade ?? d.hunt ?? d.recall ?? d.lab ?? d.beautyGame)().state : d.clinic ?? d.salon ?? (d.belly ? d.belly : d.race) ?? d.game).state ?? { time: performance.now() };
       const at = s().time;
       // A busy computer draws late, a dead picture never.
       for (let n = 0; n < 40 && !(s().time > at); n++) d.skip(50, false);
@@ -1951,6 +1952,59 @@ async function labGame(title, width, height) {
   await labPlay({ page, touch, client, wait, name });
   await wait(300);
   check(await ticked(), `${name}: no tick in the list`);
+}
+
+/** The ride before a visit: steered by finger over the last stretch; whoever arrives is treated, for an angel somebody else comes in. */
+async function ride(width, height, angel) {
+  const name = `ride ${width}${angel ? ' angel' : ''}`;
+  const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, `&ride=1&seed=${width}`, async (p) => { await p.setViewportSize({ width, height }); await p.click('button[data-profession=trauma]'); await p.click('#start'); });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+  await page.waitForFunction(() => window.debug.riding?.(), null, { timeout: 5000 });
+  const who = () => page.evaluate(() => JSON.stringify(window.debug.clinic.state.head));
+  const before = await who();
+  await page.waitForTimeout(1500);
+  check(await page.evaluate(() => window.debug.ride().state.way > 0.3), `${name}: does not move`);
+  await page.evaluate((lost) => { const s = window.debug.ride().state; s.way = 46; if (lost) s.hits = 3; }, angel);
+  for (let i = 0; i < 400; i++) {
+    const { phase, lane, next, at } = await page.evaluate((lost) => { const r = window.debug.ride(); const s = r.state; const ahead = s.hurdles.find((h) => !h.hit && h.at > s.way); const to = lost ? ahead?.lane ?? 1 : r.next(); return { phase: s.phase, lane: s.lane, next: to, at: window.debug.toClient(0, { ambulance: [585, 695, 815], boat: [585, 695, 815], helicopter: [430, 610, 790], sled: [585, 695, 815], spaceship: [410, 600, 790] }[s.kind][to] - 50) }; }, angel);
+    if (phase !== 'drive') break;
+    if (lane !== next) { await touch('touchStart', at); await touch('touchEnd'); }
+    await page.waitForTimeout(100);
+  }
+  await page.waitForFunction(() => window.debug.over(), null, { timeout: 15000 });
+  await page.waitForTimeout(1300);
+  const { hits, stars } = await page.evaluate(() => { const { hits, stars } = window.debug.ride().state; return { hits, stars }; });
+  check(angel ? hits === 4 && stars === 0 : hits === 0 && stars === 3, `${name}: ends with ${hits} hits and ${stars} stars`);
+  const button = await page.evaluate(() => { const r = window.debug.finaleLayout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  await touch('touchStart', button);
+  await touch('touchEnd');
+  await page.waitForFunction(() => !window.debug.playing(), null, { timeout: 5000 });
+  await page.waitForTimeout(300);
+  check((await who() === before) !== Boolean(angel), `${name}: ${angel ? 'the angel' : 'somebody else'} is treated`);
+  check(await page.evaluate(() => !window.debug.playing() && ['over', 'alarm', 'near'].includes(window.debug.clinic.state.phase) && window.debug.clinic.state.cases.length > 0), `${name}: no treatment afterwards`);
+}
+/** From the list: an angel solves nothing and may try again, whoever arrives gets the tick. Arrow keys work, too. */
+async function rideAlone(title, width, height) {
+  const name = `${title} ${width}`;
+  const { page, jump, ticked } = await puzzleMode(name, width, height);
+  await jump(title);
+  await page.waitForFunction(() => window.debug.riding?.(), null, { timeout: 5000 });
+  await page.keyboard.press('ArrowUp');
+  check(await page.evaluate(() => window.debug.ride().state.lane === 0), `${name}: the arrow key does nothing`);
+  const end = async (hits) => {
+    await page.evaluate((n) => { const s = window.debug.ride().state; s.hurdles.splice(0); if (n) Object.assign(s, { hits: n, phase: 'lost', since: s.time }); else s.way = 59; }, hits);
+    await page.waitForFunction(() => window.debug.over(), null, { timeout: 15000 });
+    await page.waitForTimeout(1300);
+  };
+  await end(4);
+  check(!(await ticked()), `${name}: an angel gets the tick`);
+  const button = await page.evaluate(() => { const r = window.debug.finaleLayout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  await page.touchscreen.tap(button.x, button.y);
+  await page.waitForTimeout(200);
+  check(await page.evaluate(() => { const s = window.debug.ride().state; return s.phase === 'drive' && s.hits === 0; }), `${name}: does not begin again`);
+  await end(0);
+  check(await ticked(), `${name}: no tick after the arrival`);
 }
 
 /** The wrinkle chase: two fingers tuck two wrinkles behind two ears, a tap makes one hop, and the visit ends. */
@@ -2261,6 +2315,13 @@ const tests = [
   () => clinic('examsPhone', 'trauma', 667, 375, '&seed=8', 'pressure,oxygen'),
   () => clinic('exams', 'trauma', 1180, 820, '&seed=9', 'ct,sonar,pressure'),
   () => clinic('aimBlood', 'trauma', 844, 390, '&seed=6', 'blood', undefined, false, true),
+  () => ride(1180, 820),
+  () => ride(844, 390, true),
+  () => rideAlone('Krankenwagen', 667, 375),
+  () => rideAlone('Rettungsboot', 844, 390),
+  () => rideAlone('Rettungshubschrauber', 1180, 820),
+  () => rideAlone('Rettungsschlitten', 667, 375),
+  () => rideAlone('Rettungsraumschiff', 844, 390),
   () => labGame('Zellen zählen', 844, 390),
   () => labGame('Farben mischen', 1180, 820),
   () => labGame('Klumpen-Party', 667, 375),

@@ -135,7 +135,9 @@ export type ClinicCommand =
   | { type: 'invite' }
   | { type: 'everybodyOut' }
   | { type: 'seat'; seats: unknown }
-  | { type: 'nextPatient'; guest?: number };
+  | { type: 'nextPatient'; guest?: number }
+  /** Whoever was announced never got here, so somebody else comes in. */
+  | { type: 'replace' };
 
 /** Somebody in the waiting room and what they come for. */
 export interface ClinicGuest {
@@ -419,6 +421,11 @@ export class Clinic {
         s.guests = [];
         s.head = this.chosen?.head ?? this.someone(s.head.look as Look);
         return this.call();
+      case 'replace':
+        if (s.phase !== 'over' || s.cases.some((c) => c.step > 0 || c.solved)) return;
+        this.chosen = null;
+        s.head = this.someone(s.head.look as Look);
+        return this.welcome();
       case 'invite':
         if (s.phase !== 'party' || s.time - s.since < PARTY_SECONDS || s.guests.length || this.rushed) return;
         this.rushed = !this.wanted && this.plan.urgent !== undefined && (s.calm >= 2 || this.rng.chance(0.3)) && this.rng.chance(0.5);
