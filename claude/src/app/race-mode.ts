@@ -39,6 +39,7 @@ export class RaceMode implements Mode {
   get hint(): string { return this.scene.hint; }
   get solved(): boolean { return this.race.state.phase === 'party'; }
   get background(): number { return this.scene.background; }
+  get players(): readonly string[] { return this.race.state.players; }
   get calling(): boolean { return this.race.state.phase === 'call'; }
   get debug(): object { return { race: this.race, raceLayout: () => this.scene.layout }; }
 
@@ -49,6 +50,7 @@ export class RaceMode implements Mode {
     return / · \d/.test(this.hint) ? '' : this.hint;
   }
 
+  setLevel(level: 'easy' | 'tricky'): void { this.race.dispatch({ type: 'level', level }); }
   start(level: 'easy' | 'tricky', players?: readonly string[]): void {
     this.race.dispatch({ type: 'start', level, ...(players && { players }) });
   }

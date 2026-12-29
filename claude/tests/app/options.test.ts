@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { type HandOffset, OFFSETS, TONES, aimFor, loadOptions, saveOptions } from '../../src/app/options';
 
-const USUAL = { handOffset: 'auto', tone: 'all', fullscreen: true, calm: false, help: false } as const;
+const USUAL = { handOffset: 'auto', tone: 'all', fullscreen: true, calm: false, help: false, trigger: false, level: 'easy' } as const;
 
 describe('options', () => {
-  it.each(OFFSETS.flatMap((handOffset) => TONES.map((tone) => ({ handOffset, tone, fullscreen: tone === 'off', calm: tone === 'quiet', help: tone === 'effects' }))))('remembers %j', (options) => {
+  it.each(OFFSETS.flatMap((handOffset) => TONES.map((tone) => ({ handOffset, tone, fullscreen: tone === 'off', calm: tone === 'quiet', help: tone === 'effects', trigger: tone === 'all', level: tone === 'all' ? 'simple' as const : 'tricky' as const }))))('remembers %j', (options) => {
     let text: string | null = null;
     const store = () => ({ getItem: () => text, setItem: (_: string, v: string) => { text = v; } });
     saveOptions(store, options);
@@ -33,11 +33,11 @@ describe.each([['phone', 0.31], ['small phone', 0.33], ['tablet', 0.82]] as cons
 
   it('keeps the tip a finger away on the chosen side, also under the glass', () => {
     for (const closeup of [false, true]) {
-      expect(pixels('left', closeup)).toEqual([-72, 0]);
-      expect(pixels('right', closeup)).toEqual([72, 0]);
+      expect(pixels('left', closeup)).toEqual([-94, 0]);
+      expect(pixels('right', closeup)).toEqual([94, 0]);
       const [upX, up] = pixels('up', closeup);
       expect(upX).toBe(0);
-      expect(up).toBeLessThanOrEqual(-55);
+      expect(up).toBeLessThanOrEqual(-74);
       expect(pixels('down', closeup)[1]).toBe(-up);
     }
   });
@@ -50,8 +50,18 @@ describe.each([['phone', 0.31], ['small phone', 0.33], ['tablet', 0.82]] as cons
     for (let y = 0; y < 1000; y += 10) expect(aimFor('up', scale, false, y + 10).y + 10).toBeGreaterThan(aimFor('up', scale, false, y).y);
   });
 
-  it('stays as it was without a choice', () => {
-    expect(aimFor('auto', scale, false)).toEqual({ x: 0, y: -70, lift: 70, near: true });
-    expect(aimFor('auto', scale, true).lift * scale).toBeGreaterThanOrEqual(43);
+  it('leaves the top within reach of a finger above it', () => {
+    expect(aimFor('down', scale, false, 20).y + 20).toBeLessThan(110);
+    for (let y = 0; y < 1000; y += 10) expect(aimFor('down', scale, false, y + 10).y + 10).toBeGreaterThan(aimFor('down', scale, false, y).y);
+  });
+
+  it('is half a button further above the finger without a choice, and lets go at the lower edge', () => {
+    const { x, y, lift, near } = aimFor('auto', scale, false);
+    expect({ x, near }).toEqual({ x: 0, near: true });
+    expect(y).toBe(-lift);
+    expect((lift - 70) * scale).toBeCloseTo(22);
+    expect(aimFor('auto', scale, true).lift * scale).toBeGreaterThanOrEqual(65);
+    expect(aimFor('auto', scale, false, 1000).lift).toBeCloseTo(70);
+    for (let at = 0; at < 1000; at += 10) expect(aimFor('auto', scale, false, at + 10).y + 10).toBeGreaterThan(aimFor('auto', scale, false, at).y);
   });
 });

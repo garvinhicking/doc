@@ -168,4 +168,4 @@ export class HuntScene extends FinaleFrame {
 }
 export const insideRoom = (x: number, y: number): boolean => x > ROOM.left - 80 && x < ROOM.right + 150 && y > ROOM.top - 50 && y < ROOM.bottom + 160;
 /** The finger holds the handle, so it does not cover what the lens shows. */
-export const LENS_AWAY = { x: -108, y: -118 } as const;
+export const LENS_AWAY = { x: -124, y: -136 } as const;

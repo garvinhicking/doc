@@ -95,7 +95,7 @@ Jede Behandlung MUST jederzeit zu Ende geführt werden können. Es gibt kein Ver
 
 #### Scenario: Automatisch spielen
 - **WHEN** ein automatischer Spieler nur dem Hilfe-Hinweis folgt
-- **THEN** heilt er den Patienten bei jedem getesteten Seed in höchstens fünf Minuten Spielzeit
+- **THEN** heilt er den Patienten bei jedem getesteten Seed in höchstens sieben Minuten Spielzeit
 
 ### Requirement: Fauler Zahn
 Ein fauler Zahn MUST mit dieser Kette geheilt werden: betäuben, mit der Zahnzange ziehen, antibakteriell spülen, Ersatzzahn einsetzen.
@@ -112,7 +112,7 @@ Ein abgebrochener Zahn MUST mit dieser Kette geheilt werden: trocknen, Kleber au
 - **THEN** ist das Problem geheilt
 
 ### Requirement: Zahnlücke
-Eine Zahnlücke MUST mit dieser Kette geheilt werden: Kleber auftragen, Brücke einsetzen.
+Eine Zahnlücke MUST mit dieser Kette geheilt werden: Kleber auftragen, Brücke als Minispiel zusammensetzen.
 
 #### Scenario: Lücke schließen
 - **WHEN** alle Schritte in dieser Reihenfolge abgeschlossen werden
@@ -158,7 +158,7 @@ Eine Wurzelentzündung MUST mit dieser Kette geheilt werden: röntgen, betäuben
 - **THEN** ist das Problem geheilt
 
 ### Requirement: Schräger Zahn
-Ein schräger Zahn MUST mit dieser Kette geheilt werden: mit der Weitungszange Platz schaffen, Zahnspange einsetzen.
+Ein schräger Zahn MUST mit dieser Kette geheilt werden: mit der Weitungszange Platz schaffen, Zahnspange als Minispiel mit Gummis einsetzen.
 
 #### Scenario: Zahn gerade rücken
 - **WHEN** alle Schritte in dieser Reihenfolge abgeschlossen werden
@@ -223,3 +223,39 @@ Ein Zahn mit Blaubeerflecken MUST mit dieser Kette sauber werden: abbrausen, ein
 #### Scenario: Wieder weiß
 - **WHEN** alle Schritte in dieser Reihenfolge abgeschlossen werden
 - **THEN** ist das Problem geheilt
+
+### Requirement: Zeit für jeden Schritt
+Jeder Schritt MUST lange genug dauern, um seine Wirkung zu erleben: Bohren, Füllen, Kratzen und Bürsten etwa eine Viertelminute, alles Übrige etwa fünf bis zehn Sekunden. Die Dauer MUST in allen Stufen gleich sein.
+
+#### Scenario: Sehr leicht
+- **WHEN** derselbe Schritt bei „Sehr leicht“ und bei „Leicht“ gleich gut ausgeführt wird
+- **THEN** dauert er gleich lang
+
+### Requirement: Spröde Lippen sehen aus wie Haut
+Spröde und trockene Stellen MUST genau auf den Lippen liegen, bei offenem und geschlossenem Mund und jeder Stimmung, und wie blasse, lose Haut aussehen.
+
+#### Scenario: Mund geht auf
+- **WHEN** der Mund mit spröden Lippen auf- oder zugeht
+- **THEN** wandern die Hautfetzen mit den Lippen mit
+
+### Requirement: Besondere Zahnprobleme
+Diese Probleme lustiger Patienten MUST mit festen Ketten geheilt werden. Möhre: herausziehen, bürsten. Gräte: herausziehen, spülen. Eiszapfen: auftauen. Holzzahn: ziehen, Kleber, Goldkrone. Eckzahn: abspülen, Kleber, neue Spitze eindrehen.
+
+#### Scenario: Eiszapfen
+- **WHEN** der Eiszapfen ganz aufgetaut ist
+- **THEN** ist der Zahn geheilt
+
+### Requirement: Saubere Zähne zum Schluss
+Sind alle Probleme geheilt, MUST als letzter Schritt der ganze Mund gesäubert werden. Leicht verfärbte Zähne MUST geputzt, stark verfärbte gebleicht werden. Kinder MUST NOT gebleicht werden. Danach MUST jeder Zahn außer Goldzähnen weiß sein, und erst dann wird gefeiert.
+
+#### Scenario: Leicht verfärbt
+- **WHEN** der letzte kranke Zahn geheilt ist und die Zähne nur leicht verfärbt sind
+- **THEN** verlangt das Spiel die Bürste für alle Zähne
+
+#### Scenario: Stark verfärbt
+- **WHEN** der letzte kranke Zahn eines Erwachsenen mit stark verfärbten Zähnen geheilt ist
+- **THEN** verlangt das Spiel die Bleaching-Lampe
+
+#### Scenario: Übung
+- **WHEN** in „Alle Puzzles“ ein anderes Zahnproblem geheilt ist
+- **THEN** ist die Übung ohne diesen Schritt geschafft

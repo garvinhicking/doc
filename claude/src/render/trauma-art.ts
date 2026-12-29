@@ -385,6 +385,7 @@ function digit(g: Graphics, n: number, x: number, y: number, k: number): void {
 export const TRAUMA_ART: ClinicArt = {
   shelf: 'Notaufnahme', listTitle: 'Aua-Liste', cheers: ['Knochenstark!', 'Aua ade!', 'Geflickt!', 'Heile, heile!'],
   callAbove: 'Jetzt verarztet', callBelow: (other) => `${other} hält Händchen`,
+  rings: ['fracture:0', 'shoulder:0'],
   toolNames: TRAUMA_TOOL_NAMES, sounds: TRAUMA_SOUNDS, tool: createTraumaTool,
   name: (c) => NAMES[c.id as InjuryId], complaint: (c) => COMPLAINTS[c.id as InjuryId], steps: (id) => STEPS[id as InjuryId], fact: (id) => FACTS[id as InjuryId],
   funny: (tool, id, n) => SPECIAL[`${tool}:${id}`] ?? FUNNY[n % FUNNY.length]!,

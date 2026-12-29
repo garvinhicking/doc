@@ -40,7 +40,7 @@ Das aktive Werkzeug MUST an einer Hand der Berührung folgen und arbeiten, solan
 - **THEN** hört das Werkzeug auf zu arbeiten und bleibt aktiv
 
 ### Requirement: Vollständiger Werkzeugsatz
-Tabletts und Dauerwerkzeuge MUST zusammen 25 Werkzeuge enthalten. Jedes hat ein eigenes Bild, eine eigene Bewegung und ein eigenes Geräusch.
+Tabletts und Dauerwerkzeuge MUST zusammen 27 Werkzeuge enthalten. Jedes hat ein eigenes Bild und ein eigenes Geräusch, und jedes in der Hand geführte eine eigene Bewegung.
 
 #### Scenario: Bohren
 - **WHEN** das Tablett Bohren sichtbar ist
@@ -52,7 +52,7 @@ Tabletts und Dauerwerkzeuge MUST zusammen 25 Werkzeuge enthalten. Jedes hat ein 
 
 #### Scenario: Ziehen
 - **WHEN** das Tablett Ziehen sichtbar ist
-- **THEN** liegen dort Spritze, Weitungszange, Zahnzange, Ersatzzahn und Spülwasser
+- **THEN** liegen dort Spritze, Weitungszange, Zahnzange, Ersatzzahn, Spülwasser und Bleaching-Lampe
 
 #### Scenario: Schön machen
 - **WHEN** das Tablett Schön machen sichtbar ist
@@ -85,7 +85,7 @@ Liegt das nötige Werkzeug auf einem anderen Tablett, MUST die Hilfe zuerst auf 
 - **THEN** zeigt sie auf einen Pfeil und nach dem Blättern auf Zahn und Werkzeug
 
 ### Requirement: Dauerwerkzeuge
-Keimlupe, Sabbersauger, Spülbrause und Trockner MUST während der Behandlung neben dem Gesicht immer greifbar sein, unabhängig vom sichtbaren Tablett. Sie lassen sich wie Tablettwerkzeuge aufnehmen und zurücklegen.
+Zahnspiegel, Keimlupe, Schlürfi, Spülbrause und Trockner MUST während der Behandlung neben dem Gesicht immer greifbar sein, unabhängig vom sichtbaren Tablett. Alle außer dem Zahnspiegel lassen sich wie Tablettwerkzeuge aufnehmen und zurücklegen.
 
 #### Scenario: Blättern
 - **WHEN** ein anderes Tablett erscheint
@@ -93,7 +93,7 @@ Keimlupe, Sabbersauger, Spülbrause und Trockner MUST während der Behandlung ne
 
 #### Scenario: Stromausfall
 - **WHEN** während der Behandlung eine Lampe ausgeht
-- **THEN** bleiben die Dauerwerkzeuge greifbar
+- **THEN** bleiben die Dauerwerkzeuge greifbar, nur der Zahnspiegel fehlt, bis es wieder hell ist
 
 ### Requirement: Werkzeugregal auf Handys
 Auf Handys im Querformat MUST statt des Tabletts am unteren Rand rechts direkt neben dem Gesicht ein Regal stehen, das alle vier Tabletts untereinander zeigt und senkrecht scrollt. Antippen oder seitliches Herausziehen SHALL ein Werkzeug nehmen, senkrechtes Wischen MUST NOT eines nehmen.
@@ -135,3 +135,28 @@ Auf Handys MUST NOT etwas vom unteren Bildschirmrand gezogen werden müssen, auc
 #### Scenario: Lätzchen
 - **WHEN** auf einem Handy die Vorbereitung läuft
 - **THEN** liegt das Lätzchen links neben dem Patienten
+
+### Requirement: Schlürfi einhängen
+Solange Schlürfi in der Hand und der Mund offen ist, MUST an beiden Mundwinkeln ein kleiner Kreis zeigen, wo er hängen kann. Wird er dort losgelassen, MUST er hängen bleiben, dauerhaft Speichel absaugen und die Hand für ein anderes Gerät frei machen. Das gilt in jeder Stufe.
+
+#### Scenario: Eingehängt
+- **WHEN** Schlürfi am Mundwinkel losgelassen und danach ein anderes Gerät genommen wird
+- **THEN** sinkt der Speichel weiter, während das andere Gerät arbeitet
+
+#### Scenario: Daneben losgelassen
+- **WHEN** Schlürfi fern von beiden Kreisen losgelassen wird
+- **THEN** bleibt er in der Hand wie jedes andere Gerät
+
+### Requirement: Schlürfi fällt heraus
+Geht der Mund zu, gewollt oder von selbst, MUST Schlürfi herausfallen und wieder an seinem Platz liegen.
+
+#### Scenario: Schlucken
+- **WHEN** Schlürfi hängt und „Schlucken“ gesagt wird
+- **THEN** fällt er heraus
+
+### Requirement: Schlürfi zurückholen
+Solange Schlürfi hängt, MUST sein Platz bei den Geräten leer sein. Antippen des leeren Platzes MUST ihn dorthin zurückholen, ohne das Gerät in der Hand zu ändern.
+
+#### Scenario: Leeren Platz antippen
+- **WHEN** Schlürfi hängt, der Bohrer in der Hand ist und der leere Platz angetippt wird
+- **THEN** liegt Schlürfi wieder dort, und der Bohrer bleibt in der Hand

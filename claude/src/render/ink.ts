@@ -119,6 +119,15 @@ export function inkStroke(g: Graphics, points: readonly Pt[], width: number, col
   g.poly(flat(strokePoly(points, width, minimum))).fill(color);
 }
 
+/** Fills up clockwise from the top; everywhere the sign for "stay there". */
+export function progressRing(g: Graphics, x: number, y: number, r: number, share: number): void {
+  if (share <= 0) return;
+  const arc = (width: number, color: number, alpha: number, to: number): void => { g.moveTo(x, y - r).arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + to * Math.PI * 2).stroke({ color, width, alpha }); };
+  arc(24, INK, 0.3, 1);
+  arc(24, INK, 1, Math.min(1, share));
+  arc(14, 0xffd21f, 1, Math.min(1, share));
+}
+
 export function starPoly(cx: number, cy: number, points: number, outer: number, inner: number, angle = 0): Pt[] {
   return Array.from({ length: points * 2 }, (_, i): Pt => {
     const r = i % 2 ? inner : outer;

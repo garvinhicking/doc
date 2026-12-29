@@ -8,15 +8,71 @@ const url = server.resolvedUrls.local[0] + '?debug&seed=1';
 const errors = [];
 const check = (ok, text) => ok || errors.push(text);
 
-async function open(name, init, query = '', begin = (page) => page.click('#start')) {
+/** The clock of the page runs ahead by whatever was skipped, so that everything measured in real time fits as well. */
+const CLOCK = () => { const real = performance.now.bind(performance); let ahead = 0; performance.now = () => real() + ahead; window.runAhead = (ms) => { ahead += ms; }; const stamp = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp').get; Object.defineProperty(Event.prototype, 'timeStamp', { get() { return stamp.call(this) + ahead; } }); };
+/**
+ * Time in the game only passes when a test waits, and then at once: long animations do not hold up the tests, and a busy
+ * computer does not change what happens. `page.real(ms)` waits for things outside the game, such as storage.
+ */
+function skipTime(page) {
+  const [wait, forFunction, forSelector, click] = ['waitForTimeout', 'waitForFunction', 'waitForSelector', 'click'].map((key) => page[key].bind(page));
+  // Only the last picture is painted, and none at all between two moves of a finger.
+  // The clock moves along picture by picture, for whoever looks at it in between.
+  // The browser hands on the last move of a finger with its own next picture; nothing is skipped before that.
+  let moved = false;
+  const skip = async (ms) => { const late = moved; moved = false; return page.evaluate(async ([time, late]) => { const { skip } = window.debug ?? {}; if (!skip) return false; if (late) await new Promise((ok) => requestAnimationFrame(ok)); for (let left = time; left > 0; left -= 100) { const part = Math.min(left, 100); window.runAhead(part); skip(part, left <= 100 && time > 30); } return true; }, [ms, late]); };
+  page.real = wait;
+  page.waitForTimeout = async (ms) => { if (!(await skip(ms))) await wait(ms); };
+  page.waitForFunction = async (test, arg, options = {}) => {
+    const { timeout = 30000 } = options;
+    const from = Date.now();
+    for (let gone = 0; gone < timeout || Date.now() - from < Math.min(timeout, 5000); gone += 50) {
+      const value = await page.evaluate(test, arg);
+      if (value) return { jsonValue: async () => value };
+      await skip(50);
+      if (gone > 1000) await wait(5);
+    }
+    return forFunction(test, arg, { ...options, timeout: 100 });
+  };
+  /** Goes on until something in the page has happened. */
+  const meanwhile = async (promise) => {
+    let open = true;
+    const done = promise.finally(() => { open = false; });
+    done.catch(() => {});
+    while (open) { await Promise.race([done.catch(() => {}), wait(40)]); if (open) await skip(50).catch(() => {}); }
+    return done;
+  };
+  // Between two touches a picture passes, as with a real finger.
+  const picture = () => page.evaluate(() => { if (!window.debug?.skip) return; window.runAhead(16); window.debug.skip(16, false); }).catch((e) => { if (!/context was destroyed/.test(e)) throw e; });
+  const context = page.context();
+  const newSession = context.newCDPSession.bind(context);
+  context.newCDPSession = async (target) => {
+    const cdp = await newSession(target);
+    const send = cdp.send.bind(cdp);
+    cdp.send = async (method, params) => { const result = await send(method, params); if (method === 'Input.dispatchTouchEvent') { moved = params.type === 'touchMove'; await picture(); } return result; };
+    return cdp;
+  };
+  // The browser tells about a new size with its own next picture.
+  const resize = page.setViewportSize.bind(page);
+  page.setViewportSize = async (size) => { await resize(size); await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())))); };
+  const tap = page.touchscreen.tap.bind(page.touchscreen);
+  page.touchscreen.tap = async (x, y) => { await tap(x, y); await picture(); };
+  page.waitForSelector = (...args) => meanwhile(forSelector(...args));
+  page.click = (...args) => meanwhile(click(...args));
+}
+
+/** `live`: with the real clock, as on a tablet. */
+async function open(name, init, query = '', begin = (page) => page.click('#start'), live = false) {
   const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
   const page = await context.newPage();
   page.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`));
   page.on('console', (m) => /deprecat/i.test(m.text()) && errors.push(`${name}: ${m.text()}`));
   page.on('pageerror', (e) => errors.push(`${name}: ${e}`));
   if (init) await page.addInitScript(init);
+  await page.addInitScript(CLOCK);
   await page.goto(url + query);
   await page.waitForSelector('html[data-ready=true]', { timeout: 20000 });
+  if (!live) skipTime(page);
   await begin(page);
   await page.waitForSelector('#title', { state: 'hidden', timeout: 5000 });
   return page;
@@ -24,7 +80,7 @@ async function open(name, init, query = '', begin = (page) => page.click('#start
 
 /** Plays with real touch events only: lamps, "aah", drilling one tooth, returning the tool. */
 async function treatment() {
-  const page = await open('treatment');
+  const page = await open('treatment', undefined, '', undefined, true);
   const cdp = await page.context().newCDPSession(page);
   const client = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
   const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
@@ -58,7 +114,7 @@ async function treatment() {
   await drag(mid(drill), [x, y]);
   // Under the loupe the finger goes from one brown spot to the next.
   for (let k = 0; k < 200; k++) {
-    const [p, next] = await page.evaluate((i) => { const a = window.debug.fineAim(); const p = a && window.debug.camera.toScreen(a); return [window.debug.game.state.teeth[i].progress, p && window.debug.toClient(p.x, p.y + 70)]; }, tooth);
+    const [p, next] = await page.evaluate((i) => { const a = window.debug.fineAim(); const p = a && window.debug.camera.toScreen(a); return [window.debug.game.state.teeth[i].progress, p && window.debug.toClient(...window.debug.fingerFor(p.x, p.y))]; }, tooth);
     if (p > 0.2) break;
     if (next) await touch('touchMove', next);
     await page.waitForTimeout(16);
@@ -91,7 +147,7 @@ async function lollipop() {
 
 /** Two players: names, the call for each turn, photo and wall. */
 async function pair() {
-  const page = await open('pair', undefined, '&problems=stuck', async (p) => {
+  const page = await open('pair', undefined, '&problems=plaque', async (p) => {
     await p.click('#pair');
     await p.fill('.one input', 'Mia');
     await p.press('.one input', 'Enter');
@@ -111,9 +167,27 @@ async function pair() {
     for (const lamp of [0, 1, 2]) { game.dispatch({ type: 'toggleLamp', lamp }); game.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
     game.dispatch({ type: 'order', order: 'aah' });
     const i = s.teeth.findIndex((t) => t.problem);
-    for (const tool of ['pick', 'floss']) {
+    for (const tool of ['toothpaste', 'brush', 'shower']) {
       game.dispatch({ type: 'takeTool', tool });
-      for (let k = 0; k < 640; k++) { const b = toothBox(i, s.patient.mouthOpen); game.dispatch({ type: 'pointer', x: b.x + s.patient.head.x, y: b.y + s.patient.head.y, down: true }); game.tick(); }
+      const { step } = s.teeth[i];
+      for (let k = 0; k < 9000 && s.teeth[i].step === step && !s.teeth[i].healed; k++) {
+        if (!s.patient.mouthWanted || s.patient.tongueWanted) game.dispatch({ type: 'order', order: 'aah' });
+        const b = toothBox(i, s.patient.mouthOpen);
+        const rest = window.debug.fineAim();
+        game.dispatch({ type: 'pointer', x: (rest ? rest.x : b.x + s.patient.head.x) + ((k >> 3) % 2 ? 9 : -9), y: rest ? rest.y : b.y + s.patient.head.y, down: true });
+        game.tick();
+      }
+      game.dispatch({ type: 'pointer', x: 0, y: 300, down: false });
+    }
+    // Clean teeth for everybody at the end.
+    const last = s.teeth[18];
+    game.dispatch({ type: 'takeTool', tool: last.problem === 'dull' ? 'brush' : 'whitener' });
+    for (let k = 0; k < 9000 && !last.healed; k++) {
+      if (!s.patient.mouthWanted || s.patient.tongueWanted) game.dispatch({ type: 'order', order: 'aah' });
+      const hint = window.debug.gameHint();
+      const p = hint ? { x: (hint.to ?? hint.at).x, y: (hint.to ?? hint.at).y + 490 } : { x: s.patient.head.x, y: 600 + s.patient.head.y };
+      game.dispatch({ type: 'pointer', ...p, down: k % 240 > 4 });
+      game.tick();
     }
   });
   await state('(s) => s.canContinue && s.photos.length === 1');
@@ -123,7 +197,7 @@ async function pair() {
   await tap('wallClose');
   await state('(s) => !s.wallOpen');
   await tap('next');
-  await tap('next');
+  await callIn(page, 'pair');
   await state('(s) => s.announcing && s.player === 1');
 }
 
@@ -195,7 +269,7 @@ async function shelf() {
   await page.evaluate(() => window.debug.game.dispatch({ type: 'order', order: 'aah' }));
   await page.waitForFunction(() => window.debug.game.state.patient.mouthOpen === 1);
   const from = await place('drill');
-  const to = await page.evaluate(() => { const { game, toothBox, camera, toClient } = window.debug; const s = game.state; const b = toothBox(s.teeth.findIndex((t) => t.problem === 'cavity'), 1); const p = camera.toScreen({ x: b.x + s.patient.head.x, y: b.y + s.patient.head.y }); return toClient(p.x, p.y + 70); });
+  const to = await page.evaluate(() => { const { game, toothBox, camera, toClient } = window.debug; const s = game.state; const b = toothBox(s.teeth.findIndex((t) => t.problem === 'cavity'), 1); const p = camera.toScreen({ x: b.x + s.patient.head.x, y: b.y + s.patient.head.y }); return toClient(...window.debug.fingerFor(p.x, p.y)); });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
   for (let i = 1; i <= 40; i++) { const k = Math.min(1, i / 12); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (to.x - from.x) * k + (i % 2), y: from.y + (to.y - from.y) * k }] }); await page.waitForTimeout(16); }
   check((await active()) === 'drill', 'pulling a tool off the shelf fails');
@@ -211,6 +285,8 @@ async function shelf() {
   check((await drilled()) >= before + 0.15, 'drilling under the glass gets nowhere on a phone');
   // A resting finger keeps the tip while the camera moves back.
   const off = async () => page.evaluate(() => { const { game, camera } = window.debug; const p = camera.toScreen(game.state.tool.tip); return [p.x, p.y + game.state.tool.lift * camera.zoom]; });
+  // Browsers hand over the last move with the next picture.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const rest = await off();
   await page.evaluate(() => { const l = window.debug.game.state.lamps[0]; l.on = false; l.level = 0; });
   await page.waitForFunction(() => window.debug.camera.zoom === 1, null, { timeout: 5000 });
@@ -230,7 +306,22 @@ async function panels() {
   }).then(() => page.waitForFunction(() => window.debug.layout().lit)).then(() => page.waitForTimeout(700));
   await ready();
   const cdp = await page.context().newCDPSession(page);
-  const grip = (panel) => page.evaluate((p) => { const h = window.debug.layout().handles.find((e) => e.panel === p); return window.debug.toClient(h.x, h.y); }, panel);
+  const shownGrip = () => page.evaluate(() => window.debug.shownGrip());
+  /** The grip comes once the background of the box is tapped. */
+  const grip = async (panel) => {
+    const bare = await page.evaluate((p) => {
+      const { layout, boxAt, toClient } = window.debug;
+      const l = layout();
+      const r = { tools: l.tray, orders: l.bubble, note: l.caption, pins: { x: l.pins[0].rect.x, y: l.pins[0].rect.y, w: l.pins.at(-1).rect.x + l.pins.at(-1).rect.w - l.pins[0].rect.x, h: l.pins.at(-1).rect.y + l.pins.at(-1).rect.h - l.pins[0].rect.y } }[p];
+      for (let y = r.y - 14; y < Math.min(996, r.y + r.h + 14); y += 5) for (let x = r.x - 14; x < r.x + r.w + 14; x += 5) if (boxAt(l, x, y, true) === p) return toClient(x, y);
+      return null;
+    }, panel);
+    check(bare, `no background of ${panel} to tap`);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [bare] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    check((await shownGrip()) === panel, `tapping the background of ${panel} shows the grip of ${await shownGrip()}`);
+    return page.evaluate((p) => { const h = window.debug.layout().handles.find((e) => e.panel === p); return window.debug.toClient(h.x, h.y); }, panel);
+  };
   const drag = async (from, dx, dy) => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
     for (let i = 1; i <= 6; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (dx * i) / 6, y: from.y + (dy * i) / 6 }] }); await page.waitForTimeout(16); }
@@ -294,7 +385,7 @@ async function handOffset() {
   await page.waitForFunction(() => window.debug.game.state.patient.mouthOpen === 1);
   const cdp = await page.context().newCDPSession(page);
   const client = (dx, dy) => page.evaluate(([a, b]) => { const { game, toothBox, camera, toClient } = window.debug; const s = game.state; const t = toothBox(s.teeth.findIndex((e) => e.problem === 'cavity'), 1); const p = camera.toScreen({ x: t.x + s.patient.head.x, y: t.y + s.patient.head.y }); const c = toClient(p.x, p.y); return { x: c.x + a, y: c.y + b }; }, [dx, dy]);
-  for (const [offset, dx, dy] of [['left', 72, 0], ['right', -72, 0], ['up', 0, 72], ['down', 0, -72]]) {
+  for (const [offset, dx, dy] of [['left', 94, 0], ['right', -94, 0], ['up', 0, 94], ['down', 0, -94]]) {
     const time = await page.evaluate(() => window.debug.game.state.time);
     await page.click('#gear');
     const paused = await page.evaluate(() => window.debug.game.state.time);
@@ -312,6 +403,102 @@ async function handOffset() {
   await page.reload();
   await page.waitForSelector('html[data-ready=true]');
   check(await page.getAttribute('[data-offset=down]', 'aria-checked') === 'true', 'hand offset is not remembered');
+}
+
+/** Aim with one finger, set the tool off with another one, in every kind of profession. */
+async function aiming(profession, width, height) {
+  const name = `aiming ${profession} ${width}`;
+  const settings = `if (!localStorage.getItem('wackelzahn.options')) localStorage.setItem('wackelzahn.options', '{"trigger":true,"fullscreen":false}'); Element.prototype.requestFullscreen = undefined;`;
+  const page = await open(name, settings, `&seed=3${profession === 'dentist' ? '&problems=cavity' : ''}`, async (p) => { await p.setViewportSize({ width, height }); await p.click(`[data-profession=${profession}]`); await p.click('#start'); });
+  await page.waitForTimeout(900);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const button = async () => { await page.waitForSelector('#trigger:not([hidden])', { timeout: 3000 }).catch(() => check(false, `${name}: no button`)); const b = await page.locator('#trigger').boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height * 0.6, id: 2 }; };
+  /** Finger, so that the tip is here. */
+  const under = async (x, y) => ({ ...(await page.evaluate(([a, b]) => window.debug.toClient(...window.debug.fingerFor(a, b)), [x, y])), id: 1 });
+  check(!(await page.isVisible('#trigger')), `${name}: button without a tool`);
+  // What tells that the tool has done something, and where it wants to be.
+  const job = {
+    salon: () => { const { salon } = window.debug; Object.assign(salon.state.head, { jewels: {} }); salon.dispatch({ type: 'turnTray', direction: 1 }); salon.dispatch({ type: 'turnTray', direction: 1 }); salon.dispatch({ type: 'takeTool', tool: 'ring' }); return window.debug.nose(); },
+    ent: () => { const { clinic } = window.debug; const s = clinic.state; s.cases = [{ ...s.cases[0], id: 'thing', zone: 'nose', step: 0, parts: [0], tray: ['torch', 'hook'], solved: false }]; clinic.dispatch({ type: 'enter', zone: 'nose' }); clinic.dispatch({ type: 'takeTool', tool: 'torch' }); return { x: 70, y: 290 }; },
+    race: () => { const { belly } = window.debug; belly.state.troubles = [{ id: 'bloat', step: 0, progress: 0, spots: [], solved: false }]; belly.dispatch({ type: 'takeTool', tool: 'stethoscope' }); return { x: -150, y: 540 }; },
+    dentist: () => {
+      const { game, toothBox } = window.debug;
+      game.state.greetings.length = 0;
+      game.state.obstacle = null;
+      game.dispatch({ type: 'wearBib' });
+      for (const lamp of [0, 1, 2]) { game.dispatch({ type: 'toggleLamp', lamp }); game.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
+      game.dispatch({ type: 'order', order: 'aah' });
+      game.dispatch({ type: 'takeTool', tool: 'drill' });
+      const s = game.state;
+      const b = toothBox(s.teeth.findIndex((t) => t.problem === 'cavity'), 1);
+      return { x: b.x + s.patient.head.x, y: b.y + s.patient.head.y };
+    },
+  }[profession];
+  const at = await page.evaluate(job);
+  await page.waitForTimeout(profession === 'dentist' ? 1800 : 500);
+  const done = () => page.evaluate((who) => { const d = window.debug; return who === 'salon' ? Object.values(d.salon.state.head.jewels).filter(Boolean).length : who === 'ent' ? d.clinic.state.cases[0].step + d.clinic.state.cases[0].parts[0] : who === 'race' ? d.belly.state.troubles[0].step + d.belly.state.troubles[0].progress : d.game.state.closeup === null ? 0 : 1; }, profession);
+  // The test begins with a mouse, which needs no button.
+  await touch('touchStart', await under(at.x, at.y));
+  await touch('touchEnd');
+  const fire = await button();
+  const f = await under(at.x, at.y);
+  await touch('touchStart', { ...f, x: f.x + 30 });
+  await touch('touchMove', f);
+  await page.waitForTimeout(700);
+  check((await done()) === 0, `${name}: works without the button`);
+  await touch('touchStart', f, fire);
+  await page.waitForTimeout(700);
+  check((await done()) > 0, `${name}: the button does nothing`);
+  check(await page.evaluate(() => document.getElementById('trigger').classList.contains('held')), `${name}: the button does not show that it is held`);
+  await touch('touchEnd', fire);
+  const down = () => page.evaluate(() => { const d = window.debug; return (d.clinic ?? d.salon ?? d.belly ?? d.game).state.tool.down; });
+  await page.waitForTimeout(80);
+  check(!(await down()), `${name}: works on after the button`);
+  await touch('touchEnd');
+  if (profession !== 'salon') return;
+  // One hand after the other: the ring comes off again where it was aimed.
+  await touch('touchStart', fire);
+  await touch('touchEnd');
+  await page.waitForTimeout(80);
+  check((await done()) === 0, `${name}: the tool did not stay where it was aimed`);
+  // Another tool in the hand wants a press of its own, and nothing stays pressed behind the options.
+  await touch('touchStart', fire);
+  await page.evaluate(() => { const { salon } = window.debug; salon.state.head.jewels = {}; salon.dispatch({ type: 'takeTool', tool: 'stud' }); });
+  await page.waitForTimeout(80);
+  await touch('touchStart', fire, f);
+  await page.waitForTimeout(80);
+  check((await done()) === 0, `${name}: a new tool works without a new press`);
+  await touch('touchEnd');
+  await touch('touchStart', fire);
+  await page.evaluate(() => document.getElementById('gear').click());
+  await page.waitForSelector('#trigger', { state: 'hidden', timeout: 2000 }).catch(() => check(false, `${name}: the button stays behind the options`));
+  check(!(await down()), `${name}: the button stays pressed behind the options`);
+  await touch('touchEnd');
+  await page.evaluate(() => document.querySelector('#options .close').click());
+  await page.evaluate(() => { const { salon } = window.debug; salon.state.head.jewels = {}; });
+  // The button goes where it is dragged and lies there after a reload.
+  // It comes back with the next picture after the options.
+  await button();
+  const grip = await page.locator('#trigger .grip').boundingBox();
+  const from = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
+  await touch('touchStart', from);
+  for (let i = 1; i <= 8; i++) await touch('touchMove', { x: from.x + (width * 0.7 * i) / 8, y: from.y });
+  await touch('touchEnd');
+  check((await done()) === 0, `${name}: dragging the button sets off the tool`);
+  const moved = await button();
+  check(moved.x > width * 0.6, `${name}: the button cannot be moved: ${moved.x}`);
+  await page.reload();
+  await page.waitForSelector('html[data-ready=true]');
+  await page.click('[data-profession=salon]');
+  await page.click('#start');
+  await page.waitForTimeout(700);
+  await page.evaluate(() => window.debug.salon.dispatch({ type: 'takeTool', tool: 'scissors' }));
+  // The mouse of the test hides the button until a finger comes.
+  await touch('touchStart', { x: width / 2, y: height / 2 });
+  await touch('touchEnd');
+  const again = await button();
+  check(Math.abs(again.x - moved.x) < 3, `${name}: the place is forgotten`);
 }
 
 /** With an offset the finger may land on tools or helpers; if the tip is where the tool is needed, it works. */
@@ -385,14 +572,14 @@ async function greetings() {
 
 /** Chooses the tricky level, brushes with a rubbing finger and taps a crown on. */
 async function techniques() {
-  const page = await open('techniques', undefined, '&problems=plaque,broken', async (p) => { await p.click('[data-level=tricky]'); await p.click('#start'); });
+  const page = await open('techniques', undefined, '&problems=plaque,goldTooth', async (p) => { await p.click('[data-level=tricky]'); await p.click('#start'); });
   check(await page.evaluate(() => window.debug.game.state.level) === 'tricky', 'level not taken over');
   await page.evaluate(() => {
     const g = window.debug.game;
     g.dispatch({ type: 'wearBib' });
     for (const lamp of [0, 1, 2]) { g.dispatch({ type: 'toggleLamp', lamp }); g.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
     g.dispatch({ type: 'order', order: 'aah' });
-    for (const t of g.state.teeth) { if (t.problem === 'plaque') t.step = 1; if (t.problem === 'broken') t.step = 2; }
+    for (const t of g.state.teeth) { if (t.problem === 'plaque') t.step = 1; if (t.problem === 'goldTooth') t.step = 2; }
   });
   await page.waitForTimeout(700);
   const cdp = await page.context().newCDPSession(page);
@@ -400,7 +587,7 @@ async function techniques() {
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const step = (i) => page.evaluate((k) => window.debug.game.state.teeth[k].step, i);
   // A bare finger asks the patient what hurts.
-  const asked = await spot('broken');
+  const asked = await spot('goldTooth');
   await touch('touchStart', asked.x, asked.y);
   await touch('touchEnd');
   check(await page.evaluate((i) => window.debug.game.state.examined === i, asked.i), 'tapping a tooth did not examine it');
@@ -409,8 +596,8 @@ async function techniques() {
   const at = plaque;
   await touch('touchStart', plaque.x, plaque.y);
   for (let k = 0; k < 500 && await step(plaque.i) === 1; k++) {
-    // Under the loupe the finger follows the rests; the tip is 70 units above it.
-    const rest = await page.evaluate(() => { const a = window.debug.fineAim(); const p = a && window.debug.camera.toScreen(a); return p && window.debug.toClient(p.x, p.y + 70); });
+    // Under the loupe the finger follows the rests; the tip is above it.
+    const rest = await page.evaluate(() => { const a = window.debug.fineAim(); const p = a && window.debug.camera.toScreen(a); return p && window.debug.toClient(...window.debug.fingerFor(p.x, p.y)); });
     if (rest) Object.assign(at, rest);
     await touch('touchMove', at.x + (k % 2 ? 12 : -12), at.y);
     await page.waitForTimeout(16);
@@ -418,8 +605,8 @@ async function techniques() {
   await touch('touchEnd');
   check(await step(plaque.i) === 2, 'rubbing did not finish the brush step');
   await page.evaluate(() => window.debug.game.dispatch({ type: 'takeTool', tool: 'crown' }));
-  const broken = await spot('broken');
-  for (let k = 0; k < 9 && await step(broken.i) === 2; k++) { await touch('touchStart', broken.x, broken.y); await page.waitForTimeout(90); await touch('touchEnd'); await page.waitForTimeout(60); }
+  const broken = await spot('goldTooth');
+  for (let k = 0; k < 20 && await step(broken.i) === 2; k++) { await touch('touchStart', broken.x, broken.y); await page.waitForTimeout(90); await touch('touchEnd'); await page.waitForTimeout(60); }
   check(await step(broken.i) === 3, 'tapping did not finish the crown');
 }
 
@@ -444,8 +631,11 @@ async function assistant() {
   await touch('touchStart', home);
   await touch('touchMove', cheek);
   await touch('touchStart', cheek, tooth);
-  for (let k = 0; k < 25; k++) { await touch('touchMove', { ...cheek, x: cheek.x + (k % 2) * 20 }, tooth); await page.waitForTimeout(20); }
-  await page.waitForFunction(() => { const s = window.debug.game.state; return s.closeup !== null && s.tool.down && s.helpers[0].working; }, null, { timeout: 5000 }).catch(async () => { throw new Error('both at once: ' + await page.evaluate(() => { const s = window.debug.game.state; return JSON.stringify([s.phase, s.tool, s.helpers, s.patient.mouthOpen]); })); });
+  // The teddy only helps while it is moved, so it goes on until the loupe is open as well.
+  const both = () => page.evaluate(() => { const s = window.debug.game.state; return s.closeup !== null && s.tool.down && s.helpers[0].working; });
+  let together = false;
+  for (let k = 0; k < 150 && !together; k++) { await touch('touchMove', { ...cheek, x: cheek.x + (k % 2) * 20 }, tooth); await page.waitForTimeout(20); together = await both(); }
+  check(together, `both at once: ${await page.evaluate(() => { const s = window.debug.game.state; return JSON.stringify([s.phase, s.tool, s.helpers, s.closeup]); })}`);
   // Only the finger with the drill lifts.
   await touch('touchEnd', tooth);
   await page.waitForFunction(() => { const s = window.debug.game.state; return !s.tool.down && s.helpers[0].held; }, null, { timeout: 5000 });
@@ -483,16 +673,17 @@ async function germs() {
 
 /** Turned phone: the browser first reports a height that is too tall and corrects it without an event. */
 async function rotation() {
+  // The browser reports new sizes in its own time, so this one really waits.
   // iPhones have no fullscreen for pages.
   const page = await open('rotation', () => { Element.prototype.requestFullscreen = undefined; });
   await page.setViewportSize({ width: 390, height: 664 });
-  await page.waitForTimeout(200);
+  await page.real(200);
   await page.addStyleTag({ content: '#stage.tall { bottom: auto !important; height: 664px !important; }' });
   await page.evaluate(() => document.getElementById('stage').classList.add('tall'));
   await page.setViewportSize({ width: 844, height: 340 });
-  await page.waitForTimeout(200);
+  await page.real(200);
   await page.evaluate(() => document.getElementById('stage').classList.remove('tall'));
-  await page.waitForTimeout(600);
+  await page.real(600);
   const [w, h, tray] = await page.evaluate(() => { const c = document.querySelector('canvas').getBoundingClientRect(); return [c.width, c.height, window.debug.toClient(0, 1000).y]; });
   check(w === 844 && h === 340 && tray <= 341, `after turning the canvas is ${w}x${h}, the tray ends at ${tray}`);
 }
@@ -564,7 +755,7 @@ const fakeVoice = (local, late = false) => `(() => {
   window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; this.volume = 1; } };
 })()`;
 async function voice() {
-  const page = await open('voice', fakeVoice(true));
+  const page = await open('voice', fakeVoice(true), '', undefined, true); // A voice speaks in real time.
   await page.waitForFunction(() => window.spoken.length > 0, null, { timeout: 5000 });
   const before = await page.evaluate(() => window.spoken.length);
   const at = await page.evaluate(() => { const r = window.debug.layout().caption; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
@@ -603,10 +794,10 @@ async function collection() {
   await page.waitForFunction(() => localStorage.getItem('wackelzahn.book'), null, { timeout: 5000 });
   await page.reload();
   await page.waitForSelector('html[data-ready=true]');
-  check((await page.textContent('#open-book')).includes('3/32'), `book says ${await page.textContent('#open-book')}`);
+  check((await page.textContent('#open-book')).includes('3/34'), `book says ${await page.textContent('#open-book')}`);
   await page.click('#open-book');
   await page.waitForFunction(() => { const all = [...document.querySelectorAll('#book img')]; return all.length === 13 && all.every((i) => i.naturalWidth > 100); }, null, { timeout: 20000 });
-  check(await page.locator('#book .unknown').count() === 29, 'wrong number of unknown entries');
+  check(await page.locator('#book .unknown').count() === 31, 'wrong number of unknown entries');
   await page.click('#book button.case');
   check(await page.isVisible('#book .turned li'), 'no fact on the back');
   await page.click('#book .close');
@@ -667,7 +858,7 @@ async function sounds() {
     const distance = (a, b) => a.colour.reduce((s, v, i) => s + Math.abs(v - b.colour[i]), 0) + 2 * a.rhythm.reduce((s, v, i) => s + Math.abs(v - b.rhythm[i]), 0);
     const tools = await Promise.all(Object.keys(TOOL_SOUNDS).map(async (id) => { const data = await render(1.6, (s) => s.tool(id, 1)); return { id, ...level(data), print: print(data) }; }));
     const pairs = tools.flatMap((a, i) => tools.slice(i + 1).map((b) => ({ pair: `${a.id}/${b.id}`, d: distance(a.print, b.print) }))).sort((a, b) => a.d - b.d);
-    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], clap: [], powerCut: [], hic: [], tweet: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], snip: [], fart: [], nope: [], step: [], healed: [], party: [], siren: [], heart: [true], key: [0], sneeze: [220], drum: [], animal: [1], funnyVoice: [0, 220], plopAt: [3] };
+    const once = { aah: [220], mumble: [220], ouch: [220], giggle: [220], relief: [220], boing: [], squeak: [], clink: [], fanfare: [], shutter: [], roar: [], purr: [], sniff: [], snore: [], clap: [], powerCut: [], hic: [], tweet: [], pant: [], arr: [110], hiss: [], arrive: [220], ready: [], plop: [], slurp: [], bang: [], germ: [], gulp: [], click: [true], snap: [], swish: [], pop: [], put: [], snip: [], fart: [], nope: [], step: [], healed: [], party: [], siren: [], heart: [true], key: [0], sneeze: [220], drum: [], animal: [1], funnyVoice: [0, 220], plopAt: [3], staple: [], twang: [], rip: [] };
     const effects = await Promise.all(Object.entries(once).map(async ([id, args]) => ({ id, ...level(await render(1, (s) => s[id](...args))) })));
     const music = await Promise.all(['sneak', 'dance', 'race', 'pulse'].map(async (id) => ({ id, ...level(await render(6, (s) => s.play(id, 6))) })));
     const mute = level(await render(6, (s) => { s.play('sneak', 6); s.setMode('effects'); s.tool(null, 0); })).rms;
@@ -686,7 +877,7 @@ async function sounds() {
     return { tools: tools.map(({ id, rms, peak }) => ({ id, rms, peak })), pairs: pairs.slice(0, 8), effects, music, mute, ducked, rest, loops };
   });
   const { tools, pairs, effects, music, mute, ducked, rest, loops } = result;
-  check(tools.length === 68, 'a tool has no sound');
+  check(tools.length === 70, 'a tool has no sound');
   for (const { id, rms, peak } of [...tools, ...music]) check(rms > 0.004 && peak < 1, `sound ${id}: level ${rms.toFixed(4)}, peak ${peak.toFixed(2)}`);
   // Short sounds are judged by their peak, the mean over a second says nothing about them.
   for (const { id, peak } of effects) check(peak > 0.08 && peak < 1, `sound ${id}: peak ${peak.toFixed(2)}`);
@@ -762,6 +953,7 @@ async function salon(name, width, height) {
   if (await page.evaluate(() => window.debug.salon.state.phase === 'style')) await tap((await layout()).finish);
   await until('(s) => s.phase === "party" && s.time > s.partyAt + 1.8');
   await tap((await layout()).next);
+  await callIn(page, name);
   await until('(s) => s.phase === "style" && s.customer === 2 && s.view === "front"');
 }
 
@@ -787,14 +979,16 @@ async function sizes(profession) {
   page.on('console', (m) => m.type() === 'error' && errors.push(`sizes ${profession}: ${m.text()}`));
   page.on('pageerror', (e) => errors.push(`sizes ${profession}: ${e}`));
   await page.addInitScript(() => { Element.prototype.requestFullscreen = undefined; });
+  await page.addInitScript(CLOCK);
   await page.goto(url);
   await page.waitForSelector('html[data-ready=true]', { timeout: 20000 });
+  skipTime(page);
   await page.click(`[data-profession=${profession}]`);
   await page.click('#start');
   const shake = async (part) => {
     for (const [width, height] of [[844, 390], [1024, 768], [1180, 820]]) { await page.setViewportSize({ width, height }); await page.waitForTimeout(120); }
     // A picture that stands still has died.
-    const alive = await page.evaluate(() => new Promise((resolve) => { const { salon, race, belly, racing, clinic } = window.debug; const s = (clinic ?? salon ?? (racing() ? race : belly)).state; const at = s.time; setTimeout(() => resolve(s.time > at), 200); }));
+    const alive = await page.evaluate(() => new Promise((resolve) => { const { salon, race, belly, racing, clinic } = window.debug; const s = (clinic ?? salon ?? (racing() ? race : belly)).state; const at = s.time; window.debug.skip(200); resolve(s.time > at); }));
     check(alive, `sizes ${profession}: stands still after ${part}`);
   };
   await page.waitForTimeout(1800);
@@ -842,16 +1036,278 @@ async function titles() {
   }
 }
 
-/** A clinic with real touches: follows the help from the first star to the call for the next patient. */
-async function clinic(name, profession, width, height, query, cases, after) {
-  const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, `${query}${cases ? `&cases=${cases}` : ''}`, async (p) => { await p.setViewportSize({ width, height }); await p.click(`[data-profession=${profession}]`); await p.click('[data-level=tricky]'); await p.click('#start'); });
+/** The hair salon with the simplest level: only with what is shown, wish by wish. */
+async function simpleSalon() {
+  const page = await open('simpleSalon', () => { Element.prototype.requestFullscreen = undefined; }, '&seed=3', async (p) => { await p.click('[data-profession=salon]'); await p.click('[data-level=simple]'); await p.click('#start'); });
   const cdp = await page.context().newCDPSession(page);
   const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+  const tap = async (p, ms = 0) => { await touch('touchStart', p); if (ms) await page.waitForTimeout(ms); await touch('touchEnd'); };
+  await page.waitForTimeout(1000);
+  for (let n = 0; n < 120; n++) {
+    await page.waitForTimeout(50);
+    const next = await page.evaluate(() => {
+      const { salon, nextTask, salonLayout, choiceCells, toClient, fingerFor } = window.debug;
+      const s = salon.state;
+      const task = nextTask(s);
+      if (!task) return { done: true };
+      const l = salonLayout();
+      const mid = (r) => toClient(r.x + r.w / 2, r.y + r.h / 2);
+      const shown = l.slots.map((e) => e.tool).filter((t) => t !== s.tool.active);
+      if (task.view !== s.view) return { at: mid(l.views.find((v) => v.view === task.view).rect), extra: shown };
+      if (s.tool.active !== task.tool) return { at: l.slots.some((e) => e.tool === task.tool) ? mid(l.slots.find((e) => e.tool === task.tool).rect) : null, extra: shown.filter((t) => t !== task.tool), want: task.tool };
+      const chosen = s.choices[task.tool] ?? (task.tool === 'clipper' ? 3 : 0);
+      if (task.choice !== null && chosen !== task.choice) return { at: mid(choiceCells(l, task.tool)[task.choice]), extra: shown };
+      return { at: toClient(...fingerFor(task.at.x, task.at.y)), hold: true, extra: shown };
+    });
+    if (next.done) return;
+    check(next.at && !next.extra.length, `simpleSalon: ${next.want ?? 'step'} with ${next.extra} on the shelf`);
+    if (!next.at) return;
+    await tap(next.at, next.hold ? 260 : 0);
+  }
+  check(false, `simpleSalon: wishes stay open, ${await page.evaluate(() => JSON.stringify(window.debug.nextTask(window.debug.salon.state)))}`);
+}
+
+const levelOf = (name) => (name.startsWith('simple') ? 'simple' : 'tricky');
+
+/** The simplest level at the dentist: only what is needed, another level from the options, and the sucker that hangs by itself. */
+async function levels(width, height, settings) {
+  const name = `levels ${width}`;
+  const page = await open(name, `if (!localStorage.getItem('wackelzahn.options')) localStorage.setItem('wackelzahn.options', '${JSON.stringify(settings)}'); Element.prototype.requestFullscreen = undefined;`, '&problems=cavity&seed=3', async (p) => { await p.setViewportSize({ width, height }); await p.click('[data-level=simple]'); await p.click('#start'); });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const wait = (ms) => page.waitForTimeout(ms);
+  await page.evaluate(() => {
+    const { game } = window.debug;
+    game.state.greetings.length = 0;
+    game.state.obstacle = null;
+    game.dispatch({ type: 'wearBib' });
+    for (const lamp of [0, 1, 2]) { game.dispatch({ type: 'toggleLamp', lamp }); game.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
+  });
+  await wait(900);
+  const shown = () => page.evaluate(() => { const l = window.debug.layout(); return [l.slots.map((s) => s.tool).join(), l.pins.map((s) => s.tool).join()].join('|'); });
+  check((await shown()) === '|mirror,suction', `${name}: shows ${await shown()} before the mouth is open`);
+  await page.evaluate(() => window.debug.game.dispatch({ type: 'order', order: 'aah' }));
+  await wait(700);
+  const needed = await page.evaluate(() => { const { game } = window.debug; return game.state.teeth.find((t) => t.problem).problem && window.debug.toolNow(game.state); });
+  check(needed && (await shown()) === `${needed}|mirror,suction`, `${name}: shows ${await shown()} instead of ${needed}`);
+  // Takes the sucker and lets it go at the corner of the mouth.
+  const pin = await page.evaluate(() => { const { rect: r } = window.debug.layout().pins.find((p) => p.tool === 'suction'); return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  const corner = await page.evaluate(() => { const { game, camera, hook, toClient, fingerFor } = window.debug; const p = camera.toScreen(hook(game.state, -1)); return toClient(...fingerFor(p.x, p.y)); });
+  await touch('touchStart', pin);
+  for (let i = 1; i <= 8; i++) await touch('touchMove', { x: pin.x + ((corner.x - pin.x) * i) / 8, y: pin.y + ((corner.y - pin.y) * i) / 8 });
+  await wait(200);
+  await touch('touchEnd');
+  const hooked = () => page.evaluate(() => [window.debug.game.state.hook, window.debug.game.state.tool.active].join());
+  check((await hooked()) === '-1,', `${name}: the sucker does not hang: ${await hooked()}`);
+  // Its empty place calls it back.
+  await wait(100);
+  await touch('touchStart', pin);
+  await touch('touchEnd');
+  check((await hooked()) === ',', `${name}: the sucker does not come back: ${await hooked()}`);
+  // The counter unfolds the list, a tap on it folds it up.
+  const counter = await page.evaluate(() => { const { counter: r, options: o } = window.debug.layout(); return [window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2), window.debug.toClient(o.x + o.w + 70, 60)]; });
+  const listed = () => page.evaluate(() => window.debug.listOpen());
+  await touch('touchStart', counter[0]);
+  await touch('touchEnd');
+  await wait(150);
+  check(await listed(), `${name}: the counter does not show the list`);
+  await touch('touchStart', counter[1]);
+  await touch('touchEnd');
+  check(!(await listed()), `${name}: the list does not close`);
+  // Another level from the options counts at once and is remembered.
+  await page.click('#gear');
+  check(await page.getAttribute('[data-difficulty=simple]', 'aria-checked') === 'true', `${name}: options do not know the level`);
+  await page.click('[data-difficulty=tricky]');
+  await page.click('#options .close');
+  await wait(300);
+  check(await page.evaluate(() => window.debug.game.state.level === 'tricky' && window.debug.layout().pins.length === 5 && window.debug.layout().slots.length > 1 && (!window.debug.layout().rail || window.debug.layout().slots.some((e) => e.tool === window.debug.toolNow(window.debug.game.state)) || window.debug.layout().rail.scroll > 0 || window.debug.game.state.tray === 0)), `${name}: the level does not change`);
+  await page.reload();
+  await page.waitForSelector('html[data-ready=true]');
+  check(await page.getAttribute('#level [data-level=tricky]', 'aria-checked') === 'true', `${name}: the level is forgotten`);
+}
+
+/** A little game under the loupe with real touches: follows the hint, leaves in between and comes back. */
+async function littleGame(problem, width, height, settings) {
+  const name = `littleGame ${problem} ${width}`;
+  const page = await open(name, `localStorage.setItem('wackelzahn.options', '${JSON.stringify({ fullscreen: false, ...settings })}'); Element.prototype.requestFullscreen = undefined;`, `&problems=${problem}&seed=3`, async (p) => { await p.setViewportSize({ width, height }); await p.click('#start'); });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const wait = (ms) => page.waitForTimeout(ms);
+  await page.evaluate(() => {
+    const { game, problems } = window.debug;
+    const s = game.state;
+    s.greetings.length = 0;
+    s.obstacle = null;
+    game.dispatch({ type: 'wearBib' });
+    for (const lamp of [0, 1, 2]) { game.dispatch({ type: 'toggleLamp', lamp }); game.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); }
+    game.dispatch({ type: 'order', order: 'aah' });
+    const tooth = s.teeth.find((t) => t.problem);
+    tooth.step = 1;
+    window.wanted = problems[tooth.problem][1].tool;
+  });
+  await wait(1100);
+  const opened = () => page.evaluate(() => window.debug.gameHint() !== null);
+  /** Puts the tool to the tooth. */
+  const enter = async () => {
+    await page.evaluate(() => window.debug.game.dispatch({ type: 'takeTool', tool: window.wanted }));
+    const at = await page.evaluate(() => { const { game, spotBox, camera, toClient, fingerFor } = window.debug; const s = game.state; const i = s.teeth.findIndex((t) => t.problem); const b = spotBox(i, 1); const p = camera.toScreen({ x: b.x + s.patient.head.x, y: b.y + s.patient.head.y }); return toClient(...fingerFor(p.x, p.y)); });
+    await touch('touchStart', at);
+    if (settings.trigger) await page.evaluate(() => { const { game } = window.debug; const { x, y } = game.state.tool.tip; for (let i = 0; i < 40; i++) { game.dispatch({ type: 'pointer', x, y, down: true }); game.tick(); } game.dispatch({ type: 'pointer', x, y, down: false }); });
+    await wait(400);
+    await touch('touchEnd');
+    await wait(600);
+    check(await opened(), `${name}: does not open`);
+  };
+  await enter();
+  check(!(await page.isVisible('#trigger')), `${name}: the button of the tools is in the way`);
+  const place = (p, aimed) => page.evaluate(([x, y, tip]) => { const { camera, toClient, fingerFor } = window.debug; const q = camera.toScreen({ x, y: y + 490 }); return toClient(...(tip ? fingerFor(q.x, q.y) : [q.x, q.y])); }, [p.x, p.y, aimed]);
+  const step = async () => {
+    const hint = await page.evaluate(() => window.debug.gameHint());
+    const from = await place(hint.at, false);
+    await touch('touchStart', from);
+    if (hint.to) {
+      const to = await place(hint.to, true);
+      for (let i = 1; i <= 8; i++) { await touch('touchMove', { x: from.x + ((to.x - from.x) * i) / 8, y: from.y + ((to.y - from.y) * i) / 8 }); await wait(24); }
+      await wait(280);
+    } else await wait(50);
+    await touch('touchEnd');
+    await wait(60);
+  };
+  // The whole game but its clock: a part may need several turns, and the hint stays the same meanwhile.
+  const told = () => page.evaluate(() => JSON.stringify({ ...window.debug.game.state.teeth.find((t) => t.game)?.game, clock: 0 }));
+  const first = await told();
+  await step();
+  check((await told()) !== first, `${name}: the first move does nothing`);
+  const before = await told();
+  const out = await place({ x: -258, y: -246 }, false);
+  await touch('touchStart', out);
+  await touch('touchEnd');
+  await wait(500);
+  check(!(await opened()), `${name}: the way out does not work`);
+  await enter();
+  check((await told()) === before, `${name}: the work is lost`);
+  for (let n = 0; n < 30 && await opened(); n++) await step();
+  await page.waitForFunction(() => window.debug.game.state.teeth.some((t) => t.healed), null, { timeout: 6000 }).catch(() => check(false, `${name}: never finished`));
+  check(await page.evaluate(() => window.debug.game.state.stars.at(-1) === 3), `${name}: slips although every move was right`);
+}
+
+/** From the title page into the list of all puzzles, right into these little games, solved with real touches until the tick is green. */
+async function gamesFromList(labels, width, height, settings) {
+  const name = `gamesFromList ${labels[0]} ${width}`;
+  const page = await open(name, `localStorage.setItem('wackelzahn.options', '${JSON.stringify({ fullscreen: false, ...settings })}'); Element.prototype.requestFullscreen = undefined;`, '', async (p) => { await p.setViewportSize({ width, height }); await p.click('#open-puzzles'); });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const look = () => page.evaluate(() => { const { gameHint, camera, toClient, fingerFor } = window.debug; const h = gameHint(); if (!h) return null; const place = (p, tip) => { const q = camera.toScreen({ x: p.x, y: p.y + 490 }); return toClient(...(tip ? fingerFor(q.x, q.y) : [q.x, q.y])); }; return { ...h, at: place(h.at, false), to: h.to && place(h.to, !h.flow) }; });
+  const ticked = () => page.evaluate(() => document.querySelector('#puzzlebar .tick').classList.contains('done'));
+  for (const label of labels) {
+    await page.click('#puzzlebar .more');
+    await page.locator('#puzzles .rows button', { hasText: `Minispiel: ${label}` }).first().click();
+    await page.waitForTimeout(600);
+    check(!(await ticked()), `${name}: ${label} is solved before it began`);
+    check(await look() !== null, `${name}: ${label} does not open by itself`);
+    const scale = await page.evaluate(() => { const { camera, toClient } = window.debug; const [a, b] = [0, 100].map((x) => { const q = camera.toScreen({ x, y: 490 }); return toClient(q.x, q.y).x; }); return (b - a) / 100; });
+    let finger = null;
+    for (let n = 0; n < 900 && !(await ticked()); n++) {
+      const h = await look();
+      if (!h) { if (finger) { await touch('touchEnd'); finger = null; } await page.waitForTimeout(100); continue; }
+      if (!h.flow && h.to) {
+        await touch('touchStart', h.at);
+        for (let i = 1; i <= 8; i++) await touch('touchMove', { x: h.at.x + ((h.to.x - h.at.x) * i) / 8, y: h.at.y + ((h.to.y - h.at.y) * i) / 8 });
+        await page.waitForTimeout(40);
+        await touch('touchEnd');
+      } else if (h.lift) {
+        if (finger) await touch('touchEnd');
+        finger = null;
+        await page.waitForTimeout(24);
+      } else if (!finger) await touch('touchStart', finger = h.at);
+      else {
+        // As fast as a child moves, one place for every picture.
+        const goal = h.to ?? h.at;
+        const far = Math.hypot(goal.x - finger.x, goal.y - finger.y);
+        const k = far > 0 ? Math.min(1, (34 * scale) / far) : 1;
+        finger = { x: finger.x + (goal.x - finger.x) * k, y: finger.y + (goal.y - finger.y) * k };
+        await touch('touchMove', finger);
+        await page.waitForTimeout(30);
+      }
+    }
+    if (finger) await touch('touchEnd');
+    check(await ticked(), `${name}: ${label} cannot be solved`);
+    check(await page.evaluate(() => window.debug.game.state.stars.at(-1) === 3), `${name}: ${label} has slips although every move was right`);
+  }
+}
+
+/** The dentist's mirror with real touches: opens from the rack, shows all sides, tells about a tapped tooth and gives the tool back. */
+async function toothMirror(width, height, settings) {
+  const name = `toothMirror ${width}`;
+  const page = await open(name, `localStorage.setItem('wackelzahn.options', '${JSON.stringify({ fullscreen: false, ...settings })}'); Element.prototype.requestFullscreen = undefined;`, '&problems=cavity,plaque&seed=3', async (p) => { await p.setViewportSize({ width, height }); await p.click('#start'); });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await page.evaluate(() => { const g = window.debug.game; const s = g.state; s.greetings.length = 0; s.obstacle = null; g.dispatch({ type: 'wearBib' }); for (const lamp of [0, 1, 2]) { g.dispatch({ type: 'toggleLamp', lamp }); g.dispatch({ type: 'aimLamp', lamp, x: 0, y: 625 }); } g.dispatch({ type: 'takeTool', tool: 'shower' }); });
+  await page.waitForFunction(() => window.debug.layout().lit);
+  await page.waitForTimeout(700);
+  const mirror = () => page.evaluate(() => window.debug.game.state.mirror);
+  const tapAt = async (p) => { await touch('touchStart', p); await page.waitForTimeout(40); await touch('touchEnd'); await page.waitForTimeout(80); };
+  const inGlass = (x, y) => page.evaluate(([a, b]) => { const { camera, toClient } = window.debug; const q = camera.toScreen({ x: a, y: b + 490 }); return toClient(q.x, q.y); }, [x, y]);
+  const pin = await page.evaluate(() => { const p = window.debug.layout().pins.find((e) => e.tool === 'mirror'); if (!p) return null; const r = p.rect; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  check(pin !== null, `${name}: no mirror in the rack`);
+  await tapAt(pin);
+  await page.waitForTimeout(700);
+  check((await mirror())?.view === 'front', `${name}: does not open`);
+  // To both sides with the finger.
+  for (const [from, to, side] of [[-150, 150, 'left'], [150, -200, 'right'], [150, -200, 'right']]) {
+    const [a, b] = [await inGlass(from, 0), await inGlass(to, 0)];
+    await touch('touchStart', a);
+    for (let i = 1; i <= 6; i++) await touch('touchMove', { x: a.x + ((b.x - a.x) * i) / 6, y: a.y });
+    await page.waitForTimeout(600);
+    await touch('touchEnd');
+    if (side === 'left') check((await mirror()).pan < -60, `${name}: does not move to the left`);
+  }
+  check((await mirror()).pan > 60, `${name}: does not move to the right`);
+  for (const [view, x, y] of [['upper', 0, 298], ['lower', 146, 262]]) { await tapAt(await inGlass(x, y)); check((await mirror()).view === view, `${name}: ${view} cannot be chosen`); await page.waitForTimeout(200); }
+  // The sick tooth, seen from the chewing side.
+  const sick = await page.evaluate(() => { const { game, biteSpot } = window.debug; const i = game.state.teeth.findIndex((t) => t.problem === 'cavity'); return { i, upper: i < 8, ...biteSpot(i) }; });
+  if (sick.upper) await tapAt(await inGlass(0, 298));
+  await tapAt(await inGlass(sick.x, sick.y));
+  check(await page.evaluate((i) => window.debug.game.state.examined === i, sick.i), `${name}: a tapped tooth tells nothing`);
+  await tapAt(await inGlass(-258, -246));
+  check(await mirror() === null, `${name}: does not close`);
+  check(await page.evaluate(() => window.debug.game.state.tool.active === 'shower'), `${name}: the tool is gone from the hand`);
+}
+
+/** `direct`: the finger itself goes to the places, not the tip.
+ * A clinic with real touches: follows the help from the first star to the call for the next patient. */
+/** One finger, or two with the button that sets off the tool: `work` tells that the touch is meant for the patient. */
+function hands(page, cdp, aimed) {
+  const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  let fire = null;
+  return async (type, p, work = false) => {
+    if (type === 'touchEnd') {
+      if (fire) await send('touchEnd', fire);
+      fire = null;
+      return send('touchEnd');
+    }
+    const finger = { ...p, id: 1 };
+    if (type === 'touchMove') return send(type, finger, ...(fire ? [fire] : []));
+    await send(type, finger);
+    if (!aimed || !work) return;
+    // The button comes with the next picture.
+    await page.waitForTimeout(70);
+    fire = await page.evaluate(() => { const box = document.getElementById('trigger'); if (box.hidden) return null; const r = box.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height * 0.6, id: 2 }; });
+    if (fire) await send('touchStart', finger, fire);
+  };
+}
+const AIM_FIRST = `localStorage.setItem('wackelzahn.options', '{"trigger":true,"fullscreen":false}'); Element.prototype.requestFullscreen = undefined;`;
+
+async function clinic(name, profession, width, height, query, cases, after, direct = false, aimed = false) {
+  const page = await open(name, aimed ? AIM_FIRST : () => { Element.prototype.requestFullscreen = undefined; }, `${query}${cases ? `&cases=${cases}` : ''}`, async (p) => { await p.setViewportSize({ width, height }); await p.click(`[data-profession=${profession}]`); await p.click(`[data-level=${levelOf(name)}]`); await p.click('#start'); });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = hands(page, cdp, aimed);
   const client = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
-  const under = (x, y) => page.evaluate(([a, b]) => { const held = window.debug.clinic.state.tool.active; let o = { x: 0, y: 0 }; if (held) for (let i = 0; i < 4; i++) o = window.debug.aim(b - o.y); return window.debug.toClient(a - o.x, b - o.y); }, [x, y]);
+  const under = (x, y) => page.evaluate(([a, b, bare]) => { const held = !bare && window.debug.clinic.state.tool.active; let o = { x: 0, y: 0 }; if (held) for (let i = 0; i < 4; i++) o = window.debug.aim(b - o.y); return window.debug.toClient(a - o.x, b - o.y); }, [x, y, direct]);
   const wait = (ms) => page.waitForTimeout(ms);
   await wait(900);
   for (let n = 0; n < 160; n++) {
+    if (levelOf(name) === 'simple') await wait(60);
     const next = await page.evaluate(() => {
       const { clinic: c, clinicSlots } = window.debug;
       const hint = c.next();
@@ -866,10 +1322,10 @@ async function clinic(name, profession, width, height, query, cases, after) {
     const { at, move, index } = next;
     // All places in one go; long strokes count as well as many short ones.
     const line = async (points) => {
-      const places = await page.evaluate((list) => { const held = window.debug.clinic.state.tool.active; return list.map(({ x, y }) => { let o = { x: 0, y: 0 }; if (held) for (let i = 0; i < 4; i++) o = window.debug.aim(y - o.y); return window.debug.toClient(x - o.x, y - o.y); }); }, points);
+      const places = await page.evaluate(([list, bare]) => { const held = !bare && window.debug.clinic.state.tool.active; return list.map(({ x, y }) => { let o = { x: 0, y: 0 }; if (held) for (let i = 0; i < 4; i++) o = window.debug.aim(y - o.y); return window.debug.toClient(x - o.x, y - o.y); }); }, [points, direct]);
       for (const p of places) await touch('touchMove', p);
     };
-    await touch('touchStart', await under(at.x, at.y));
+    await touch('touchStart', await under(at.x, at.y), true);
     if (move.way === 'hold') await wait(move.amount * 1000 + 120);
     else if (move.way === 'press') await wait(move.amount * 760);
     else if (move.way === 'rub') await line(Array.from({ length: 9 }, (_, i) => ({ x: at.x + (i % 2 ? -62 : 62), y: at.y })));
@@ -888,7 +1344,20 @@ async function clinic(name, profession, width, height, query, cases, after) {
   await touch('touchStart', button);
   await touch('touchEnd');
   await after?.({ page, touch, client, wait, name });
+  // The ambulance does not wait for a choice.
+  await page.waitForFunction(() => window.debug.waiting() || window.debug.clinic.state.patient === 2, null, { timeout: 6000 });
+  if (await page.evaluate(() => window.debug.waiting())) await callIn(page, name);
   await page.waitForFunction(() => window.debug.clinic.state.patient === 2, null, { timeout: 5000 });
+}
+
+/** The waiting room: three guests, a tap calls one in. */
+async function callIn(page, name) {
+  const places = await page.waitForFunction(() => window.debug.waiting(), null, { timeout: 6000 }).then((h) => h.jsonValue()).catch(() => { throw new Error(`${name}: no waiting room`); });
+  check(places.length === 3, `${name}: ${places.length} guests`);
+  await page.waitForTimeout(1400);
+  const at = await page.evaluate(([x, y]) => window.debug.toClient(x, y), places[1]);
+  await page.touchscreen.tap(at.x, at.y);
+  await page.waitForFunction(() => !window.debug.waiting(), null, { timeout: 6000 });
 }
 
 /** The tool comes from the shelf and is drawn over the eyes with one finger, as children do. */
@@ -961,6 +1430,24 @@ async function steadyHelp(profession) {
   check(!(await helped()), `${name}: help stays after switching it off`);
 }
 
+/** The dentist's waiting room rests behind the options, and the one who is tapped sits in the chair. */
+async function lobby(width, height) {
+  const name = `lobby ${width}`;
+  const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, '', async (p) => { await p.setViewportSize({ width, height }); await p.click('#start'); });
+  await page.evaluate(() => { const g = window.debug.game; const s = g.state; s.obstacle = null; s.phase = 'party'; s.partyAt = s.time; for (let i = 0; i < 420; i++) g.tick(); });
+  await page.waitForTimeout(300);
+  const next = await page.evaluate(() => { const r = window.debug.layout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  await page.touchscreen.tap(next.x, next.y);
+  await page.waitForFunction(() => window.debug.waiting());
+  const names = await page.evaluate(() => window.debug.game.state.guests.map((g) => g.patient.name));
+  await page.click('#gear');
+  await page.click('#options .close');
+  await page.setViewportSize({ width: width - 40, height });
+  await callIn(page, name);
+  const state = await page.evaluate(() => { const s = window.debug.game.state; return { name: s.patient.name, number: s.patientNumber, left: s.guests.length }; });
+  check(state.name === names[1] && state.number === 2 && state.left === 0, `${name}: ${JSON.stringify(state)} instead of ${names[1]}`);
+}
+
 /** Back to the start page from the options: only after a second tap, with profession and level still chosen. */
 async function home(profession, width, height) {
   const name = `home ${profession}`;
@@ -1021,10 +1508,10 @@ async function leafThrough(part, parts) {
     const bad = await page.evaluate(async () => {
       const d = window.debug;
       const id = d.puzzles().id;
-      const s = () => (d.playing?.() ? { time: performance.now() } : d.clinic ?? d.salon ?? (d.belly ? d.belly : d.race) ?? d.game).state ?? { time: performance.now() };
+      const s = () => (d.playing?.() ? (d.mine ?? d.parade ?? d.hunt ?? d.beautyGame)().state : d.clinic ?? d.salon ?? (d.belly ? d.belly : d.race) ?? d.game).state ?? { time: performance.now() };
       const at = s().time;
       // A busy computer draws late, a dead picture never.
-      for (let n = 0; n < 40 && !(s().time > at); n++) await new Promise((ok) => setTimeout(ok, 50));
+      for (let n = 0; n < 40 && !(s().time > at); n++) d.skip(50, false);
       const bar = document.getElementById('puzzlebar').getBoundingClientRect();
       const wall = d.toClient(0, 1000).y;
       return [s().time > at ? '' : `${id} stands still`, wall <= bar.top + 1 ? '' : `${id} lies below the bar`, document.querySelector('#puzzlebar .name').textContent ? '' : `${id} has no name`, document.querySelectorAll('.pad').length > 1 ? `${id}: old panes stay` : ''].filter(Boolean);
@@ -1039,9 +1526,14 @@ async function puzzleTicks(width, height) {
   const { page, jump, ticked } = await puzzleMode(name, width, height);
   const tap = async (point) => { const at = await page.evaluate(([x, y]) => window.debug.toClient(x, y), point); await page.touchscreen.tap(at.x, at.y); };
   await jump('Riesenlutscher');
+  const early = await page.evaluate(() => { const r = window.debug.layout().next; return [r.x + r.w / 2, r.y + r.h / 2]; });
   check(!(await ticked()), `${name}: solved before anything was done`);
   for (let i = 0; i < 4; i++) { const at = await page.evaluate(() => { const { head } = window.debug.game.state.patient; return [head.x, head.y + 565]; }); await tap(at); await page.waitForTimeout(80); }
   await page.waitForFunction(() => document.querySelector('#puzzlebar .tick').classList.contains('done'), null, { timeout: 3000 }).catch(() => check(false, `${name}: no tick for the lollipop`));
+  // Tapping on after the last tug does not skip the party.
+  await page.waitForFunction(() => window.debug.game.state.phase === 'party', null, { timeout: 5000 });
+  await tap(early);
+  check(await page.evaluate(() => window.debug.puzzles().id) === 'dentist/mouth-lollipop', `${name}: an early tap skips the party`);
   await jump('Sehtest');
   await page.evaluate(() => { const { clinic: c } = window.debug; c.dispatch({ type: 'enter', zone: 'sight' }); while (!c.current.solved) c.grow(c.current, c.moveOf(c.current), c.current.parts.findIndex((p) => p < 1), 1); });
   await page.waitForFunction(() => document.querySelector('#puzzlebar .tick').classList.contains('done'), null, { timeout: 3000 }).catch(() => check(false, `${name}: no tick for the eye test`));
@@ -1153,6 +1645,129 @@ async function hunt({ page, touch, client, wait, name }) {
   await touch('touchEnd');
 }
 
+/** The wrinkle chase: two fingers tuck two wrinkles behind two ears, a tap makes one hop, and the visit ends. */
+async function chase({ page, touch, client, wait, name }) {
+  await page.waitForFunction(() => window.debug.playing() && window.debug.beautyGame().state.phase === 'play', null, { timeout: 5000 });
+  await page.evaluate(() => { const { wrinkles } = window.debug.beautyGame().state; wrinkles.splice(3); [[-180, 420], [180, 420], [0, 640]].forEach(([x, y], i) => Object.assign(wrinkles[i], { x, y, homeX: x, homeY: y, size: 1, gold: false, hidden: 0 })); });
+  const cdp = await page.context().newCDPSession(page);
+  const both = async (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [{ ...(await client(-x, y)), id: 1 }, { ...(await client(x, y)), id: 2 }] });
+  await both('touchStart', 180, 420);
+  await both('touchMove', 280, 390);
+  await both('touchMove', 400, 350);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForFunction(() => window.debug.beautyGame().state.points >= 2, null, { timeout: 5000 }).catch(() => { throw new Error(`${name}: two fingers do not tuck two wrinkles`); });
+  const last = await page.evaluate(() => { const w = window.debug.beautyGame().state.wrinkles[0]; return { id: w.id, x: w.x, y: w.y }; });
+  await touch('touchStart', await client(last.x, last.y));
+  await touch('touchEnd');
+  check(await page.evaluate(({ id, x, y }) => { const w = window.debug.beautyGame().state.wrinkles.find((e) => e.id === id); return Math.hypot(w.x - x, w.y - y) > 40; }, last), `${name}: a pressed wrinkle stays where it is`);
+  await page.evaluate(() => { window.debug.beautyGame().state.since -= 45; });
+  await page.waitForFunction(() => window.debug.beautyGame().state.phase === 'done', null, { timeout: 5000 });
+  await wait(1200);
+  const button = await page.evaluate(() => { const r = window.debug.finaleLayout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  await touch('touchStart', button);
+  await touch('touchEnd');
+}
+
+/** The body pump, opened from the list: hose, both levers with a second finger, hose off, everybody as before. */
+async function bodyPump(width, height) {
+  const name = `bodyPump ${width}`;
+  const { page, jump, ticked } = await puzzleMode(name, width, height);
+  await jump('Körperpumpe');
+  await page.waitForFunction(() => window.debug.playing?.() && window.debug.beautyGame().state.phase === 'play', null, { timeout: 5000 });
+  const cdp = await page.context().newCDPSession(page);
+  const spots = await page.evaluate(() => { const l = window.debug.finaleLayout(); const h = l.width / 2; const at = (x, y) => window.debug.toClient(x, y); return { arm: at(-149, 509), belly: at(0, 550), pump: at(h - 146, 285), drain: at(h - 146, 520), off: at(h - 146, 730) }; });
+  const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([p, id]) => ({ ...p, id })) });
+  const until = (test) => page.waitForFunction(`(${test})(window.debug.beautyGame().state)`, null, { timeout: 6000 }).catch(() => { throw new Error(`${name}: never ${test}`); });
+  await touch('touchStart', [spots.arm, 1]); await touch('touchEnd');
+  await until('(s) => s.hose === "armLeft"');
+  await touch('touchStart', [spots.pump, 1]);
+  await until('(s) => s.air.armLeft > 0.3');
+  // Another finger moves the hose while the lever is held.
+  await touch('touchStart', [spots.pump, 1], [spots.belly, 2]);
+  await until('(s) => s.hose === "belly" && s.air.belly > 0.2 && s.flow === 1');
+  await touch('touchEnd');
+  await until('(s) => s.flow === 0');
+  await touch('touchStart', [spots.drain, 3]);
+  await until('(s) => s.air.belly < -0.5');
+  await touch('touchEnd');
+  check(!(await ticked()), `${name}: done before the hose is off`);
+  // One tap only asks.
+  await touch('touchStart', [spots.off, 4]); await touch('touchEnd');
+  check(await page.evaluate(() => window.debug.beautyGame().state.phase) === 'play', `${name}: one tap ends the game`);
+  await touch('touchStart', [spots.off, 4]); await touch('touchEnd');
+  await until('(s) => s.phase === "done" && Object.values(s.air).every((v) => v === 0)');
+  await page.waitForFunction(() => document.querySelector('#puzzlebar .tick').classList.contains('done'), null, { timeout: 4000 }).catch(() => check(false, `${name}: no tick`));
+}
+
+/** The other little games of the beauty surgeon, opened from the list and played with real touches. */
+async function beautyGame(game, width, height) {
+  const title = { lips: 'Schlauchboot-Lippen', belt: 'Nasen-Fließband', cut: 'Spiegel-Schnitt', rubber: 'Gummigesicht' }[game];
+  const name = `${game} ${width}`;
+  const { page, jump, ticked } = await puzzleMode(name, width, height);
+  await jump(title);
+  await page.waitForFunction((g) => window.debug.playing?.() && window.debug.gameName() === g && window.debug.beautyGame().state.phase !== 'ready', game, { timeout: 5000 });
+  const cdp = await page.context().newCDPSession(page);
+  const at = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
+  const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([p, id]) => ({ ...p, id })) });
+  const state = (read) => page.evaluate(`(${read})(window.debug.beautyGame().state)`);
+  const until = (test) => page.waitForFunction(`(${test})(window.debug.beautyGame().state)`, null, { timeout: 6000 }).catch(() => { throw new Error(`${name}: never ${test}`); });
+  const half = await page.evaluate(() => window.debug.finaleLayout().width / 2);
+  if (game === 'lips') {
+    const [pump, stop] = [await at(half - 160, 500), await at(160 - half, 540)];
+    await touch('touchStart', [pump, 1]); await touch('touchEnd');
+    await until('(s) => s.strokes === 1');
+    await page.waitForTimeout(350);
+    await touch('touchStart', [pump, 1]); await touch('touchEnd');
+    await until('(s) => s.strokes === 2');
+    await touch('touchStart', [stop, 1]); await touch('touchEnd');
+    await until('(s) => s.points === 3');
+  } else if (game === 'belt') {
+    // Hold the belt still, so only the fingers count.
+    await page.evaluate(() => { const { riders } = window.debug.beautyGame().state; riders[0].x = 200; riders[1].x = -130; });
+    const wants = await state('(s) => s.riders.map((r) => r.want)');
+    const shelf = (nose) => at((nose - 2.5) * 184, 742);
+    await touch('touchStart', [await shelf(wants[0]), 1]);
+    await touch('touchMove', [await at(100, 560), 1]);
+    await touch('touchMove', [await at(await state('(s) => s.riders[0].x + 20'), 440), 1]);
+    await touch('touchEnd');
+    await until('(s) => s.points === 1');
+    // Tapping the nose and then the head does as well.
+    await touch('touchStart', [await shelf(wants[1]), 1]); await touch('touchEnd');
+    await touch('touchStart', [await at(await state('(s) => s.riders[1].x + 10'), 440), 1]); await touch('touchEnd');
+    await until('(s) => s.points === 2');
+  } else if (game === 'cut') {
+    const way = await state('(s) => s.line.map((far, row) => [far, 210 + (570 * row) / 23 + 3 + 70])');
+    await touch('touchStart', [await at(-way[0][0], way[0][1]), 1]);
+    for (const [far, y] of way.slice(1, 8)) await touch('touchMove', [await at(-far, y), 1]);
+    await until('(s) => s.cuts[0][7] !== null && s.cuts[1][7] !== null');
+    // A second child takes the other side.
+    const both = async (type, row) => touch(type, [await at(-way[row][0], way[row][1]), 1], [await at(150, way[row][1]), 2]);
+    await both('touchStart', 7);
+    for (let row = 8; row < 24; row++) await both('touchMove', row);
+    await until('(s) => s.phase === "show" && s.cuts[1][15] !== s.cuts[0][15]');
+    await touch('touchEnd');
+  } else {
+    await page.evaluate(() => { window.debug.beautyGame().state.shape = 'pancake'; });
+    const [l, r] = [[-215, 450], [215, 450]];
+    await touch('touchStart', [await at(...l), 1], [await at(...r), 2]);
+    await touch('touchMove', [await at(-300, 450), 1], [await at(300, 450), 2]);
+    await touch('touchMove', [await at(-355, 450), 1], [await at(355, 450), 2]);
+    await until('(s) => s.points === 1');
+    await touch('touchEnd');
+    await page.waitForTimeout(500);
+    const chin = await state('(s) => [s.handles.chin.x, s.handles.chin.y]');
+    await touch('touchStart', [await at(...chin), 1]);
+    await touch('touchMove', [await at(chin[0], chin[1] + 90), 1]);
+    await until('(s) => s.pegs.includes("chin")');
+    await touch('touchEnd');
+    await page.waitForTimeout(300);
+    check(await state('(s) => s.handles.chin.y > 740'), `${name}: the peg does not hold`);
+  }
+  check(!(await ticked()), `${name}: done too early`);
+  await page.evaluate(() => { for (let i = 0; i < 100 && !window.debug.over(); i++) window.debug.skip(1000, false); });
+  await page.waitForFunction(() => document.querySelector('#puzzlebar .tick').classList.contains('done'), null, { timeout: 4000 }).catch(() => check(false, `${name}: no tick`));
+}
+
 /** Two players in a clinic: the call waits for a touch and hides the options. */
 async function clinicPair(profession) {
   const name = `${profession}Pair`;
@@ -1167,24 +1782,31 @@ async function clinicPair(profession) {
 const toRace = (page) => page.evaluate(() => { const { belly } = window.debug; Object.assign(belly.state, { phase: 'prep', prep: { step: 2, progress: 0 } }); belly.dispatch({ type: 'pointer', x: 0, y: 760, down: true }); });
 
 /** The tummy practice with real touches: follows the help from the first complaint to the start of the race. */
-async function belly(name, width, height, seed) {
-  const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, `&seed=${seed}`, async (p) => { await p.setViewportSize({ width, height }); await p.click('[data-profession=race]'); await p.click('[data-level=tricky]'); await p.click('#start'); });
+async function belly(name, width, height, seed, aimed = false) {
+  const page = await open(name, aimed ? AIM_FIRST : () => { Element.prototype.requestFullscreen = undefined; }, `&seed=${seed}`, async (p) => { await p.setViewportSize({ width, height }); await p.click('[data-profession=race]'); await p.click(`[data-level=${levelOf(name)}]`); await p.click('#start'); });
   const cdp = await page.context().newCDPSession(page);
-  const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+  const touch = hands(page, cdp, aimed);
   const client = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
   /** Where the finger has to be so that the tip is here. */
-  const under = (x, y) => page.evaluate(([a, b]) => { const o = window.debug.aim(b + 70); return window.debug.toClient(a - o.x, b - o.y); }, [x, y]);
+  const under = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(...window.debug.fingerFor(a, b)), [x, y]);
   const wait = (ms) => page.waitForTimeout(ms);
   await wait(800);
   for (let n = 0; n < 24; n++) {
+    // The shelf changes with the next picture.
+    if (levelOf(name) === 'simple') await wait(60);
     const next = await page.evaluate(() => { const { belly: b, nextCure, bellyLayout } = window.debug; const c = nextCure(b.state); return c && { ...c, slot: bellyLayout().slots.find((s) => s.tool === c.step.tool).rect, active: b.state.tool.active }; });
     if (!next) break;
     if (next.active !== next.step.tool) { await touch('touchStart', await client(next.slot.x + next.slot.w / 2, next.slot.y + next.slot.h / 2)); await touch('touchEnd'); }
     const { at, step } = next;
-    await touch('touchStart', await under(at.x, at.y));
+    await touch('touchStart', await under(at.x, at.y), true);
     if (step.way === 'circle') for (let i = 1; i <= 66; i++) { const a = -Math.PI / 2 + (i / 24) * Math.PI * 2; await touch('touchMove', await under(Math.cos(a) * 200, 560 + Math.sin(a) * 155)); await wait(9); }
     else if (step.way === 'lift') for (let i = 1; i <= 12; i++) { await touch('touchMove', await under(at.x, at.y + (236 - at.y) * (i / 12))); await wait(20); }
-    else await wait(step.way === 'feed' ? 60 : step.way === 'spots' ? 620 : step.amount * 1000 + 250);
+    else if (step.tool === 'stethoscope') {
+      await wait(900);
+      const heard = await page.evaluate(() => window.debug.belly.state.hears);
+      check(heard?.trouble && heard.near > 0.8, `${name}: the stethoscope shows nothing: ${JSON.stringify(heard)}`);
+      await wait(step.amount * 1000 - 500);
+    } else await wait(step.way === 'feed' ? 60 : step.way === 'spots' ? 620 : step.amount * 1000 + 250);
     await touch('touchEnd');
   }
   const until = (test) => page.waitForFunction(`(${test})(window.debug.belly.state)`, null, { timeout: 9000 }).catch(() => { throw new Error(`${name}: never ${test}`); });
@@ -1251,6 +1873,7 @@ async function race(name, width, height) {
   const next = await mid('next');
   await touch('touchStart', next);
   await touch('touchEnd');
+  await callIn(page, name);
   await page.waitForFunction(() => !window.debug.racing() && window.debug.belly.state.patient === 2, null, { timeout: 5000 });
   await toRace(page);
   await until('(s) => s.phase === "ready" && s.round === 2');
@@ -1277,10 +1900,10 @@ async function main() {
   await page.evaluate(() => document.exitFullscreen());
   await page.waitForFunction(() => document.fullscreenElement === null);
   await page.click('#gear');
-  check(await page.getAttribute('[role=switch]', 'aria-checked') === 'false', 'switch does not notice that the whole screen was left');
-  await page.click('[role=switch]');
+  check(await page.getAttribute('.screen [role=switch]', 'aria-checked') === 'false', 'switch does not notice that the whole screen was left');
+  await page.click('.screen [role=switch]');
   await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 5000 });
-  await page.click('[role=switch]');
+  await page.click('.screen [role=switch]');
   await page.waitForFunction(() => document.fullscreenElement === null, null, { timeout: 5000 });
   await page.click('#options .close');
   await page.setViewportSize({ width: 820, height: 1180 });
@@ -1324,6 +1947,22 @@ const tests = [
   () => clinic('optics', 'optics', 1180, 820, '&seed=8', 'chart,build', hunt),
   () => clinic('opticsPhone', 'optics', 844, 390, '&seed=9', 'fundus,bent', hunt),
   () => sizes('optics'),
+  () => clinic('beauty', 'beauty', 1180, 820, '&seed=8', 'lift,armpits', chase),
+  () => clinic('beautyFace', 'beauty', 1180, 820, '&seed=3', 'nose,brows,scar', chase),
+  () => clinic('beautyPhone', 'beauty', 844, 390, '&seed=9', 'original,ears', chase),
+  () => clinic('fingerBeauty', 'beauty', 844, 390, '&seed=4', 'slipped,chin,legs', chase, true),
+  () => clinic('aimBeauty', 'beauty', 1180, 820, '&seed=5', 'grimace,monobrow', chase, false, true),
+  () => sizes('beauty'),
+  () => bodyPump(1180, 820),
+  () => bodyPump(844, 390),
+  () => beautyGame('lips', 1180, 820),
+  () => beautyGame('lips', 844, 390),
+  () => beautyGame('belt', 1180, 820),
+  () => beautyGame('belt', 844, 390),
+  () => beautyGame('cut', 1180, 820),
+  () => beautyGame('cut', 844, 390),
+  () => beautyGame('rubber', 1180, 820),
+  () => beautyGame('rubber', 844, 390),
   () => drawn('drawnTorch', 'colour', 1, 'easy'),
   () => drawn('drawnDrops', 'fundus', 0, 'tricky'),
   () => home('optics', 1180, 820),
@@ -1334,6 +1973,8 @@ const tests = [
   () => leafThrough(3, 4),
   () => puzzleTicks(1180, 820),
   () => puzzleTicks(667, 375),
+  () => lobby(1180, 820),
+  () => lobby(844, 390),
   () => homePhotos(),
   () => Promise.all(['dentist', 'salon', 'race', 'optics'].map(steadyHelp)),
   () => sliderWithTool(),
@@ -1352,6 +1993,39 @@ const tests = [
   () => shelf(),
   () => panels(),
   () => handOffset(),
+  () => levels(1180, 820, {}),
+  () => levels(844, 390, { handOffset: 'left', trigger: true }),
+  () => simpleSalon(),
+  () => clinic('simpleSkin', 'skin', 1180, 820, '&seed=8', 'pimple,wart', parade),
+  () => belly('simpleBelly', 1180, 820, 5),
+  () => clinic('simpleTrauma', 'trauma', 844, 390, '&seed=6', 'fracture,cut'),
+  () => littleGame('crooked', 1180, 820, {}),
+  () => littleGame('crooked', 844, 390, { handOffset: 'left', level: 'tricky' }),
+  () => littleGame('missing', 1180, 820, { trigger: true, level: 'simple' }),
+  () => littleGame('missing', 844, 390, { level: 'tricky' }),
+  () => gamesFromList(['Essensrest', 'Möhre', 'Gräte'], 1180, 820, {}),
+  () => gamesFromList(['Zahn ziehen', 'Holzzahn', 'Wackelzahn'], 1180, 820, { handOffset: 'left' }),
+  () => gamesFromList(['Passende', 'Ersatzzahn', 'Eckzahn'], 844, 390, { trigger: true }),
+  () => gamesFromList(['Zange', 'Essensrest'], 844, 390, { level: 'tricky' }),
+  () => gamesFromList(['Alle Zähne putzen'], 844, 390, { handOffset: 'left' }),
+  () => gamesFromList(['Alle Zähne bleichen'], 1180, 820, { trigger: true }),
+  () => gamesFromList(['Eiszapfen'], 844, 390, { level: 'tricky' }),
+  () => gamesFromList(['Wackelzahn', 'Zange', 'Passende', 'Zahn ziehen'], 667, 375, { level: 'simple' }),
+  () => toothMirror(1180, 820, {}),
+  () => toothMirror(844, 390, { level: 'simple', trigger: true }),
+  () => toothMirror(667, 375, { level: 'tricky', handOffset: 'left' }),
+  () => aiming('salon', 1180, 820),
+  () => belly('aimBelly', 1180, 820, 3, true),
+  () => clinic('aimTrauma', 'trauma', 1180, 820, '&seed=6', 'fracture,cut', undefined, false, true),
+  () => clinic('aimSkin', 'skin', 844, 390, '&seed=8', 'pimple,wart', parade, false, true),
+  () => clinic('aimOptics', 'optics', 1180, 820, '&seed=9', 'fundus,bent', hunt, false, true),
+  () => aiming('salon', 844, 390),
+  () => aiming('ent', 1180, 820),
+  () => aiming('race', 844, 390),
+  () => aiming('dentist', 1180, 820),
+  () => aiming('dentist', 844, 390),
+  () => clinic('fingerSkin', 'skin', 1180, 820, '&seed=8', 'pimple,wart', parade, true),
+  () => clinic('fingerTrauma', 'trauma', 844, 390, '&seed=6', 'fracture', undefined, true),
   () => reach(),
   () => greetings(),
   () => techniques(),
@@ -1372,13 +2046,13 @@ const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number);
 const share = () => {
   // ONLY=mine runs every test that mentions it.
   if (process.env.ONLY) return tests.filter((run) => process.env.ONLY.split('|').some((word) => String(run).includes(word)));
-  const weight = (run) => { const name = String(run); return /clinic\(|belly\(/.test(name) ? 12 : /leafThrough|techniques|race|shelf|sizes|salon/.test(name) ? 8 : 4; };
+  const weight = (run) => { const name = String(run); return /clinic\(|belly\(/.test(name) ? 12 : /leafThrough|gamesFromList|techniques|race|shelf|sizes|salon/.test(name) ? 8 : 4; };
   const loads = Array.from({ length: parts }, () => ({ sum: 0, runs: [] }));
   for (const run of [...tests].sort((a, b) => weight(b) - weight(a))) { const least = loads.reduce((a, b) => (b.sum < a.sum ? b : a)); least.sum += weight(run); least.runs.push(run); }
   return loads[part - 1].runs;
 };
 const results = await Promise.allSettled(share().map(async (run) => { const from = Date.now(); await run().finally(() => { if (process.env.TIMES) console.log(((Date.now() - from) / 1000).toFixed(1), String(run).slice(6)); }); }));
-for (const r of results) if (r.status === 'rejected') errors.push(String(r.reason));
+for (const r of results) if (r.status === 'rejected') errors.push(r.reason?.stack ?? String(r.reason));
 await browser.close();
 await server.close();
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }

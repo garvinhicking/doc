@@ -2,10 +2,11 @@ import { Container } from 'pixi.js';
 import { isLoopTool } from '../audio/tool-sounds';
 import { Belly, type BellyEvent, type TroubleId, nextCure } from '../core/belly';
 import type { Head } from '../core/salon-head';
-import { BellyScene } from '../render/belly-scene';
+import { headPuppet } from '../render/waiting-scene';
+import { BellyScene, COMPLAINTS } from '../render/belly-scene';
 import type { Rect } from '../render/layout';
 import { attachBellyInput } from './belly-input';
-import type { Mode, ModeHost } from './mode';
+import type { Mode, ModeHost, Settings } from './mode';
 import { RaceMode } from './race-mode';
 
 const VOICES = { boy: 290, girl: 330, man: 125, woman: 215 };
@@ -27,8 +28,9 @@ export class GastroMode implements Mode {
     this.belly = new Belly(host.seed, host.practice && { alone: true, troubles: host.wanted as TroubleId[] });
     this.scene = new BellyScene(host.width, host.compact);
     this.race = new RaceMode(host, { active: () => this.racing, onAgain: () => this.visit() });
+    this.scene.trigger = host.trigger;
     attachBellyInput(host.canvas, {
-      belly: this.belly, active: () => !this.racing, layout: () => this.scene.layout, aim: host.aim, onNote: host.onNote, toScene: host.toScene,
+      belly: this.belly, active: () => !this.racing, layout: () => this.scene.layout, aim: host.aim, trigger: host.trigger, onNote: host.onNote, toScene: host.toScene,
       onRest: (resting) => { this.scene.resting = resting; },
     });
     this.view.addChild(this.scene.view);
@@ -37,6 +39,7 @@ export class GastroMode implements Mode {
   get layout(): { options: Rect } { return this.racing ? this.race.layout : this.scene.layout; }
   get hint(): string { return this.racing ? this.race.hint : this.scene.hint; }
   get spoken(): string { return this.racing ? this.race.spoken : this.scene.hint; }
+  get tool(): string | null { const { phase, tool } = this.belly.state; return !this.racing && phase === 'treat' ? tool.active : null; }
   get solved(): boolean { const { troubles } = this.belly.state; return troubles.length > 0 && troubles.every((t) => t.solved); }
   get background(): number { return this.racing ? this.race.background : this.belly.state.head.look.background; }
   get calling(): boolean { return this.racing && this.race.calling; }
@@ -54,10 +57,17 @@ export class GastroMode implements Mode {
   }
 
   help(): void { this.belly.dispatch({ type: 'help', steady: true }); }
-  apply(settings: { readable: boolean; handSide: 1 | -1; calm: boolean }): void {
+  apply(settings: Settings): void {
     this.scene.readable = settings.readable;
-    this.scene.handSide = settings.handSide;
+    this.scene.lean = settings.lean;
+    this.scene.calm = settings.calm;
     this.race.apply(settings);
+  }
+
+  setLevel(level: 'easy' | 'tricky'): void {
+    this.level = level;
+    this.belly.dispatch({ type: 'level', level });
+    this.race.setLevel(level);
   }
 
   /** The next patient comes in. */
@@ -65,7 +75,9 @@ export class GastroMode implements Mode {
     this.racing = false;
     this.view.removeChildren();
     this.view.addChild(this.scene.view);
-    this.belly.dispatch({ type: 'nextPatient' });
+    const { belly } = this;
+    belly.dispatch({ type: 'invite' });
+    this.host.wait(belly.state.guests.map(({ head, ids }) => ({ puppet: headPuppet(head as Head), says: COMPLAINTS[ids[0]!] })), this.race.players[belly.state.patient % 2], (guest) => belly.dispatch({ type: 'nextPatient', guest }));
   }
 
   private enter(): void {

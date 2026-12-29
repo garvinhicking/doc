@@ -1,10 +1,13 @@
 import type { Container } from 'pixi.js';
 import { isLoopTool } from '../audio/tool-sounds';
 import { Salon, type SalonEvent, type SalonLevel, nextTask } from '../core/salon';
+import { type Head, spotPoint } from '../core/salon-head';
+import { wishSpeech } from '../render/salon-text';
+import { headPuppet } from '../render/waiting-scene';
 import type { Wish } from '../core/salon-wishes';
 import { type SalonLayout, choiceCells } from '../render/salon-layout';
 import { SalonScene } from '../render/salon-scene';
-import type { Mode, ModeHost } from './mode';
+import type { Mode, ModeHost, Settings } from './mode';
 import { attachSalonInput } from './salon-input';
 
 const VOICES = { boy: 290, girl: 330, man: 125, woman: 215 };
@@ -18,13 +21,15 @@ export class SalonMode implements Mode {
   constructor(private readonly host: ModeHost, wish?: Wish) {
     this.salon = new Salon(host.seed, wish && { wishes: [wish], fitting: true });
     this.scene = new SalonScene(host.width, host.compact, this.salon.state, host.snap);
+    this.scene.trigger = host.trigger;
     this.input = attachSalonInput(host.canvas, {
       salon: this.salon,
       layout: () => this.scene.layout,
       aim: host.aim,
+      trigger: host.trigger,
       onNote: host.onNote,
       onRest: (resting) => { this.scene.resting = resting; },
-      onNext: () => { if (host.practice) host.practice.next(); else this.salon.dispatch({ type: 'nextCustomer' }); },
+      onNext: () => { if (host.practice) host.practice.next(); else this.invite(); },
       onQuit: () => {
         host.sound.nope();
         if (this.scene.confirmQuit()) location.reload();
@@ -42,15 +47,28 @@ export class SalonMode implements Mode {
   }
 
   get hint(): string { return this.scene.hint; }
+  get tool(): string | null { const { phase, announcing, tool } = this.salon.state; return phase === 'style' && !announcing ? tool.active : null; }
   get solved(): boolean { const { wishes } = this.salon.state; return wishes.length > 0 && wishes.every((w) => w.progress >= 1); }
   get background(): number { return this.salon.state.head.look.background; }
   get calling(): boolean { return this.salon.state.announcing; }
-  get debug(): object { return { salon: this.salon, salonLayout: () => this.scene.layout, nextTask, choiceCells }; }
+  get debug(): object { return { salon: this.salon, salonLayout: () => this.scene.layout, nextTask, choiceCells, nose: () => spotPoint(this.salon.state.head.look, 'nose', this.salon.state.view) }; }
+
+  private invite(): void {
+    const { salon } = this;
+    salon.dispatch({ type: 'invite' });
+    const { guests, players, player } = salon.state;
+    if (guests.length) this.host.wait(guests.map(({ head, wishes }) => ({ puppet: headPuppet(head as Head), says: wishSpeech(wishes[0]!) })), players[1 - player], (guest) => salon.dispatch({ type: 'nextCustomer', guest }));
+  }
 
   help(): void { this.salon.dispatch({ type: 'help', steady: true }); }
-  apply({ readable, handSide }: { readable: boolean; handSide: 1 | -1 }): void {
+  setLevel(level: SalonLevel): void { this.salon.dispatch({ type: 'level', level }); }
+  apply({ readable, lean }: Settings): void {
     this.scene.readable = readable;
-    this.scene.handSide = handSide;
+    this.scene.lean = lean;
+    const { on } = this.host.trigger;
+    if (this.scene.roomy === on) return;
+    this.scene.roomy = on;
+    this.resize(this.layout.width, this.layout.compact);
   }
 
   /** The call for the next player, as it is spoken. */

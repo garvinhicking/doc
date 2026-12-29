@@ -27,11 +27,11 @@ export interface TroubleStep {
 const STOMACH = { x: 80, y: 470 };
 /** Where each trouble sits, and what helps, in order. */
 export const CURES: Record<TroubleId, { at: Point; steps: readonly TroubleStep[] }> = {
-  bloat: { at: { x: -150, y: 540 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 0.9 }, { tool: 'massage', way: 'circle', amount: 2.5 }, { tool: 'meter', way: 'hold', amount: 1.4 }] },
+  bloat: { at: { x: -150, y: 540 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 2 }, { tool: 'massage', way: 'circle', amount: 2.5 }, { tool: 'meter', way: 'hold', amount: 1.4 }] },
   swallowed: { at: STOMACH, steps: [{ tool: 'xray', way: 'hold', amount: 1.2 }, { tool: 'rod', way: 'lift', amount: 1 }] },
-  heartburn: { at: STOMACH, steps: [{ tool: 'stethoscope', way: 'hold', amount: 0.9 }, { tool: 'foam', way: 'spots', amount: 0.45 }] },
-  blocked: { at: { x: 160, y: 650 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 0.9 }, { tool: 'plum', way: 'feed', amount: 3 }, { tool: 'massage', way: 'circle', amount: 2 }] },
-  rumble: { at: { x: -30, y: 680 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 0.9 }, { tool: 'tea', way: 'feed', amount: 1 }, { tool: 'bottle', way: 'hold', amount: 2.4 }] },
+  heartburn: { at: STOMACH, steps: [{ tool: 'stethoscope', way: 'hold', amount: 2 }, { tool: 'foam', way: 'spots', amount: 0.45 }] },
+  blocked: { at: { x: 160, y: 650 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 2 }, { tool: 'plum', way: 'feed', amount: 3 }, { tool: 'massage', way: 'circle', amount: 2 }] },
+  rumble: { at: { x: -30, y: 680 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 2 }, { tool: 'tea', way: 'feed', amount: 1 }, { tool: 'bottle', way: 'hold', amount: 2.4 }] },
 };
 /** The wind comes out below. */
 export const EXIT: Point = { x: 0, y: 790 };
@@ -56,12 +56,17 @@ export const SWITCH: Point = { x: 0, y: 760 };
 
 export type BellyCommand =
   | { type: 'start'; level: 'easy' | 'tricky' }
+  /** Another level in the middle of a visit. */
+  | { type: 'level'; level: 'easy' | 'tricky' }
   | { type: 'takeTool'; tool: BellyTool }
   | { type: 'returnTool' }
-  | { type: 'pointer'; x: number; y: number; down: boolean }
+  /** Where the tip works; `finger` is where it is held, if that is somewhere else. */
+  | { type: 'pointer'; x: number; y: number; down: boolean; finger?: Point }
   /** `steady` is the help that is always on. */
   | { type: 'help'; steady?: boolean }
-  | { type: 'nextPatient' };
+  /** Three people for the waiting room; the choice comes with the next patient. */
+  | { type: 'invite' }
+  | { type: 'nextPatient'; guest?: number };
 
 export type BellyEvent =
   | { type: 'patientArrived' }
@@ -83,6 +88,19 @@ export type BellyEvent =
   | { type: 'raceReady' }
   | { type: 'helpShown' };
 
+export interface Hearing {
+  /** Only within earshot. */
+  trouble: TroubleId | null;
+  /** Rises to 1 at the source. */
+  near: number;
+  /** Staying here finds it; otherwise it is known already or needs another tool. */
+  findable: boolean;
+  /** How long it has been listened to, 0 to 1; runs empty beside the source. */
+  heard: number;
+  /** Where the listening is done: the tip, or the finger that goes on for it. */
+  x: number;
+  y: number;
+}
 export interface BellyState {
   rngState: number;
   time: number;
@@ -94,11 +112,15 @@ export interface BellyState {
   item: number;
   troubles: Trouble[];
   tool: { active: BellyTool | null; x: number; y: number; down: boolean; working: boolean };
+  /** What the stethoscope hears right now, for eyes. */
+  hears: Hearing | null;
   /** Getting ready for the race. */
   prep: { step: number; progress: number };
   helpUntil: number;
   /** A single complaint for practice; no race follows. */
   alone: boolean;
+  /** Who sits in the waiting room. */
+  guests: { head: Head; ids: TroubleId[] }[];
 }
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
 export type ReadonlyBellyState = DeepReadonly<BellyState>;
@@ -107,12 +129,20 @@ export const HELP_SECONDS = 6;
 /** Time to be glad before the preparation. */
 const RELIEF_SECONDS = 2.6;
 const HOLD_REACH = 92;
+/** Listening wants to be exact. */
+export const LISTEN_REACH = { easy: 56, tricky: 42 } as const;
+/** Seconds until everything heard is lost again beside the source; hands tremble. */
+const FORGET_SECONDS = 1.5;
+const EARSHOT = 340;
+const AUDIBLE = 0.3;
 const SPOT_REACH = 52;
 const MOUTH_REACH = 95;
 const FUNNY_SECONDS = 2;
 const PULL = 170;
 
 export const onBelly = (x: number, y: number, grow = 1): boolean => ((x - BELLY.x) / (BELLY.rx * grow)) ** 2 + ((y - BELLY.y) / (BELLY.ry * grow)) ** 2 <= 1;
+/** Where rubbing in circles works. */
+const onRing = (x: number, y: number): boolean => { const far = Math.hypot((x - BELLY.x) / BELLY.rx, (y - BELLY.y) / BELLY.ry); return far >= 0.2 && far <= 1.15; };
 export const stepOf = (t: DeepReadonly<Trouble>): TroubleStep | null => (t.solved ? null : CURES[t.id].steps[t.step] ?? null);
 export const fireAt = (i: number): Point => ({ x: STOMACH.x + FIRES[i]!.x, y: STOMACH.y + FIRES[i]!.y });
 /** Where a step is done. */
@@ -139,6 +169,9 @@ export class Belly {
   private heardAt = -9;
   private pressed: Point | null = null;
   private carrying = false;
+  /** The finger beside the tip, and whether it does the work because the tip hits nothing. */
+  private finger: Point | null = null;
+  private byFinger = false;
   private readonly wanted: readonly TroubleId[] | undefined;
 
   constructor(seed: number, options: { troubles?: readonly TroubleId[]; alone?: boolean } = {}) {
@@ -147,7 +180,7 @@ export class Belly {
     const head = createHead(new Rng(holder));
     this.data = {
       rngState: holder.rngState, time: 0, phase: 'title', since: 0, level: 'easy', patient: 1, head, item: 0, troubles: [],
-      tool: { active: null, x: 0, y: 0, down: false, working: false }, prep: { step: 0, progress: 0 }, helpUntil: -1, alone: options.alone ?? false,
+      tool: { active: null, x: 0, y: 0, down: false, working: false }, hears: null, prep: { step: 0, progress: 0 }, helpUntil: -1, alone: options.alone ?? false, guests: [],
     };
     this.rng = new Rng(this.data);
   }
@@ -178,13 +211,26 @@ export class Belly {
         if (s.phase !== 'title') return;
         s.level = command.level;
         return this.welcome([]);
+      case 'level': s.level = command.level; return;
       case 'nextPatient': {
         if (s.phase !== 'done') return;
         s.patient++;
         const before = s.troubles.map((t) => t.id);
-        s.head = createHead(this.rng, s.head.look as Look);
-        return this.welcome(before);
+        const guest = s.guests[command.guest ?? -1];
+        s.guests = [];
+        s.head = guest?.head ?? createHead(this.rng, s.head.look as Look);
+        return this.welcome(before, guest?.ids);
       }
+      case 'invite':
+        if (s.phase !== 'done' || s.guests.length) return;
+        for (let previous = s.head.look as Look; s.guests.length < 3; previous = s.guests.at(-1)!.head.look) {
+          const ids = this.complaints(s.troubles.map((t) => t.id), s.patient + 1);
+          // Everybody has another main complaint.
+          const fresh = TROUBLES.find((id) => !s.guests.some((g) => g.ids[0] === id) && !ids.includes(id));
+          if (fresh && s.guests.some((g) => g.ids[0] === ids[0])) ids[0] = fresh;
+          s.guests.push({ head: createHead(this.rng, previous), ids });
+        }
+        return;
       case 'takeTool':
         if (s.phase !== 'treat' || !BELLY_TOOLS.includes(command.tool) || s.tool.active === command.tool) return;
         s.tool = { ...s.tool, active: command.tool, down: false, working: false };
@@ -195,7 +241,7 @@ export class Belly {
         s.tool = { ...s.tool, active: null, down: false, working: false };
         this.lift();
         return this.emit({ type: 'toolReturned' });
-      case 'pointer': return this.point(command.x, command.y, command.down);
+      case 'pointer': return this.point(command.x, command.y, command.down, command.finger);
       case 'help':
         if (s.phase !== 'treat' && s.phase !== 'prep') return;
         if (command.steady) return void (s.helpUntil = Math.max(s.helpUntil, s.time + STEADY_SECONDS));
@@ -204,12 +250,17 @@ export class Belly {
     }
   }
 
-  private welcome(before: readonly TroubleId[]): void {
-    const s = this.data;
-    const count = s.level === 'easy' ? Math.min(2, s.patient) : this.rng.int(2, 3);
-    let ids = this.wanted ?? this.rng.shuffle(TROUBLES).slice(0, count);
+  private complaints(before: readonly TroubleId[], patient: number): TroubleId[] {
+    const count = this.data.level === 'easy' ? Math.min(2, patient) : this.rng.int(2, 3);
+    let ids = [...(this.wanted ?? this.rng.shuffle(TROUBLES).slice(0, count))];
     // Not the same complaints twice in a row.
     if (!this.wanted && ids.length === before.length && ids.every((id) => before.includes(id))) ids = [TROUBLES.find((id) => !before.includes(id))!, ...ids.slice(1)];
+    return ids;
+  }
+
+  private welcome(before: readonly TroubleId[], chosen?: readonly TroubleId[]): void {
+    const s = this.data;
+    const ids = chosen ?? this.complaints(before, s.patient);
     s.troubles = ids.map((id) => ({ id, step: 0, progress: 0, spots: id === 'heartburn' ? FIRES.map(() => 1) : [], solved: false }));
     s.item = this.rng.int(0, ITEMS.length - 1);
     s.tool = { active: null, x: 0, y: 0, down: false, working: false };
@@ -229,12 +280,13 @@ export class Belly {
     this.carrying = false;
   }
 
-  private point(x: number, y: number, down: boolean): void {
+  private point(x: number, y: number, down: boolean, finger?: Point): void {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     const s = this.data;
     const { tool } = s;
     const fresh = down && !tool.down;
     Object.assign(tool, { x, y, down });
+    this.finger = down && finger && Number.isFinite(finger.x) && Number.isFinite(finger.y) ? { x: finger.x, y: finger.y } : null;
     if (!down) {
       tool.working = false;
       // What was let go on the way to the mouth sinks back.
@@ -244,7 +296,7 @@ export class Belly {
     }
     if (fresh) {
       this.pressed = { x, y };
-      if (s.phase === 'treat') this.touch(x, y);
+      if (s.phase === 'treat') { const at = this.pick(); this.touch(at.x, at.y); }
       else if (s.phase === 'prep' && PREP[s.prep.step] === 'light' && Math.hypot(x - SWITCH.x, y - SWITCH.y) < 130) this.prepared();
     }
     if (s.phase === 'prep' && PREP[s.prep.step] === 'cheeks' && this.pressed) {
@@ -256,6 +308,30 @@ export class Belly {
   private current(): { trouble: Trouble; step: TroubleStep }[] {
     const { troubles, tool } = this.data;
     return troubles.flatMap((trouble) => { const step = stepOf(trouble); return step && step.tool === tool.active ? [{ trouble, step }] : []; });
+  }
+
+  /** The tip, or the finger if only that is where something has to be done. What is under way stays with the same one. */
+  private pick(): Point {
+    const { tool } = this.data;
+    if (!this.finger) this.byFinger = false;
+    else if (!this.carrying && this.angle === null) this.byFinger = !this.hits(tool) && this.hits(this.finger, true);
+    return this.byFinger ? this.finger! : tool;
+  }
+
+  private reachOf(tool: BellyTool): number {
+    return tool === 'stethoscope' ? LISTEN_REACH[this.data.level] : HOLD_REACH;
+  }
+
+  private hits({ x, y }: Point, finger = false): boolean {
+    return this.current().some(({ trouble, step }) => {
+      const near = (p: Point, reach: number): boolean => Math.hypot(x - p.x, y - p.y) < reach;
+      // Searching is up to the stethoscope; the finger only goes on with what it has heard.
+      if (finger && step.tool === 'stethoscope' && trouble.progress === 0) return false;
+      if (step.way === 'circle') return onRing(x, y);
+      if (step.way === 'spots') return trouble.spots.some((left, k) => left > 0 && near(fireAt(k), SPOT_REACH));
+      if (step.way === 'feed') return near(MOUTH, MOUTH_REACH);
+      return near(step.way === 'lift' ? CURES[trouble.id].at : placeOf(trouble), this.reachOf(step.tool));
+    });
   }
 
   /** Things that happen once per touch. */
@@ -292,10 +368,13 @@ export class Belly {
   tick(): void {
     const s = this.data;
     s.time += STEP;
+    s.hears = null;
+    const heard = s.troubles.map((t) => t.progress);
     if (s.phase === 'relief' && !s.alone && s.time - s.since > RELIEF_SECONDS) this.enter('prep');
     else if (s.phase === 'prep') this.prepare();
     else if (s.phase === 'treat' && s.tool.down && s.tool.active) {
-      s.tool.working = this.work(s.tool.active, s.tool.x, s.tool.y);
+      const at = this.pick();
+      s.tool.working = this.work(s.tool.active, at.x, at.y);
       if (s.tool.working) this.idle = 0;
       else if (s.tool.active && (this.idle += STEP) > 0.7 && s.time > this.quietUntil && (onBelly(s.tool.x, s.tool.y) || Math.hypot(s.tool.x - MOUTH.x, s.tool.y - MOUTH.y) < MOUTH_REACH)) {
         this.quietUntil = s.time + FUNNY_SECONDS;
@@ -303,6 +382,9 @@ export class Belly {
         if (s.tool.active !== 'stethoscope') this.emit({ type: 'funny', tool: s.tool.active });
       }
     }
+    s.troubles.forEach((t, i) => { if (t.progress > 0 && t.progress === heard[i] && stepOf(t)?.tool === 'stethoscope') t.progress = Math.max(0, t.progress - STEP / FORGET_SECONDS); });
+    const hears = s.hears as Hearing | null;
+    if (hears) hears.heard = Math.max(0, ...s.troubles.filter((t) => stepOf(t)?.tool === 'stethoscope').map((t) => t.progress));
   }
 
   private work(tool: BellyTool, x: number, y: number): boolean {
@@ -310,7 +392,7 @@ export class Belly {
     if (tool === 'massage') return this.rub(x, y);
     for (const { trouble, step } of this.current()) {
       const at = placeOf(trouble);
-      if (step.way === 'hold' && Math.hypot(x - at.x, y - at.y) < HOLD_REACH) {
+      if (step.way === 'hold' && Math.hypot(x - at.x, y - at.y) < this.reachOf(tool)) {
         if (tool === 'meter' && Math.floor(trouble.progress * 3) !== Math.floor((trouble.progress + STEP / step.amount) * 3)) this.emit({ type: 'farted', strength: 1 });
         this.advance(trouble, STEP / step.amount);
         return true;
@@ -336,11 +418,10 @@ export class Belly {
   /** Clockwise, as the bowel goes. */
   private rub(x: number, y: number): boolean {
     const [dx, dy] = [(x - BELLY.x) / BELLY.rx, (y - BELLY.y) / BELLY.ry];
-    const far = Math.hypot(dx, dy);
     const before = this.angle;
     this.angle = Math.atan2(dy, dx);
     // Too close to the navel every direction is a circle.
-    if (far < 0.2 || far > 1.15) this.angle = null;
+    if (!onRing(x, y)) this.angle = null;
     if (before === null || this.angle === null) return false;
     const change = (((this.angle - before + Math.PI * 3) % (Math.PI * 2)) - Math.PI) / (Math.PI * 2);
     if (change === 0) return false;
@@ -365,11 +446,18 @@ export class Belly {
 
   private listen(x: number, y: number): void {
     const s = this.data;
-    if (s.time - this.heardAt < 0.55 || !onBelly(x, y, 1.05)) return;
+    if (!onBelly(x, y, 1.05)) return;
+    const all = s.troubles.filter((t) => !t.solved).map((t) => ({ t, near: Math.max(0, 1 - Math.hypot(CURES[t.id].at.x - x, CURES[t.id].at.y - y) / EARSHOT) }));
+    // What has been found already keeps quiet as long as there is something new.
+    const fresh = all.filter(({ t }) => t.step === 0);
+    // Two in the same place: the one that can be found by listening.
+    const [first] = (fresh.length ? fresh : all).sort((a, b) => b.near - a.near || Number(stepOf(b.t)?.tool === 'stethoscope') - Number(stepOf(a.t)?.tool === 'stethoscope'));
+    const near = first?.near ?? 0;
+    const trouble = first && near > AUDIBLE ? first.t.id : null;
+    s.hears = { trouble, near, findable: Boolean(first && stepOf(first.t)?.tool === 'stethoscope'), heard: 0, x, y };
+    if (s.time - this.heardAt < 0.55) return;
     this.heardAt = s.time;
-    const near = s.troubles.filter((t) => !t.solved).map((t) => ({ id: t.id, d: Math.hypot(CURES[t.id].at.x - x, CURES[t.id].at.y - y) })).sort((a, b) => a.d - b.d)[0];
-    const close = near ? Math.max(0, 1 - near.d / 340) : 0;
-    this.emit({ type: 'heard', trouble: near && close > 0.3 ? near.id : null, near: close });
+    this.emit({ type: 'heard', trouble, near });
   }
 
   private prepare(): void {

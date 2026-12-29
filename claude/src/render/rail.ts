@@ -17,7 +17,13 @@ const CELL = 188;
 /** Less of a tool than this cannot be hit. */
 const LEAST = 100;
 
-export function createRail(view: Rect): Rail {
+/** `laid` are the only tools on it, without names of trays. */
+export function createRail(view: Rect, laid?: readonly ToolId[]): Rail {
+  if (laid) {
+    const h = laid.length ? laid.length * CELL + 12 : 0;
+    const low = { ...view, y: view.y + (view.h - h) / 2, h };
+    return { view: low, heads: [], max: 0, scroll: 0, items: laid.map((tool, i) => ({ tool, tray: 0, rect: { x: view.x + 8, y: 8 + i * CELL, w: view.w - 26, h: CELL - 4 } })) };
+  }
   const items: Rail['items'] = [];
   const heads: Rail['heads'] = [];
   let y = 8;

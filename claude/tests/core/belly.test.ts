@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BELLY, BELLY_TOOLS, Belly, type BellyEvent, CURES, MOUTH, RIM, TROUBLES, type TroubleId, nextCure, onBelly, placeOf } from '../../src/core/belly';
+import { BELLY, BELLY_TOOLS, Belly, type BellyEvent, CURES, LISTEN_REACH, MOUTH, RIM, TROUBLES, type TroubleId, nextCure, onBelly, placeOf } from '../../src/core/belly';
 import { cureAll, circle, prepareAll, stroke } from '../support/belly-play';
 
 const begin = (troubles?: TroubleId[], seed = 1, level: 'easy' | 'tricky' = 'tricky'): Belly => {
@@ -53,7 +53,7 @@ describe('troubles', () => {
     const belly = begin(['bloat']);
     stroke(belly, [CURES.bloat.at], 0);
     belly.dispatch({ type: 'takeTool', tool: 'stethoscope' });
-    stroke(belly, [CURES.bloat.at], 130);
+    stroke(belly, [CURES.bloat.at], 260);
     belly.dispatch({ type: 'takeTool', tool: 'massage' });
     belly.drainEvents();
     stroke(belly, circle(-1));
@@ -85,6 +85,99 @@ describe('troubles', () => {
       expect(belly.state.troubles[0]).toMatchObject({ step: 0, progress: 0, solved: false });
       if (tool !== 'stethoscope') expect(types(belly.drainEvents())).toContain('funny');
     }
+  });
+});
+
+describe('listening', () => {
+  const SECOND = 120;
+  const listen = (belly: Belly, x: number, y: number, ticks: number): void => {
+    belly.dispatch({ type: 'pointer', x, y, down: true });
+    for (let i = 0; i < ticks; i++) belly.tick();
+  };
+  const ears = (ids: TroubleId[], level: 'easy' | 'tricky' = 'easy'): Belly => { const belly = begin(ids, 1, level); belly.dispatch({ type: 'takeTool', tool: 'stethoscope' }); return belly; };
+  const { x, y } = CURES.bloat.at;
+
+  it('shows without a sound how near it is, and names nothing far away', () => {
+    const belly = ears(['bloat']);
+    const near = [180, 150, 120, 40, -60, -150].map((at) => { listen(belly, at, y, 1); return { ...belly.state.hears! }; });
+    for (let i = 1; i < near.length; i++) expect(near[i]!.near).toBeGreaterThan(near[i - 1]!.near);
+    expect(near[0]!.trouble).toBeNull();
+    expect(near.at(-1)).toMatchObject({ trouble: 'bloat', near: 1, findable: true, x, y });
+    belly.dispatch({ type: 'pointer', x, y, down: false });
+    belly.tick();
+    expect(belly.state.hears).toBeNull();
+  });
+  it.each(['easy', 'tricky'] as const)('finds nothing just beside the place, however long it takes (%s)', (level) => {
+    const belly = ears(['bloat'], level);
+    listen(belly, x + LISTEN_REACH[level] + 2, y, 10 * SECOND);
+    expect(belly.state.troubles[0]).toMatchObject({ step: 0, progress: 0 });
+    listen(belly, x + LISTEN_REACH[level] - 2, y, 1.8 * SECOND);
+    expect(belly.state.troubles[0]!.step).toBe(0);
+    listen(belly, x, y, 0.4 * SECOND);
+    expect(belly.state.troubles[0]!.step).toBe(1);
+  });
+  it('is harder with tricky', () => expect(LISTEN_REACH.tricky).toBeLessThan(LISTEN_REACH.easy));
+  it('forgives a short slip, but forgets after a while, also without a finger', () => {
+    const belly = ears(['bloat']);
+    listen(belly, x, y, SECOND);
+    listen(belly, x + 150, y, 0.2 * SECOND);
+    expect(belly.state.troubles[0]!.progress).toBeGreaterThan(0.3);
+    expect(belly.state.troubles[0]!.progress).toBeLessThan(0.45);
+    belly.dispatch({ type: 'pointer', x, y, down: false });
+    for (let i = 0; i < 2 * SECOND; i++) belly.tick();
+    expect(belly.state.troubles[0]).toMatchObject({ step: 0, progress: 0 });
+  });
+  it('what is found already does not drown what is new', () => {
+    const belly = ears(['bloat', 'rumble']);
+    listen(belly, x, y, 2.2 * SECOND);
+    expect(belly.state.troubles[0]!.step).toBe(1);
+    listen(belly, x, y, 1);
+    expect(belly.state.hears!.trouble).toBe('rumble');
+  });
+  it('comes steadily closer to what is new, even past something found already', () => {
+    const belly = ears(['bloat', 'rumble']);
+    listen(belly, x, y, 2.2 * SECOND);
+    const { at } = CURES.rumble;
+    let before = -1;
+    for (let k = 0; k <= 10; k++) {
+      listen(belly, -200 + (at.x + 200) * (k / 10), 500 + (at.y - 500) * (k / 10), 1);
+      expect(belly.state.hears!.near).toBeGreaterThan(before);
+      before = belly.state.hears!.near;
+    }
+  });
+  it.each(['bloat', 'rumble'] as const)('the ring belongs to %s if that is what is listened to, and is seen running empty', (id) => {
+    const belly = ears(['bloat', 'rumble']);
+    const { at } = CURES[id];
+    listen(belly, at.x, at.y, SECOND);
+    expect(belly.state.hears!.heard).toBeCloseTo(0.5, 1);
+    listen(belly, 100, 400, 0.3 * SECOND);
+    expect(belly.state.hears!.heard).toBeCloseTo(0.3, 1);
+    listen(belly, 100, 400, SECOND);
+    expect(belly.state.hears!.heard).toBe(0);
+  });
+  it('tells when staying is of no use', () => {
+    const belly = ears(['swallowed']);
+    listen(belly, CURES.swallowed.at.x, CURES.swallowed.at.y, 3 * SECOND);
+    expect(belly.state.hears).toMatchObject({ trouble: 'swallowed', findable: false, heard: 0 });
+  });
+  it('names what can be heard when two sit in the same place', () => {
+    const belly = ears(['swallowed', 'heartburn']);
+    listen(belly, CURES.heartburn.at.x, CURES.heartburn.at.y, 1);
+    expect(belly.state.hears!.trouble).toBe('heartburn');
+  });
+  it('the finger finds nothing by chance, but goes on with what was heard', () => {
+    const belly = ears(['bloat']);
+    const finger = { x, y };
+    belly.dispatch({ type: 'pointer', x: x + 150, y, down: true, finger });
+    for (let i = 0; i < 4 * SECOND; i++) belly.tick();
+    expect(belly.state.troubles[0]!.progress).toBe(0);
+    listen(belly, x, y, SECOND);
+    belly.dispatch({ type: 'pointer', x: x + 150, y, down: true, finger });
+    belly.tick();
+    // What is shown is shown where the work is done.
+    expect(belly.state.hears).toMatchObject({ x, y, near: 1 });
+    for (let i = 0; i < 1.2 * SECOND; i++) belly.tick();
+    expect(belly.state.troubles[0]!.step).toBe(1);
   });
 });
 

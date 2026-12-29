@@ -4,6 +4,8 @@ import { STEP } from './stepper';
 
 export type RaceLevel = keyof typeof PLANS;
 export type RaceCommand =
+  /** Counts from the next track on. */
+  | { type: 'level'; level: RaceLevel }
   | { type: 'start'; level: RaceLevel; players?: readonly string[] }
   /** The next player is ready. */
   | { type: 'beginTurn' }
@@ -114,6 +116,7 @@ export class Race {
   private readonly data: RaceState;
   private readonly rng: Rng;
   private events: RaceEvent[] = [];
+  private wanted: RaceLevel = 'easy';
   private counted = 0;
 
   constructor(seed: number) {
@@ -151,11 +154,12 @@ export class Race {
     switch (command.type) {
       case 'start':
         if (s.phase !== 'title') return;
-        s.level = command.level;
+        this.wanted = command.level;
         s.players = (command.players ?? []).slice(0, 2).map((name, i) => name.trim().slice(0, 12) || ['Turbo-Po', 'Flitzedarm'][i]!);
         if (s.players.length === 2 && s.players[0] === s.players[1]) s.players[1] = `${s.players[1]!.slice(0, 10)} 2`;
         this.emit({ type: 'started' });
         return this.newTrack();
+      case 'level': this.wanted = command.level; return;
       case 'beginTurn':
         if (s.phase === 'call' && age >= CALL_SECONDS) this.lineUp();
         return;
@@ -179,6 +183,7 @@ export class Race {
 
   private newTrack(): void {
     const s = this.data;
+    s.level = this.wanted;
     s.track = createTrack(this.rng, PLANS[s.level]);
     s.results = [];
     s.ghost = [];

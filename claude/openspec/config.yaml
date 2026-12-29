@@ -19,10 +19,12 @@ skillsScope: project
 rules:
   proposal:
     - Immer benennen, was nicht zum Change gehört
+    - Bringt der Change ein Minispiel oder eine Aktion mit eigenem Ziel, den eigenen Eintrag in der Übersicht „Alle Puzzles“ (Stern im Hauptmenü) nennen. Ohne Eintrag kein Minispiel und keine Aktion.
   specs:
     - Verhalten so formulieren, dass es ohne Renderer prüfbar ist, wo immer möglich
   tasks:
     - Jede Aufgabengruppe liefert ihre Tests mit
+    - Für jedes neue Minispiel und jede neue Aktion eine Aufgabe für den Eintrag in „Alle Puzzles“ vorsehen, samt Test, dass er vorhanden und für sich allein lösbar ist
     - Tests bevorzugt algorithmisch und mit Fixtures, möglichst wenige visuelle Tests
 
 operations:
@@ -34,4 +36,5 @@ operations:
       - Review-Ergebnisse in review.md im Change-Ordner festhalten.
   archive:
     guidance:
+      - Nicht archivieren, solange ein Minispiel oder eine Aktion des Changes in „Alle Puzzles“ fehlt.
       - Erst archivieren, wenn Tests grün sind und mindestens eine Review-Runde umgesetzt ist.

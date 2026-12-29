@@ -26,7 +26,7 @@ export class OpticsMode extends FinaleMode {
         for (const event of mode.hunt.drainEvents()) { scene.handle(event, mode.hunt.state); mode.seek(event); }
       },
       update: (dt) => scene.update(mode.hunt.state, dt),
-      touch: (x, y, moving, byFinger) => { if (moving || insideRoom(x, y)) mode.hunt.dispatch({ type: 'lens', x: x + (byFinger ? LENS_AWAY.x : 0), y: y + (byFinger ? LENS_AWAY.y : 0), down: true }); },
+      touch: (x, y, moving, byFinger) => { if (moving || insideRoom(x, y)) mode.hunt.dispatch({ type: 'lens', x: x + (byFinger ? LENS_AWAY.x : 0), y: y + (byFinger ? LENS_AWAY.y : 0), down: true, ...(byFinger && { finger: { x, y } }) }); },
       lift: () => { const { x, y } = mode.hunt.state.lens; mode.hunt.dispatch({ type: 'lens', x, y, down: false }); },
     };
   }

@@ -270,6 +270,7 @@ const current = (m: Moment): ReadonlyCase | undefined => (m.state.zone === null 
 export const OPTICS_ART: ClinicArt = {
   shelf: 'Augen-Werkstatt', listTitle: 'Augen-Sachen', cheers: ['Augenschmaus!', 'Voll der Durchblick!', 'Scharf!', 'Adlerauge!'], nextLabel: 'Brillen-Alarm!',
   callAbove: 'Jetzt schaut', callBelow: (other) => `${other} passt auf die Brillen auf`,
+  rings: ['shades:2'],
   toolNames: OPTICS_TOOL_NAMES, sounds: OPTICS_SOUNDS, tool: createOpticsTool,
   name: (c) => NAMES[c.id as OpticsId], complaint: (c) => COMPLAINTS[c.id as OpticsId], steps: (id) => STEPS[id as OpticsId], fact: (id) => FACTS[id as OpticsId],
   funny: (tool, id, n) => SPECIAL[`${tool}:${id}`] ?? FUNNY[n % FUNNY.length]!,

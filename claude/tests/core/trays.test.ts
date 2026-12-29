@@ -4,8 +4,8 @@ import { isAwayFromTray, neededTool, nextStep } from '../../src/core/game';
 import { Driver } from '../support/play';
 
 describe('trays', () => {
-  it('hold all 25 tools', () => {
-    expect(Object.keys(TOOLS)).toHaveLength(25);
+  it('hold all 27 tools', () => {
+    expect(Object.keys(TOOLS)).toHaveLength(27);
     expect(new Set([...PINNED, ...TRAYS.flat()])).toEqual(new Set(Object.keys(TOOLS)));
     for (const tray of TRAYS) expect(new Set(tray).size).toBe(tray.length);
   });
@@ -28,7 +28,8 @@ describe('trays', () => {
     const d = new Driver().ready();
     for (let i = 0; i < TRAYS.length; i++) {
       const { tray } = d.do({ type: 'turnTray', direction: 1 }).s;
-      for (const tool of PINNED) {
+      // The mirror opens at once and never lies in the hand.
+      for (const tool of PINNED.filter((t) => t !== 'mirror')) {
         d.do({ type: 'takeTool', tool });
         expect([d.s.tool.active, d.s.tray, isAwayFromTray(d.s)]).toEqual([tool, tray, false]);
       }
@@ -62,7 +63,7 @@ it.each(['cavity', 'plaque', 'root', 'crooked'] as const)('help leads to the tra
   expect(nextStep(d.s)).toEqual(d.s.hint.step);
 });
 
-it.each(Object.keys(TOOLS) as ToolId[])('%s gets a reaction in the face', (tool) => {
+it.each((Object.keys(TOOLS) as ToolId[]).filter((t) => t !== 'mirror'))('%s gets a reaction in the face', (tool) => {
   const d = new Driver().ready().hold(tool, { x: -230, y: 450 }, 0.8);
   const spec = TOOLS[tool];
   expect(d.log.find((e) => e.type === 'reaction')).toMatchObject({ reaction: spec.wet ? 'wet' : spec.nasty ? 'dodge' : 'tickle' });

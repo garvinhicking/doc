@@ -1,6 +1,8 @@
 # Dr. Wackelzahn
 
-Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt oder in der Augen-Werkstatt seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
+Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt, Schönheitschirurg oder in der Augen-Werkstatt seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
+
+Nach jedem Besuch sucht ihr im Wartezimmer aus, wer als Nächstes drankommt. Der kleine Stern unten rechts im Hauptmenü öffnet „Alle Puzzles“: jede Aufgabe aller Berufe einzeln, mit Häkchen, die auf dem Gerät bleiben.
 
 ## Starten
 
@@ -23,7 +25,7 @@ Der Ordner `dist/` lässt sich auf jeden Webserver kopieren.
 1. Eine oder zwei Personen wählen. Zu zweit wechselt ihr euch nach jedem Patienten ab.
 2. Alle drei Lampen einschalten und auf den Mund ziehen, dann das Lätzchen umhängen.
 3. „Aaah machen!“ antippen, Werkzeug vom Tablett nehmen und den kranken Zahn behandeln.
-4. Steckt etwas im Mund, zieh es heraus. Mit den Pfeilen durch die vier Tabletts blättern, Keimlupe, Sabbersauger, Spülbrause und Trockner liegen immer bereit. Bei heiklen Handgriffen öffnet sich die große Lupe. Das Fragezeichen zeigt den nächsten Schritt.
+4. Steckt etwas im Mund, zieh es heraus. Mit den Pfeilen durch die vier Tabletts blättern, Keimlupe, Schlürfi, Spülbrause und Trockner liegen immer bereit. Bei heiklen Handgriffen öffnet sich die große Lupe. Das Fragezeichen zeigt den nächsten Schritt.
 5. Sind alle Zähne gesund, gibt es ein Fest und ein Foto für die Praxis-Wand. Tippt es an, um die Patientenakte zu sehen.
 6. „Feierabend“ an der Praxis-Wand beendet die Runde. Danach sind die Fotos weg, ebenso beim Neuladen der Seite. Wer an der Wand „Fotos behalten?“ antippt, findet sie später im Album auf dem Startbild. Das Album liegt nur auf dem Gerät und enthält keine Namen der Kinder. Manche Browser löschen gespeicherte Daten, wenn eine Seite lange nicht geöffnet wird, dann ist auch das Album leer.
 
@@ -76,6 +78,21 @@ Echte Pickel bitte nicht selbst drücken.
 3. Beim Brillen-Alarm macht die Lupe das unscharfe Zimmer klar. Brille entdeckt? Lupe kurz still halten.
 
 Das ist kein echter Sehtest.
+
+## So wird gespielt: Schönheitschirurg mit „Falten-Flucht“
+
+1. Bei Dr. Knautsch bestellt die Kundschaft Quatsch: Rüssel statt Nase, Fledermausohren, ein Popo-Kinn. Andere haben sich beim Niesen das Gesicht verrutscht. Was ihr umbaut, bleibt bis zum Ende des Besuchs, danach ist alles wieder wie vorher.
+2. Beim Straffen zieht ihr die Haut nach hinten, lasst im grünen Feld los und tackert die Gummihaut fest. Wachsstreifen in einem Zug abziehen, sonst kleben sie wieder an.
+3. Bei der Falten-Flucht schiebt ihr die Falten von Mops Sir Knautsch hinter seine Ohren, gern mit mehreren Fingern. Nur gedrückt hüpfen sie woanders hin. Zwei zusammengeschoben zählen mehr. Am Ende will er alle zurück.
+
+4. Nach jedem weiteren Besuch wechseln sich die Schlussspiele ab:
+   - **Körperpumpe:** Körperteil antippen, Hebel halten. Pumpen macht prall, „Luft raus“ geht bis zum Skelett. Links hängt die Bestellung. „Schlauch ab!“ macht alles wieder normal.
+   - **Schlauchboot-Lippen:** Jeder Hub zählt mehr. Zittern die Lippen, schnell sichern.
+   - **Nasen-Fließband:** Jedem Kopf die bestellte Nase ins Gesicht ziehen, oder Nase und Kopf antippen.
+   - **Spiegel-Schnitt:** An der Linie schneiden, die zweite Schere macht es spiegelverkehrt nach. Zu zweit schneidet jeder eine Seite.
+   - **Gummigesicht:** In die Schattenform ziehen. Kurz stillhalten setzt eine Klammer, Antippen löst sie.
+
+Echte Tacker sind nur für Papier, Luftpumpen nur für Reifen und Bälle, und kein Gesicht muss repariert werden.
 
 ## Noch nicht überall
 

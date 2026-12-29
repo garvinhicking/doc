@@ -9,9 +9,9 @@ describe('long rounds', () => {
       expect(d.s.patientNumber).toBe(patient);
       // Only milk teeth come loose and grow again.
       if (!isChild(d.s.patient.look.kind)) expect(d.s.teeth.some((t) => t.problem === 'wobbly')).toBe(false);
-      const seconds = d.autoplay(120);
+      const seconds = d.autoplay(400);
       expect(d.s.phase, `patient ${patient}: ${d.s.patient.look.guise ?? 'human'}, ${d.s.obstacle?.id ?? 'free mouth'}`).toBe('party');
-      expect(seconds).toBeLessThan(90);
+      expect(seconds).toBeLessThan(300);
       d.wait(3.2).do({ type: 'nextPatient' });
     }
   });

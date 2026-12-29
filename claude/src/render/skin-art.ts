@@ -401,6 +401,7 @@ function drawBites(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void 
 export const SKIN_ART: ClinicArt = {
   shelf: 'Hautarztpraxis', listTitle: 'Haut-Sachen', cheers: ['Haut nah dran!', 'Glatt gelaufen!', 'Porentief klasse!', 'Zart wie Butter!'], nextLabel: 'Auf zur Plopp-Parade!',
   callAbove: 'Jetzt drückt', callBelow: (other) => `${other} reicht die Tücher`,
+  rings: ['blackhead:2', 'tick:0'],
   toolNames: SKIN_TOOL_NAMES, sounds: SKIN_SOUNDS, tool: createSkinTool,
   name: (c) => NAMES[c.id as SkinId], complaint: (c) => COMPLAINTS[c.id as SkinId], steps: (id) => STEPS[id as SkinId], fact: (id) => FACTS[id as SkinId],
   funny: (tool, id, n) => SPECIAL[`${tool}:${id}`] ?? FUNNY[n % FUNNY.length]!,

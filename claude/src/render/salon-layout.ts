@@ -1,6 +1,7 @@
 import { CHOICES, SALON_TRAYS, type SalonTool } from '../core/salon-content';
 import { VIEWS, type View } from '../core/salon-head';
-import type { Rect } from './layout';
+import { type Rect, laidSlots, laidTray } from './layout';
+import { triggerSize } from './trigger-layout';
 
 /** Screen layout of the hair salon, in the same places as in the dentist's practice. */
 export interface SalonLayout {
@@ -27,7 +28,7 @@ export interface SalonLayout {
   after: Rect;
 }
 
-export function createSalonLayout(width: number, tray: number, compact = false): SalonLayout {
+export function createSalonLayout(width: number, tray: number, compact = false, trigger = false, laid: readonly SalonTool[] | null = null): SalonLayout {
   const half = width / 2;
   const edge = Math.min(half, 800) - 18;
   const outer = compact ? half - 18 : edge;
@@ -44,7 +45,7 @@ export function createSalonLayout(width: number, tray: number, compact = false):
   const viewY = finish.y - 12 - 2 * viewH - 8;
   const viewW = (column - 8) / 2;
   const reach = Math.min(half - 14, compact ? 900 : 640);
-  const shelf: Rect = { x: -reach, y: 862, w: 2 * reach, h: 150 };
+  const shelf: Rect = laid ? laidTray({ x: -reach, y: 862, w: 2 * reach, h: 150 }, laid.length) : { x: -reach, y: 862, w: 2 * reach, h: 150 };
   const arrowW = compact ? 128 : 104;
   const tools = SALON_TRAYS[tray]!;
   const slotW = (shelf.w - 2 * (arrowW + 16)) / tools.length;
@@ -53,18 +54,21 @@ export function createSalonLayout(width: number, tray: number, compact = false):
   const order: View[] = ['front', 'back', 'left', 'right'];
   const lowH = compact ? 126 : 112;
   const photo = Math.min(270, column);
+  // Makes room for the button that sets off the tool: beside the choices if they are wide, otherwise below.
+  const spare = trigger ? triggerSize(compact, column) + 30 : 0;
+  const wide = column - spare > 250;
   return {
     width, compact, name, caption, finish,
     counter: { x: -outer, y: 16, w: icon * 1.5, h: icon },
     help: small(0), options: small(1),
-    choices: { x: -outer, y: top, w: column, h: caption.y - 14 - top },
+    choices: { x: -outer, y: top, w: wide ? column - spare : column, h: caption.y - 14 - top - (wide ? 0 : spare) },
     wishes: { x: inner, y: 16, w: column, h: viewY - 14 - 16 },
     views: order.filter((v) => VIEWS.includes(v)).map((view, i) => ({ view, rect: { x: inner + (i % 2) * (viewW + 8), y: viewY + Math.floor(i / 2) * (viewH + 8), w: viewW, h: viewH } })),
     tray: shelf,
-    trayPrev: { x: shelf.x + 10, y: shelf.y + 14, w: arrowW, h: 118 },
-    trayNext: { x: shelf.x + shelf.w - arrowW - 10, y: shelf.y + 14, w: arrowW, h: 118 },
+    trayPrev: laid ? { x: 0, y: -9999, w: 0, h: 0 } : { x: shelf.x + 10, y: shelf.y + 14, w: arrowW, h: 118 },
+    trayNext: laid ? { x: 0, y: -9999, w: 0, h: 0 } : { x: shelf.x + shelf.w - arrowW - 10, y: shelf.y + 14, w: arrowW, h: 118 },
     sign: { x: -170, y: shelf.y - 34, w: 340, h: 76 },
-    slots: tools.map((tool, i) => ({ tool, rect: { x: shelf.x + arrowW + 17 + i * slotW, y: shelf.y + 4, w: slotW - 2, h: 134 } })),
+    slots: laid ? laidSlots(shelf, laid) : tools.map((tool, i) => ({ tool, rect: { x: shelf.x + arrowW + 17 + i * slotW, y: shelf.y + 4, w: slotW - 2, h: 134 } })),
     next: { x: -300, y: 984 - lowH, w: 420, h: lowH },
     quit: { x: 140, y: 984 - lowH, w: 270, h: lowH },
     before: { x: -outer + (column - photo) / 2, y: caption.y - 344, w: photo, h: 332 },

@@ -2,7 +2,9 @@ import type { Container } from 'pixi.js';
 import type { Sound } from '../audio/sound';
 import type { Rect } from '../render/layout';
 import type { Snap } from '../render/gallery';
+import type { WaitingGuest } from '../render/waiting-scene';
 import type { Aim } from './options';
+import type { Trigger } from './trigger';
 
 /** What a profession gets from the application around it. */
 export interface ModeHost {
@@ -16,19 +18,32 @@ export interface ModeHost {
   snap: Snap;
   /** Ends listeners outside the canvas once the profession is left. */
   signal: AbortSignal;
-  /** One single puzzle instead of whole visits; `finale` is the race or the little game at the end. */
-  practice?: { finale: boolean; next(): void };
+  /** One single puzzle instead of whole visits; `finale` is the race or the little game at the end, `game` which one if there are several. */
+  practice?: { finale: boolean; game?: string; next(): void };
+  /** Lets a child choose who comes next. */
+  wait(guests: readonly WaitingGuest[], player: string | undefined, done: (choice: number) => void): void;
   aim(fingerY: number): Aim;
+  /** Sets off a tool that has been aimed. */
+  trigger: Trigger;
   /** The note was tapped; returns whether it can be read aloud. */
   onNote(): boolean;
   /** Client pixels to scene coordinates with the origin at the top centre. */
   toScene(x: number, y: number): { x: number; y: number };
 }
 
+export interface Settings {
+  readable: boolean;
+  calm: boolean;
+  /** Only the tools that are needed right now. */
+  lean: boolean;
+}
+
 /** A profession that takes over the screen from the dentist. */
 export interface Mode {
   readonly view: Container;
   readonly layout: { options: Rect };
+  /** The tool in the hand, if it can be used right now. */
+  readonly tool?: string | null;
   /** What the note says, and what is read aloud. */
   readonly hint: string;
   readonly spoken: string;
@@ -40,7 +55,9 @@ export interface Mode {
   start(level: 'easy' | 'tricky', players?: readonly string[]): void;
   resize(width: number, compact: boolean): void;
   /** Called whenever options change. */
-  apply(settings: { readable: boolean; handSide: 1 | -1; calm: boolean }): void;
+  apply(settings: Settings): void;
+  /** Another level in the middle of a visit. */
+  setLevel(level: 'easy' | 'tricky'): void;
   /** Keeps the help visible; called for every frame while it is always on. */
   help(): void;
   /** One frame; `paused` while the options are open. */

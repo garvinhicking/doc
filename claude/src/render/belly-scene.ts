@@ -1,18 +1,21 @@
+import { laidOut } from '../core/level';
+import { LAID_SCALE } from './layout';
+import { FINGER, NoteSign, SECRET, type Sign, toolSign } from './note-sign';
 import { Container, Graphics } from 'pixi.js';
-import { BELLY, type BellyEvent, type BellyTool, CURES, EXIT, MOUTH, PREP, RIM, type ReadonlyBellyState, SWITCH, type TroubleId, fireAt, nextCure, stepOf } from '../core/belly';
+import { type Hearing, BELLY, type BellyEvent, type BellyTool, CURES, EXIT, MOUTH, PREP, RIM, type ReadonlyBellyState, SWITCH, type TroubleId, fireAt, nextCure, stepOf } from '../core/belly';
 import { Salon } from '../core/salon';
 import type { SalonMood } from '../core/salon';
 import type { Head } from '../core/salon-head';
 import { type BellyLayout, createBellyLayout } from './belly-layout';
 import { BELLY_TOOL_NAMES, BellyToolArt, drawFire, drawItem, sparkle } from './belly-tools';
-import { button, centre, label } from './controls';
+import { centre, label, helpButton } from './controls';
 import { Fx } from './fx';
-import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, shadeOf, smooth, starPoly, wonkyBox } from './ink';
+import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, progressRing, shadeOf, smooth, starPoly, wonkyBox } from './ink';
 import { SalonHeadView } from './salon-head';
-import { HandView, TRAY_COLORS } from './tools';
+import { type Press, HandView, TRAY_COLORS } from './tools';
 
 export const TROUBLE_NAMES: Record<TroubleId, string> = { bloat: 'Blähbauch', swallowed: 'Etwas verschluckt', heartburn: 'Sodbrennen', blocked: 'Verstopfung', rumble: 'Bauchgrummeln' };
-const COMPLAINTS: Record<TroubleId, string> = {
+export const COMPLAINTS: Record<TroubleId, string> = {
   bloat: '„Mein Bauch ist ein Ballon!“', swallowed: '„Ups. Runtergeschluckt statt gespielt!“', heartburn: '„In mir wohnt ein Drache!“', blocked: '„Das Klo hat mich vergessen.“', rumble: '„Da drin knurrt ein Bär!“',
 };
 const FOUND: Record<TroubleId, string> = {
@@ -23,20 +26,25 @@ const FACTS: Record<TroubleId, string> = {
   blocked: 'Plumps! Trinken, Obst und Bewegung halten den Darm in Schwung.', rumble: 'Ruhe im Bauch! Beim Knurren wandern Luft und Saft durch den Darm.',
 };
 export const CURE_TEXT: Record<BellyTool, string> = {
-  stethoscope: 'Horch den Bauch ab! Wo ist es am lautesten?', xray: 'Röntgen: Halt das Gerät über den Magen!', massage: 'Reib im Uhrzeigersinn um den Nabel!', meter: 'Pupsometer unten hinhalten!', rod: 'Angeln: Haken ansetzen und bis zum Mund ziehen!',
+  stethoscope: 'Horch den Bauch ab! Wo sind die Wellen am wildesten?', xray: 'Röntgen: Halt das Gerät über den Magen!', massage: 'Reib im Uhrzeigersinn um den Nabel!', meter: 'Pupsometer unten hinhalten!', rod: 'Angeln: Haken ansetzen und bis zum Mund ziehen!',
   foam: 'Lösch jede Flamme im Magen!', plum: 'Drei Pflaumen in den Mund! Die flutschen.', tea: 'Ein Schluck Kamillentee in den Mund!', bottle: 'Wärmflasche ruhig auflegen!',
 };
 const FUNNY = ['„Hihi, das kitzelt!“', '„Was wird das denn?“', '„Das ist mein Bauch, kein Spielplatz!“', '„Huch, ist das kalt!“'] as const;
 const PREP_TEXT = { cheeks: 'Vorhang auf! Zieh die Po-Backen auseinander.', gel: 'Gleitgel drauf, dann flutscht es. Halt gedrückt!', light: 'Kameralicht an! Tipp auf die Kamera.' } as const;
 const COLUMN_TITLE = 'Mir geht es so …';
 const HEAD_SIZE = 0.42;
+/** What is to be heard, for eyes. */
+const SOUND_WORDS: Record<TroubleId, string> = { bloat: 'Blubb!', swallowed: 'Klonk!', heartburn: 'Zisch!', blocked: 'Knarz!', rumble: 'Grrrr!' };
 
 /** The tummy practice on the screen. */
 export class BellyScene {
   readonly view = new Container();
   layout: BellyLayout;
-  handSide: 1 | -1 = 1;
   resting = false;
+  /** The button that sets off the tool. */
+  set trigger(trigger: Press) { this.hand.trigger = trigger; }
+  /** Less shaking wanted. */
+  calm = false;
   private readonly room = new Graphics();
   private readonly patient = new Container();
   private readonly body = new Graphics();
@@ -57,11 +65,14 @@ export class BellyScene {
   private lines = 0;
   private rest = 0;
   private jelly = 0;
+  private wave = 0;
+  private readonly soundWord = label('', 78, 'Bangers', 0xffffff);
   private listKey = '';
   private readonly list = new Container();
   private rows: { bar: Graphics; done: Graphics; w: number }[] = [];
   private captionText = label('', 27);
   private captionBox = new Container();
+  private sign!: NoteSign;
   private speaker = new Graphics();
   private count = label('0', 50, 'Bangers');
   private work = new Container();
@@ -71,7 +82,8 @@ export class BellyScene {
   constructor(width: number, compact: boolean) {
     this.layout = createBellyLayout(width, compact);
     this.patient.addChild(this.headSlot, this.body, this.skin, this.inside);
-    this.view.addChild(this.room, this.patient, this.behind, this.hud, this.hand.view, this.fx.view, this.pointer);
+    this.soundWord.style.stroke = { color: INK, width: 15, join: 'round' };
+    this.view.addChild(this.room, this.patient, this.behind, this.hud, this.hand.view, this.soundWord, this.fx.view, this.pointer);
     this.buildHud();
   }
 
@@ -86,9 +98,27 @@ export class BellyScene {
 
   resize(width: number, compact: boolean): void {
     const { hint } = this;
-    this.layout = createBellyLayout(width, compact);
+    this.layout = createBellyLayout(width, compact, this.laid);
     this.buildHud();
     this.caption(hint);
+  }
+
+  /** Shows only the tools that are needed right now. */
+  lean = false;
+  private laid: BellyTool[] | null = null;
+  private layOut(state: ReadonlyBellyState): void {
+    const laid = this.lean ? laidOut(nextCure(state)?.step.tool, state.tool.active) : null;
+    if (laid?.join() === this.laid?.join()) return;
+    this.laid = laid;
+    this.resize(this.layout.width, this.layout.compact);
+  }
+
+  /** What is needed next, as a picture for the note. */
+  private needed(state: ReadonlyBellyState): Sign | null {
+    if (state.phase === 'prep') return FINGER;
+    const tool = nextCure(state)?.step.tool;
+    if (!tool) return null;
+    return state.level === 'tricky' && state.time >= state.helpUntil && tool !== state.tool.active ? SECRET : toolSign(tool, () => new BellyToolArt(tool));
   }
 
   private say(text: string, seconds = 3.2): void {
@@ -107,7 +137,7 @@ export class BellyScene {
         const t = state.troubles.find((entry) => entry.id === event.trouble);
         if (!t || event.near <= 0.3) break;
         if (event.near <= 0.72) this.say('Da war was! Such weiter.', 1.2);
-        else if (stepOf(t)?.tool === 'stethoscope') this.say('Hier ist es ganz laut! Dranbleiben …', 1.2);
+        else if (stepOf(t)?.tool === 'stethoscope') this.say(state.tool.working ? 'Genau hier! Bleib drauf, bis der Ring voll ist.' : 'Ganz nah! Nur noch ein kleines Stück …', 1.2);
         else this.say(t.step === 0 ? 'Da klappert etwas! Das muss man sehen, nicht hören.' : `${TROUBLE_NAMES[t.id]}, das wissen wir schon. Was hilft?`, 2.4);
         break;
       }
@@ -138,8 +168,7 @@ export class BellyScene {
   private caption(text: string): void {
     if (this.captionText.text === text) return;
     this.captionText.text = text;
-    this.captionText.scale.set(1);
-    this.captionText.scale.set(Math.min(1, (this.layout.caption.h - 18) / this.captionText.height));
+    this.sign.fit();
   }
 
   private buildHud(): void {
@@ -154,14 +183,13 @@ export class BellyScene {
     inkShape(corner, ellipse(kx, ky, 42 * size, 33 * size, 26), { fill: 0xffc9a3, line: 6, shade: true, lit: 0.86 });
     this.count = label('0', 50 * size, 'Bangers');
     this.count.position.set(kx, ky - 2);
-    const q = button(help, 0xffd21f);
-    q.addChild(Object.assign(label('?', help.w * 0.78, 'Bangers'), { y: -3 }));
+    const q = helpButton(help);
     this.captionBox = new Container();
     this.captionBox.position.set(...centre(caption));
     this.captionBox.rotation = -0.02;
     const type = Math.min(compact ? 48 : 31, (27 * caption.w) / 286);
     this.captionText = label('', type);
-    Object.assign(this.captionText.style, { wordWrap: true, wordWrapWidth: caption.w - 30, lineHeight: type * 1.2 });
+    Object.assign(this.captionText.style, { wordWrap: true, lineHeight: type * 1.2 });
     const paper = new Graphics();
     inkShape(paper, wonkyBox(-caption.w / 2, -caption.h / 2, caption.w, caption.h, 16, 4), { fill: 0xfff3b0, line: 7 });
     const i = (this.speaker = new Graphics());
@@ -169,7 +197,8 @@ export class BellyScene {
     i.poly([-12, -5, -6, -5, 2, -12, 2, 12, -6, 5, -12, 5]).fill(INK);
     i.position.set(caption.w / 2 - 14, -caption.h / 2 + 6);
     i.visible = this.readableNote;
-    this.captionBox.addChild(paper, this.captionText, i);
+    this.sign = new NoteSign(this.captionText, caption);
+    this.captionBox.addChild(paper, this.sign.view, this.captionText, i);
 
     this.work = new Container();
     const shelf = new Graphics();
@@ -193,6 +222,11 @@ export class BellyScene {
       const text = label(BELLY_TOOL_NAMES[tool], 23);
       text.scale.set(Math.min(1, (rect.w / box.scale.x - 8) / text.width));
       text.position.set(0, compact ? 38 : 47);
+      if (this.laid) {
+        box.scale.set(LAID_SCALE);
+        art.view.position.y += 18;
+        text.visible = false;
+      }
       box.addChild(hole, art.view, text);
       this.work.addChild(box);
       return { tool, art, hole };
@@ -321,6 +355,39 @@ export class BellyScene {
       }
     }
     if (tool.active === 'xray') this.drawXray(state);
+    if (state.hears) this.drawWaves(state.hears, this.earRadius(state));
+    if (tool.active === 'xray' && tool.working) progressRing(g, tool.x, tool.y, 124, state.troubles.find((t) => stepOf(t)?.tool === 'xray')?.progress ?? 0);
+  }
+
+  /** A finger that listens hides more than the stethoscope does. */
+  private earRadius({ hears, tool }: ReadonlyBellyState): number {
+    return hears && Math.hypot(hears.x - tool.x, hears.y - tool.y) > 1 ? 112 : 72;
+  }
+
+  /** From cold to hot and faster the closer it is; never where to go. Pale if staying here is of no use. */
+  private drawWaves({ x, y, near, findable, heard }: Hearing, r: number): void {
+    const color = findable ? mix(0x3a7bff, 0xff3030, near) : 0x8f8aa8;
+    for (let i = 0; i < 3; i++) {
+      const t = (this.wave + i / 3) % 1;
+      this.inside.circle(x, y, r - 20 + t * (50 + near * 70)).stroke({ color, width: (6 + near * 9) * (1 - t), alpha: (0.6 + near * 0.4) * (1 - t) });
+    }
+    progressRing(this.inside, x, y, r, heard);
+  }
+
+  private showSound(state: ReadonlyBellyState, dt: number): void {
+    const { hears } = state;
+    const near = hears?.near ?? 0;
+    this.wave += dt * (0.5 + near * near * (this.calm ? 1 : 2.6));
+    const word = hears?.trouble ? SOUND_WORDS[hears.trouble] : '';
+    this.soundWord.visible = word !== '';
+    if (!word || !hears) return;
+    this.soundWord.tint = hears.findable ? 0xffffff : 0xc4c0d6;
+    if (this.soundWord.text !== word) this.soundWord.text = word;
+    // The belly quivers as a whole, or it would give the place away.
+    if (!this.calm) this.jelly = Math.max(this.jelly, (near - 0.3) * 0.5);
+    this.soundWord.scale.set(0.35 + near * 0.75 + (this.calm ? 0 : Math.sin(this.wave * Math.PI * 2) * 0.05));
+    this.soundWord.rotation = -0.1;
+    this.soundWord.position.set(hears.x, hears.y - this.earRadius(state) - 40 - near * 24);
   }
 
   private drawXray(state: ReadonlyBellyState): void {
@@ -404,6 +471,7 @@ export class BellyScene {
 
   update(state: ReadonlyBellyState, dt: number): void {
     this.time += dt;
+    this.layOut(state);
     const { time } = this;
     if (this.seated !== state.head) {
       this.seated = state.head;
@@ -419,11 +487,12 @@ export class BellyScene {
     const arrive = Math.min(1, state.phase === 'treat' ? (state.time - state.since) / 0.7 : 1);
     this.patient.x = (1 - arrive) ** 3 * (this.layout.width / 2 + 600);
     const inPrep = state.phase === 'prep' || state.phase === 'done';
+    this.showSound(state, dt);
     this.patient.visible = !inPrep;
     if (!inPrep) this.drawPatient(state, dt);
     this.drawBehind(state);
 
-    this.work.visible = state.phase === 'treat' || state.phase === 'relief';
+    this.work.visible = (state.phase === 'treat' || state.phase === 'relief') && this.layout.slots.length > 0;
     this.list.visible = !inPrep;
     const key = `${state.patient}|${state.troubles.map((t) => `${t.id}${t.step > 0 || t.solved}`).join()}|${this.layout.width}`;
     if (key !== this.listKey) { this.listKey = key; this.buildList(state); }
@@ -438,9 +507,10 @@ export class BellyScene {
     for (const { tool: id, art, hole } of this.slots) { art.view.visible = id !== tool.active; hole.visible = id === tool.active; }
 
     this.hand.setTool(state.phase === 'treat' ? tool.active : null);
-    this.rest += ((this.resting && !tool.down ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
+    this.rest += ((this.resting && (!this.hand.trigger?.on || tool.y > this.layout.tray.y - 20) && !tool.down ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
     const job = state.troubles.find((t) => stepOf(t)?.tool === tool.active);
-    this.hand.update(tool.x + this.rest * 120 * this.handSide, tool.y + this.rest * 260, time, tool.working, job?.progress ?? 0, this.handSide);
+    this.hand.parked = this.rest > 0.05;
+    this.hand.update(tool.x + this.rest * 120 * this.hand.side, tool.y + this.rest * 260, time, tool.working, job?.progress ?? 0);
     this.hand.view.alpha = 1 - this.rest * 0.6;
     if (tool.active === 'foam' && tool.down && Math.random() < dt * 40) this.fx.spawn('foam', tool.x, tool.y - 10, { angle: -Math.PI / 2, spread: 1.4, speed: 260, life: 0.6 });
     if (tool.active === 'bottle' && tool.working && Math.random() < dt * 12) this.fx.spawn('puff', tool.x + (Math.random() - 0.5) * 100, tool.y - 40, { angle: -Math.PI / 2, spread: 0.4, speed: 120, gravity: -60, life: 0.8 });
@@ -450,6 +520,7 @@ export class BellyScene {
       this.phase = state.phase;
     }
     if (time > this.note.until) this.note.text = '';
+    this.sign.show(this.needed(state));
     this.caption(this.note.text || this.words(state));
     this.fx.update(dt);
     this.drawPointer(state);

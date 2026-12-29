@@ -1,0 +1,279 @@
+import { Container, Graphics } from 'pixi.js';
+import type { Guest, ReadonlyGameState } from '../core/game';
+import { type Look, isAnimal } from '../core/look';
+import { Salon } from '../core/salon';
+import type { Head } from '../core/salon-head';
+import { limb } from './clinic-draw';
+import { label } from './controls';
+import { Fx } from './fx';
+import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, shadeOf, smooth, starPoly, wonkyBox } from './ink';
+import type { Rect } from './layout';
+import { PatientView } from './patient';
+import { SalonHeadView, type Warp } from './salon-head';
+
+/** What somebody does to pass the time. */
+export const ANTICS = ['legs', 'sleep', 'sneeze', 'paper', 'bounce', 'balloon', 'fly'] as const;
+export type Antic = (typeof ANTICS)[number];
+
+/** Head and shoulders of a guest, whatever profession draws them. The origin is that of the scenes. */
+export interface Puppet {
+  view: Container;
+  look: Look;
+  update(time: number, dt: number, mood: 'calm' | 'happy' | 'asleep'): void;
+}
+export interface WaitingGuest {
+  puppet: Puppet;
+  /** What they say about their trouble. */
+  says: string;
+  /** Something they cannot hide. */
+  cactus?: boolean;
+}
+
+/** `dress` shows what brings them here, if that can be seen in the face. */
+export function headPuppet(head: Head, dress?: { warp: Warp | null; wear(g: Graphics, time: number): void }): Puppet {
+  const view = new SalonHeadView(head, true);
+  const model = new Salon(1).state;
+  view.warp = dress?.warp ?? null;
+  return { view: view.view, look: head.look, update: (time, dt, mood) => { view.update({ ...model, phase: 'style', mood: mood === 'asleep' ? 'wet' : mood, tool: { ...model.tool, x: 0, y: 420 } }, time, dt, 'front'); dress?.wear(view.worn.clear(), time); } };
+}
+export function patientPuppet(guest: Guest, state: ReadonlyGameState): Puppet {
+  const view = new PatientView(guest.patient.look);
+  const still = { ...state, patient: { ...guest.patient, eyesShutUntil: -1, moodUntil: -1, shockUntil: -1, quirkUntil: -1 }, teeth: guest.teeth, obstacle: guest.obstacle, greetings: [], phase: 'treat', closeup: null, surprise: null, tool: { ...state.tool, active: null, down: false, working: false, contact: { kind: 'none' }, target: null } } as unknown as ReadonlyGameState;
+  return { view: view.view, look: guest.patient.look, update: (time, dt, mood) => view.update({ ...still, patient: { ...still.patient, eyelids: mood === 'asleep' ? 1 : 0 }, time: state.time + 9 + time }, time, dt) };
+}
+
+const SCALE = 0.42;
+/** Where the shoulders end and the seat is. */
+const SEAT = 690;
+/** Below here the guest has a body for sitting. */
+const NECK = 622;
+const SHIRTS = [0xff3d8b, 0xffd21f, 0x18b89a, 0x8a4dff, 0xffffff] as const;
+const CHAIRS = [0xff6fae, 0x57b8ff, 0xa5e52d] as const;
+const TROUSERS = [0x4b3b7a, 0x2f6bff, 0xff7a1a] as const;
+const PICK_SECONDS = 0.8;
+
+/** Three people wait, fool around and hope to be next. */
+export class WaitingScene {
+  readonly view = new Container();
+  layout: { options: Rect } = { options: { x: 0, y: 0, w: 0, h: 0 } };
+  private readonly room = new Graphics();
+  private readonly people = new Container();
+  private readonly fx = new Fx();
+  private readonly title = label('', 84, 'Bangers', 0xffd21f);
+  private seats: { guest: WaitingGuest; antic: Antic; x: number; back: Graphics; body: Container; front: Graphics; bubble: Container; sneezed: number }[] = [];
+  private time = 0;
+  private picked = -1;
+  private pickedAt = 0;
+  private spoken = '';
+
+  constructor(private width: number, private compact: boolean) {
+    this.title.style.stroke = { color: INK, width: 18, join: 'round' };
+    this.view.addChild(this.room, this.people, this.title, this.fx.view);
+    this.resize(width, compact);
+  }
+
+  get hint(): string { return this.spoken; }
+  /** Whoever was chosen has got up. */
+  get ready(): boolean { return this.picked >= 0 && this.time - this.pickedAt > PICK_SECONDS; }
+  get choice(): number { return this.picked; }
+
+  open(guests: readonly WaitingGuest[], question: string, seed: number): void {
+    this.close();
+    this.time = 0;
+    this.picked = -1;
+    this.title.text = question;
+    this.spoken = [question, ...guests.map((g) => g.says)].join(' ');
+    // Everybody does something else.
+    const antics = [...ANTICS].sort((a, b) => ((ANTICS.indexOf(a) + 1) * 7919 * seed) % 101 - ((ANTICS.indexOf(b) + 1) * 7919 * seed) % 101);
+    this.seats = guests.map((guest, i) => {
+      const seat = { guest, antic: antics[i % antics.length]!, x: 0, back: new Graphics(), body: new Container(), front: new Graphics(), bubble: new Container(), sneezed: 0 };
+      guest.puppet.view.scale.set(SCALE);
+      const cover = new Graphics().rect(-300, -600, 600, NECK + 600).fill(0xffffff);
+      const { look } = guest.puppet;
+      const shirt = new Graphics();
+      inkShape(shirt, smooth([[-44, NECK - 16], [0, NECK - 6], [44, NECK - 16], [112, NECK + 10], [136, SEAT + 30], [-136, SEAT + 30], [-112, NECK + 10]], true, 6), { fill: isAnimal(look) ? shadeOf(look.skin, 0.12) : SHIRTS[(look.hairColor + i) % SHIRTS.length]!, line: 8, shade: true, lit: 0.93 });
+      seat.body.addChild(guest.puppet.view, cover, shirt);
+      guest.puppet.view.mask = cover;
+      const words = label(guest.says, this.compact ? 40 : 28);
+      Object.assign(words.style, { wordWrap: true, wordWrapWidth: this.compact ? 456 : 320, lineHeight: this.compact ? 42 : 32 });
+      const [w, h] = [Math.max(200, words.width + 44), words.height + 34];
+      const paper = new Graphics();
+      inkShape(paper, [[-20, h / 2 - 8], [26, h / 2 - 8], [4, h / 2 + 36]], { fill: 0xffffff, line: 7 });
+      inkShape(paper, wonkyBox(-w / 2, -h / 2, w, h, 24, 4), { fill: 0xffffff, line: 7 });
+      paper.poly([-15, h / 2 - 12, 21, h / 2 - 12, 8, h / 2 + 8]).fill(0xffffff);
+      seat.bubble.addChild(paper, words);
+      const group = new Container();
+      group.addChild(seat.back, seat.body, seat.front, seat.bubble);
+      this.people.addChild(group);
+      return seat;
+    });
+    this.resize(this.width, this.compact);
+  }
+
+  close(): void {
+    this.seats = [];
+    for (const c of this.people.removeChildren()) c.destroy({ children: true });
+  }
+
+  resize(width: number, compact: boolean): void {
+    this.width = width;
+    this.compact = compact;
+    const size = compact ? 120 : 84;
+    this.layout = { options: { x: -width / 2 + 18, y: 18, w: size, h: size } };
+    this.title.position.set(0, compact ? 50 : 66);
+    this.title.scale.set(Math.min(compact ? 0.86 : 1, (width - 2 * size - 80) / Math.max(1, this.title.width / this.title.scale.x)));
+    const gap = Math.min(520, (width - 40) / 3);
+    this.seats.forEach((seat, i) => { seat.x = (i - (this.seats.length - 1) / 2) * gap; seat.body.parent!.x = seat.x; });
+    this.drawRoom();
+  }
+
+  /** Returns whether somebody was called in by this touch. */
+  tap(x: number, y: number): boolean {
+    // An impatient second tap on the button before is not a choice.
+    if (this.picked >= 0 || this.time < 1) return false;
+    const i = this.seats.findIndex((seat) => Math.abs(x - seat.x) < Math.min(230, (this.width - 40) / 6) && y > 130 && y < 960);
+    if (i < 0) return false;
+    this.picked = i;
+    this.pickedAt = this.time;
+    this.fx.burst('confetti', 26, this.seats[i]!.x, 420, { speed: 560, life: 1.2 });
+    return true;
+  }
+
+  /** Middle of each guest, for the help and the browser test. */
+  get places(): Pt[] { return this.seats.map((s) => [s.x, 520]); }
+
+  private drawRoom(): void {
+    const g = this.room.clear();
+    const half = this.width / 2 + 500;
+    g.rect(-half, -400, 2 * half, 1300).fill(0x8fe3d2);
+    for (let x = -Math.ceil(half / 130) * 130, i = 0; x < half; x += 130, i++) if (i % 2) g.rect(x, -400, 130, 1300).fill(0x7fd8c6);
+    g.rect(-half, 846, 2 * half, 700).fill(0xffc98a).rect(-half, 838, 2 * half, 14).fill(INK);
+    // Posters nobody reads, and a plant that has waited for years.
+    const free = this.width / 2 - 70;
+    for (const s of [-1, 1]) if (this.width > 1750) {
+      inkShape(g, wonkyBox(s * free - 90, 250, 180, 230, 8, 5), { fill: s < 0 ? 0xffe066 : 0xffb3dc, line: 8 });
+      if (s < 0) { g.circle(s * free, 340, 42).fill(0xffffff).stroke({ color: INK, width: 6 }); g.circle(s * free + 8, 344, 14).fill(INK); }
+      else inkShape(g, starPoly(s * free, 350, 5, 52, 24, 0.2), { fill: 0xffffff, line: 6 });
+      inkStroke(g, [[s * free - 50, 430], [s * free, 424], [s * free + 50, 432]], 9, INK, 0.2);
+    }
+    if (this.width > 1750) {
+      for (const a of [-0.9, -0.4, 0.1, 0.6]) inkStroke(g, [[free, 780], [free + a * 70, 680], [free + a * 150, 640 + Math.abs(a) * 60]], 24, 0x3da32a, 0.2);
+      inkShape(g, [[free - 60, 770], [free + 60, 770], [free + 44, 880], [free - 44, 880]], { fill: 0xe0653a, line: 8, shade: true, lit: 0.9 });
+    }
+  }
+
+  update(dt: number, calm: boolean): void {
+    this.time += dt;
+    const { time } = this;
+    this.title.rotation = calm ? 0 : Math.sin(time * 1.6) * 0.012;
+    this.seats.forEach((seat, i) => this.drawSeat(seat, i, time, dt, calm));
+    this.fx.update(dt);
+  }
+
+  private drawSeat(seat: (typeof this.seats)[number], i: number, time: number, dt: number, calm: boolean): void {
+    const { guest, back, front, body, bubble } = seat;
+    const chosen = this.picked === i;
+    const others = this.picked >= 0 && !chosen;
+    const antic = this.picked >= 0 ? 'none' : seat.antic;
+    const t = time + i * 1.7;
+    const up = chosen ? Math.min(1, (time - this.pickedAt) / 0.35) : 0;
+    let [lift, tilt, swing] = [0, 0, Math.sin(t * 2) * 0.1];
+    if (chosen) lift = up * 70 + Math.abs(Math.sin((time - this.pickedAt) * 11)) * 46;
+    else if (others) tilt = 0.07;
+    const cycle = t % 3.6;
+    switch (antic) {
+      case 'legs': swing = Math.sin(t * 7) * 0.7; break;
+      case 'sleep': tilt = 0.16 + Math.sin(t * 1.3) * 0.05; break;
+      case 'sneeze':
+        // Aaah, aaah, choo! The chair jumps along.
+        tilt = cycle < 2.2 ? -0.05 * Math.max(0, Math.sin(cycle * 4)) - cycle * 0.03 : 0.2 * Math.max(0, 1 - (cycle - 2.2) * 2);
+        lift = cycle > 2.2 && cycle < 2.6 ? Math.sin((cycle - 2.2) * 7.85) * 44 : 0;
+        if (cycle >= 2.2 && time - seat.sneezed > 2) { seat.sneezed = time; for (let k = 0; k < 9; k++) this.fx.spawn('water', seat.x, 480, { angle: Math.PI / 2, spread: 2.2, speed: 420, life: 0.6 }); }
+        break;
+      case 'bounce': lift = Math.abs(Math.sin(t * 5)) * 38; swing = Math.sin(t * 10) * 0.3; break;
+      case 'balloon': lift = (0.5 + 0.5 * Math.sin(t * 1.1)) * 74; swing = Math.sin(t * 5) * 0.4; break;
+      case 'fly': tilt = Math.sin(t * 2.3) * 0.1; break;
+      default: break;
+    }
+    if (calm) { lift = chosen ? 40 : 0; tilt *= 0.4; }
+    const seatY = SEAT - lift;
+    guest.puppet.update(time, dt, chosen ? 'happy' : antic === 'sleep' ? 'asleep' : 'calm');
+    body.position.set(0, -lift);
+    // Bends at the waist.
+    body.pivot.set(0, SEAT);
+    body.y += SEAT;
+    body.rotation = tilt;
+    guest.puppet.view.position.set(0, SEAT - 985 * SCALE);
+
+    const chair = CHAIRS[i % 3]!;
+    const b = back.clear();
+    const jump = antic === 'sneeze' ? lift * 0.6 : 0;
+    inkShape(b, wonkyBox(-150, 430 - jump, 300, 330, 40, 6), { fill: chair, line: 10, shade: true, lit: 0.94 });
+    for (const s of [-1, 1]) inkStroke(b, [[s * 126, 760 - jump], [s * 150, 890 - jump]], 26, INK, 1);
+    for (const s of [-1, 1]) inkStroke(b, [[s * 126, 760 - jump], [s * 149, 884 - jump]], 12, shadeOf(chair, 0.4), 1);
+
+    const g = front.clear();
+    const skin = guest.puppet.look.skin;
+    const trousers = TROUSERS[(i + guest.puppet.look.variant) % 3]!;
+    if (chosen) for (const s of [-1, 1] as const) this.leg(g, s, seatY + 30, 0.05 * s, trousers, true);
+    inkShape(g, wonkyBox(-172, 716 - jump, 344, 54, 24, 4), { fill: mix(chair, 0xffffff, 0.2), line: 9, shade: true, lit: 0.9 });
+    if (!chosen) for (const s of [-1, 1] as const) this.leg(g, s, seatY + 22, swing * s, trousers, false);
+    inkShape(g, smooth([[-122, seatY - 24], [0, seatY - 34], [122, seatY - 24], [130, seatY + 40], [0, seatY + 56], [-130, seatY + 40]], true, 6), { fill: trousers, line: 8, shade: true, lit: 0.92 });
+    if (guest.cactus && !chosen) this.cactus(g, 132, seatY + 26, t);
+    this.prop(g, antic, t, seatY, skin);
+    bubble.visible = !others;
+    bubble.position.set(0, (this.compact ? 178 : 200) - lift * 0.4);
+    bubble.rotation = Math.sin(t * 1.4) * 0.02;
+    bubble.scale.set(Math.min(1, Math.max(0, time * 3 - i * 0.6)));
+    if (chosen) for (const s of [-1, 1] as const) {
+      limb(g, [[s * 110, seatY - 90], [s * 190, seatY - 170], [s * (200 + Math.sin(time * 16) * 20), seatY - 290]], 46, guest.puppet.look.skin);
+      inkShape(g, ellipse(s * (200 + Math.sin(time * 16) * 20), seatY - 300, 34, 32, 20), { fill: skin, line: 6, shade: true, lit: 0.88 });
+    }
+  }
+
+  private leg(g: Graphics, s: 1 | -1, y: number, swing: number, color: number, standing: boolean): void {
+    const knee: Pt = [s * (standing ? 62 : 84), y + (standing ? 50 : 44)];
+    const foot: Pt = [knee[0] + Math.sin(swing) * 130, knee[1] + Math.cos(swing) * (standing ? 100 : 118)];
+    limb(g, [[s * 60, y], knee, foot], 62, color);
+    inkShape(g, smooth([[foot[0] - 34, foot[1] - 20], [foot[0] + 34, foot[1] - 20], [foot[0] + s * 26 + 36, foot[1] + 24], [foot[0] + s * 26 - 36, foot[1] + 24]], true, 5), { fill: 0xffffff, line: 7, shade: true, lit: 0.88 });
+  }
+
+  private cactus(g: Graphics, x: number, y: number, t: number): void {
+    const w = Math.sin(t * 9) * 4;
+    inkShape(g, smooth([[x - 26, y + 50], [x - 34 + w, y - 40], [x + w, y - 74], [x + 34 + w, y - 40], [x + 28, y + 50]], true, 6), { fill: 0x3fae4a, line: 7, shade: true, lit: 0.88 });
+    for (let k = 0; k < 7; k++) { const [px, py] = [x + ((k * 29) % 56) - 28 + w, y - 50 + ((k * 41) % 90)]; inkStroke(g, [[px, py], [px + (k % 2 ? 13 : -13), py - 9]], 4, INK, 0.2); }
+    inkShape(g, starPoly(x + w, y - 80, 6, 20, 9, t * 0.3), { fill: 0xff6fae, line: 5 });
+  }
+
+  private prop(g: Graphics, antic: Antic | 'none', t: number, y: number, skin: number): void {
+    const fist = (x: number, py: number): void => inkShape(g, ellipse(x, py, 27, 25, 18), { fill: skin, line: 6, shade: true, lit: 0.88 });
+    switch (antic) {
+      case 'sleep':
+        for (let k = 0; k < 3; k++) { const p = (t * 0.4 + k / 3) % 1; const [x, zy, s] = [130 + p * 70, 420 - p * 130, 12 + p * 18]; g.moveTo(x - s, zy - s).lineTo(x + s, zy - s).lineTo(x - s, zy + s).lineTo(x + s, zy + s).stroke({ color: INK, width: 9, join: 'round', cap: 'round' }); }
+        break;
+      case 'paper':
+        // Upside down, as everybody can see.
+        inkShape(g, [[-150, y - 150], [-4, y - 128], [-4, y + 20], [-150, y - 6]], { fill: 0xffffff, line: 7 });
+        inkShape(g, [[150, y - 150], [4, y - 128], [4, y + 20], [150, y - 6]], { fill: 0xf1ecdc, line: 7 });
+        for (const s of [-1, 1]) for (let k = 0; k < 4; k++) inkStroke(g, [[s * 126, y - 122 + k * 26], [s * 28, y - 108 + k * 26]], 6, 0xb9b2c9, 0);
+        inkShape(g, wonkyBox(-126, y - 44, 60, 40, 4, 2), { fill: 0xffb03a, line: 4 });
+        fist(-150, y - 62); fist(150, y - 62);
+        break;
+      case 'balloon': {
+        const x = 150 + Math.sin(t * 1.7) * 16;
+        inkStroke(g, [[128, y - 60], [140, y - 190], [x, y - 310]], 6, INK, 0.4);
+        inkShape(g, ellipse(x, y - 380, 62, 74, 32), { fill: 0xff3d6e, line: 8, shade: true, lit: 0.86 });
+        inkStroke(g, [[x - 32, y - 396], [x - 22, y - 424]], 11, 0xffffff, 0.2);
+        fist(128, y - 60);
+        break;
+      }
+      case 'fly': {
+        const [x, fy] = [Math.cos(t * 3.1) * 190, 470 + Math.sin(t * 4.7) * 90];
+        for (const s of [-1, 1]) g.poly(flat(ellipse(x + s * 13, fy - 13 - Math.abs(Math.sin(t * 60)) * 6, 13, 9, 14))).fill(0xffffff).stroke({ color: INK, width: 3 });
+        g.circle(x, fy, 12).fill(INK).circle(x - 5, fy - 3, 4).circle(x + 5, fy - 3, 4).fill(0xff5f5f);
+        break;
+      }
+      default: break;
+    }
+  }
+}

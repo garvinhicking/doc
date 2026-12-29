@@ -7,11 +7,19 @@ Lässt Kinder die Bedienfelder dorthin schieben, wo sie für ihre Hände und ihr
 ## Requirements
 
 ### Requirement: Panels verschieben
-Werkzeuge, Patientenanweisungen, Hinweiszettel und die Dauerwerkzeuge als Gruppe MUST oben links je einen kleinen Griff haben, an dem sie sich verschieben lassen. Ein Panel MUST dabei auf dem Bildschirm bleiben und an der neuen Stelle genauso funktionieren.
+Werkzeuge, Patientenanweisungen, Hinweiszettel und die Dauerwerkzeuge als Gruppe MUST sich an einem kleinen Griff oben links verschieben lassen. Der Griff MUST erst erscheinen, wenn der Hintergrund des Felds angetippt wird, und beim nächsten Tippen auf eine andere Stelle verschwinden. Ein Panel MUST dabei auf dem Bildschirm bleiben und an der neuen Stelle genauso funktionieren.
+
+#### Scenario: Hintergrund antippen
+- **WHEN** der Hintergrund eines Felds angetippt wird
+- **THEN** erscheint nur der Griff dieses Felds
+
+#### Scenario: Woanders tippen
+- **WHEN** danach ein Werkzeug, eine Anweisung oder der Patient angetippt wird
+- **THEN** verschwindet der Griff, und das Tippen wirkt wie sonst
 
 #### Scenario: Gruppe verschieben
 - **WHEN** der Griff der Dauerwerkzeuge gezogen wird
-- **THEN** bewegen sich alle vier gemeinsam und lassen sich an der neuen Stelle nehmen
+- **THEN** bewegen sich alle gemeinsam und lassen sich an der neuen Stelle nehmen
 
 #### Scenario: Über den Rand
 - **WHEN** ein Panel über den Bildschirmrand gezogen wird

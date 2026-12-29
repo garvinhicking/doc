@@ -1,16 +1,25 @@
+import { biteSpot } from '../core/mirror';
+import type { Exercise } from '../core/game';
+import { gameHint } from '../core/minigame';
+import { hitHelp, updateSprings } from '../render/controls';
+import { boxAt } from '../render/panels';
 import '@fontsource/bangers';
 import '@fontsource/baloo-2/700.css';
+import { type Difficulty, rulesOf } from '../core/level';
+import type { Surroundings } from '../render/trigger-layout';
+import { Trigger, TriggerButton } from './trigger';
 import { Application, Container, type Texture } from 'pixi.js';
 import { Sound } from '../audio/sound';
 import { Speaker } from '../audio/speaker';
 import { TOOL_SOUNDS } from '../audio/tool-sounds';
-import { fineAim, Game, type GameEvent, eyeAreas, type Level } from '../core/game';
+import { fineAim, Game, type GameEvent, type Guest, eyeAreas, atGlass, openGame, toolNow } from '../core/game';
 import { PROBLEMS, type ProblemId } from '../core/content';
-import { spotBox, toothBox } from '../core/geometry';
+import { hookSpot, spotBox, toScenePoint, toothBox } from '../core/geometry';
 import { GUISES, type GuiseId } from '../core/guises';
 import { OBSTACLES, type ObstacleId } from '../core/obstacles';
 import { FixedStepper } from '../core/stepper';
-import { Scene } from '../render/scene';
+import { COMPLAINTS, OBSTACLE_TEXT, Scene } from '../render/scene';
+import type { Rect } from '../render/layout';
 import { type Insets, fitViewport, toScene, freeSide } from '../render/viewport';
 import { attachInput } from './input';
 import { Album } from './album';
@@ -32,9 +41,12 @@ import type { Puzzle } from '../core/puzzles';
 import { createHead } from '../core/salon-head';
 import { Rng } from '../core/rng';
 import { RaceMode } from './race-mode';
+import { WaitingRoom } from './waiting-room';
+import { patientPuppet } from '../render/waiting-scene';
 import { ClinicMode } from './clinic-mode';
 import { EntMode } from './ent-mode';
 import { SkinMode } from './skin-mode';
+import { BeautyMode } from './beauty-mode';
 import { OpticsMode } from './optics-mode';
 import { TRAUMA } from '../core/trauma';
 import { TRAUMA_ART } from '../render/trauma-art';
@@ -58,6 +70,7 @@ const MODES: Record<Exclude<Profession, 'dentist'>, (host: ModeHost) => Mode> = 
   ent: (host) => new EntMode(host),
   skin: (host) => new SkinMode(host),
   optics: (host) => new OpticsMode(host),
+  beauty: (host) => new BeautyMode(host),
   trauma: (host) => new ClinicMode(host, TRAUMA, TRAUMA_ART),
 };
 
@@ -67,11 +80,11 @@ setupProfessions((chosen) => { profession = chosen; });
 
 /** Where the start page goes on after leaving a visit; without storage it starts afresh. */
 const RETURN_KEY = 'wackelzahn.return';
-function remembered(): { profession?: string; level?: string } {
+function remembered(): { profession?: string } {
   try {
     const found = sessionStorage.getItem(RETURN_KEY);
     sessionStorage.removeItem(RETURN_KEY);
-    return (JSON.parse(found ?? '{}') as { profession?: string; level?: string } | null) ?? {};
+    return (JSON.parse(found ?? '{}') as { profession?: string } | null) ?? {};
   } catch {
     return {};
   }
@@ -128,6 +141,8 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'bubbleBurst': return sound.bang();
     case 'obstacleTugged': return event.obstacle === 'horn' ? sound.toot() : event.obstacle === 'duck' ? sound.squeak() : sound.pop();
     case 'obstacleGone': return event.obstacle === 'horn' ? sound.toot(true) : event.obstacle === 'candyfloss' ? sound.stars(2) : event.obstacle === 'duck' ? sound.squeak() : event.obstacle === 'spaghetti' ? sound.slurp() : sound.plop();
+    case 'suckerHooked': return sound.slurp();
+    case 'suckerGone': return event.fell ? sound.plop() : sound.put();
     case 'fidget': return event.what === 'sleep' ? sound.snore() : guise === 'dog' ? sound.pant() : sound.mumble(pitch);
     case 'toolTaken': return sound.pop();
     case 'toolReturned': return sound.put();
@@ -143,6 +158,21 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'helperWanted': case 'helperTaken': return sound.squeak();
     case 'teamwork': return sound.step();
     case 'fineOpened': case 'fineClosed': return sound.swish();
+    case 'mirrorOpened': return sound.clink();
+    case 'mirrorTurned': return sound.swish();
+    case 'mirrorClosed': return sound.pop();
+    case 'mirrorRefused': return sound.nope();
+    case 'gameNote':
+      switch (event.note) {
+        case 'taken': return sound.pop();
+        case 'hooked': return sound.click(true);
+        case 'snapped': return sound.snap();
+        case 'twang': sound.boing(); return sound.giggle(pitch);
+        case 'turned': return sound.swish();
+        case 'clicked': return sound.clink();
+        case 'bounced': return sound.squeak();
+      }
+      return undefined;
     case 'fineNote':
       switch (event.note) {
         case 'ping': return sound.ping(game.state.closeup === null ? 0 : game.state.teeth[game.state.closeup]!.fine?.near ?? 0);
@@ -174,6 +204,9 @@ function stayAwake(): void {
 
 /** The call for the next player, as it is spoken. */
 const callText = (state: Game['state']): string => `Jetzt operiert ${state.players[state.player]}! ${state.players[1 - state.player]} hilft mit Teddy und Sauger.`;
+
+/** Length of a picture while time is skipped. */
+const SKIP_MS = 1000 / 30;
 
 async function boot(): Promise<void> {
   const app = new Application();
@@ -222,18 +255,22 @@ async function boot(): Promise<void> {
   app.stage.addChild(root);
   /** Another profession than the dentist, once it has begun. */
   let mode: Mode | null = null;
+  let waiting: WaitingRoom | null = null;
   const layout = (): void => {
     viewport = fitViewport(app.screen.width, app.screen.height, insets);
     root.position.set(viewport.offsetX + (viewport.width / 2) * viewport.scale, viewport.offsetY);
     root.scale.set(viewport.scale);
+    waiting?.scene.resize(viewport.width, viewport.scale < 0.55);
     if (mode) mode.resize(viewport.width, viewport.scale < 0.55);
     else scene.resize(viewport.width, viewport.scale < 0.55, game.state);
     placeButtons();
   };
   let placed: unknown = null;
+  /** What lies in front of everything else. */
+  const front = (): { layout: { options: Rect } } => (waiting?.open ? waiting.scene : mode ?? scene);
   const placeButtons = (): void => {
-    placed = (mode ?? scene).layout;
-    const { x, y, w } = (mode ?? scene).layout.options;
+    placed = front().layout;
+    const { x, y, w } = front().layout.options;
     const size = w * viewport.scale;
     Object.assign(gearButton.style, {
       left: `${viewport.offsetX + (x + viewport.width / 2) * viewport.scale}px`, top: `${viewport.offsetY + y * viewport.scale}px`,
@@ -257,12 +294,11 @@ async function boot(): Promise<void> {
   window.setInterval(fit, 300);
   layout();
 
-  let level: Level = 'easy';
   let backdrop = -1;
   const options = loadOptions(() => localStorage, matchMedia('(prefers-reduced-motion: reduce)').matches);
   const speaker = new Speaker();
   let optionsPage: OptionsPage | null = null;
-  const settle = (): void => mode?.apply({ readable: speaker.available && !speaker.silent, handSide: scene.handSide, calm: options.calm });
+  const settle = (): void => mode?.apply({ readable: speaker.available && !speaker.silent, calm: options.calm, lean: options.level === 'simple' });
   speaker.onVoice = () => {
     scene.readable = speaker.available && !speaker.silent;
     settle();
@@ -307,14 +343,27 @@ async function boot(): Promise<void> {
     });
   };
 
+  const trigger = new Trigger();
+  scene.trigger = trigger;
+  const levels = [...document.querySelectorAll<HTMLButtonElement>('#level button')];
+  const showLevel = (): void => { for (const button of levels) button.setAttribute('aria-checked', String(button.dataset.level === options.level)); };
+  let playing = rulesOf('easy');
   const applyOptions = (): void => {
-    const { handOffset, tone } = options;
-    scene.handSide = handOffset === 'right' ? -1 : 1;
+    const { tone } = options;
 
     sound.setMode(tone === 'quiet' ? 'all' : tone);
     speaker.auto = tone === 'all';
     speaker.silent = tone === 'off';
     if (tone !== 'all') speaker.stop();
+    trigger.on = options.trigger;
+    scene.lean = options.level === 'simple';
+    showLevel();
+    const rules = rulesOf(options.level);
+    game.dispatch({ type: 'level', level: options.level });
+    if (rules !== playing) {
+      playing = rules;
+      mode?.setLevel(rules);
+    }
     speaker.onVoice();
   };
   applyOptions();
@@ -335,7 +384,7 @@ async function boot(): Promise<void> {
     get losing() { return !mode && scene.gallery.losing; },
     leave: () => {
       const lossAccepted = scene.gallery.losing;
-      try { sessionStorage.setItem(RETURN_KEY, JSON.stringify({ profession, level })); } catch { /* the start page begins afresh */ }
+      try { sessionStorage.setItem(RETURN_KEY, JSON.stringify({ profession })); } catch { /* the start page begins afresh */ }
       // Photos on their way into the album arrive first; if one fails, the button asks again.
       void saving.then(() => { if (mode || lossAccepted || scene.gallery.keeping !== 'broken') location.reload(); else optionsPage?.again(); });
     },
@@ -350,9 +399,10 @@ async function boot(): Promise<void> {
     const p = toScene(viewport, x, y);
     return { x: p.x - viewport.width / 2, y: p.y };
   };
-  const dentist = new AbortController();
+  const triggerButton = new TriggerButton(trigger, () => localStorage, { press: (stab) => { if (stab) sound.click(true); }, drop: () => sound.pop() });
   const input = attachInput(app.canvas, {
     game,
+    trigger,
     scale: () => viewport.scale,
     layout: () => scene.layout,
     rail: scene.rail,
@@ -370,6 +420,10 @@ async function boot(): Promise<void> {
       sound.swish();
       saveArrangement(() => localStorage, scene.arrangement);
     },
+    onList: () => { scene.toggleChecklist(); sound.pop(); },
+    isOnList: (x, y) => scene.checklist.at(x, y),
+    get shownGrip() { return scene.shownGrip; },
+    set shownGrip(panel) { scene.shownGrip = panel; },
     onSwitch: (lamp, drag) => scene.pullSwitch(lamp, drag),
     onRest: (resting) => { scene.resting = resting; },
     onWallTurn: (direction) => {
@@ -394,7 +448,7 @@ async function boot(): Promise<void> {
       (gallery.keeping === 'broken' ? sound.nope : sound.pop).call(sound);
       gallery.build(game.state, scene.layout);
     },
-    onNext: () => { if (puzzles.current) puzzles.next(); else game.dispatch({ type: 'nextPatient' }); },
+    onNext: () => { if (!game.state.canContinue) return; if (puzzles.current) puzzles.next(); else inviteToDentist(); },
     onFinish: () => {
       sound.nope();
       if (!scene.gallery.finish(game.state, scene.layout)) return;
@@ -409,18 +463,34 @@ async function boot(): Promise<void> {
     },
     isOnPhoto: (x, y) => scene.gallery.isOnFresh(x, y),
     toScene: place,
-  }, dentist.signal);
+  });
+  trigger.onPress = input.press;
 
-  const levels = [...document.querySelectorAll<HTMLButtonElement>('#level button')];
+  const lobby = waiting = new WaitingRoom({ stage, toScene: place, sound, show: (room) => {
+    root.removeChildren();
+    root.addChild(room ?? mode?.view ?? scene.view);
+    if (room) sound.tool(null, 0);
+    gearButton.hidden = false;
+    backdrop = -1;
+    placeButtons();
+  } }, viewport.width, viewport.scale < 0.55);
+  const wait: ModeHost['wait'] = (guests, player, done) => lobby.enter(guests, player ? `${player}, wen holst du rein?` : 'Wer kommt als Nächstes dran?', done);
+  const inviteToDentist = (): void => {
+    game.dispatch({ type: 'invite' });
+    const { guests, players, player } = game.state;
+    if (guests.length) wait(guests.map((guest) => {
+      const problem = guest.teeth.find((t) => t.problem)!.problem!;
+      return { puppet: patientPuppet(guest as Guest, game.state), says: guest.obstacle ? OBSTACLE_TEXT[guest.obstacle.id].mumble : COMPLAINTS[problem] };
+    }), players[1 - player], (guest) => game.dispatch({ type: 'nextPatient', guest }));
+  };
+
   for (const button of levels) button.addEventListener('click', () => {
-    level = button.dataset.level as Level;
-    for (const other of levels) other.setAttribute('aria-checked', String(other === button));
+    options.level = button.dataset.level as Difficulty;
+    applyOptions();
+    saveOptions(() => localStorage, options);
   });
   const last = remembered();
-  for (const button of document.querySelectorAll<HTMLButtonElement>('#profession button, #level button')) {
-    const { profession: p, level: l } = button.dataset;
-    if ((p && p === last.profession) || (l && l === last.level)) button.click();
-  }
+  document.querySelector<HTMLButtonElement>(`#profession button[data-profession="${CSS.escape(last.profession ?? '')}"]`)?.click();
   /** The practice closes, its place on the screen belongs to the other profession. */
   const open = (create: (host: ModeHost) => Mode, players?: string[], extra: Pick<ModeHost, 'wanted' | 'practice'> = {}): void => {
     close();
@@ -430,21 +500,24 @@ async function boot(): Promise<void> {
     stage.append(pane);
     room = new AbortController();
     const wanted = wish.get('cases')?.split(',');
-    mode = create({ ...(wanted && { wanted }), ...extra, canvas: pane, signal: room.signal, width: viewport.width, compact: viewport.scale < 0.55, seed: extra.practice ? crypto.getRandomValues(new Uint32Array(1))[0]! : seed, sound, aim, onNote: readNote, toScene: place, snap: snap(0.6) });
+    mode = create({ ...(wanted && { wanted }), ...extra, canvas: pane, signal: room.signal, width: viewport.width, compact: viewport.scale < 0.55, seed: extra.practice ? crypto.getRandomValues(new Uint32Array(1))[0]! : seed, sound, aim, trigger, wait, onNote: readNote, toScene: place, snap: snap(0.6) });
     root.addChild(mode.view);
     settle();
-    mode.start(level, players);
+    mode.start(playing, players);
     begun();
   };
   let pane: HTMLElement | null = null;
   let room: AbortController | null = null;
   const close = (): void => {
+    lobby.leave();
     room?.abort();
     pane?.remove();
     sound.tool(null, 0);
     speaker.stop();
     const old = mode;
     mode = null;
+    trigger.press(false);
+    trigger.onPress = input.press;
     root.removeChildren();
     old?.view.destroy({ children: true });
   };
@@ -463,12 +536,12 @@ async function boot(): Promise<void> {
     if (who === 'dentist') {
       close();
       root.addChild(scene.view);
-      if (task.kind === 'problem') game.dispatch({ type: 'practice', level, problem: task.problem });
-      if (task.kind === 'obstacle') game.dispatch({ type: 'practice', level, obstacle: task.obstacle });
+      const { kind, ...exercise } = task;
+      game.dispatch({ type: 'practice', level: options.level, ...(exercise as Exercise) });
       layout();
       return begun();
     }
-    const practice = { finale: task.kind === 'finale', next: () => puzzles.next() };
+    const practice = { finale: task.kind === 'finale', ...(task.kind === 'finale' && task.game && { game: task.game }), next: () => puzzles.next() };
     const wanted = task.kind === 'case' ? { wanted: [task.case] } : {};
     open((host) => {
       if (task.kind === 'wish') return new SalonMode(host, task.wish);
@@ -480,9 +553,7 @@ async function boot(): Promise<void> {
   };
   const puzzles: PuzzlePage = setupPuzzlePage(new PuzzleBook(() => localStorage), { show, sound });
   const puzzleDone = (): boolean => {
-    const { task } = puzzles.current!;
-    if (mode) return mode.solved;
-    return task.kind === 'obstacle' ? game.state.obstacle === null : game.state.teeth.every((t) => t.problem === null || t.healed);
+    return mode ? mode.solved : game.state.partyAt < Infinity;
   };
   const wake = (): void => {
     if (options.fullscreen) requestFullscreen();
@@ -492,7 +563,7 @@ async function boot(): Promise<void> {
   const start = (players?: string[]): void => {
     wake();
     if (profession !== 'dentist') return open(MODES[profession], players);
-    game.dispatch({ type: 'start', level, ...(players && { players }) });
+    game.dispatch({ type: 'start', level: options.level, ...(players && { players }) });
   };
   startButton.addEventListener('click', () => start());
   pairButton.addEventListener('click', () => {
@@ -519,6 +590,12 @@ async function boot(): Promise<void> {
     start([...names.querySelectorAll('input')].map((input) => input.value));
   });
   document.addEventListener('pointerup', () => { if (title.hidden) speaker.touched(); });
+  stage.addEventListener('pointerdown', (e) => {
+    const { help } = front().layout as { help?: Rect };
+    if (!help || !title.hidden) return;
+    const p = place(e.clientX, e.clientY);
+    hitHelp(help, p.x, p.y);
+  }, { capture: true });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('visibilitychange', () => {
     sound.suspend(document.hidden);
@@ -529,11 +606,25 @@ async function boot(): Promise<void> {
   const portrait = matchMedia('(orientation: portrait)');
   let zoomed = 1;
   app.ticker.maxFPS = 0;
-  app.ticker.add((t) => {
-    if (quality.frame(t.elapsedMS)) app.renderer.resize(app.screen.width, app.screen.height, quality.resolution);
+  const frame = (t: { elapsedMS: number }): void => {
     const steps = stepper.advance(t.elapsedMS / 1000);
+    updateSprings(Math.min(t.elapsedMS / 1000, 0.05));
     const paused = Boolean(optionsPage?.open) || puzzles.open;
+    const { tool: held, phase, announcing, wallOpen } = game.state;
+    const tool = paused || lobby.open || portrait.matches || !title.hidden ? null : mode ? mode.tool ?? null : phase === 'treat' && !announcing && !wallOpen && !atGlass(game.state) ? held.active : null;
+    triggerButton.update(tool === null ? null : { tool, bench: !mode ? 'dentist' : mode instanceof SalonMode ? 'salon' : 'clinic', layout: (mode?.layout ?? scene.layout) as Surroundings, screen: viewport });
     if (puzzles.current) puzzles.solved(puzzleDone());
+    if (lobby.open) {
+      const still = paused || portrait.matches;
+      if (placed !== lobby.scene.layout) placeButtons();
+      if (backdrop !== 0x8fe3d2) app.renderer.background.color = backdrop = 0x8fe3d2;
+      sound.play('sneak');
+      speaker.update(document.hidden || still ? '' : lobby.scene.hint, performance.now() / 1000, false);
+      sound.duckForVoice(speaker.speaking);
+      if (!still) lobby.frame(Math.min(t.elapsedMS / 1000, 0.1), options.calm);
+      // Once somebody is called in, the next picture already shows them.
+      if (lobby.open) return;
+    }
     if (mode) {
       // Nothing goes on behind the options or behind "please turn your device".
       if (options.help && !paused && !portrait.matches) mode.help();
@@ -591,9 +682,25 @@ async function boot(): Promise<void> {
     const now = performance.now() / 1000;
     speaker.update(state.phase === 'title' || state.wallOpen || document.hidden || (scene.tone === 'silent' && !state.announcing) ? '' : state.announcing ? callText(state) : scene.hint, now, state.announcing || scene.tone === 'urgent');
     sound.duckForVoice(speaker.speaking);
+  };
+  app.ticker.add((t) => {
+    if (quality.frame(t.elapsedMS)) app.renderer.resize(app.screen.width, app.screen.height, quality.resolution);
+    frame(t);
   });
+  /** For the browser tests: from now on time only passes when it is told to, as fast as the computer can. */
+  const skip = (ms: number, draw = true): void => {
+    app.ticker.stop();
+    for (let left = ms; left > 0; left -= SKIP_MS) frame({ elapsedMS: Math.min(left, SKIP_MS) });
+    if (draw) app.render();
+  };
+  /** Where a finger has to be for the tip to work at this place of the screen. */
+  const fingerFor = (x: number, y: number): [number, number] => {
+    let low = -300;
+    for (let high = 1400; high - low > 0.5;) { const mid = (low + high) / 2; if (mid + aim(mid).y < y) low = mid; else high = mid; }
+    return [x - aim(low).x, low];
+  };
   // Read-only access for the browser smoke test.
-  const basics = { game, germAt, aim, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, spotBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current };
+  const basics = { skip, biteSpot, gameHint: () => { const g = openGame(game.state); return g && gameHint(g); }, boxAt, shownGrip: () => scene.shownGrip, listOpen: () => scene.checklist.open, game, toolNow, hook: (state: Game['state'], side: 1 | -1) => toScenePoint(hookSpot(side, state.patient.mouthOpen), state.patient.head), germAt, spotBox, aim, fingerFor, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null) };
   if (params.has('debug')) Object.assign(window, { debug: basics });
   document.getElementById('build')!.textContent = __BUILD__;
   startButton.textContent = '1 Spieler';

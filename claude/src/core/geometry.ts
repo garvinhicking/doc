@@ -27,7 +27,9 @@ export const TOOTH_COUNT = 16;
 /** Tongue and lips are treated like two more teeth. */
 export const TONGUE = 16;
 export const LIPS = 17;
-export const SPOT_COUNT = 18;
+/** All teeth together, for the last step of a visit. */
+export const MOUTH = 18;
+export const SPOT_COUNT = 19;
 /** Widths from the centre outwards. */
 const TOOTH_WIDTHS = [62, 54, 47, 40];
 const TOOTH_HEIGHTS = [84, 78, 72, 64];
@@ -68,10 +70,19 @@ export function mouthShape(open: number) {
   };
 }
 
+/** Which corner of the mouth: -1 left, 1 right. */
+export type Side = 1 | -1;
+/** Where something can be hung into the corner of the mouth. */
+export function hookSpot(side: Side, open: number): Point {
+  const { halfWidth, cornerY } = mouthShape(open);
+  return { x: side * (halfWidth - 6), y: cornerY + 6 };
+}
+
 /** Like `toothBox`, but also knows tongue and lips. */
 export function spotBox(spot: number, open: number): ToothBox {
   if (spot < TOOTH_COUNT) return toothBox(spot, open);
-  const { bottomY } = mouthShape(open);
+  const { topY, bottomY, halfWidth } = mouthShape(open);
+  if (spot === MOUTH) return { x: 0, y: (topY + bottomY) / 2, width: halfWidth * 1.5, height: (bottomY - topY) * 0.8, upper: false };
   return spot === TONGUE ? { x: 0, y: bottomY + 8, width: 210, height: 150, upper: false } : { x: 0, y: bottomY + 6, width: 300, height: 36, upper: false };
 }
 
@@ -155,6 +166,10 @@ function softSpot({ tip, finger, open, tongueOut, sick, waiting }: Aim): Contact
  */
 export function contactAt(aim: Aim): Contact {
   const { eyes, tip, finger, open, tongueOut, sick, waiting } = aim;
+  if (open >= OPEN_ENOUGH && tongueOut <= 0.4 && sick.includes(MOUTH)) {
+    const box = spotBox(MOUTH, open);
+    if (outside(tip, box) < TOOTH_REACH || outside(finger, box) < TOOTH_REACH) return { kind: 'tooth', tooth: MOUTH };
+  }
   const soft = softSpot(aim);
   if (open >= OPEN_ENOUGH) {
     const visible = Array.from({ length: TOOTH_COUNT }, (_, tooth) => ({ tooth, box: toothBox(tooth, open) }))

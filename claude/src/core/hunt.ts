@@ -21,8 +21,10 @@ export interface Item {
   /** Somebody left glasses here; `found` once the lens has rested on them. */
   glasses: boolean;
   found: boolean;
+  /** It was in the lens already, so a finger may point at it. */
+  seen: boolean;
 }
-export type HuntCommand = { type: 'start'; level: 'easy' | 'tricky' } | { type: 'lens'; x: number; y: number; down: boolean };
+export type HuntCommand = { type: 'start'; level: 'easy' | 'tricky' } | { type: 'lens'; x: number; y: number; down: boolean; finger?: { x: number; y: number } };
 export type HuntEvent =
   | { type: 'found'; index: number; left: number }
   | { type: 'newRoom' }
@@ -52,6 +54,7 @@ export class Hunt {
   private readonly rng: Rng;
   private events: HuntEvent[] = [];
   private nextRoomAt = -1;
+  private finger: { x: number; y: number } | null = null;
 
   constructor(seed: number) {
     this.data = {
@@ -76,7 +79,7 @@ export class Hunt {
     const [w, h] = [(ROOM.right - ROOM.left) / HUNT_COLS, (ROOM.bottom - ROOM.top) / HUNT_ROWS];
     const things = this.rng.shuffle([...THINGS, ...THINGS]);
     s.items = Array.from({ length: HUNT_COLS * HUNT_ROWS }, (_, i) => ({
-      thing: things[i]!, glasses: false, found: false,
+      thing: things[i]!, glasses: false, found: false, seen: false,
       x: ROOM.left + ((i % HUNT_COLS) + 0.5) * w + this.rng.range(-16, 16), y: ROOM.top + (Math.floor(i / HUNT_COLS) + 0.5) * h + this.rng.range(-18, 18),
     }));
     // Not where the lens happens to be, and one in each half at least.
@@ -97,6 +100,7 @@ export class Hunt {
     const { x, y, down } = command;
     if (s.phase !== 'play' || !Number.isFinite(x) || !Number.isFinite(y)) return;
     s.lens = { x: Math.max(ROOM.left, Math.min(ROOM.right, x)), y: Math.max(ROOM.top, Math.min(ROOM.bottom, y)), down };
+    this.finger = down && command.finger ? { x: command.finger.x, y: command.finger.y } : null;
   }
 
   tick(): void {
@@ -121,7 +125,15 @@ export class Hunt {
   private watch(): void {
     const s = this.data;
     const { lens, look } = s;
-    const index = s.items.findIndex((item) => Math.hypot(item.x - lens.x, item.y - lens.y) < LENS_REACH);
+    const at = (p: { x: number; y: number }, wanted: (item: Item) => boolean = () => true): number => s.items.findIndex((item) => wanted(item) && Math.hypot(item.x - p.x, item.y - p.y) < LENS_REACH);
+    const open = (item: Item): boolean => item.glasses && !item.found;
+    let index = at(lens);
+    if (lens.down && index >= 0) s.items[index]!.seen = true;
+    // The lens comes first. Only what it has shown already can be found with the finger.
+    if (this.finger && (index < 0 || !open(s.items[index]!))) {
+      const pointed = at(this.finger, (item) => open(item) && item.seen);
+      if (pointed >= 0) index = pointed;
+    }
     if (index !== look.index || !lens.down) s.look = { index: lens.down ? index : -1, time: 0 };
     if (s.look.index < 0) return;
     s.look.time += STEP;

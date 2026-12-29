@@ -150,6 +150,19 @@ function drawLock(g: Graphics, look: Look, lock: Lock, index: number, view: View
   if (lock.pin !== null) { const [x, y] = at(lock.hairdo === 'knot' ? 4 : 52); drawPin(g, lock.pin, x, y, 1.05); }
 }
 
+/** A face that is not where it was: other features, moved, pulled tight or without brows. Only seen from the front. */
+export interface Warp {
+  look: Look;
+  /** How far left eye, right eye, nose and mouth have wandered. */
+  shifts: readonly [Pt, Pt, Pt, Pt];
+  /** 0 to 1: brows and corners of the mouth go up. */
+  tight: number;
+  browless: boolean;
+  /** Things have come loose and lie on top of hair and beard. */
+  loose?: boolean;
+}
+const STAY: Warp['shifts'] = [[0, 0], [0, 0], [0, 0], [0, 0]];
+
 /** The customer in the barber's chair, drawn from the side one looks from. */
 export class SalonHeadView {
   readonly view = new Container();
@@ -175,9 +188,20 @@ export class SalonHeadView {
   private jewelKey = '';
   private squash = 1;
   private gaze: Pt = [0, 420];
+  private skullKey = '';
+  /** What a surgeon has made of the face, `null` for the way it was. */
+  warp: Warp | null = null;
+  private model: Head;
+  /** Nothing left but the skull and the hair on it. */
+  bare = false;
+  /** Something else is where the mouth was. */
+  mouthless = false;
+  /** Without neck and gown, for a body that is drawn by somebody else. */
+  set headOnly(on: boolean) { this.body.visible = !on; }
 
   /** `gown` dresses for the doctor instead of the barber. */
-  constructor(private readonly model: Head, private readonly gown = false) {
+  constructor(private readonly own: Head, private readonly gown = false) {
+    const model = (this.model = own);
     this.locks = model.locks.map(() => new Graphics());
     this.head.addChild(this.behind, this.body, this.skull, this.cap, this.stencil, this.face, this.beard, this.hair, this.ears, this.brows, this.jewels, this.worn);
     this.head.pivot.set(0, 760);
@@ -188,7 +212,13 @@ export class SalonHeadView {
   /** `turning` shows another side than the one being worked on, as at the party. */
   update(state: ReadonlySalonState, time: number, dt: number, turning: View | null = null): void {
     const view = turning ?? state.view;
-    if (view !== this.shown) this.turn(view);
+    const look = this.warp?.look ?? this.own.look;
+    if (look !== this.model.look) this.model = { ...this.own, look };
+    const { shape } = look;
+    const skull = `${shape.ears}|${shape.chin}|${shape.jaw}|${shape.cheeks}`;
+    if (view !== this.shown) this.turn(view); else if (skull !== this.skullKey) this.drawSkull(view);
+    this.skullKey = skull;
+    this.head.setChildIndex(this.face, this.head.getChildIndex(this.warp?.loose ? this.ears : this.stencil) + (this.head.getChildIndex(this.face) > this.head.getChildIndex(this.warp?.loose ? this.ears : this.stencil) ? 1 : 0));
     this.squash += (1 - this.squash) * (1 - Math.exp(-dt * 16));
     const party = state.phase === 'party';
     const { mood, tool } = state;
@@ -219,8 +249,9 @@ export class SalonHeadView {
       const before = view !== 'back' && lock.row === 'top' && Math.abs(lock.angle) <= 62;
       g.alpha += ((onFace && before ? 0.3 : 1) - g.alpha) * 0.2;
     });
+    for (const part of [this.skull, this.cap, this.stencil, this.beard, this.ears, this.brows, this.jewels]) part.visible = !this.bare;
     this.drawCap(view);
-    this.drawFace(state, view, time, dt);
+    if (this.bare) this.drawBones(time); else this.drawFace(state, view, time, dt);
     this.drawBeard(state, view);
     const key = `${view}|${JSON.stringify(this.model.jewels)}`;
     if (key !== this.jewelKey) {
@@ -294,12 +325,13 @@ export class SalonHeadView {
     }
     inkShape(g, outline, { fill: skin, line: 9, shade: true, lit: 0.94, anchor: [0.3, 0.3] });
     const ear = (x: number, y: number, side: number, size: number): void => {
+      if (size <= 0) return;
       const grow = (pts: readonly Pt[]): Pt[] => pts.map(([a, b]): Pt => [x + a * side * size, y + b * size]);
       inkShape(ears, grow(smooth([[-22, -30], [22, -74], [70, -44], [62, 34], [10, 66], [-14, 40]], true, 7)), { fill: skin, line: 7, shade: true, lit: 0.82, anchor: [0.3, 0.2] });
       inkStroke(ears, grow([[12, -36], [42, -20], [22, 6], [28, 30]]), 8, shadeOf(skin, 0.55));
     };
     const { ears: size } = shape;
-    const fit = (v: number): number => 0.72 + v * 0.3;
+    const fit = (v: number): number => (v === 0 ? 0 : 0.72 + v * 0.3);
     if (view === 'front' || view === 'back') for (const s of [-1, 1] as const) {
       const p = leaned(look, view, s * 270, 418);
       ear(p.x, p.y, s, fit(size[(s > 0) === (view === 'front') ? 1 : 0]));
@@ -343,6 +375,22 @@ export class SalonHeadView {
     if (bald > 4) inkStroke(g, [[-120, 196], [-70, 158], [6, 146]], 24, mix(look.skin, 0xffffff, 0.75), 0.1);
   }
 
+  /** A cheerful skull that belongs to this hair. */
+  private drawBones(time: number): void {
+    const g = this.face.clear();
+    const chatter = Math.max(0, Math.sin(time * 11)) * 12;
+    inkShape(g, smooth([[-150, 560], [150, 560], [136, 690 + chatter], [60, 742 + chatter], [-60, 742 + chatter], [-136, 690 + chatter]], true, 7), { fill: 0xfff6dc, line: 9, shade: 0xd9cba4, lit: 0.92 });
+    inkShape(g, smooth([[0, 118], [170, 160], [262, 300], [236, 450], [170, 540], [120, 610], [-120, 610], [-170, 540], [-236, 450], [-262, 300], [-170, 160]], true, 8), { fill: 0xfff6dc, line: 11, shade: 0xd9cba4, lit: 0.94 });
+    for (const s of [-1, 1]) {
+      const [x, y] = [s * 104, 350];
+      g.poly(flat(ellipse(x, y, 74, 80, 30))).fill(INK);
+      const near = 6 * Math.sin(time * 1.3);
+      g.circle(x + near, y + 6, 24).fill(0xffffff).circle(x + near + 5, y + 9, 10).fill(this.model.look.eyeColor);
+    }
+    g.poly([-24, 476, 0, 432, 24, 476, 0, 466]).fill(INK);
+    for (let i = -3; i < 4; i++) { inkShape(g, wonkyBox(i * 30 - 13, 562, 26, 40, 7, 1), { fill: 0xffffff, line: 5 }); inkShape(g, wonkyBox(i * 28 - 12, 616 + chatter, 24, 34, 7, 1), { fill: 0xffffff, line: 5 }); }
+  }
+
   private drawFace(state: ReadonlySalonState, view: View, time: number, dt: number): void {
     const { look } = this.model;
     const { skin } = look;
@@ -365,16 +413,17 @@ export class SalonHeadView {
       if (paint.amount > 0) g.poly(flat(ellipse(box.x, box.y, box.rx, box.ry))).fill({ color: paint.color, alpha: paint.amount * 0.85 });
       if (isChild(look.kind)) for (const [x, y] of [[-20, -8], [0, 6], [19, -9]] as const) g.circle(box.x + x, box.y + y, 4).fill(shadeOf(skin, 0.55));
     }
-    this.drawMouth(g, mood, view, time);
-    this.drawNose(g, front ? 0 : f);
+    if (!this.mouthless) this.drawMouth(g, mood, view, time);
+    const { shifts, tight, browless } = (front ? this.warp : null) ?? { shifts: STAY, tight: 0, browless: false };
+    if (look.shape.nose > 0) this.drawNose(g, front ? 0 : f, shifts[2]);
 
     eyeBoxes(look).forEach((_, i) => {
       const box = partBox(look, i ? 'eyeRight' : 'eyeLeft', view);
       if (!box) return;
       const paint = this.model.eyes[i as 0 | 1];
       const s = front ? (i ? 1 : -1) : -f;
-      const wide = mood === 'shocked' ? 1.18 : 1;
-      const { x: cx, y: cy } = box;
+      const wide = mood === 'shocked' ? 1.18 : 1 + tight * 0.12;
+      const [cx, cy] = [box.x + shifts[i]![0], box.y + shifts[i]![1]];
       const [rx, ry] = [box.rx * wide, box.ry * wide];
       const lid = mix(shadeOf(skin, 0.16), paint.shadow.color, paint.shadow.amount);
       if (paint.shadow.amount > 0.02) g.poly(flat(ellipse(cx, cy - 11, rx + 14, ry + 10))).fill({ color: paint.shadow.color, alpha: paint.shadow.amount });
@@ -404,7 +453,7 @@ export class SalonHeadView {
         g.ellipse(ix, iy, (iris + 4) * (front ? 1 : 0.82), iris + 4).fill(INK).ellipse(ix, iy, iris * (front ? 1 : 0.82), iris).fill(look.eyeColor).circle(ix, iy, iris * 0.5).fill(INK);
         g.circle(ix - iris * 0.35, iy - iris * 0.4, iris * 0.32).fill(0xffffff);
         const blink = Math.max(0, 1 - Math.abs(((time + i * 0.03) % 4.3) - 0.1) * 11);
-        const cover = mood === 'shocked' ? 0 : Math.max(blink, look.eyeShape === 'droopy' ? 0.36 : 0.24);
+        const cover = mood === 'shocked' ? 0 : Math.max(blink, (look.eyeShape === 'droopy' ? 0.36 : 0.24) * (1 - tight));
         if (cover > 0.02) {
           const edge = cy - ry + cover * 2 * ry;
           const slant = look.eyeShape === 'droopy' ? 14 * s : 0;
@@ -422,7 +471,8 @@ export class SalonHeadView {
         inkStroke(g, [[bx, by], [bx + s * l * 0.6, by - l * 0.5], [bx + s * l * 0.85, by - l]], 8 + lashes * 5, INK, 0.2);
       }
       const lift = hurt ? 26 : mood === 'shocked' ? -30 : laughing ? -18 : 0;
-      const by = cy - ry - 22 + lift;
+      if (browless) return;
+      const by = cy - ry - 22 + lift - tight * 46;
       const k = front ? 1 : 0.7;
       const thick = { arch: 26, bushy: 42, thin: 13, mono: 30, zigzag: 24 }[look.brows];
       const brow: Pt[] = look.brows === 'zigzag'
@@ -433,17 +483,18 @@ export class SalonHeadView {
     });
   }
 
-  private drawNose(g: Graphics, f: number): void {
+  private drawNose(g: Graphics, f: number, [sx, sy]: Pt): void {
     const { look } = this.model;
     const fill = mix(look.skin, 0xff4a55, 0.24);
     const big = look.shape.nose * (look.kind === 'woman' ? 0.88 : 1);
     if (f === 0) {
       const tilt = look.shape.noseTilt * 0.5;
       const pts: Pt[] = [[-6, 352], [18, 376], [30, 412], [52, 440], [38, 466], [4, 460], [-34, 468], [-50, 442], [-26, 414], [-20, 380]];
-      const p = leaned(look, 'front', 0, 415);
-      inkShape(g, smooth(pts.map(([x, y]): Pt => [p.x + x * big + (y - 415) * -tilt, 415 + (y - 415) * big]), true, 6), { fill, line: 7, shade: true, lit: 0.82, anchor: [0.35, 0.45] });
-      g.ellipse(p.x - 12 * big, 424, 9, 13).fill(mix(fill, 0xffffff, 0.75));
-      g.ellipse(p.x - 22 * big, 415 + 41 * big, 7, 4.5).ellipse(p.x + 24 * big, 415 + 39 * big, 7, 4.5).fill(INK);
+      const lean = leaned(look, 'front', 0, 415);
+      const p = { x: lean.x + sx, y: 415 + sy };
+      inkShape(g, smooth(pts.map(([x, y]): Pt => [p.x + x * big + (y - 415) * -tilt, p.y + (y - 415) * big]), true, 6), { fill, line: 7, shade: true, lit: 0.82, anchor: [0.35, 0.45] });
+      g.ellipse(p.x - 12 * big, p.y + 9, 9, 13).fill(mix(fill, 0xffffff, 0.75));
+      g.ellipse(p.x - 22 * big, p.y + 41 * big, 7, 4.5).ellipse(p.x + 24 * big, p.y + 39 * big, 7, 4.5).fill(INK);
       return;
     }
     // In profile the nose may finally show what it has got.
@@ -460,7 +511,10 @@ export class SalonHeadView {
     const f = view === 'left' ? 1 : -1;
     const tilt = look.shape.mouthTilt;
     const [x0, k] = front ? [0, 1] : [f * 214, 0.5];
-    const at = (pts: readonly Pt[]): Pt[] => pts.map(([x, y]): Pt => [x0 + x * k, 566 + y + x * tilt * (front ? 1 : 0)]);
+    const [mx, my] = (front && this.warp?.shifts[3]) || [0, 0];
+    const tight = front ? this.warp?.tight ?? 0 : 0;
+    // Pulled from behind, a mouth gets wide and its corners rise.
+    const at = (pts: readonly Pt[]): Pt[] => pts.map(([x, y]): Pt => [x0 + mx + x * k * (1 + tight * 0.45), 566 + my + y - (x / 100) ** 2 * tight * 48 + x * tilt * (front ? 1 : 0)]);
     if (mood === 'pain') {
       // Clenched teeth
       inkShape(g, at(smooth([[-104, -30], [0, -20], [104, -34], [112, 8], [96, 40], [0, 32], [-98, 42], [-112, 6]], true, 6)), { fill: color, line: 7 });
@@ -476,6 +530,12 @@ export class SalonHeadView {
       g.poly(flat(at(smooth([[-90, -6], [0, 8], [92, -9], [66, open * 0.66], [0, open - 2], [-62, open * 0.66]], true, 6)))).fill(0x3a0626);
       g.poly(flat(at([[-78, -2], [0, 9], [80, -5], [70, 16], [0, 25], [-68, 17]]))).fill(0xffffff);
       g.poly(flat(at(ellipse(4, open - 13, 34, 12)))).fill(0xff5f8a);
+    } else if (tight > 0.25) {
+      // Pulled so far that all the teeth come out
+      const open = 16 + tight * 22;
+      inkShape(g, at(smooth([[-100, -14], [-40, -20], [0, -16], [40, -20], [100, -16], [70, open], [0, open + 12], [-70, open]], true, 6)), { fill: color, line: 7 });
+      inkShape(g, at(smooth([[-84, -6], [0, -4], [84, -8], [60, open - 8], [0, open], [-60, open - 8]], true, 6)), { fill: 0xffffff, line: 4 });
+      for (const x of [-52, -26, 0, 26, 52]) inkStroke(g, at([[x, -4], [x, open * 0.4], [x, open - 6]]), 5, INK, 0.6);
     } else {
       inkShape(g, at(smooth([[-94, -8], [-40, -24], [0, -15], [42, -25], [96, -12], [54, 24], [0, 34], [-50, 25]], true, 6)), { fill: color, line: 6, shade: true, lit: 0.86 });
       inkStroke(g, at([[-92, -8], [-34, 4], [36, 4], [98, -14]]), 9, INK, 0.3);

@@ -95,16 +95,28 @@ export interface Case {
 
 export type ClinicLevel = 'easy' | 'tricky';
 export type ClinicCommand =
+  /** Another level in the middle of a visit. */
+  | { type: 'level'; level: ClinicLevel }
   | { type: 'start'; level: ClinicLevel; players?: readonly string[] }
   | { type: 'beginTurn' }
   | { type: 'enter'; zone: string }
   | { type: 'leave' }
   | { type: 'takeTool'; tool: string }
   | { type: 'returnTool' }
-  | { type: 'pointer'; x: number; y: number; down: boolean }
+  /** Where the tip works; `finger` is where it is held, if that is somewhere else. */
+  | { type: 'pointer'; x: number; y: number; down: boolean; finger?: Point }
   /** `steady` is the help that is always on: called again and again, it lasts as long as that. */
   | { type: 'help'; steady?: boolean }
-  | { type: 'nextPatient' };
+  /** Three people for the waiting room, or nobody if somebody urgent comes first; the choice comes with the next patient. */
+  | { type: 'invite' }
+  | { type: 'nextPatient'; guest?: number };
+
+/** Somebody in the waiting room and what they come for. */
+export interface ClinicGuest {
+  head: Head;
+  ids: string[];
+}
+export const WAITING = 3;
 
 export type ClinicEvent =
   | { type: 'turnAnnounced' }
@@ -159,6 +171,7 @@ export interface ClinicState {
   /** Somebody tapped the question mark; the help that is always on does not give riddles away. */
   asked: boolean;
   seen: Record<string, number>;
+  guests: ClinicGuest[];
 }
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
 export type ReadonlyClinicState = DeepReadonly<ClinicState>;
@@ -181,6 +194,16 @@ const DANCE_SECONDS = 3;
 export const PARTY_SECONDS = 1;
 const REACH = 80;
 const SNAP = 62;
+/** So far the hand has to go on before tip and finger take turns. */
+const MOVED = 40;
+/** Close to the middle nothing can be turned. */
+const HUB = 24;
+const onSlider = (from: Point, to: Point, reach: number, x: number, y: number): boolean => {
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  const len = Math.hypot(dx, dy);
+  const far = ((x - from.x) * dx + (y - from.y) * dy) / len;
+  return Math.abs((x - from.x) * dy - (y - from.y) * dx) / len <= reach && far >= -reach && far <= len + reach;
+};
 const DIAL_EXACT = 0.07;
 const SAMPLE = 14;
 
@@ -194,6 +217,12 @@ export class Clinic {
   private events: ClinicEvent[] = [];
   /** The thing under the finger, by place. */
   private held = -1;
+  /** The finger beside the tip, and whether it does the work because the tip hits nothing. */
+  private finger: Point | null = null;
+  private byFinger = false;
+  /** Where the last place was finished; nobody finishes the next one without moving. */
+  private spot: Point = { x: 0, y: 0 };
+  private doneAt: Point | null = null;
   private idle = 0;
   /** The place a tapping tool is on, and since when. */
   private over = -1;
@@ -203,6 +232,9 @@ export class Clinic {
   private meant = '';
   private quietUntil = 0;
   private done = 0;
+  private chosen: ClinicGuest | null = null;
+  /** The ambulance is here; nobody can be chosen now. */
+  private rushed = false;
   private readonly wanted: readonly string[] | undefined;
 
   constructor(readonly plan: Plan, seed: number, options: { ailments?: readonly string[] } = {}) {
@@ -214,7 +246,7 @@ export class Clinic {
     while (adult && isChild(head.look.kind)) head = createHead(rng);
     this.data = {
       rngState: holder.rngState, time: 0, phase: 'title', since: 0, level: 'easy', players: [], player: 0, patient: 1, head, cases: [], zone: null, tray: [],
-      tool: { active: null, x: 0, y: 0, down: false, working: false }, beat: { at: -9, good: false, inTime: 0 }, calm: 0, faintAfter: -1, interrupted: null, leaveAt: -1, helpUntil: -1, asked: false, seen: {},
+      tool: { active: null, x: 0, y: 0, down: false, working: false }, beat: { at: -9, good: false, inTime: 0 }, calm: 0, faintAfter: -1, interrupted: null, leaveAt: -1, helpUntil: -1, asked: false, seen: {}, guests: [],
     };
     this.rng = new Rng(this.data);
   }
@@ -262,6 +294,14 @@ export class Clinic {
         if (s.players.length === 2 && s.players[0] === s.players[1]) s.players[1] = `${s.players[1]!.slice(0, 10)} 2`;
         return this.call();
       }
+      case 'level': {
+        if (command.level === s.level) return;
+        s.level = command.level;
+        for (const c of s.cases) c.tray = this.trayFor(c.id);
+        // What is in the hand stays there.
+        if (s.phase === 'near') { const { active } = s.tool; s.tray = this.plan.tools.filter((t) => t === active || this.current!.tray.includes(t)); }
+        return;
+      }
       case 'beginTurn':
         if (s.phase === 'call' && s.time - s.since >= CALL_SECONDS) this.welcome();
         return;
@@ -269,8 +309,19 @@ export class Clinic {
         if (s.phase !== 'party' || s.time - s.since < PARTY_SECONDS) return;
         s.patient++;
         if (s.players.length === 2) s.player = 1 - s.player;
-        s.head = createHead(this.rng, s.head.look as Look);
+        this.chosen = s.guests[command.guest ?? -1] ?? null;
+        s.guests = [];
+        s.head = this.chosen?.head ?? createHead(this.rng, s.head.look as Look);
         return this.call();
+      case 'invite':
+        if (s.phase !== 'party' || s.time - s.since < PARTY_SECONDS || s.guests.length || this.rushed) return;
+        this.rushed = !this.wanted && this.plan.urgent !== undefined && (s.calm >= 2 || this.rng.chance(0.3)) && this.rng.chance(0.5);
+        if (this.rushed) return;
+        for (let previous = s.head.look as Look; s.guests.length < WAITING; previous = s.guests.at(-1)!.head.look) {
+          const head = createHead(this.rng, previous);
+          s.guests.push({ head, ids: this.wanted ? [...this.wanted] : this.complaints(head, this.count(s.patient + 1), s.guests.flatMap((g) => g.ids)) });
+        }
+        return;
       case 'enter':
         if (s.phase === 'over' && s.cases.some((c) => c.zone === command.zone && !c.solved)) this.approach(command.zone);
         return;
@@ -287,11 +338,11 @@ export class Clinic {
         this.drop();
         s.tool.active = null;
         return this.emit({ type: 'toolReturned' });
-      case 'pointer': return this.point(command.x, command.y, command.down);
+      case 'pointer': return this.point(command.x, command.y, command.down, command.finger);
       case 'help':
         if (s.phase !== 'over' && s.phase !== 'near') return;
         if (command.steady) {
-          if (s.helpUntil > s.time + STEADY_SECONDS / 2) return;
+          if (s.helpUntil > s.time + STEADY_SECONDS * 0.9) return;
           s.helpUntil = s.time + STEADY_SECONDS;
           s.asked = false;
           return;
@@ -315,17 +366,21 @@ export class Clinic {
     const { zone, variants = 1 } = this.plan.ailments[id]!;
     const c: Case = { id, zone, variant: this.rng.int(0, variants - 1), step: 0, parts: [], pieces: [], value: 0, target: 0, answers: [], tray: [], picked: {}, solved: false };
     this.begin(c);
+    c.tray = this.trayFor(id);
+    return c;
+  }
+
+  private trayFor(id: string): string[] {
     const { tools, ailments, urgent } = this.plan;
     const needed = [...new Set(ailments[id]!.moves.flatMap((m) => (m.tool ? [m.tool] : [])))];
     const others = this.data.level === 'easy' || id === urgent ? [] : this.rng.shuffle(tools.filter((t) => !needed.includes(t))).slice(0, Math.max(0, TRAY_LIMIT - needed.length));
     // The same tool is always in the same order.
-    c.tray = tools.filter((t) => needed.includes(t) || others.includes(t));
-    return c;
+    return tools.filter((t) => needed.includes(t) || others.includes(t));
   }
 
   private welcome(): void {
     const s = this.data;
-    const { ailments, urgent } = this.plan;
+    const { urgent } = this.plan;
     s.zone = null;
     s.interrupted = null;
     s.leaveAt = -1;
@@ -335,24 +390,20 @@ export class Clinic {
     this.drop();
     s.tool.active = null;
     // Nobody waits longer than three patients for an urgent case, and it never comes first.
-    const rescue = !this.wanted && urgent !== undefined && s.patient > 1 && (s.calm >= 2 || this.rng.chance(0.3));
-    const delivered = rescue && this.rng.chance(0.5);
+    // Whoever was chosen comes as promised and can only faint later; the ambulance does not stop at the waiting room.
+    const { rushed, chosen: guest } = this;
+    this.rushed = false;
+    this.chosen = null;
+    const rescue = !this.wanted && urgent !== undefined && s.patient > 1 && (rushed || s.calm >= 2 || this.rng.chance(guest ? 0.18 : 0.3));
+    const delivered = rescue && !guest && (rushed || this.rng.chance(0.5));
     s.calm = delivered ? 0 : s.calm + 1;
-    let count = s.level === 'easy' ? Math.min(2, s.patient) : this.rng.int(2, 3);
+    let count = guest?.ids.length ?? this.count(s.patient);
     if (delivered) count = Math.max(1, count - 1);
     const ids: string[] = [];
     if (this.wanted) ids.push(...this.wanted);
     else {
       if (delivered) ids.push(urgent);
-      const zones = new Set<string>();
-      // What has not been here for the longest time comes first.
-      const order = this.rng.shuffle(Object.keys(ailments).filter((id) => id !== urgent && !(ailments[id]!.grownUps && isChild(s.head.look.kind)))).sort((a, b) => (s.seen[a] ?? 0) - (s.seen[b] ?? 0));
-      for (const id of order) {
-        if (zones.size === count) break;
-        if (zones.has(ailments[id]!.zone)) continue;
-        zones.add(ailments[id]!.zone);
-        ids.push(id);
-      }
+      ids.push(...(guest?.ids.slice(0, count) ?? this.complaints(s.head, count)));
     }
     for (const id of ids) s.seen[id] = s.patient;
     s.cases = ids.map((id) => this.createCase(id));
@@ -360,6 +411,20 @@ export class Clinic {
     this.enter('over');
     this.emit({ type: 'patientArrived', urgent: this.urgentOpen });
     if (this.urgentOpen) this.enter('alarm');
+  }
+
+  private count(patient: number): number {
+    return this.data.level === 'easy' ? Math.min(2, patient) : this.rng.int(2, 3);
+  }
+
+  /** Complaints at different places. What has not been here for the longest time comes first, `taken` ones last. */
+  private complaints(head: Head, count: number, taken: readonly string[] = []): string[] {
+    const { ailments, urgent } = this.plan;
+    const { seen } = this.data;
+    const age = (id: string): number => (taken.includes(id) ? Infinity : seen[id] ?? 0);
+    const order = this.rng.shuffle(Object.keys(ailments).filter((id) => id !== urgent && !(ailments[id]!.grownUps && isChild(head.look.kind)))).sort((a, b) => (age(a) === age(b) ? 0 : age(a) - age(b)));
+    const zones = new Set<string>();
+    return order.filter((id) => zones.size < count && !zones.has(ailments[id]!.zone) && zones.add(ailments[id]!.zone));
   }
 
   private approach(zone: string): void {
@@ -427,8 +492,12 @@ export class Clinic {
     if (move.way === 'pull') c.parts = c.parts.map((p) => (p < 1 ? 0 : p));
   }
 
-  private point(x: number, y: number, down: boolean): void {
+  private point(x: number, y: number, down: boolean, finger?: Point): void {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    const under = finger && Number.isFinite(finger.x) && Number.isFinite(finger.y) ? { x: finger.x, y: finger.y } : null;
+    const before = this.finger ?? under;
+    this.finger = down ? under : null;
+    if (!down || !this.data.tool.down) this.doneAt = null;
     const { tool, phase } = this.data;
     const from = { x: tool.x, y: tool.y };
     const fresh = down && !tool.down;
@@ -446,14 +515,19 @@ export class Clinic {
     if (!c) return;
     if (fresh) {
       this.meant = `${c.id}${c.step}`;
-      return this.touch(c, x, y);
+      const at = this.pick(c, { x, y }, under);
+      return this.touch(c, at.x, at.y);
     }
     // Quick fingers skip nothing.
-    const n = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / SAMPLE));
+    const way = under && before ? Math.hypot(under.x - before.x, under.y - before.y) : 0;
+    const n = Math.max(1, Math.ceil(Math.max(way, Math.hypot(x - from.x, y - from.y)) / SAMPLE));
+    const between = (a: Point, b: Point, k: number): Point => ({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n });
     const { step } = c;
     for (let i = 1; i <= n && c.step === step && !c.solved && tool.down; i++) {
-      const [ax, ay] = [from.x + ((x - from.x) * (i - 1)) / n, from.y + ((y - from.y) * (i - 1)) / n];
-      this.drag(c, ax, ay, from.x + ((x - from.x) * i) / n, from.y + ((y - from.y) * i) / n);
+      const own = under && before ? between(before, under, i) : null;
+      const to = this.pick(c, between(from, { x, y }, i), own);
+      const last = this.byFinger ? between(before!, under!, i - 1) : between(from, { x, y }, i - 1);
+      this.drag(c, last.x, last.y, to.x, to.y);
     }
   }
 
@@ -461,6 +535,34 @@ export class Clinic {
   private ready(c: Case): Move | null {
     const move = this.moveOf(c);
     return move && (move.tool === null || move.tool === this.data.tool.active) ? move : null;
+  }
+
+  /** The tip, or the finger if only that is where something has to be done. What is held stays with the same one. */
+  private pick(c: Case, tip: Point, finger: Point | null): Point {
+    const move = this.ready(c);
+    if (!finger || !move) this.byFinger = false;
+    else if (this.held < 0 && !(this.doneAt && dist(this.doneAt, (this.byFinger ? finger : tip).x, (this.byFinger ? finger : tip).y) < MOVED)) {
+      this.doneAt = null;
+      this.byFinger = !this.hits(c, move, tip) && this.hits(c, move, finger);
+    }
+    const { x, y } = this.byFinger ? finger! : tip;
+    return (this.spot = { x, y });
+  }
+
+  private hits(c: Case, move: Move, { x, y }: Point): boolean {
+    const reach = move.reach ?? REACH;
+    const [first] = move.at;
+    switch (move.way) {
+      case 'tap': case 'rub': case 'hold': case 'pull': case 'fit': case 'press': return this.placeAt(c, move, x, y) >= 0;
+      case 'sequence': case 'trace': {
+        const next = move.at[c.parts.findIndex((p) => p < 1)];
+        return next !== undefined && dist(next, x, y) <= reach;
+      }
+      case 'beat': return dist(first!, x, y) <= reach;
+      case 'choose': case 'guess': return move.at.some((p) => dist(p, x, y) <= reach);
+      case 'turn': { const far = dist(first!, x, y); return far >= HUB && far <= (move.reach ?? 300); }
+      case 'dial': return onSlider(first!, move.to![0]!, reach, x, y);
+    }
   }
 
   /** The nearest unfinished place under the finger. */
@@ -569,7 +671,7 @@ export class Clinic {
       case 'turn': {
         const { x: cx, y: cy } = move.at[0]!;
         // Close to the middle every direction is a circle.
-        if (Math.hypot(x - cx, y - cy) < 24 || Math.hypot(x - cx, y - cy) > (move.reach ?? 300)) return;
+        if (Math.hypot(x - cx, y - cy) < HUB || Math.hypot(x - cx, y - cy) > (move.reach ?? 300)) return;
         const change = Math.atan2(y - cy, x - cx) - Math.atan2(ay - cy, ax - cx);
         const turn = Math.abs(((change + Math.PI * 3) % (Math.PI * 2)) - Math.PI) / (Math.PI * 2);
         if (turn === 0) return;
@@ -607,9 +709,9 @@ export class Clinic {
         const [from, to] = [move.at[0]!, move.to![0]!];
         const [dx, dy] = [to.x - from.x, to.y - from.y];
         const len = Math.hypot(dx, dy);
-        const [far, off] = [((x - from.x) * dx + (y - from.y) * dy) / len, Math.abs((x - from.x) * dy - (y - from.y) * dx) / len];
+        const far = ((x - from.x) * dx + (y - from.y) * dy) / len;
         // Wandering off the slider a little is fine once it is held.
-        if (this.held < 0 && (off > reach || far < -reach || far > len + reach)) return;
+        if (this.held < 0 && !onSlider(from, to, reach, x, y)) return;
         this.held = 0;
         tool.working = true;
         this.idle = 0;
@@ -639,6 +741,7 @@ export class Clinic {
     if (c.parts[i]! < 1 - 1e-6) return;
     c.parts[i] = 1;
     this.held = -1;
+    this.doneAt = this.spot;
     c.value = move.way === 'dial' ? c.target : 0;
     const at = move.to?.[i] ?? move.at[Math.min(i, move.at.length - 1)]!;
     this.emit({ type: 'partDone', id: c.id, way: move.way, tool: move.tool, index: i, at: { x: at.x, y: at.y } });
@@ -697,18 +800,19 @@ export class Clinic {
     const c = this.current;
     if (!c || !tool.down) return;
     const move = this.ready(c);
+    const at = this.pick(c, tool, this.finger);
     if (move?.way === 'hold') {
-      const i = this.placeAt(c, move, tool.x, tool.y);
+      const i = this.placeAt(c, move, at.x, at.y);
       tool.working = i >= 0;
       if (i >= 0) { this.idle = 0; return this.grow(c, move, i, STEP / move.amount); }
     } else if (move?.way === 'tap' && move.tool !== null && this.over >= 0) {
-      if (s.time - this.tappedAt > TAP_AGAIN && this.placeAt(c, move, tool.x, tool.y) === this.over) this.tap(c, move, this.over);
+      if (s.time - this.tappedAt > TAP_AGAIN && this.placeAt(c, move, at.x, at.y) === this.over) this.tap(c, move, this.over);
     } else if (move?.way === 'press' && this.held >= 0) {
       tool.working = true;
       c.value += STEP / move.amount;
       if (c.value < 1) return;
-      const at = move.at[this.held]!;
-      this.emit({ type: 'splashed', id: c.id, at: { x: at.x, y: at.y } });
+      const spot = move.at[this.held]!;
+      this.emit({ type: 'splashed', id: c.id, at: { x: spot.x, y: spot.y } });
       return this.grow(c, move, this.held, 1);
     } else if (!move && tool.active) {
       // The wrong tool: nothing breaks, but there is something to laugh about.

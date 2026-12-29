@@ -1,3 +1,5 @@
+import { laidOut } from '../core/level';
+import { DONE, SECRET, type Sign, drawing, toolSign } from './note-sign';
 import { Container, Graphics, Rectangle, Sprite } from 'pixi.js';
 import { type ReadonlySalonState, type SalonEvent, type SalonState, nextTask } from '../core/salon';
 import { type SalonTool, choiceOf } from '../core/salon-content';
@@ -9,20 +11,20 @@ import { INK, ellipse, inkShape, inkStroke, mix, starPoly, wonkyBox } from './in
 import type { Rect } from './layout';
 import { PartyView } from './party';
 import { PARADE, SalonHeadView } from './salon-head';
-import { SalonHud } from './salon-hud';
+import { SalonHud, viewIcon } from './salon-hud';
 import { type SalonLayout, createSalonLayout } from './salon-layout';
 import { CHEERS, HAIR_FACTS, PRAISE, TICKLES, TOOL_TIPS, VERDICTS, VIEW_NAMES, refusalText, taskText, wishSpeech } from './salon-text';
 import { SALON_TOOL_NAMES, SalonToolArt } from './salon-tools';
-import { HandView } from './tools';
+import { type Press, HandView } from './tools';
 
 /** The hair salon on the screen. */
 export class SalonScene {
   readonly view = new Container();
   layout: SalonLayout;
-  /** -1 for a hand that comes from the left. */
-  handSide: 1 | -1 = 1;
   /** The hand moves aside once a finger lets go. */
   resting = false;
+  /** The button that sets off the tool. */
+  set trigger(trigger: Press) { this.hand.trigger = trigger; }
   private readonly room = new Graphics();
   private readonly stage = new Container();
   private readonly fx = new Fx();
@@ -43,9 +45,30 @@ export class SalonScene {
   private lines = 0;
   private rest = 0;
   private spray = 0;
+  /** Room beside the choices for the button that sets off the tool. */
+  roomy = false;
+  /** Shows only the tools that are needed right now. */
+  lean = false;
+  private laid: SalonTool[] | null = null;
+  private layOut(state: ReadonlySalonState, task: ReturnType<typeof nextTask>): void {
+    const laid = this.lean ? laidOut(task && task.view === state.view ? task.tool : null, state.tool.active) : null;
+    if (laid?.join() === this.laid?.join()) return;
+    this.laid = laid;
+    this.resize(this.layout.width, this.layout.compact, state);
+  }
+
+  /** What is needed next, as a picture for the note. */
+  private sign(state: ReadonlySalonState, task: ReturnType<typeof nextTask>): Sign | null {
+    if (state.phase !== 'style') return null;
+    if (!task) return DONE;
+    if (state.level === 'tricky' && state.time >= state.helpUntil) return SECRET;
+    const { tool, choice, view } = task;
+    if (view !== state.view) return drawing(`view:${view}`, (g) => { viewIcon(g, view); g.scale.set(1.15); });
+    return toolSign(tool, () => { const art = new SalonToolArt(tool); if (choice !== null) art.choose(choice); return art; }, `${tool}:${choice}`);
+  }
 
   constructor(width: number, compact: boolean, state: ReadonlySalonState, private readonly snap: Snap) {
-    this.layout = createSalonLayout(width, state.tray, compact);
+    this.layout = createSalonLayout(width, state.tray, compact, this.roomy, this.laid);
     this.hud = new SalonHud(this.layout, state.tray);
     this.hudSlot.addChild(this.hud.view);
     this.overlaySlot.addChild(this.hud.overlay);
@@ -66,9 +89,9 @@ export class SalonScene {
   }
 
   resize(width: number, compact: boolean, state: ReadonlySalonState): void {
-    this.layout = createSalonLayout(width, state.tray, compact);
+    this.layout = createSalonLayout(width, state.tray, compact, this.roomy, this.laid);
     const old = this.hud;
-    this.hud = new SalonHud(this.layout, state.tray);
+    this.hud = new SalonHud(this.layout, state.tray, this.laid !== null);
     this.hud.readable = this.readableNote;
     this.hudSlot.addChild(this.hud.view);
     this.overlaySlot.addChild(this.hud.overlay);
@@ -98,7 +121,7 @@ export class SalonScene {
         this.say(state.wishes[0] ? wishSpeech(state.wishes[0].wish) : '„Mach mich schön!“', 4);
         break;
       case 'trayTurned':
-        this.layout = createSalonLayout(this.layout.width, state.tray, this.layout.compact);
+        this.layout = createSalonLayout(this.layout.width, state.tray, this.layout.compact, this.roomy, this.laid);
         this.hud.showTray(this.layout, state.tray, event.direction);
         break;
       case 'toolTaken': {
@@ -216,6 +239,7 @@ export class SalonScene {
     const { time } = this;
     this.drawRoom(state.head.look.background);
     const task = state.phase === 'style' ? nextTask(state) : null;
+    this.layOut(state, task);
     const party = state.phase === 'party';
     const age = state.time - state.partyAt;
     // The new customer slides in while the old one dances out.
@@ -237,13 +261,15 @@ export class SalonScene {
     this.hand.setTool(tool.active);
     if (this.hand.held instanceof SalonToolArt) this.hand.held.choose(tool.active ? choiceOf(state.choices, tool.active) : 0);
     // Without a finger on the glass the hand waits beside the head.
-    this.rest += ((this.resting && !tool.down ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
-    this.hand.update(tool.x + this.rest * 120 * this.handSide, tool.y + this.rest * 260, time, tool.working, 0, this.handSide);
+    this.rest += ((this.resting && (!this.hand.trigger?.on || tool.y > this.layout.tray.y - 20) && !tool.down ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 9));
+    this.hand.parked = this.rest > 0.05;
+    this.hand.update(tool.x + this.rest * 120 * this.hand.side, tool.y + this.rest * 260, time, tool.working, 0);
     this.hand.view.alpha = 1 - this.rest * 0.6;
     this.particles(state, dt);
 
     if (this.note && time > this.note.until) this.note = null;
     this.hud.caption(this.note?.text ?? this.words(state, task));
+    this.hud.needs(this.sign(state, task));
     this.hud.update(state, time, dt, task);
     this.fx.update(dt);
     this.call.update(state.announcing, dt, this.layout.width);

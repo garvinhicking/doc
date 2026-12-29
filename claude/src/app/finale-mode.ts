@@ -5,7 +5,7 @@ import type { ClinicArt } from '../render/clinic-scene';
 import type { FinaleFrame } from '../render/finale-frame';
 import { type Rect, contains } from '../render/layout';
 import { ClinicMode } from './clinic-mode';
-import type { ModeHost } from './mode';
+import type { ModeHost, Settings } from './mode';
 
 /** What a little game at the end of a visit has to offer. */
 export interface Finale {
@@ -18,7 +18,9 @@ export interface Finale {
   tick(steps: number): void;
   update(dt: number): void;
   /** A finger comes down, or moves while down. */
-  touch(x: number, y: number, moving: boolean, byFinger: boolean): void;
+  touch(x: number, y: number, moving: boolean, byFinger: boolean, id: number): void;
+  /** One finger is gone, whether others are left or not. */
+  release?(id: number): void;
   /** The last finger is gone. */
   lift?(): void;
   key?(key: string): boolean;
@@ -34,6 +36,10 @@ export abstract class FinaleMode extends ClinicMode {
   /** The touch that opened the game is not meant for it. */
   private opened = 0;
   protected abstract readonly finale: Finale;
+  /** All of them, if there are several to take turns. */
+  protected get finales(): readonly Finale[] { return [this.finale]; }
+  /** Which one comes next; `visit` counts from 0. */
+  protected choose(_visit: number): void { /* There is only one. */ }
 
   constructor(host: ModeHost, plan: Plan, art: ClinicArt) {
     super(host, plan, art);
@@ -47,7 +53,7 @@ export abstract class FinaleMode extends ClinicMode {
   override get hint(): string { return this.playing ? this.finale.frame.hint : super.hint; }
   override get spoken(): string { return this.playing ? this.finale.frame.hint : super.spoken; }
   get urgent(): boolean { return this.playing && Boolean(this.finale.urgent); }
-  override get debug(): object { return { ...super.debug, playing: () => this.playing, finaleLayout: () => this.finale.frame.layout }; }
+  override get debug(): object { return { ...super.debug, playing: () => this.playing, over: () => this.playing && this.finale.done, finaleLayout: () => this.finale.frame.layout }; }
 
   override start(level: 'easy' | 'tricky', players?: readonly string[]): void {
     this.level = level;
@@ -56,11 +62,16 @@ export abstract class FinaleMode extends ClinicMode {
   }
   override resize(width: number, compact: boolean): void {
     super.resize(width, compact);
-    this.finale.frame.resize(width, compact);
+    for (const { frame } of this.finales) frame.resize(width, compact);
   }
-  override apply(settings: { readable: boolean; handSide: 1 | -1; calm: boolean }): void {
+  override apply(settings: Settings): void {
     super.apply(settings);
-    Object.assign(this.finale.frame, { readable: settings.readable, calm: settings.calm });
+    for (const { frame } of this.finales) Object.assign(frame, { readable: settings.readable, calm: settings.calm });
+  }
+
+  override setLevel(level: 'easy' | 'tricky'): void {
+    this.level = level;
+    super.setLevel(level);
   }
 
   private show(view: Container): void {
@@ -77,6 +88,7 @@ export abstract class FinaleMode extends ClinicMode {
 
   private open(): void {
     const { head, patient } = this.clinic.state;
+    this.choose(patient - 1);
     this.playing = true;
     this.opened = performance.now();
     this.finale.begin(this.host.seed + patient * 7919, this.level);
@@ -89,7 +101,7 @@ export abstract class FinaleMode extends ClinicMode {
     if (this.host.practice) return this.host.practice.next();
     this.playing = false;
     this.show(this.scene.view);
-    this.clinic.dispatch({ type: 'nextPatient' });
+    this.invite();
   }
 
   private attach(canvas: HTMLElement): void {
@@ -103,16 +115,20 @@ export abstract class FinaleMode extends ClinicMode {
       if (on(frame.layout.caption) && this.host.onNote()) return;
       if (this.finale.done) { if (on(frame.layout.next) && frame.ready) this.back(); return; }
       // A thumb resting on the edge locks nobody out: the latest finger counts.
-      if (fingers.size >= this.finale.fingers) fingers.clear();
+      if (fingers.size >= this.finale.fingers) { for (const id of fingers) this.finale.release?.(id); fingers.clear(); }
       fingers.add(e.pointerId);
-      this.finale.touch(x, y, false, e.pointerType === 'touch');
+      this.finale.touch(x, y, false, e.pointerType === 'touch', e.pointerId);
     });
     canvas.addEventListener('pointermove', (e) => {
       if (!this.playing || !fingers.has(e.pointerId)) return;
       const { x, y } = this.host.toScene(e.clientX, e.clientY);
-      this.finale.touch(x, y, true, e.pointerType === 'touch');
+      this.finale.touch(x, y, true, e.pointerType === 'touch', e.pointerId);
     });
-    for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, (e) => { if (fingers.delete(e.pointerId) && !fingers.size && this.playing) this.finale.lift?.(); });
+    for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, (e) => {
+      if (!fingers.delete(e.pointerId) || !this.playing) return;
+      this.finale.release?.(e.pointerId);
+      if (!fingers.size) this.finale.lift?.();
+    });
     document.addEventListener('keydown', (e) => { if (this.playing && this.finale.key?.(e.key)) e.preventDefault(); }, { signal: this.host.signal });
   }
 

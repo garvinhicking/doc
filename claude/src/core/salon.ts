@@ -1,3 +1,4 @@
+import type { Point } from './geometry';
 import { Rng } from './rng';
 import { STEADY_SECONDS, STEP } from './stepper';
 import { BLUSHES, CHOICES, choiceOf, DYES, LIPS, SALON_TOOLS, SALON_TRAYS, SHADOWS, type SalonTool, trayOf } from './salon-content';
@@ -13,6 +14,8 @@ export type SalonMood = 'pain' | 'calm' | 'happy' | 'shocked' | 'giggle' | 'wet'
 export type Refusal = 'tooShort' | 'tooWet' | 'tooDry' | 'notHere' | 'taken' | 'shielded' | 'noBeard';
 
 export type SalonCommand =
+  /** Another level in the middle of a visit. */
+  | { type: 'level'; level: SalonLevel }
   | { type: 'start'; level: SalonLevel; players?: readonly string[] }
   | { type: 'beginTurn' }
   | { type: 'takeTool'; tool: SalonTool }
@@ -20,11 +23,14 @@ export type SalonCommand =
   | { type: 'choose'; choice: number }
   | { type: 'turnTray'; direction: 1 | -1 }
   | { type: 'look'; view: View }
-  | { type: 'pointer'; x: number; y: number; down: boolean }
+  /** Where the tip works; `finger` is where it is held, if that is somewhere else. `aside`: the tip is over the shelf and does nothing. */
+  | { type: 'pointer'; x: number; y: number; down: boolean; finger?: Point; aside?: boolean }
   /** `steady` is the help that is always on. */
   | { type: 'help'; steady?: boolean }
   | { type: 'finish' }
-  | { type: 'nextCustomer' };
+  /** Three people for the waiting room; the choice comes with the next customer. */
+  | { type: 'invite' }
+  | { type: 'nextCustomer'; guest?: number };
 
 export type SalonEvent =
   | { type: 'started' }
@@ -74,6 +80,8 @@ export interface SalonState {
   warnedUntil: number;
   stars: number;
   partyAt: number;
+  /** Who sits in the waiting room. */
+  guests: { head: Head; wishes: Wish[] }[];
 }
 
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
@@ -94,11 +102,22 @@ const JEWEL_REACH = 74;
 const WET = 0.35;
 
 /** The hair salon without browser or graphics. */
+/** So far the hand has to go on before tip and finger take turns. */
+const MOVED = 40;
+/** Whether this make-up belongs there. */
+const paints = (tool: SalonTool, part: FacePart): boolean => (tool === 'lipstick' ? part === 'lips' : part.startsWith(tool === 'blush' ? 'cheek' : 'eye'));
+
 export class Salon {
   private readonly data: SalonState;
   private readonly rng: Rng;
   private events: SalonEvent[] = [];
   private snipAt = 0;
+  /** The finger beside the tip. */
+  private finger: Point | null = null;
+  private byFinger = false;
+  private aside = false;
+  /** Where the tip was when a lock got finished. */
+  private doneAt: Point | null = null;
   private refusedAt = -9;
   private tickledAt = -9;
   /** Lock under the finger that was finished in this stroke; it must be left before the tool works on it again. */
@@ -115,7 +134,7 @@ export class Salon {
     this.data = {
       rngState: holder.rngState, time: 0, phase: 'title', level: 'easy', players: [], player: 0, announcing: false, announcedAt: 0,
       customer: 1, arrivedAt: 0, head, wishes: [], view: 'front', tray: 0, choices: {}, stencil: null,
-      tool: { active: null, x: 0, y: 0, down: false, working: false }, mood: 'calm', moodUntil: 0, helpUntil: -1, warnedUntil: -1, stars: 0, partyAt: 0,
+      tool: { active: null, x: 0, y: 0, down: false, working: false }, mood: 'calm', moodUntil: 0, helpUntil: -1, warnedUntil: -1, stars: 0, partyAt: 0, guests: [],
     };
     this.rng = new Rng(this.data);
   }
@@ -136,6 +155,12 @@ export class Salon {
 
   dispatch(command: SalonCommand): void {
     const s = this.data;
+    if (command.type === 'level') {
+      if (command.level === s.level) return;
+      s.level = command.level;
+      if (s.phase === 'style') this.autoTray();
+      return;
+    }
     if (command.type === 'start') {
       if (s.phase !== 'title') return;
       s.level = command.level;
@@ -151,7 +176,11 @@ export class Salon {
       return this.emit({ type: 'customerArrived' });
     }
     if (s.phase === 'party') {
-      if (command.type === 'nextCustomer' && s.time - s.partyAt > 1) this.nextCustomer();
+      if (command.type === 'nextCustomer' && s.time - s.partyAt > 1) this.nextCustomer(command.guest);
+      if (command.type === 'invite' && s.time - s.partyAt > 1 && !s.guests.length) for (let previous = s.head.look; s.guests.length < 3; previous = s.guests.at(-1)!.head.look) {
+        const head = createHead(this.rng, previous);
+        s.guests.push({ head, wishes: this.wanted ? [...this.wanted] : createWishes(this.rng, head, this.count(s.customer + 1)) });
+      }
       return;
     }
     if (s.phase !== 'style') return;
@@ -183,7 +212,7 @@ export class Salon {
         s.view = command.view;
         s.tool.down = s.tool.working = false;
         return this.emit({ type: 'viewTurned', view: command.view });
-      case 'pointer': return this.point(command.x, command.y, command.down);
+      case 'pointer': return this.point(command.x, command.y, command.down, command.finger, command.aside);
       case 'help':
         if (command.steady) return void (s.helpUntil = Math.max(s.helpUntil, s.time + STEADY_SECONDS));
         s.helpUntil = s.time + HELP_SECONDS;
@@ -192,12 +221,13 @@ export class Salon {
     }
   }
 
-  private welcome(): void {
+  private count(customer: number): number { return this.data.level === 'easy' ? Math.min(3, 1 + customer) : Math.min(5, 3 + customer); }
+
+  private welcome(chosen?: readonly Wish[]): void {
     const s = this.data;
     s.phase = 'style';
     s.arrivedAt = s.time;
-    const count = s.level === 'easy' ? Math.min(3, 1 + s.customer) : Math.min(5, 3 + s.customer);
-    s.wishes = (this.wanted ?? createWishes(this.rng, s.head, count)).map((wish) => ({ wish, progress: fulfilled(wish, s.head) }));
+    s.wishes = (this.wanted ?? chosen ?? createWishes(this.rng, s.head, this.count(s.customer))).map((wish) => ({ wish, progress: fulfilled(wish, s.head) }));
     this.autoTray();
     if (s.players.length === 2) {
       s.announcing = true;
@@ -206,12 +236,13 @@ export class Salon {
     } else this.emit({ type: 'customerArrived' });
   }
 
-  private nextCustomer(): void {
+  private nextCustomer(guest = -1): void {
     const s = this.data;
+    const chosen = s.guests[guest];
     s.customer++;
     if (s.players.length === 2) s.player = 1 - s.player;
-    Object.assign(s, { head: createHead(this.rng, s.head.look), view: 'front', stencil: null, mood: 'calm', moodUntil: 0, helpUntil: -1, warnedUntil: -1, choices: {} });
-    this.welcome();
+    Object.assign(s, { guests: [], head: chosen?.head ?? createHead(this.rng, s.head.look), view: 'front', stencil: null, mood: 'calm', moodUntil: 0, helpUntil: -1, warnedUntil: -1, choices: {} });
+    this.welcome(chosen?.wishes);
   }
 
   private finish(): void {
@@ -259,19 +290,67 @@ export class Salon {
     this.emit({ type: 'tickled', where });
   }
 
-  private point(x: number, y: number, down: boolean): void {
+  /**
+   * The tip, or the finger if only that is where this tool has something to do on a single place.
+   * Hair is only cut, coloured and combed by the tip. Null if the tip is over the shelf and the finger has nothing to do.
+   */
+  private pick(tool: SalonTool): Point | null {
+    const { finger, doneAt } = this;
+    const { x, y } = this.data.tool;
+    if (!finger) this.byFinger = false;
+    // Nobody finishes the next lock without moving on.
+    else if (!doneAt || Math.hypot(x - doneAt.x, y - doneAt.y) > MOVED) {
+      this.doneAt = null;
+      this.byFinger = (this.aside || !this.hits(tool, { x, y })) && this.hits(tool, finger);
+    }
+    return this.byFinger ? finger : this.aside ? null : { x, y };
+  }
+
+  /** Whether the tool can do something right here. */
+  private hits(tool: SalonTool, { x, y }: Point): boolean {
+    const { head, view } = this.data;
+    const hit = lockAt(head, view, x, y);
+    const lock = hit && head.locks[hit.index]!;
+    const free = lock !== null && hit!.index !== this.finished && !lock.roller && lock.hairdo === 'loose';
+    switch (tool) {
+      case 'ring': case 'stud': {
+        const spot = this.spotAt(x, y);
+        const old = spot && head.jewels[spot];
+        return spot !== null && !(old?.kind === tool && old.style === this.choice);
+      }
+      case 'pin': return lock !== null && lock.length > STUBBLE && !lock.roller && lock.pin !== this.choice;
+      case 'roller': return free && lock!.length >= LEAST_FOR_HAIRDO * 0.6 && lock!.wet >= WET;
+      case 'iron': return free && lock!.length >= LEAST_FOR_HAIRDO * 0.6 && lock!.wet < 0.25;
+      case 'braider': case 'dreader': case 'knotter': return free && lock!.length >= LEAST_FOR_HAIRDO;
+      case 'shadow': case 'liner': case 'mascara': case 'blush': case 'lipstick': return FACE_PARTS.some((part) => paints(tool, part) && this.isOn(part, x, y, 1.25));
+      default: return false;
+    }
+  }
+
+  private spotAt(x: number, y: number): Spot | null {
+    const { head, view } = this.data;
+    const near = SPOTS.map((spot) => ({ spot, p: spotPoint(head.look, spot, view) })).filter(({ p }) => p)
+      .map(({ spot, p }) => ({ spot, d: Math.hypot(p!.x - x, p!.y - y) })).sort((a, b) => a.d - b.d)[0];
+    return near && near.d <= JEWEL_REACH ? near.spot : null;
+  }
+
+  private point(x: number, y: number, down: boolean, finger?: Point, aside = false): void {
     const { tool } = this.data;
     const pressed = down && !tool.down;
+    this.aside = aside;
     Object.assign(tool, { x, y, down: down && tool.active !== null });
+    this.finger = tool.down && finger && Number.isFinite(finger.x) && Number.isFinite(finger.y) ? { x: finger.x, y: finger.y } : null;
     if (!tool.down) {
       tool.working = false;
       this.finished = -1;
+      this.doneAt = null;
     } else if (pressed) {
       this.snipAt = 0;
       this.finished = -1;
-      this.tap(x, y);
+      const at = this.pick(tool.active!);
+      if (at) this.tap(at.x, at.y);
       // Even the shortest touch snips once.
-      if (tool.active === 'scissors') this.work('scissors', x, y);
+      if (tool.active === 'scissors' && !aside) this.work('scissors', x, y);
       this.checkWishes();
     }
   }
@@ -282,13 +361,12 @@ export class Salon {
     const { head, view } = s;
     const { active } = s.tool;
     if (active === 'ring' || active === 'stud') {
-      const near = SPOTS.map((spot) => ({ spot, p: spotPoint(head.look, spot, view) })).filter(({ p }) => p)
-        .map(({ spot, p }) => ({ spot, d: Math.hypot(p!.x - x, p!.y - y) })).sort((a, b) => a.d - b.d)[0];
-      if (!near || near.d > JEWEL_REACH) return this.refuse('notHere');
-      const old = head.jewels[near.spot];
+      const spot = this.spotAt(x, y);
+      if (!spot) return this.refuse('notHere');
+      const old = head.jewels[spot];
       const same = old?.kind === active && old.style === this.choice;
-      head.jewels[near.spot] = same ? null : { kind: active, style: this.choice };
-      this.emit({ type: 'jewelled', spot: near.spot, on: !same });
+      head.jewels[spot] = same ? null : { kind: active, style: this.choice };
+      this.emit({ type: 'jewelled', spot, on: !same });
     } else if (active === 'pin') {
       const hit = lockAt(head, view, x, y);
       if (!hit) return this.refuse('notHere');
@@ -312,7 +390,8 @@ export class Salon {
     if (s.phase !== 'style' || s.announcing) return;
     if (s.mood !== 'calm' && s.time > s.moodUntil) s.mood = 'calm';
     if (!s.tool.down || !s.tool.active) return;
-    s.tool.working = this.work(s.tool.active, s.tool.x, s.tool.y);
+    const at = this.pick(s.tool.active);
+    s.tool.working = at !== null && this.work(s.tool.active, at.x, at.y);
     this.checkWishes();
   }
 
@@ -420,6 +499,7 @@ export class Salon {
         if (lock.work >= 1) {
           Object.assign(lock, { roller: true, work: 0 });
           this.finished = hit.index;
+          this.doneAt = { x: s.tool.x, y: s.tool.y };
           this.emit({ type: 'rolled', x, y });
         }
         return true;
@@ -437,6 +517,7 @@ export class Salon {
         if (lock.work >= 1) {
           Object.assign(lock, { hairdo, rolled: false, work: 0 });
           this.finished = hit.index;
+          this.doneAt = { x: s.tool.x, y: s.tool.y };
           this.emit({ type: 'styled', hairdo, x, y });
         }
         return true;
@@ -461,7 +542,7 @@ export class Salon {
   private makeUp(tool: 'shadow' | 'liner' | 'mascara' | 'blush' | 'lipstick' | 'pad', x: number, y: number): boolean {
     const { head } = this.data;
     const touched = FACE_PARTS.filter((part) => this.isOn(part, x, y, 1.25));
-    const wanted = (part: FacePart): boolean => tool === 'pad' || (tool === 'lipstick' ? part === 'lips' : tool === 'blush' ? part.startsWith('cheek') : part.startsWith('eye'));
+    const wanted = (part: FacePart): boolean => tool === 'pad' || paints(tool, part);
     const parts = touched.filter(wanted);
     if (!parts.length) {
       if (touched.length) this.tickle('face');

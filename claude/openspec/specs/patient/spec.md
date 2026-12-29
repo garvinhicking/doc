@@ -55,7 +55,7 @@ Bei offenem Mund SHALL sich Speichel sammeln. Ab einem Schwellwert MUST er sicht
 - **THEN** sinkt der Speichel deutlich und fließt nicht mehr
 
 #### Scenario: Absaugen
-- **WHEN** der Sabbersauger im offenen Mund benutzt wird
+- **WHEN** der Schlürfi im offenen Mund benutzt wird
 - **THEN** sinkt der Speichel stetig
 
 ### Requirement: Passende Merkmale
@@ -75,3 +75,14 @@ Kein Kopf SHALL symmetrisch sein: Jeder ist geneigt und hat ungleich große Auge
 #### Scenario: Kind und Erwachsener
 - **WHEN** ein Kind mit einem Erwachsenen verglichen wird
 - **THEN** hat das Kind die größeren Augen und den kürzeren Oberkopf
+
+### Requirement: Eigener Zahnschmelz
+Zähne MUST rund wirken und vom Zahnfleisch zur Kante einen weichen Farbverlauf und feine Strukturen haben. Stärke und Ton MUST je Patient verschieden sein und bei demselben Patienten gleich bleiben. Bei Kindern SHALL beides im Schnitt schwächer sein als bei Erwachsenen. Geheilte Zähne SHALL heller sein.
+
+#### Scenario: Verschiedene Patienten
+- **WHEN** viele Patienten verglichen werden
+- **THEN** unterscheiden sich Stärke und Ton ihrer Zähne
+
+#### Scenario: Unter der Lupe
+- **WHEN** ein Zahn unter der Lupe liegt
+- **THEN** sind Wachstumslinien, Poren und Furchen in seinem Ton zu sehen

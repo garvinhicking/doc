@@ -59,3 +59,48 @@ Wird Hilfe angefordert, MUST der Text sofort den nächsten Schritt nennen, auch 
 #### Scenario: Fakt steht noch da
 - **WHEN** direkt nach einer Heilung das Fragezeichen angetippt wird
 - **THEN** ersetzt die Anleitung den Zahnfakt
+
+### Requirement: Symbol auf dem Zettel
+Steht in einem Besuch ein nächster Schritt an, MUST der Zettel neben dem Text immer ein Bild davon zeigen: das Gerät, die Anweisung, die Blickrichtung, die Lampe, das Lätzchen oder einen Finger. Nennt der Zettel bei „Knifflig“ die Lösung nicht, MUST dort ein Fragezeichen stehen, bis Hilfe angetippt wird. In Rennen und Minispielen gibt es kein Symbol.
+
+#### Scenario: Gerät
+- **WHEN** als Nächstes gebohrt werden muss
+- **THEN** zeigt der Zettel den Bohrer, auch während dort gerade etwas anderes zu lesen ist
+
+#### Scenario: Anweisung
+- **WHEN** der Mund zuerst aufgehen muss
+- **THEN** zeigt der Zettel das Bild des Knopfs „Aaah machen“
+
+#### Scenario: Knifflig
+- **WHEN** bei „Knifflig“ noch nicht verraten ist, was hilft
+- **THEN** zeigt der Zettel ein Fragezeichen
+
+### Requirement: Liste der Krankheiten
+Antippen des Zahnzählers MUST eine Liste aller Krankheiten des Patienten öffnen, je mit Art, betroffenem Zahn und den nötigen Werkzeugen der Reihe nach. Erledigte Krankheiten und Schritte MUST abgehakt sein. Der Zahn und das Werkzeug, die gerade dran sind, MUST hervorgehoben sein.
+
+#### Scenario: Öffnen und schließen
+- **WHEN** der Zahnzähler angetippt wird
+- **THEN** erscheint die Liste, und beim nächsten Antippen verschwindet sie
+
+#### Scenario: Behandlung mit mehreren Schritten
+- **WHEN** ein Loch gebohrt ist und als Nächstes gespült werden muss
+- **THEN** ist der Bohrer abgehakt, die Spülbrause hervorgehoben und der Zahn markiert
+
+#### Scenario: Krankheit geheilt
+- **WHEN** der letzte Schritt an einem Zahn fertig ist
+- **THEN** ist die ganze Zeile abgehakt, und die nächste Krankheit ist hervorgehoben
+
+#### Scenario: Knifflig
+- **WHEN** bei „Knifflig“ eine Krankheit noch nicht entdeckt ist
+- **THEN** zeigt ihre Zeile Fragezeichen statt Art, Zahn und Werkzeugen
+
+### Requirement: Liste beim Arbeiten
+Die Liste SHALL beim Arbeiten offen bleiben und mitlaufen, bis sie oder der Zähler angetippt wird. Sie MUST NOT Zähne oder Bedienfelder an ihrem üblichen Platz verdecken und SHALL unter der großen Lupe ausgeblendet sein.
+
+#### Scenario: Weiterarbeiten
+- **WHEN** die Liste offen ist und ein Schritt am Zahn fertig wird
+- **THEN** bleibt sie offen und zeigt den nächsten Schritt
+
+#### Scenario: Große Lupe
+- **WHEN** sich bei offener Liste die große Lupe öffnet
+- **THEN** ist die Liste so lange nicht zu sehen

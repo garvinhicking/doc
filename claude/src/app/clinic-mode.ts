@@ -1,9 +1,11 @@
 import type { Container } from 'pixi.js';
-import { Clinic, type ClinicEvent, type Plan } from '../core/clinic';
+import { Clinic, type ClinicEvent, type Plan, type ReadonlyCase } from '../core/clinic';
+import type { Head } from '../core/salon-head';
+import { headPuppet } from '../render/waiting-scene';
 import type { ClinicLayout } from '../render/clinic-layout';
 import { type ClinicArt, ClinicScene } from '../render/clinic-scene';
 import { attachClinicInput } from './clinic-input';
-import type { Mode, ModeHost } from './mode';
+import type { Mode, ModeHost, Settings } from './mode';
 
 const VOICES = { boy: 290, girl: 330, man: 125, woman: 215 };
 
@@ -18,14 +20,23 @@ export class ClinicMode implements Mode {
     if (host.practice) this.art = art = { ...art, nextLabel: NEXT_PUZZLE };
     this.clinic = new Clinic(plan, host.seed, host.wanted && { ailments: host.wanted });
     this.scene = new ClinicScene(this.clinic, art, host.width, host.compact);
+    this.scene.trigger = host.trigger;
     attachClinicInput(host.canvas, {
-      clinic: this.clinic, active: () => this.active, layout: () => this.scene.layout, slots: () => this.scene.slots, aim: host.aim, onNote: host.onNote, toScene: host.toScene, onNext: () => this.next(),
+      clinic: this.clinic, active: () => this.active, layout: () => this.scene.layout, slots: () => this.scene.slots, aim: host.aim, trigger: host.trigger, onNote: host.onNote, toScene: host.toScene, onNext: () => this.next(),
       onRest: (resting) => { this.scene.resting = resting; },
     });
   }
 
   /** Everybody is healthy again; a profession may have something else in store first. */
-  protected next(): void { if (this.host.practice) this.host.practice.next(); else this.clinic.dispatch({ type: 'nextPatient' }); }
+  protected next(): void { if (this.host.practice) this.host.practice.next(); else this.invite(); }
+  /** Off to the waiting room. */
+  protected invite(): void {
+    const { clinic, art } = this;
+    clinic.dispatch({ type: 'invite' });
+    const { guests, players, player } = clinic.state;
+    if (!guests.length) return clinic.dispatch({ type: 'nextPatient' });
+    this.host.wait(guests.map(({ head, ids }) => ({ puppet: headPuppet(head as Head, art.waiting?.(head, ids)), says: art.complaint({ id: ids[0]! } as ReadonlyCase), cactus: ids.includes('cactus') })), players[1 - player], (guest) => clinic.dispatch({ type: 'nextPatient', guest }));
+  }
   /** Fingers belong to the clinic. */
   protected get active(): boolean { return true; }
   get view(): Container { return this.scene.view; }
@@ -34,6 +45,12 @@ export class ClinicMode implements Mode {
   get spoken(): string {
     const { phase, players, player } = this.clinic.state;
     return phase === 'call' ? `${this.art.callAbove} ${players[player]}! ${this.art.callBelow(players[1 - player]!)}.` : this.scene.hint;
+  }
+  /** Steps for the bare finger need no button. */
+  get tool(): string | null {
+    const { clinic } = this;
+    const c = clinic.current;
+    return this.active && clinic.state.phase === 'near' && c && clinic.moveOf(c)?.tool !== null ? clinic.state.tool.active : null;
   }
   get solved(): boolean { const { cases } = this.clinic.state; return cases.length > 0 && cases.every((c) => c.solved); }
   get background(): number { return this.clinic.state.head.look.background; }
@@ -45,7 +62,8 @@ export class ClinicMode implements Mode {
   }
   resize(width: number, compact: boolean): void { this.scene.resize(width, compact); }
   help(): void { this.clinic.dispatch({ type: 'help', steady: true }); }
-  apply({ readable, handSide, calm }: { readable: boolean; handSide: 1 | -1; calm: boolean }): void { Object.assign(this.scene, { readable, handSide, calm }); }
+  apply({ readable, calm, lean }: Settings): void { Object.assign(this.scene, { readable, calm, lean }); }
+  setLevel(level: 'easy' | 'tricky'): void { this.clinic.dispatch({ type: 'level', level }); }
 
   frame(steps: number, dt: number, paused: boolean): void {
     const { clinic, scene } = this;

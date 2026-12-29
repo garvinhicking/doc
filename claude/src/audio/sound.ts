@@ -386,6 +386,12 @@ export class Sound {
   heart(good: boolean): void { this.note(170, 55, 0.13, 'sine', 0.8); this.note(130, 50, 0.13, 'sine', 0.55, 0.14); if (good) this.note(1047, 1047, 0.12, 'triangle', 0.22); }
   /** A key of the telephone, different from place to place. */
   key(x: number): void { this.note(770, 770, 0.14, 'sine', 0.22); this.note(1270 + x * 0.9, 1270 + x * 0.9, 0.14, 'sine', 0.22); }
+  /** Ka-chunk! */
+  staple(): void { this.rumble(1900, 0.05, 1, 0); this.note(190, 90, 0.1, 'square', 0.3); this.rumble(3600, 0.07, 0.8, 0.09); this.note(1400, 700, 0.06, 'triangle', 0.3, 0.09); }
+  /** A rubber band that has had enough. */
+  twang(): void { [620, 880, 540, 760, 480].forEach((f, i) => this.note(f, f * 0.7, 0.11, 'sawtooth', 0.22 - i * 0.03, i * 0.07)); this.rumble(2600, 0.06, 0.8, 0); }
+  /** A strip that comes off in one go. */
+  rip(): void { for (let i = 0; i < 7; i++) this.rumble(2200 + i * 520, 0.05, 0.75, i * 0.028); this.note(420, 1700, 0.2, 'sawtooth', 0.1); }
   healed(): void { [784, 988, 1175, 1568].forEach((f, i) => this.note(f, f * 1.005, 0.3, 'triangle', 0.32, i * 0.075)); }
 
   party(): void {
