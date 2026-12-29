@@ -305,7 +305,7 @@ function drawScrew(g: Graphics, game: DeepReadonly<Screw>, time: number): void {
   // The dial: round to the right until it is full.
   const top = -Math.PI / 2;
   const { x: cx, y: cy } = SCREW;
-  const ring = (from: number, to: number, width: number, color: number): void => { g.moveTo(cx + Math.cos(from) * SCREW_RADIUS, cy + Math.sin(from) * SCREW_RADIUS).arc(cx, cy, SCREW_RADIUS, from, to).stroke({ color, width, cap: 'round' }); };
+  const ring = (from: number, to: number, width: number, color: number): void => { if (Math.abs(to - from) > 0.001) g.beginPath().arc(cx, cy, SCREW_RADIUS, from, to).stroke({ color, width, cap: 'round' }); };
   ring(top, top + Math.PI * 1.999, 30, INK);
   ring(top, top + Math.PI * 1.999, 19, fits ? GREEN : 0xffffff);
   if (!fits && share > 0) ring(top, top + share * Math.PI * 1.999, 19, 0xffd21f);
@@ -331,7 +331,7 @@ function drawSpread(g: Graphics, game: DeepReadonly<Spread>, time: number): void
   const [cx, cy, r] = [0, 92, 96];
   const angle = (v: number): number => Math.PI * (1 + v);
   inkShape(g, [...ellipse(cx, cy, r + 14, r + 14, 40).filter(([, y]) => y <= cy + 1).sort((a, b) => a[0] - b[0]), [cx + r + 14, cy + 16], [cx - r - 14, cy + 16]], { fill: 0xffffff, line: 7 });
-  const arc = (a: number, b: number, color: number, width: number): void => { g.moveTo(cx + Math.cos(angle(a)) * (r - 14), cy + Math.sin(angle(a)) * (r - 14)).arc(cx, cy, r - 14, angle(a), angle(b)).stroke({ color, width }); };
+  const arc = (a: number, b: number, color: number, width: number): void => { g.beginPath().arc(cx, cy, r - 14, angle(a), angle(b)).stroke({ color, width }); };
   arc(0, 1, 0xffc9d8, 30);
   arc(from, to, GREEN, 30);
   const good = game.open >= from && game.open <= to;

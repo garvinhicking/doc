@@ -17,6 +17,8 @@ const MOVES: Record<Move['way'], Move> = {
   dial: { tool: null, way: 'dial', at: [p(-200, 500)], to: [p(200, 500)], amount: 1 },
   guess: { tool: null, way: 'guess', at: [p(-100, 600), p(100, 600)], amount: 3 },
   seek: { tool: 'a', way: 'seek', at: [p(-200, 300), p(200, 300)], amount: 0.5, reach: 40 },
+  surf: { tool: null, way: 'surf', at: [p(0, 430)], to: [p(290, 250)], amount: 0.8, reach: 400 },
+  dig: { tool: null, way: 'dig', at: [p(-120, 300), p(120, 300)], to: [p(0, 700), p(0, 700)], amount: 300, reach: 100 },
   balance: { tool: null, way: 'balance', at: [p(0, 600)], amount: 0.8, reach: 200 },
   choose: { tool: null, way: 'choose', at: [p(-100, 600), p(100, 600)], amount: 1 },
 };

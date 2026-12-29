@@ -302,7 +302,7 @@ function drawBellyCase(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): v
   bigBelly(g, m, skin);
   const odd = c.variant;
   if (c.step < 2 && !c.solved) ([[-210, 330], [-70, 260], [80, 330], [210, 260]] as const).forEach(([x, y], i) => { drawMole(g, i === odd, x, y, 0.85, i, time); if (c.step === 1 || c.parts[i] === 1) g.circle(x, y, 62).stroke({ color: 0xffd21f, width: 8 }); });
-  else { drawMole(g, true, 0, 400, 2.1, 0, time); const ring = total(c, 2); if (ring > 0) g.moveTo(0, 245).arc(0, 400, 155, -Math.PI / 2, -Math.PI / 2 + ring * Math.PI * 2 - 0.001).stroke({ color: 0x9b59f0, width: 17 }); }
+  else { drawMole(g, true, 0, 400, 2.1, 0, time); const ring = total(c, 2); if (ring > 0) g.beginPath().arc(0, 400, 155, -Math.PI / 2, -Math.PI / 2 + ring * Math.PI * 2 - 0.001).stroke({ color: 0x9b59f0, width: 17 }); }
   if (c.solved) sparkles(g, 0, 420, time, 280);
 }
 function drawMole(g: Graphics, odd: boolean, x: number, y: number, k: number, i: number, time: number): void {
@@ -379,7 +379,7 @@ function drawTick(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void {
     face(g, x, y - 6 * k, 1 * k, far > 0 ? 'scared' : 'cross', time);
   }
   const ring = c.step === 3 || c.solved ? total(c, 3) : 0;
-  if (ring > 0) g.moveTo(40, 330).arc(40, 420, 90, -Math.PI / 2, -Math.PI / 2 + ring * Math.PI * 2 - 0.001).stroke({ color: 0x9b59f0, width: 14 });
+  if (ring > 0) g.beginPath().arc(40, 420, 90, -Math.PI / 2, -Math.PI / 2 + ring * Math.PI * 2 - 0.001).stroke({ color: 0x9b59f0, width: 14 });
   if (c.solved) sparkles(g, 0, 410, time, 240);
 }
 

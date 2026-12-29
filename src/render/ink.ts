@@ -122,7 +122,7 @@ export function inkStroke(g: Graphics, points: readonly Pt[], width: number, col
 /** Fills up clockwise from the top; everywhere the sign for "stay there". */
 export function progressRing(g: Graphics, x: number, y: number, r: number, share: number): void {
   if (share <= 0) return;
-  const arc = (width: number, color: number, alpha: number, to: number): void => { g.moveTo(x, y - r).arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + to * Math.PI * 2).stroke({ color, width, alpha }); };
+  const arc = (width: number, color: number, alpha: number, to: number): void => { if (to > 0) g.beginPath().arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + to * Math.PI * 2).stroke({ color, width, alpha }); };
   arc(24, INK, 0.3, 1);
   arc(24, INK, 1, Math.min(1, share));
   arc(14, 0xffd21f, 1, Math.min(1, share));

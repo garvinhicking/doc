@@ -327,7 +327,7 @@ export function drawField(g: Graphics, c: ReadonlyCase, m: Moment): void {
   const calm = 1 + Math.sin(time * 2) * 0.03;
   inkShape(g, starPoly(STAR.x, STAR.y, 5, 78 * calm, 42 * calm, 0), { fill: 0xffd21f, line: 8, shade: true, lit: 0.88 });
   face(g, STAR.x, STAR.y - 2, 0.95, c.step > 0 || c.solved);
-  if (during(c, 0) && c.parts[0]! > 0) g.moveTo(0, STAR.y - 100).arc(0, STAR.y, 100, -Math.PI / 2, -Math.PI / 2 + c.parts[0]! * Math.PI * 2).stroke({ color: 0x3fdc5a, width: 13 });
+  if (during(c, 0) && c.parts[0]! > 0) g.beginPath().arc(0, STAR.y, 100, -Math.PI / 2, -Math.PI / 2 + c.parts[0]! * Math.PI * 2).stroke({ color: 0x3fdc5a, width: 13 });
   const fly = (x: number, y: number, k: number): void => {
     g.circle(x, y + 16 * k, 58 * k).fill({ color: 0xe8ff7a, alpha: 0.22 }).circle(x, y + 16 * k, 38 * k).fill({ color: 0xe8ff7a, alpha: 0.35 });
     const flap = Math.sin(time * 20) * 0.2;

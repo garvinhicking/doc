@@ -75,7 +75,7 @@ export class LoupeView {
     // Handle to the upper right, out of the way of the hand.
     inkShape(g, smooth([[222, -262], [262, -222], [420, -372], [398, -432], [352, -410]], true, 5), { fill: 0xff3d8b, line: 10, shade: true, lit: 0.86 });
     g.circle(0, 0, R + 12).stroke({ color: INK, width: 42 }).circle(0, 0, R + 12).stroke({ color: 0xffc21a, width: 24 });
-    g.moveTo(Math.cos(-2.6) * (R + 16), Math.sin(-2.6) * (R + 16)).arc(0, 0, R + 16, -2.6, -1.7).stroke({ color: 0xffffff, width: 8, cap: 'round' });
+    g.beginPath().arc(0, 0, R + 16, -2.6, -1.7).stroke({ color: 0xffffff, width: 8, cap: 'round' });
     for (let i = 0; i < 8; i++) {
       const a = i * 0.785 + 0.4;
       g.circle(Math.cos(a) * (R + 12), Math.sin(a) * (R + 12), 6).fill(INK);
@@ -370,7 +370,7 @@ export class LoupeView {
       const p = steadyAt(fine);
       const inside = tool.down && Math.hypot(x - p.x, y - p.y) < reach;
       g.circle(p.x, p.y, reach).fill({ color: inside ? 0x5cf06a : 0xffffff, alpha: 0.45 }).circle(p.x, p.y, reach).stroke({ color: INK, width: 10 }).circle(p.x, p.y, reach).stroke({ color: inside ? 0x5cf06a : 0xffd21f, width: 5 });
-      g.moveTo(p.x, p.y - reach - 14).arc(p.x, p.y, reach + 14, -Math.PI / 2, -Math.PI / 2 + Math.max(0.01, fine.progress) * Math.PI * 2).stroke({ color: 0xc27bff, width: 12 });
+      g.beginPath().arc(p.x, p.y, reach + 14, -Math.PI / 2, -Math.PI / 2 + Math.max(0.01, fine.progress) * Math.PI * 2).stroke({ color: 0xc27bff, width: 12 });
       // The numb patch grows.
       g.poly(flat(starPoly(p.x, p.y, 9, 12 + fine.progress * 20, 8 + fine.progress * 14, time))).fill({ color: 0xc27bff, alpha: 0.8 });
     }
@@ -396,9 +396,8 @@ export class LoupeView {
     // Heat climbs along the left rim.
     const from = Math.PI * 1.22;
     const span = Math.PI * 0.44;
-    const [sx, sy] = [Math.cos(from - span) * (R + 12), Math.sin(from - span) * (R + 12)];
-    e.moveTo(sx, sy).arc(0, 0, R + 12, from - span, from).stroke({ color: INK, width: 26, cap: 'round' });
-    if (fine.heat > 0.01) e.moveTo(sx, sy).arc(0, 0, R + 12, from - span, from - span + span * fine.heat).stroke({ color: mix(0xffd21f, 0xff2a1a, fine.heat), width: 15, cap: 'round' });
+    e.beginPath().arc(0, 0, R + 12, from - span, from).stroke({ color: INK, width: 26, cap: 'round' });
+    if (fine.heat > 0.01) e.beginPath().arc(0, 0, R + 12, from - span, from - span + span * fine.heat).stroke({ color: mix(0xffd21f, 0xff2a1a, fine.heat), width: 15, cap: 'round' });
     const [hx, hy] = [Math.cos(from) * (R + 12), Math.sin(from) * (R + 12)];
     inkShape(e, smooth([[0, -34], [18, -6], [22, 14], [0, 28], [-22, 14], [-12, 0], [-10, -14]].map(([p, q]): Pt => [hx + p!, hy + q!]), true, 5), { fill: fine.hot && Math.sin(time * 18) > 0 ? 0xffffff : 0xff6a1f, line: 6 });
   }
@@ -428,7 +427,7 @@ export class LoupeView {
         const t = (time * (1 + fine.near * 3) + i / 2) % 1;
         g.circle(x, y, 40 + t * 70).stroke({ color: mix(0xff3d3d, 0x7dffb0, wave), width: 7 * (1 - t), alpha: 1 - t });
       }
-      if (fine.held > 0) g.moveTo(x, y - 58).arc(x, y, 58, -Math.PI / 2, -Math.PI / 2 + fine.held * Math.PI * 2).stroke({ color: 0xffd21f, width: 13 });
+      if (fine.held > 0) g.beginPath().arc(x, y, 58, -Math.PI / 2, -Math.PI / 2 + fine.held * Math.PI * 2).stroke({ color: 0xffd21f, width: 13 });
     }
   }
 }

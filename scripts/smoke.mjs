@@ -134,6 +134,8 @@ async function treatment() {
   await until('(s) => s.tool.active === "drill"');
   await tap(...mid(layout.trayNext));
   await page.waitForFunction(() => window.debug.layout().slots.some((s) => s.tool === 'brush'), null, { timeout: 5000 });
+  // The tray slides in first; on a busy computer that takes a while.
+  await page.waitForTimeout(900);
   await tap(...mid(layout.sign));
   await until('(s) => s.tool.active === null');
 }
@@ -1402,6 +1404,11 @@ async function clinic(name, profession, width, height, query, cases, after, dire
       await wait(60);
     }
     if (move.way === 'hold' || move.way === 'seek') await wait(move.amount * 1000 + 120);
+    else if (move.way === 'dig') {
+      await line(Array.from({ length: 26 }, (_, i) => ({ x: at.x + Math.cos(i * 0.7) * 56, y: at.y + Math.sin(i * 0.7) * 56 })));
+      await line([{ x: (at.x + move.to[index].x) / 2, y: (at.y + move.to[index].y) / 2 }, move.to[index]]);
+    }
+    else if (move.way === 'surf') await wait(move.amount * 1000 + 1400);
     else if (move.way === 'press') await wait(move.amount * 760);
     else if (move.way === 'rub') await line(Array.from({ length: 9 }, (_, i) => ({ x: at.x + (i % 2 ? -62 : 62), y: at.y })));
     else if (move.way === 'turn') await line(Array.from({ length: 12 }, (_, i) => ({ x: at.x + Math.cos(i * 0.9) * 120, y: at.y + Math.sin(i * 0.9) * 100 })));
@@ -2255,6 +2262,10 @@ const tests = [
   () => clinic('labSugar', 'trauma', 667, 375, '&seed=4', 'sugar'),
   () => clinic('labStrips', 'trauma', 844, 390, '&seed=5', 'strips'),
   () => clinic('labSinking', 'trauma', 844, 390, '&seed=6', 'sinking'),
+  () => clinic('surf', 'ent', 844, 390, '&seed=8', 'surf', mine),
+  () => clinic('surfBig', 'ent', 1180, 820, '&seed=5', 'surf', mine),
+  () => clinic('gold', 'ent', 1180, 820, '&seed=8', 'gold', mine),
+  () => clinic('goldPhone', 'ent', 667, 375, '&seed=9', 'gold', mine),
   () => clinic('entChecks', 'ent', 1180, 820, '&seed=8', 'fever,taste,swabbing', mine),
   () => clinic('entChecksPhone', 'ent', 667, 375, '&seed=9', 'tympano,beeps', mine),
   () => clinic('stereo', 'optics', 844, 390, '&seed=8', 'stereo', hunt),

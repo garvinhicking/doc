@@ -73,7 +73,7 @@ export class BellyToolArt implements Art {
         inkShape(g, smooth([[-80, 110], [-86, 30], [-50, -34], [0, -52], [50, -34], [86, 30], [80, 110]], true, 6), { fill: 0xffffff, line: 8, shade: 0xc9d3f7, lit: 0.9 });
         for (const [i, c] of [0x3fdc5a, 0xa5e52d, 0xffd21f, 0xff8a1f, 0xff3d3d].entries()) {
           const a = Math.PI + (i / 5) * Math.PI;
-          g.arc(0, 74, 62, a + 0.04, a + Math.PI / 5 - 0.04).stroke({ color: c, width: 19 });
+          g.beginPath().arc(0, 74, 62, a + 0.04, a + Math.PI / 5 - 0.04).stroke({ color: c, width: 19 });
         }
         break;
       case 'rod':

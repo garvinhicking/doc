@@ -125,7 +125,7 @@ export class RecallScene extends FinaleFrame {
       g.ellipse(x + 6, py + 12, 46, 36).fill({ color: 0x8a6a4a, alpha: 0.35 });
       inkShape(g, ellipse(x, py - up, 44, 40, 28), { fill: 0xdfe6ff, line: 8, shade: 0x9aa6d8, lit: 0.86 });
       for (const a of [turn, turn + Math.PI / 2]) inkStroke(g, [[x - Math.cos(a) * 26, py - up - Math.sin(a) * 23], [x, py - up], [x + Math.cos(a) * 26, py - up + Math.sin(a) * 23]], 13, INK, 0);
-      if (out > 0) g.moveTo(x, py - 66).arc(x, py, 66, -Math.PI / 2, -Math.PI / 2 + out * Math.PI * 2).stroke({ color: 0x3fdc5a, width: 13 });
+      if (out > 0) g.beginPath().arc(x, py, 66, -Math.PI / 2, -Math.PI / 2 + out * Math.PI * 2).stroke({ color: 0x3fdc5a, width: 13 });
     });
   }
 

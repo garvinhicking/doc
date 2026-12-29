@@ -56,3 +56,53 @@ Die HNO-Praxis MUST Fiebermessen im Ohr, Piep-Test, Trommelfell-Test, Geschmacks
 #### Scenario: Abstrich
 - **WHEN** beide Mandeln abgetupft sind
 - **THEN** kommt das Stäbchen in ein Röhrchen
+
+### Requirement: Goldgrab
+Die HNO-Praxis MUST die Aufgabe „Goldgrab“ anbieten: passende Fingergröße wählen, Popel mit dem Finger herauskratzen, einen Goldklumpen freilegen, ihn herausziehen und in einem Safe verschließen.
+
+#### Scenario: Fingergröße
+- **WHEN** ein zu dicker oder zu dünner Finger gewählt wird
+- **THEN** sagt ein Satz, warum er nicht passt, und es darf neu gewählt werden
+
+#### Scenario: Popeln wie ein Bagger
+- **WHEN** im Kreis um einen Popel gepopelt wird
+- **THEN** krümmt und dreht sich der sichtbare Finger mit seinen Gelenken, bis der Popel am Nagel klebt, und er wird auf dem Taschentuch abgeladen
+
+#### Scenario: Losgelassen
+- **WHEN** der Popel unterwegs losgelassen wird
+- **THEN** rutscht er zurück, bleibt aber locker und kann sofort wieder gepackt werden
+
+#### Scenario: Schmutziger Nagel
+- **WHEN** wieder ein Popel abgeladen ist
+- **THEN** ist der Fingernagel dreckiger und schleimiger als vorher
+
+#### Scenario: Freilegen
+- **WHEN** alle Popel weggekratzt sind
+- **THEN** blitzt der Goldklumpen unter einer letzten Kruste hervor
+
+#### Scenario: Herausziehen
+- **WHEN** der Goldklumpen ganz herausgezogen ist
+- **THEN** gibt es Fanfare, Konfetti und Jubel
+
+#### Scenario: Safe
+- **WHEN** der Klumpen im Safe liegt und das Rad gedreht wird
+- **THEN** ist der Safe zu und die Aufgabe geschafft
+
+### Requirement: Wellenreiter
+Die HNO-Praxis MUST die Aufgabe „Wellenreiter“ anbieten. Ein Finger MUST zugleich das Tempo (links langsamer, rechts schneller) und die Höhe (oben höher, unten tiefer) der Welle steuern. Die gesuchte Welle MUST zu sehen und zu hören sein.
+
+#### Scenario: Ton getroffen
+- **WHEN** Tempo und Höhe passen
+- **THEN** läuft ein Ring, und nach fünf Sekunden ist der Ton gefunden
+
+#### Scenario: Nur eines passt
+- **WHEN** nur das Tempo oder nur die Höhe stimmt
+- **THEN** läuft der Ring nicht, und der Zettel sagt, was noch fehlt
+
+#### Scenario: Abgerutscht
+- **WHEN** der Finger abrutscht oder loslässt
+- **THEN** läuft der Ring langsam zurück, aber nicht auf einmal
+
+#### Scenario: Ohne Ton
+- **WHEN** der Ton aus ist
+- **THEN** ist die Aufgabe allein mit den Augen zu lösen

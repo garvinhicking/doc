@@ -350,7 +350,7 @@ function drawChest(back: Graphics, g: Graphics, c: ReadonlyCase, m: Moment, skin
     inkShape(g, ellipse(0, 610, 92, 60, 30), { fill: skin, line: 6, shade: true, lit: 0.92 });
     g.ellipse(0, 622, 9, 7).fill(shadeOf(skin, 0.5));
     for (const s of [-1, 1]) inkStroke(g, [[s * 130, 560], [s * 152, 610], [s * 130, 660]], 13, 0xffffff, 0.3);
-    if (c.parts[0]! > 0) g.moveTo(0, 494).arc(0, 610, 116, -Math.PI / 2, -Math.PI / 2 + c.parts[0]! * Math.PI * 2).stroke({ color: 0xffd21f, width: 15 });
+    if (c.parts[0]! > 0) g.beginPath().arc(0, 610, 116, -Math.PI / 2, -Math.PI / 2 + c.parts[0]! * Math.PI * 2).stroke({ color: 0xffd21f, width: 15 });
   }
   if (c.step === 2 && !c.solved) {
     inkShape(g, wonkyBox(-172, 372, 344, 420, 44, 4), { fill: 0x3b2f63, line: 10, shade: true, lit: 0.95 });

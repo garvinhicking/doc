@@ -158,7 +158,7 @@ export const createTraumaTool = (id: string): SimpleTool => {
       inkShape(moving, smooth([[-22, 88], [22, 88], [66 - squeeze * 42, 160], [54 - squeeze * 26, 270], [0, 300], [-54 + squeeze * 26, 270], [-66 + squeeze * 42, 160]], true, 6), { fill: 0x2f9bff, line: 8, shade: true, lit: 0.88 });
       if (!working) moving.rotation = Math.sin(time * 2) * 0.01;
     });
-    case 'probe': return new SimpleTool(id, draw, (_, moving, time, working) => { if (working) for (let i = 0; i < 3; i++) { const t = (time * 1.6 + i / 3) % 1; moving.arc(0, 0, 40 + t * 90, -2.4, -0.74).stroke({ color: 0x3a7bff, width: 8 * (1 - t) + 2, alpha: 1 - t }); } });
+    case 'probe': return new SimpleTool(id, draw, (_, moving, time, working) => { if (working) for (let i = 0; i < 3; i++) { const t = (time * 1.6 + i / 3) % 1; moving.beginPath().arc(0, 0, 40 + t * 90, -2.4, -0.74).stroke({ color: 0x3a7bff, width: 8 * (1 - t) + 2, alpha: 1 - t }); } });
     case 'torch': return new SimpleTool(id, draw, (_, moving, time) => { moving.poly([-34, 0, 34, 0, 92, -130, -92, -130]).fill({ color: 0xfff9b0, alpha: 0.45 + Math.sin(time * 9) * 0.05 }); });
     case 'bandage': case 'tape': return new SimpleTool(id, draw, (base, _, time, working) => { base.rotation = working ? Math.sin(time * 12) * 0.12 : 0; });
     default: return new SimpleTool(id, draw, shiver(26, 5));

@@ -16,6 +16,12 @@ export function follow(clinic: Clinic, hint: Hint): void {
   const c = clinic.current!;
   switch (move.way) {
     case 'hold': touch(clinic, at); wait(clinic, move.amount + 0.05); return touch(clinic, at, false);
+    case 'dig': {
+      // Round and round, then out with it.
+      const [from, to] = [move.at[index]!, move.to![index]!];
+      return stroke(clinic, [...Array.from({ length: 60 }, (_, i) => ({ x: from.x + Math.cos(i * 0.5) * 50, y: from.y + Math.sin(i * 0.5) * 50 })), { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, to]);
+    }
+    case 'surf': touch(clinic, at); wait(clinic, move.amount + 1.2); return touch(clinic, at, false);
     case 'balance':
       for (let i = 0; i < 2400 && clinic.current === c && clinic.moveOf(c) === move; i++) { touch(clinic, (clinic.next() as { at: Point }).at); clinic.tick(); }
       return touch(clinic, at, false);

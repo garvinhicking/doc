@@ -42,7 +42,11 @@ export type Way =
   /** One of the places is right: find it, guided by how close the tip is, and stay there for `amount` seconds. */
   | 'seek'
   /** Somebody sways; the finger holds against it, left and right of the place, for `amount` seconds in balance. */
-  | 'balance';
+  | 'balance'
+  /** Bring speed (left and right) and height (up and down) of a wave to the wanted ones and keep them for `amount` seconds; `to` is half the size of the field. */
+  | 'surf'
+  /** Like an excavator: scrape round each place for `amount` pixels until it comes loose and hangs at the finger, then carry it to `to`. */
+  | 'dig';
 
 export interface Move {
   /** `null` is the bare finger. */
@@ -64,6 +68,8 @@ export interface Move {
   keeps?: boolean;
   /** Good is what meets the ring, not what keeps an even pace; beside it counts a little. */
   onRing?: boolean;
+  /** How near a piece has to come to its place, if the usual is too strict. */
+  snap?: number;
 }
 /** Fingers may miss a place in the overview by this much. */
 export const ZONE_SLACK = 34;
@@ -153,6 +159,10 @@ export type ClinicEvent =
   | { type: 'missed'; id: string; index: number }
   /** Too much pressure. */
   | { type: 'splashed'; id: string; at: Point }
+  /** Something has come loose and hangs at the finger. */
+  | { type: 'loaded'; id: string; index: number; at: Point }
+  /** A quarter of the scraping is done. */
+  | { type: 'scraped'; id: string; index: number; at: Point }
   | { type: 'beat'; good: boolean; count: number }
   | { type: 'picked'; id: string; index: number }
   | { type: 'stepDone'; id: string; step: number }
@@ -226,7 +236,13 @@ const onSlider = (from: Point, to: Point, reach: number, x: number, y: number): 
   const far = ((x - from.x) * dx + (y - from.y) * dy) / len;
   return Math.abs((x - from.x) * dy - (y - from.y) * dx) / len <= reach && far >= -reach && far <= len + reach;
 };
+/** Scraped so far a thing comes loose; the rest is the way out. */
+export const LOOSE = 0.6;
+const DUMP = 105;
 const DIAL_EXACT = 0.07;
+export const SURF_EXACT = { easy: 0.14, tricky: 0.1 } as const;
+/** How far speed and height are off, in halves of the field: right of the goal is too fast, below it is too low. */
+export const surfOff = (pieces: readonly Readonly<Point>[], half: Point): Point => ({ x: (pieces[0]!.x - pieces[1]!.x) / half.x, y: (pieces[0]!.y - pieces[1]!.y) / half.y });
 const SAMPLE = 14;
 /** From here on it gets warmer. */
 const EARSHOT = 260;
@@ -558,7 +574,8 @@ export class Clinic {
     this.over = this.tapped = -1;
     c.parts = ['turn', 'beat', 'dial', 'choose', 'seek', 'balance'].includes(move.way) ? [0] : move.way === 'guess' ? Array.from({ length: move.amount }, () => 0) : move.at.map(() => 0);
     c.answers = move.way === 'guess' || move.way === 'seek' ? c.parts.map(() => (move.look ? c.variant : this.rng.int(0, move.at.length - 1))) : [];
-    c.pieces = move.way === 'fit' ? move.at.map((p) => ({ x: p.x, y: p.y })) : [];
+    if (move.way === 'dig') c.target = -1;
+    c.pieces = move.way === 'fit' || move.way === 'dig' ? move.at.map((p) => ({ x: p.x, y: p.y })) : move.way === 'surf' ? this.waves(move) : [];
     c.value = 0;
     if (move.way === 'beat') this.data.beat = { at: -9, good: false, inTime: 0 };
     if (move.way === 'dial') {
@@ -632,7 +649,7 @@ export class Clinic {
     const move = this.ready(c);
     if (!finger || !move) this.byFinger = false;
     // Holding against something is done by the finger itself, wherever a tip would be.
-    else if (move.way === 'balance') this.byFinger = true;
+    else if (move.way === 'balance' || move.way === 'surf' || move.way === 'dig') this.byFinger = true;
     else if (this.held < 0 && !(this.doneAt && dist(this.doneAt, (this.byFinger ? finger : tip).x, (this.byFinger ? finger : tip).y) < MOVED)) {
       this.doneAt = null;
       this.byFinger = !this.hits(c, move, tip) && this.hits(c, move, finger);
@@ -655,7 +672,7 @@ export class Clinic {
       case 'turn': { const far = dist(first!, x, y); return far >= HUB && far <= (move.reach ?? 300); }
       case 'dial': return onSlider(first!, move.to![0]!, reach, x, y);
       case 'seek': return dist(move.at[c.answers[0]!]!, x, y) <= reach;
-      case 'balance': return true;
+      case 'balance': case 'surf': case 'dig': return true;
     }
   }
 
@@ -682,6 +699,11 @@ export class Clinic {
       case 'tap': {
         const i = this.placeAt(c, move, x, y);
         return i < 0 ? undefined : this.tap(c, move, i);
+      }
+      case 'dig': {
+        const i = this.placeAt(c, move, x, y);
+        if (i >= 0 && c.parts[i]! >= LOOSE) this.load(c, i, x, y);
+        return;
       }
       case 'sequence': {
         const i = c.parts.findIndex((p) => p < 1);
@@ -757,6 +779,27 @@ export class Clinic {
         this.idle = 0;
         return this.grow(c, move, i, Math.hypot(x - ax, y - ay) / move.amount);
       }
+      case 'dig': {
+        tool.working = true;
+        this.idle = 0;
+        if (held >= 0) {
+          c.pieces[held] = { x, y };
+          if (dist(move.to![held]!, x, y) > DUMP) return;
+          c.target = -1;
+          return this.grow(c, move, held, 1);
+        }
+        const i = this.placeAt(c, move, x, y);
+        if (i < 0) return;
+        const at = move.at[i]!;
+        // Any scratching loosens it; how far one has gone round turns the finger.
+        const change = Math.atan2(y - at.y, x - at.x) - Math.atan2(ay - at.y, ax - at.x);
+        c.value += Math.atan2(Math.sin(change), Math.cos(change));
+        const before = Math.floor((c.parts[i]! / LOOSE) * 4);
+        c.parts[i] = Math.min(LOOSE, c.parts[i]! + (Math.hypot(x - ax, y - ay) / move.amount) * LOOSE);
+        if (Math.floor((c.parts[i]! / LOOSE) * 4) > before) this.emit({ type: 'scraped', id: c.id, index: i, at: { x, y } });
+        if (c.parts[i]! >= LOOSE) this.load(c, i, x, y);
+        return;
+      }
       case 'trace':
         for (let i = c.parts.findIndex((p) => p < 1); i >= 0 && i < c.parts.length && c.step >= 0 && dist(move.at[i]!, x, y) <= reach; i++) {
           tool.working = true;
@@ -777,6 +820,8 @@ export class Clinic {
         return this.grow(c, move, 0, Math.min(turn, 0.2) / move.amount);
       }
       case 'pull': {
+        // A slow thing is also taken by a finger that comes across it.
+        if (held < 0 && move.slow) { this.held = this.placeAt(c, move, x, y); if (this.held >= 0) c.value = c.parts[this.held]!; return; }
         if (held < 0) return;
         if (move.free) {
           tool.working = true;
@@ -799,7 +844,7 @@ export class Clinic {
         this.idle = 0;
         c.pieces[held] = { x: Math.max(DESK.left, Math.min(DESK.right, x)), y: Math.max(DESK.top, Math.min(DESK.bottom, y)) };
         const goal = move.to![held]!;
-        if (dist(goal, x, y) > SNAP) return;
+        if (dist(goal, x, y) > (move.snap ?? SNAP)) return;
         c.pieces[held] = { x: goal.x, y: goal.y };
         return this.grow(c, move, held, 1);
       }
@@ -820,6 +865,13 @@ export class Clinic {
     }
   }
 
+  /** Now it sticks to the finger. */
+  private load(c: Case, i: number, x: number, y: number): void {
+    this.held = i;
+    c.target = i;
+    c.pieces[i] = { x, y };
+    this.emit({ type: 'loaded', id: c.id, index: i, at: { x, y } });
+  }
   private letGo(): void {
     const c = this.current;
     const move = c && this.ready(c);
@@ -831,7 +883,7 @@ export class Clinic {
     } else if (move.way === 'dial') {
       if (Math.abs(c.value - c.target) <= DIAL_EXACT) this.grow(c, move, 0, 1);
       else this.emit({ type: 'slipped', id: c.id });
-    } else if (move.way === 'pull' && !move.slow && c.parts[this.held]! < 1) this.emit({ type: 'slipped', id: c.id });
+    } else if (((move.way === 'pull' && !move.slow) || move.way === 'dig') && c.parts[this.held]! < 1) this.emit({ type: 'slipped', id: c.id });
   }
 
   private grow(c: Case, move: Move, i: number, by: number): void {
@@ -889,6 +941,8 @@ export class Clinic {
     const s = this.data;
     s.time += STEP;
     this.sway();
+    this.surf();
+    this.settle();
     if (s.phase === 'alarm' && s.time - s.since > ALARM_SECONDS) return this.approach(this.plan.ailments[this.plan.urgent!]!.zone);
     if (s.phase === 'dance' && s.time - s.since > DANCE_SECONDS) return this.withdraw();
     if (s.phase !== 'near') return;
@@ -945,6 +999,40 @@ export class Clinic {
     if (Math.abs(c.value) < STEADY) this.grow(c, move, 0, STEP / move.amount);
   }
 
+  /** Where the wave is and where it has to go, never close together at the beginning. */
+  private waves(move: Move): Point[] {
+    const [{ x, y }, half] = [move.at[0]!, move.to![0]!];
+    const side = (): number => (this.rng.chance(0.5) ? 1 : -1) * this.rng.range(0.35, 0.8);
+    const [a, b] = [side(), side()];
+    return [{ x: x - Math.sign(a) * half.x * 0.55, y: y - Math.sign(b) * half.y * 0.55 }, { x: x + a * half.x, y: y + b * half.y }];
+  }
+  private surf(): void {
+    const c = this.current;
+    const move = c && this.moveOf(c);
+    if (!c || move?.way !== 'surf' || this.data.phase !== 'near') return;
+    const { tool, level } = this.data;
+    const now = c.pieces[0]!;
+    const [mid, half] = [move.at[0]!, move.to![0]!];
+    if (tool.down) for (const k of ['x', 'y'] as const) now[k] += (Math.max(mid[k] - half[k], Math.min(mid[k] + half[k], this.spot[k])) - now[k]) * Math.min(1, STEP * 7);
+    const off = surfOff(c.pieces, half);
+    // 0 only as long as nobody has touched it.
+    c.value = tool.down || c.value > 0 ? Math.max(0.01, 1 - Math.hypot(off.x, off.y) / 1.2) : 0;
+    // Once caught the wave carries a little.
+    const near = SURF_EXACT[level] * (c.parts[0]! > 0 ? 1.3 : 1);
+    if (tool.down) { tool.working = true; this.idle = 0; }
+    if (tool.down && Math.abs(off.x) < near && Math.abs(off.y) < near) return this.grow(c, move, 0, STEP / move.amount);
+    c.parts[0] = Math.max(0, c.parts[0]! - (STEP / move.amount) * 0.8);
+  }
+
+  /** What was let go on the way slips back to where it was, still loose. */
+  private settle(): void {
+    const c = this.current;
+    const move = c && this.moveOf(c);
+    if (!c || move?.way !== 'dig' || this.held >= 0) return;
+    c.target = -1;
+    c.pieces = move.at.map((p) => ({ x: p.x, y: p.y }));
+  }
+
   /** One moment of looking for the right spot, `far` away from it. */
   private seek(c: Case, move: Move, far: number): void {
     const s = this.data;
@@ -978,9 +1066,9 @@ export class Clinic {
     const c = s.phase === 'near' ? this.current : null;
     const move = c && this.moveOf(c);
     if (!c || !move) return null;
-    const index = Math.max(0, c.parts.findIndex((p) => p < 1));
+    const index = move.way === 'dig' && this.held >= 0 ? this.held : Math.max(0, c.parts.findIndex((p) => p < 1));
     const [from, to] = [move.at[0]!, move.to?.[0]];
-    const at = move.way === 'balance' ? { x: from.x - windAt(s.time) * (move.reach ?? REACH), y: from.y } : move.way === 'fit' ? c.pieces[index]! : move.way === 'dial' ? { x: from.x + (to!.x - from.x) * c.value, y: from.y + (to!.y - from.y) * c.value } : move.way === 'guess' || move.way === 'seek' ? move.at[c.answers[index]!]! : move.slow ? handleOf(c, move, index) : move.at[index]!;
+    const at = move.way === 'dig' ? (this.held >= 0 ? move.to! : move.at)[index]! : move.way === 'surf' ? c.pieces[1]! : move.way === 'balance' ? { x: from.x - windAt(s.time) * (move.reach ?? REACH), y: from.y } : move.way === 'fit' ? c.pieces[index]! : move.way === 'dial' ? { x: from.x + (to!.x - from.x) * c.value, y: from.y + (to!.y - from.y) * c.value } : move.way === 'guess' || move.way === 'seek' ? move.at[c.answers[index]!]! : move.slow ? handleOf(c, move, index) : move.at[index]!;
     return { kind: 'move', id: c.id, move, index, at };
   }
 }

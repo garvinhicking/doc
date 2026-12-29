@@ -356,6 +356,8 @@ export class Sound {
   fart(): void { [0, 0.09, 0.17, 0.27, 0.4].forEach((t, i) => this.note(150 - i * 14, 78 - i * 5, 0.13 + i * 0.02, 'sawtooth', 0.34, t)); this.rumble(300, 0.5, 0.6, 0); }
   snip(): void { this.rumble(5200, 0.05, 0.6, 0); this.note(2600, 1500, 0.05, 'triangle', 0.3); this.rumble(6400, 0.05, 0.5, 0.07); this.note(1900, 2900, 0.04, 'triangle', 0.2, 0.07); }
   put(): void { this.note(520, 180, 0.11, 'triangle', 0.75); this.note(2100, 1900, 0.18, 'sine', 0.16, 0.02); }
+  /** A soft tone for the ear: 0 low to 1 high, 0 quiet to 1 loud. Never as loud as anything else. */
+  hum(pitch: number, loud: number): void { const f = 240 * 2 ** (pitch * 2); this.note(f, f, 0.24, 'sine', 0.07 + loud * 0.13); }
   /** Closer is higher. */
   ping(near: number): void { this.note(620 + near * 900, 620 + near * 900, 0.07, 'sine', 0.3); }
   hot(): void { this.rumble(4200, 0.6, 0.6, 0); this.note(900, 240, 0.4, 'sawtooth', 0.12); }
@@ -367,6 +369,13 @@ export class Sound {
   /** A skin that is tuned well */
   /** Somebody knocks on a big barrel. */
   tock(): void { this.note(300, 210, 0.07, 'square', 0.22); this.rumble(900, 0.05, 0.6, 0); }
+  /** Something soft and sticky gives way. */
+  squish(): void { this.rumble(520, 0.1, 0.7, 0); this.note(210, 95, 0.12, 'sine', 0.4); this.note(520, 260, 0.06, 'triangle', 0.14, 0.05); }
+  /** Everybody shouts hurray and claps. */
+  cheer(): void {
+    for (const p of [210, 300, 420]) this.voice([p, p * 1.5, p * 1.45, p * 1.05, p * 1.6, p * 1.5], [Sound.O, Sound.A, Sound.A, Sound.O, Sound.A, Sound.A], 0.19, 0.3);
+    for (let i = 0; i < 14; i++) this.rumble(1500 + (i % 4) * 420, 0.05, 0.7, 0.1 + i * 0.11);
+  }
   drum(): void { this.note(196, 98, 0.3, 'sine', 0.8); this.note(392, 330, 0.12, 'triangle', 0.25); }
   /** Cow, cat, owl and frog. */
   animal(which: number): void {

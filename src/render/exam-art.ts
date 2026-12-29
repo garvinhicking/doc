@@ -287,7 +287,7 @@ export function drawCt(back: Graphics, front: Graphics, c: ReadonlyCase, m: Mome
   if (during(c, 2)) {
     inkShape(front, ellipse(0, 726, 92, 80, 34), { fill: 0x3b2f63, line: 9 });
     inkShape(front, ellipse(0, 716 + (m.state.tool.working ? 8 : 0), 70, 60, 32), { fill: 0xff3d4e, line: 8, shade: true, lit: 0.86 });
-    front.moveTo(0, 716 - 104).arc(0, 716, 104, -Math.PI / 2, -Math.PI / 2 + c.parts[0]! * Math.PI * 2).stroke({ color: 0xffd21f, width: 15 });
+    if (c.parts[0]! > 0) front.beginPath().arc(0, 716, 104, -Math.PI / 2, -Math.PI / 2 + c.parts[0]! * Math.PI * 2).stroke({ color: 0xffd21f, width: 15 });
   }
   if (during(c, 3)) {
     inkShape(front, wonkyBox(-300, 90, 600, 570, 36, 4), { fill: 0x123a44, line: 11 });

@@ -1,7 +1,9 @@
 import type { Graphics } from 'pixi.js';
 import type { ReadonlyCase } from '../core/clinic';
-import { BLOBS, BUG_WAY, CORDS, type EntId, TONSILS } from '../core/ent';
+import { BLOBS, BUG_WAY, CORDS, type EntId, NUGGET_OUT, TONSILS } from '../core/ent';
 import { MOTIF_COLORS, at, birds, drawMotif, limb, sparkles, turned } from './clinic-draw';
+import { TILE_SCALE, drawFinger, drawGold } from './gold-art';
+import { drawSurf, surfHint } from './surf-art';
 import { HEATS, TASTE_WORDS, drawBeeps, drawFever, drawHeat, drawSwabbing, drawTaste, drawTongue, drawTympano } from './checks-art';
 import { type ClinicArt, type Moment, tiledRoom } from './clinic-scene';
 import { ENT_SOUNDS, ENT_TOOL_NAMES, createEntTool } from './ent-tools';
@@ -10,12 +12,12 @@ import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, shadeOf, smooth,
 const NAMES: Record<EntId, string> = {
   snot: 'Schnodder-Alarm', thing: 'Etwas in der Nase', bleed: 'Nasenbluten', septum: 'Krumme Nasenwand', wax: 'Ohren verstopft', drum: 'Loch im Trommelfell', grommet: 'Wasser hinterm Trommelfell', bug: 'Es krabbelt im Ohr', water: 'Wasser im Ohr',
   tonsils: 'Mandeln müssen raus', fishbone: 'Gräte im Hals', voice: 'Stimme weg', snore: 'Schnarch-Orchester', hearing: 'Hörtest', dizzy: 'Schwindeltest', smell: 'Riechtest',
-  fever: 'Fieber messen', beeps: 'Piep-Test', tympano: 'Trommelfell-Test', taste: 'Geschmackstest', swabbing: 'Rachenabstrich',
+  fever: 'Fieber messen', beeps: 'Piep-Test', tympano: 'Trommelfell-Test', taste: 'Geschmackstest', swabbing: 'Rachenabstrich', gold: 'Goldgrab', surf: 'Wellenreiter',
 };
 const COMPLAINTS: Record<EntId, string> = {
   snot: '„Beine Dase ist zu!“', thing: '„Da passte noch was rein.“', bleed: '„Himbeersoße! Aus der Nase!“', septum: '„Meine Nase biegt links ab.“', wax: '„Hä? Was hast du gesagt?“', drum: '„In meinem Ohr zieht es!“', grommet: '„Alles klingt wie unter Wasser.“', bug: '„Mein Ohr hat einen Untermieter!“',
   water: '„Bei mir schwappt es!“', tonsils: '„Meine Mandeln meckern wieder.“', fishbone: '„Der Fisch wehrt sich!“', voice: '„… … …!“', snore: '„Nachts wackeln bei uns die Wände.“', hearing: '„Ich höre alles! Außer Mama.“', dizzy: '„Mir ist ganz karussellig.“', smell: '„Riecht hier jemand was?“',
-  fever: '„Ich bin heiß wie eine Pizza!“', beeps: '„Bei mir piept es!“', tympano: '„In meinem Ohr knackt es immer.“', taste: '„Alles schmeckt nach Pappe.“', swabbing: '„Mein Hals ist ein Kaktus.“',
+  fever: '„Ich bin heiß wie eine Pizza!“', beeps: '„Bei mir piept es!“', tympano: '„In meinem Ohr knackt es immer.“', taste: '„Alles schmeckt nach Pappe.“', swabbing: '„Mein Hals ist ein Kaktus.“', gold: '„In meiner Nase glitzert was!“', surf: '„In meinem Ohr piept ein Delfin!“',
 };
 const ANIMALS = ['Muuuh!', 'Miauuu!', 'Hu-huuu!', 'Quaaak!'] as const;
 const SCENTS = ['Puh, das riecht nach alten Socken und Löchern!', 'Hmm, süß, rot und nach Sommer!', 'Uff, das riecht nach Hafen und Gummistiefeln!', 'Ahh, wie eine Wiese im Mai!'] as const;
@@ -36,6 +38,8 @@ const STEPS: Record<EntId, readonly string[]> = {
   fever: ['Halt das Thermometer ans Ohr, bis es piept!', 'Was zeigt die Anzeige?', 'Zum Schluss ein Kühlkissen auf die Stirn. Ahh!'],
   beeps: ['Setz die Kopfhörer auf!', 'Piep! Drück den Knopf immer, wenn der Ring ihn trifft.'],
   tympano: ['Setz den weichen Stöpsel vorn an den Eingang, nicht hinein!', 'Schieb den Ball ganz oben auf den Berg!', 'Und noch mal mit einem anderen Ton!'],
+  gold: ['Welcher Finger passt genau in das Nasenloch?', 'Bagger los! Popel im Kreis um jeden Popel herum, bis er am Nagel klebt.', 'Da blitzt was! Popel im Kreis: Die letzte Kruste muss weg.', 'GOLD! Zieh den Klumpen heraus, ganz langsam!', 'Schnell in Sicherheit: Leg ihn in den Safe!', 'Dreh das Rad im Kreis: Safe zu!'],
+  surf: ['Finde den Ton im Ohr! Nach rechts reitest du schneller, nach oben höher.'],
   taste: ['Wonach schmeckt der Tropfen?', 'Zum Schluss Eis! Zwei Mal schlecken.'],
   swabbing: ['Sag Aaah! Halt die Zunge mit dem Spatel unten.', 'Tupf beide Mandeln ab!', 'Steck das Stäbchen ins Röhrchen!', 'Schütteln! Tipp drei Mal aufs Röhrchen.'],
   hearing: ['Wer ruft da?', 'Stimmgabel an beide Ohren!'],
@@ -48,6 +52,8 @@ const FACTS: Record<EntId, string> = {
   water: 'Trocken! Hüpfen und Kopf schief halten hilft wirklich.', tonsils: 'Die Mandeln gehen in Rente. Dein Hals schafft das auch ohne sie.', fishbone: 'Geschafft! Fisch immer langsam essen und gut kauen.', voice: 'Da ist sie wieder! Heiser? Dann hilft leise sein, nicht flüstern.',
   fever: 'Gemessen! Ab 38 Grad heißt es Fieber. Dann helfen Ruhe und viel trinken.', beeps: 'Alles gehört! So findet man heraus, wie leise ein Ton sein darf.', tympano: 'Schwingt prima! Hinter einem steifen Trommelfell steckt oft nur Schnupfenwasser.',
   taste: 'Feinschmecker! Süß, sauer, salzig, bitter und herzhaft schmeckst du überall auf der Zunge.', swabbing: 'Fertig! Im Labor sieht man, welche winzigen Keime am Stäbchen kleben.',
+  gold: 'Reich! In echt lieber schnäuzen als bohren, sonst blutet die Nase. Und nichts hineinstecken!',
+  surf: 'Ton gefunden! Pfeifen im Ohr heißt Tinnitus. Nach Lärm hilft Ruhe. Bleibt es, sag es Erwachsenen.',
   snore: 'Ruhe im Orchester! Beim Schnarchen flattert das weiche Gaumensegel.', hearing: 'Ohren wie ein Luchs! Zu laute Musik mögen sie trotzdem nicht.', dizzy: 'Geradeaus! Das Gleichgewicht sitzt tief drin im Ohr.', smell: 'Spürnase! Mit Schnupfen schmeckt alles nach Pappe, weil die Nase mitisst.',
 };
 const FUNNY = ['„Hihi, das kitzelt im Hals!“', '„Falsches Loch!“', '„Hatschi! Nein, doch nicht.“', '„Meine Ohren sind keine Handpuppen!“', '„Das schmeckt nach Werkzeug.“'] as const;
@@ -92,6 +98,7 @@ function drawNose(g: Graphics, c: ReadonlyCase, m: Moment): void {
   const { time, state } = m;
   const flesh = 0xff9fb4;
   cave(g, flesh, time, true);
+  if (c.id === 'gold') return drawGold(g, c, m, m.state.head.look.skin);
   if (c.id === 'snot') {
     if (c.step === 0 && !c.solved) BLOBS.forEach((p, i) => { const k = 1.15 - c.parts[i]!; if (c.parts[i]! < 1) { blob(g, p.x, p.y, k, 0x9fe05a, time); eyes(g, p.x, p.y - 6, k * 0.9, 'awake', time + i); } });
     if (c.step === 1 && !c.solved) {
@@ -269,7 +276,7 @@ function drawFace(g: Graphics, c: ReadonlyCase, m: Moment): void {
       const flow = c.solved ? 0 : 1 - share(c, 1) * 0.75 - share(c, 2) * 0.25;
       if (flow > 0.05) for (const s of [-1, 1]) { drop(s * 26, 530, 0.8 * flow + 0.2, 0xe8265a); for (let i = 0; i < 2; i++) { const t = (time * 0.7 + i / 2 + (s > 0 ? 0.2 : 0)) % 1; drop(s * 30, 540 + t * 230, 0.7 * flow * (1 - t * 0.4), 0xe8265a); } }
       if (c.step === 1 && !c.solved) for (const s of [-1, 1]) { const squeeze = c.parts[0]! > 0 ? 0 : 26; inkShape(g, turned(ellipse(0, 0, 74, 31, 24), s * 0.4, s * (86 + squeeze), 486), { fill: 0x5fd0ff, line: 7, shade: true, lit: 0.86 }); }
-      if (c.step === 1 && c.parts[0]! > 0 && !c.solved) g.moveTo(0, 316).arc(0, 470, 154, -Math.PI / 2, -Math.PI / 2 + c.parts[0]! * Math.PI * 2).stroke({ color: 0xffd21f, width: 15 });
+      if (c.step === 1 && c.parts[0]! > 0 && !c.solved) g.beginPath().arc(0, 470, 154, -Math.PI / 2, -Math.PI / 2 + c.parts[0]! * Math.PI * 2).stroke({ color: 0xffd21f, width: 15 });
       if (c.step === 2 && !c.solved) for (let i = 0; i < 5; i++) if (c.parts[0]! > i / 5) g.poly(flat(starPoly(60 + i * 42, 700 + (i % 2) * 44, 6, 24, 7))).fill(0xeaffff).stroke({ color: 0x57b8ff, width: 3 });
       break;
     }
@@ -326,6 +333,7 @@ export const ENT_ART: ClinicArt = {
   rings: ['thing:0', 'septum:0', 'drum:0', 'grommet:0', 'tonsils:0', 'smell:1'],
   toolNames: ENT_TOOL_NAMES, sounds: ENT_SOUNDS, tool: createEntTool,
   name: (c) => NAMES[c.id as EntId], complaint: (c) => COMPLAINTS[c.id as EntId], steps: (id) => STEPS[id as EntId], fact: (id) => FACTS[id as EntId],
+  part: (c, state) => (c.id === 'gold' && (c.step === 1 || c.step === 2) && c.target >= 0 ? 'Er klebt am Nagel! Bagger ihn aufs Taschentuch.' : c.id === 'surf' && c.value > 0 ? surfHint(c, state.level, state.tool.down) : null),
   clue: (c) => {
     if (c.solved || c.step !== 0 || (c.id !== 'hearing' && c.id !== 'smell' && c.id !== 'taste')) return null;
     const i = c.answers[c.parts.findIndex((p) => p < 1)] ?? 0;
@@ -367,11 +375,13 @@ export const ENT_ART: ClinicArt = {
       for (const s of [-1, 1]) inkShape(back, wonkyBox(s * w - 50, 700, 100, 60, 24, 3), { fill: 0x4b3b7a, line: 9 });
     }
     if (OUTSIDE.includes(c.id)) return drawFace(front, c, m);
+    if (c.id === 'surf') return drawSurf(back, front, c, m, skin);
     if (c.zone === 'nose') return drawNose(back, c, m);
     return c.zone === 'ear' ? drawEar(back, c, m, skin) : drawThroat(back, c, m, skin);
   },
-  tile: (g, c, i, x, y) => {
+  tile: (g, c, i, x, y, m) => {
     if (c.id === 'hearing') return animal(g, i, x, y + 4);
+    if (c.id === 'gold') return drawFinger(g, i, x, y - 46, TILE_SCALE, 100, m.state.head.look.skin);
     if (c.id === 'fever') return drawHeat(g, i, x, y, 0.95);
     if (c.id === 'taste') return drawTaste(g, i, x, y);
     if (c.id === 'smell') return scent(g, i, x, y);
@@ -382,15 +392,22 @@ export const ENT_ART: ClinicArt = {
   react: (event, fx, m) => {
     const c = current(m);
     switch (event.type) {
-      case 'missed': return event.id === 'hearing' ? 'Nein, das klang anders! Horch noch mal.' : event.id === 'fever' ? 'Schau noch mal auf die Anzeige!' : event.id === 'taste' ? 'Nein, schmeck noch mal!' : 'Nein, riech noch mal!';
-      case 'picked': return event.id === 'fever' ? `${HEATS[event.index]!}!` : event.id === 'hearing' || event.id === 'smell' || event.id === 'taste' ? 'Genau!' : event.id === 'voice' ? ['„Piep, ich bin eine Maus!“', '„Brumm, ich bin ein Bär!“', '„Bieb. Ich. Bin. Ein. Roboter.“', '„Laaaa! Ich singe Oper!“'][event.index]! : null;
+      case 'missed': return event.id === 'gold' ? (event.index > (c?.variant ?? 0) ? 'Uff, viel zu dick! Der bleibt stecken.' : 'Zu dünn! Der wackelt nur herum.') : event.id === 'hearing' ? 'Nein, das klang anders! Horch noch mal.' : event.id === 'fever' ? 'Schau noch mal auf die Anzeige!' : event.id === 'taste' ? 'Nein, schmeck noch mal!' : 'Nein, riech noch mal!';
+      case 'slipped': return event.id === 'gold' ? 'Flutsch! Wieder reingerutscht. Pack ihn noch mal.' : null;
+      case 'scraped': fx.burst('foam', 4, event.at.x, event.at.y, { speed: 300, life: 0.5, tint: 0x9fe05a }); return null;
+      case 'loaded': fx.burst('foam', 10, event.at.x, event.at.y, { speed: 380, life: 0.6, tint: 0x9fe05a }); return ['Schlotz! Hängt.', 'Igitt! Und wie der klebt.', 'Boah, ein Prachtexemplar!', 'Schlürp! Lange Fäden.', 'Den kannst du ausstellen!'][event.index % 5]!;
+      case 'picked': return event.id === 'gold' ? 'Passt wie angegossen!' : event.id === 'fever' ? `${HEATS[event.index]!}!` : event.id === 'hearing' || event.id === 'smell' || event.id === 'taste' ? 'Genau!' : event.id === 'voice' ? ['„Piep, ich bin eine Maus!“', '„Brumm, ich bin ein Bär!“', '„Bieb. Ich. Bin. Ein. Roboter.“', '„Laaaa! Ich singe Oper!“'][event.index]! : null;
       case 'partDone':
+        if (event.id === 'gold' && event.way === 'dig') { fx.burst('foam', 14, event.at.x, event.at.y, { speed: 420, life: 0.6, tint: 0x9fe05a }); return 'Platsch! Abgeladen.'; }
         if (event.tool === 'suction') fx.burst('foam', 12, event.at.x, event.at.y, { speed: 360, life: 0.6, tint: 0x9fe05a });
         if (event.id === 'tonsils' && event.tool === 'gas') return 'Schnarch! Eine schläft.';
         return null;
       case 'stepDone':
         if (event.id === 'snot' && event.step === 2) { fx.burst('water', 50, 0, 430, { speed: 1100, life: 1, tint: 0x9fe05a }); return 'HATSCHI! Windstärke 12!'; }
         if (event.id === 'wax' && event.step === 2) { fx.burst('dust', 20, 0, 760, { speed: 480, life: 0.8, tint: 0xffa92e }); return 'PLOPP! Oh, ich höre ja wieder!'; }
+        if (event.id === 'gold' && event.step === 1) return 'Moment mal … da blitzt doch was!';
+        if (event.id === 'gold' && event.step === 3) { fx.burst('confetti', 90, 0, 420, { speed: 1000, life: 2.4 }); fx.burst('star', 34, NUGGET_OUT.x, NUGGET_OUT.y - 60, { speed: 900, life: 1.3 }); return 'GOOOOLD! Hurra! Hurra! Hurra!'; }
+        if (event.id === 'gold' && event.step === 5) return 'Klack! Sicher verschlossen.';
         if (event.id === 'snot' && event.step === 1) fx.burst('water', 30, 0, 420, { speed: 700, life: 0.9 });
         return null;
       case 'beat':

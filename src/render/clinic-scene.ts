@@ -60,7 +60,7 @@ export interface ClinicArt {
   /** What to do in each step. */
   steps(id: string): readonly string[];
   /** Instead of the text of the step once a part of it is done. */
-  part?(c: ReadonlyCase): string | null;
+  part?(c: ReadonlyCase, state: ReadonlyClinicState): string | null;
   /** Something knocks, for the ears. */
   knocks?(c: ReadonlyCase): boolean;
   /** What to go by when guessing. */
@@ -390,7 +390,7 @@ export class ClinicScene {
     const c = this.clinic.current;
     if (!c || c.solved) return this.fact || 'Geschafft!';
     if (this.secret(state, c, m.move)) return this.art.trickyHint;
-    return this.art.clue?.(c) ?? (this.art.part?.(c) ?? this.art.steps(c.id)[c.step]!) ?? '';
+    return this.art.clue?.(c) ?? (this.art.part?.(c, state) ?? this.art.steps(c.id)[c.step]!) ?? '';
   }
 
   update(dt: number): void {
@@ -542,7 +542,7 @@ export class ClinicScene {
         for (const s of [-1, 1]) inkStroke(g, [[k[0] + s * 10, k[1] - 12], [k[0] + s * 24, k[1]], [k[0] + s * 10, k[1] + 12]], 8, INK, 0.6);
         return;
       }
-      case 'balance': return;
+      case 'balance': case 'surf': case 'dig': return;
       case 'seek': {
         if (!held) return;
         if (move.strict) {

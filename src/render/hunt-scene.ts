@@ -132,7 +132,7 @@ export class HuntScene extends FinaleFrame {
     inkStroke(g, [[x - 72, y - 24], [x - 50, y - 62], [x - 10, y - 78]], 15, 0xffffff, 0.2);
     const item = s.look.index >= 0 ? s.items[s.look.index]! : null;
     // Something is being looked at; the ring closes only around glasses.
-    if (item?.glasses && !item.found) { const part = Math.min(1, s.look.time / LOOK_SECONDS); g.moveTo(x, y - r).arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + part * Math.PI * 2 - 0.001).stroke({ color: 0x3fdc5a, width: 17 }); }
+    if (item?.glasses && !item.found) { const part = Math.min(1, s.look.time / LOOK_SECONDS); g.beginPath().arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + part * Math.PI * 2 - 0.001).stroke({ color: 0x3fdc5a, width: 17 }); }
   }
 
   update(s: ReadonlyHuntState, dt: number): void {

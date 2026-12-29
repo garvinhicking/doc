@@ -25,8 +25,8 @@ function drawStapler(g: Graphics): void {
 }
 const DRAW: Record<BeautyTool, (g: Graphics) => void> = {
   wrench: (g) => {
-    g.moveTo(-46, -34).arc(0, 0, 58, -2.5, -0.64, true).stroke({ color: INK, width: 44, cap: 'round' });
-    g.moveTo(-46, -34).arc(0, 0, 58, -2.5, -0.64, true).stroke({ color: STEEL, width: 27, cap: 'round' });
+    g.beginPath().arc(0, 0, 58, -2.5, -0.64, true).stroke({ color: INK, width: 44, cap: 'round' });
+    g.beginPath().arc(0, 0, 58, -2.5, -0.64, true).stroke({ color: STEEL, width: 27, cap: 'round' });
     handle(g, 0xff3d3d, 66, 24);
   },
   mallet: (g) => { inkShape(g, wonkyBox(-88, -40, 176, 88, 24, 4), { fill: 0xff8ac6, line: 9, shade: true, lit: 0.9 }); for (const s of [-1, 1]) inkShape(g, wonkyBox(s * 74 - 14, -44, 28, 96, 10, 2), { fill: 0xffd21f, line: 6 }); handle(g, 0xc98a4a, 50, 15); },

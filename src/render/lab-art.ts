@@ -122,7 +122,7 @@ export function drawSugar(back: Graphics, front: Graphics, c: ReadonlyCase, m: M
   else if (during(c, 3)) for (let i = 0; i < 5; i++) front.circle(x - 60 + i * 30, y - 48, 10).fill(waited > i / 5 ? INK : 0xa8d8a0);
   else face(front, x, y - 56, 1.4, false);
   inkShape(front, ellipse(x, y + 74, 50, 46, 30), { fill: during(c, 3) ? 0xff8a1f : 0xffffff, line: 8, shade: true, lit: 0.88 });
-  if (during(c, 3) && waited > 0) front.moveTo(x, y + 12).arc(x, y + 74, 62, -Math.PI / 2, -Math.PI / 2 + waited * Math.PI * 2).stroke({ color: 0xffd21f, width: 13 });
+  if (during(c, 3) && waited > 0) front.beginPath().arc(x, y + 74, 62, -Math.PI / 2, -Math.PI / 2 + waited * Math.PI * 2).stroke({ color: 0xffd21f, width: 13 });
   if (c.step >= 1 || c.solved) {
     const p = during(c, 1) ? c.pieces[0]! : STRIP_PORT;
     inkShape(front, wonkyBox(p.x - 24, p.y - 44, 48, 96, 8, 1), { fill: 0xffffff, line: 6, shade: 0xc9d3f7, lit: 0.9 });

@@ -34,7 +34,7 @@ export function drawPin(g: Graphics, pin: number, x: number, y: number, k = 1): 
 export function drawJewel(g: Graphics, jewel: Jewel, x: number, y: number, k = 1): void {
   if (jewel.kind === 'ring') {
     const color = METALS[jewel.style] ?? METALS[0];
-    for (const [c, width] of [[INK, 17], [color, 8]] as const) g.moveTo(x + Math.cos(-1.1) * 21 * k, y + (8 + Math.sin(-1.1) * 21) * k).arc(x, y + 8 * k, 21 * k, -1.1, Math.PI + 1.1).stroke({ color: c, width: width * k, cap: 'round' });
+    for (const [c, width] of [[INK, 17], [color, 8]] as const) g.beginPath().arc(x, y + 8 * k, 21 * k, -1.1, Math.PI + 1.1).stroke({ color: c, width: width * k, cap: 'round' });
     return;
   }
   const shape = STUDS[jewel.style];

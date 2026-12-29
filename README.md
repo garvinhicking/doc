@@ -67,6 +67,8 @@ Das Spiel ersetzt keinen Erste-Hilfe-Kurs.
 
 1. Tippt auf Nase, Ohr oder Mund und fahrt in die Höhle hinein. Bedient wird wie beim Unfallchirurgen.
 2. Beim Hör- und Riechtest steht der Hinweis auch auf dem Zettel, es geht also ohne Ton.
+   Beim „Goldgrab“ popelt ihr mit dem passenden Finger wie mit einem Bagger: im Kreis um jeden Popel, dann aufs Taschentuch damit. Der Goldklumpen darunter kommt in den Safe.
+   Beim „Wellenreiter“ sucht ihr den Ton im Ohr: Finger nach rechts macht die Welle schneller, nach oben höher. Passt beides, haltet ihr sie fünf Sekunden. Das geht auch ohne Ton.
    Auch Fieber, Piep-Test, Trommelfell, Geschmack und Rachenabstrich gibt es, immer auch zum Sehen statt nur zum Hören.
 3. Danach geht es ins Bergwerk: Tippt dahin, wo die Figur graben soll. Vier Popel passen in die Taschen, abgeladen wird an der Lore.
 4. Kitzelt es, dann schnell an ein Nasenhaar oder in die Lore, sonst fliegt die Beute weg. Mit Tastatur: Pfeile.

@@ -72,7 +72,7 @@ export function drawSpine(g: Graphics, front: Graphics, c: ReadonlyCase, m: Mome
     // The place that was found glows, nothing more is to be seen.
     g.circle(gap.x, gap.y, 30 + Math.sin(time * 5) * 4).fill({ color: 0x5fd0ff, alpha: 0.5 }).stroke({ color: INK, width: 5 });
   }
-  if (during(c, 3)) { inkShape(front, ellipse(0, 734, 108, 60, 34), { fill: 0x3b2f63, line: 9 }); inkShape(front, ellipse(0, 716 + (m.state.tool.down ? 10 : 0), 82, 48, 32), { fill: 0x19d3b0, line: 8, shade: true, lit: 0.88 }); face(front, 0, 706 + (m.state.tool.down ? 10 : 0), 1.2, m.state.tool.down); if (c.parts[0]! > 0) front.moveTo(0, 716 - 92).arc(0, 716, 92, -Math.PI / 2, -Math.PI / 2 + c.parts[0]! * Math.PI * 2).stroke({ color: 0xffd21f, width: 13 }); }
+  if (during(c, 3)) { inkShape(front, ellipse(0, 734, 108, 60, 34), { fill: 0x3b2f63, line: 9 }); inkShape(front, ellipse(0, 716 + (m.state.tool.down ? 10 : 0), 82, 48, 32), { fill: 0x19d3b0, line: 8, shade: true, lit: 0.88 }); face(front, 0, 706 + (m.state.tool.down ? 10 : 0), 1.2, m.state.tool.down); if (c.parts[0]! > 0) front.beginPath().arc(0, 716, 92, -Math.PI / 2, -Math.PI / 2 + c.parts[0]! * Math.PI * 2).stroke({ color: 0xffd21f, width: 13 }); }
   if (during(c, 4) || during(c, 5)) {
     // A soft tube leads aside, and clear drops with faces fall into the glass.
     const tube: Pt[] = [[gap.x + 16, gap.y], [100, gap.y - 40], [DRIP.x - 6, DRIP.y - 190], [DRIP.x, DRIP.y - 140]];

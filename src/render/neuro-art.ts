@@ -149,7 +149,7 @@ function drawEeg(front: Graphics, c: ReadonlyCase, m: Moment): void {
     inkShape(front, ellipse(0, 736, 88, 74, 34), { fill: 0x3b2f63, line: 9 });
     inkShape(front, ellipse(0, 726 + (m.state.tool.down ? 8 : 0), 68, 56, 32), { fill: 0x57b8ff, line: 8, shade: true, lit: 0.86 });
     for (const s of [-1, 1]) inkStroke(front, [[s * 24 - 15, 722], [s * 24, 734], [s * 24 + 15, 722]], 8, INK, 0.4);
-    front.moveTo(0, 726 - 100).arc(0, 726, 100, -Math.PI / 2, -Math.PI / 2 + c.parts[0]! * Math.PI * 2).stroke({ color: 0xffd21f, width: 15 });
+    if (c.parts[0]! > 0) front.beginPath().arc(0, 726, 100, -Math.PI / 2, -Math.PI / 2 + c.parts[0]! * Math.PI * 2).stroke({ color: 0xffd21f, width: 15 });
   }
   if (c.step === 4 || calm > 0.4) {
     const s = c.step === 4 ? 1 : (calm - 0.4) / 0.6;
