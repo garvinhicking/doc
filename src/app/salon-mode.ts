@@ -33,7 +33,7 @@ export class SalonMode implements Mode {
       onNext: () => { if (host.practice) host.practice.next(); else this.invite(); },
       onQuit: () => {
         host.sound.nope();
-        if (this.scene.confirmQuit()) location.reload();
+        if (this.scene.confirmQuit()) host.goHome();
       },
       toScene: host.toScene,
     });

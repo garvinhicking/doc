@@ -8,8 +8,8 @@ run types npx tsc -p tsconfig.json
 run types-core npx tsc -p src/core/tsconfig.json
 run unit npx vitest run
 if npx vite build --logLevel error >"$out/build" 2>&1; then
-  # Eight pages in all; more keep each other from starting in time.
-  for i in 1 2 3 4; do run "smoke-$i" env PART="$i/4" JOBS=2 node scripts/smoke.mjs; done
+  # Four pages in all; more keep each other from starting in time.
+  for i in 1 2; do run "smoke-$i" env PART="$i/2" JOBS=2 node scripts/smoke.mjs; done
 else echo "FAIL build"; cat "$out/build"; failed=1; fi
 fail=${failed:-0}
 for i in "${!names[@]}"; do

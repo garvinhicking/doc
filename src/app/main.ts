@@ -96,6 +96,12 @@ function remembered(): { profession?: string; place?: string } {
   }
 }
 
+/** Back to the start page, with the same choice as before. */
+function goHome(): void {
+  try { sessionStorage.setItem(RETURN_KEY, JSON.stringify({ profession, place: where })); } catch { /* the start page begins afresh */ }
+  location.reload();
+}
+
 function requestFullscreen(): void {
   document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => undefined);
 }
@@ -274,6 +280,10 @@ async function boot(): Promise<void> {
   /** Another profession than the dentist, once it has begun. */
   let mode: Mode | null = null;
   let waiting: WaitingRoom | null = null;
+  /** Working in the hospital: who plays, whose turn it is, and how often each doctor was needed. */
+  let shift: { readonly players: string[] | undefined; turn: number; readonly visits: Partial<Record<Doctor, number>> } | null = null;
+  /** A visit is over; the picture that is being made is finished before everything changes. */
+  let goBack = false;
   const layout = (): void => {
     viewport = fitViewport(app.screen.width, app.screen.height, insets);
     root.position.set(viewport.offsetX + (viewport.width / 2) * viewport.scale, viewport.offsetY);
@@ -400,12 +410,11 @@ async function boot(): Promise<void> {
       if (on) requestFullscreen();
       else if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     },
-    get losing() { return !mode && scene.gallery.losing; },
+    get losing() { return (!mode || shift !== null) && scene.gallery.losing; },
     leave: () => {
       const lossAccepted = scene.gallery.losing;
-      try { sessionStorage.setItem(RETURN_KEY, JSON.stringify({ profession, place: where })); } catch { /* the start page begins afresh */ }
       // Photos on their way into the album arrive first; if one fails, the button asks again.
-      void saving.then(() => { if (mode || lossAccepted || scene.gallery.keeping !== 'broken') location.reload(); else optionsPage?.again(); });
+      void saving.then(() => { if ((mode && !shift) || lossAccepted || scene.gallery.keeping !== 'broken') goHome(); else optionsPage?.again(); });
     },
   });
   const aim = (fingerY: number): Aim => aimFor(options.handOffset, viewport.scale, game.state.closeup !== null, fingerY);
@@ -480,7 +489,7 @@ async function boot(): Promise<void> {
       if (!scene.gallery.finish(game.state, scene.layout)) return;
       const lossAccepted = scene.gallery.keeping === 'broken';
       // Photos on their way into the album arrive first; if one fails, the wall warns again.
-      void saving.then(() => { if (lossAccepted || scene.gallery.keeping !== 'broken') location.reload(); });
+      void saving.then(() => { if (lossAccepted || scene.gallery.keeping !== 'broken') goHome(); });
     },
     onWallTap: (x, y) => {
       const used = scene.gallery.tap(x, y, viewport.width);
@@ -504,10 +513,6 @@ async function boot(): Promise<void> {
   const waitingList = new WaitingList(() => localStorage);
   game.dispatch({ type: 'seat', seats: waitingList.load('dentist') });
   const keepDentist = (): void => waitingList.save('dentist', game.waiting);
-  /** Working in the hospital: who plays, whose turn it is, and how often each doctor was needed. */
-  let shift: { readonly players: string[] | undefined; turn: number; readonly visits: Partial<Record<Doctor, number>> } | null = null;
-  /** A visit is over; the picture that is being made is finished before everything changes. */
-  let goBack = false;
   const inviteToDentist = (): void => {
     if (shift) { goBack = true; return; }
     game.dispatch({ type: 'invite' });
@@ -535,7 +540,7 @@ async function boot(): Promise<void> {
     stage.append(pane);
     room = new AbortController();
     const wanted = wish.get('cases')?.split(',');
-    mode = create({ ...(wanted && { wanted }), ...extra, canvas: pane, signal: room.signal, width: viewport.width, compact: viewport.scale < 0.55, seed: extra.seed ?? (extra.practice ? crypto.getRandomValues(new Uint32Array(1))[0]! : seed), sound, aim, trigger, wait, onNote: readNote, toScene: place, snap: snap(0.6) });
+    mode = create({ ...(wanted && { wanted }), ...extra, canvas: pane, signal: room.signal, width: viewport.width, compact: viewport.scale < 0.55, seed: extra.seed ?? (extra.practice ? crypto.getRandomValues(new Uint32Array(1))[0]! : seed), sound, aim, trigger, wait, onNote: readNote, toScene: place, snap: snap(0.6), goHome });
     root.addChild(mode.view);
     settle();
     mode.start(playing, players);
@@ -627,9 +632,9 @@ async function boot(): Promise<void> {
       layout();
       return begun();
     }
-    // Whose turn it is comes first there. The little games of one doctor take turns, so they need the same seed.
+    // Whose turn it is comes first there.
     const order = players && turn % 2 ? [players[1]!, players[0]!] : players;
-    open(MODES[doctor], order, { seed: doctor === 'beauty' ? seed : seed + shift!.turn * 7919, hospital: { guest, visits: before, leave: () => { goBack = true; } } });
+    open(MODES[doctor], order, { seed: seed + shift!.turn * 7919, hospital: { guest, visits: before, order: seed, leave: () => { goBack = true; } } });
   };
 
   const start = (players?: string[]): void => {
@@ -778,7 +783,7 @@ async function boot(): Promise<void> {
     return [x - aim(low).x, low];
   };
   // Read-only access for the browser smoke test.
-  const basics = { skip, biteSpot, gameHint: () => { const g = openGame(game.state); return g && gameHint(g); }, boxAt, shownGrip: () => scene.shownGrip, listOpen: () => scene.checklist.open, listRows: () => scene.checklist.places, game, toolNow, hook: (state: Game['state'], side: 1 | -1) => toScenePoint(hookSpot(side, state.patient.mouthOpen), state.patient.head), germAt, spotBox, aim, fingerFor, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null), everybodyOut: () => lobby.scene.layout.out, hospital, question: () => lobby.scene.hint, endVisit: () => { if (shift) goBack = true; } };
+  const basics = { skip, biteSpot, gameHint: () => { const g = openGame(game.state); return g && gameHint(g); }, boxAt, shownGrip: () => scene.shownGrip, listOpen: () => scene.checklist.open, listRows: () => scene.checklist.places, game, toolNow, hook: (state: Game['state'], side: 1 | -1) => toScenePoint(hookSpot(side, state.patient.mouthOpen), state.patient.head), germAt, spotBox, aim, fingerFor, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null), everybodyOut: () => lobby.scene.layout.out, hospital, question: () => lobby.scene.hint, shownLook: () => scene.shownLook, endVisit: () => { if (shift) goBack = true; } };
   if (params.has('debug')) Object.assign(window, { debug: basics });
   document.getElementById('build')!.textContent = __BUILD__;
   startButton.textContent = '1 Spieler';

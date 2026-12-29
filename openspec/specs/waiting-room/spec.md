@@ -7,7 +7,7 @@ Zwischen zwei Besuchen suchen die Kinder selbst aus, wen sie als Nächstes behan
 ## Requirements
 
 ### Requirement: Auswahl
-Nach jedem Besuch MUST ein Wartezimmer mit drei verschiedenen Leuten erscheinen. Das Kind MUST durch Antippen wählen, wer drankommt. Der erste Besuch SHALL ohne Wartezimmer beginnen.
+Beim Facharzt MUST nach jedem Besuch ein Wartezimmer mit drei verschiedenen Leuten erscheinen. Das Kind MUST durch Antippen wählen, wer drankommt. Der erste Besuch SHALL dort ohne Wartezimmer beginnen.
 
 #### Scenario: Jemanden hereinholen
 - **WHEN** jemand im Wartezimmer angetippt wird

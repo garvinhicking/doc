@@ -20,6 +20,8 @@ Jeder Beruf hat einen eigenen Kern mit eigenem Wartezimmer. Außer dem Zahnarzt,
 - **Arztsymbole** sind die SVG-Bilder des Startbilds, einmal in Texturen gewandelt. So gibt es sie nur an einer Stelle.
 - **Startbild:** zwei große Knöpfe, darunter die Leiste. Eingeklappt ist sie auch für Tastatur und Vorlesen weg.
 
+- **Keine Härtefälle und Stammgäste vom Zahnarzt im Krankenhaus.** Jeder Gast entsteht wie ein früher Patient. Das passt, weil hier jeder Besuch ein neuer Beruf ist und kurz bleiben soll.
+
 ## Risks / Trade-offs
 
 - [Fünf Leute sind auf schmalen Bildschirmen eng] → Figuren werden kleiner, Prüfung mit Bildschirmfotos auf Tablet und Handy.

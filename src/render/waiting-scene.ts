@@ -336,10 +336,12 @@ export class WaitingScene {
   }
 
   private prop(g: Graphics, antic: Antic | 'none', t: number, y: number, skin: number): void {
+    // Where five sit close together, dreams rise straight up.
+    const wide = this.size === 1 ? 1 : 0.2;
     const fist = (x: number, py: number): void => inkShape(g, ellipse(x, py, 27, 25, 18), { fill: skin, line: 6, shade: true, lit: 0.88 });
     switch (antic) {
       case 'sleep':
-        for (let k = 0; k < 3; k++) { const p = (t * 0.4 + k / 3) % 1; const [x, zy, s] = [130 + p * 70, 420 - p * 130, 12 + p * 18]; g.moveTo(x - s, zy - s).lineTo(x + s, zy - s).lineTo(x - s, zy + s).lineTo(x + s, zy + s).stroke({ color: INK, width: 9, join: 'round', cap: 'round' }); }
+        for (let k = 0; k < 3; k++) { const p = (t * 0.4 + k / 3) % 1; const [x, zy, s] = [130 + p * 70 * wide, 420 - p * 130, (12 + p * 18) * (wide === 1 ? 1 : 0.6)]; g.moveTo(x - s, zy - s).lineTo(x + s, zy - s).lineTo(x - s, zy + s).lineTo(x + s, zy + s).stroke({ color: INK, width: 9, join: 'round', cap: 'round' }); }
         break;
       case 'paper':
         // Upside down, as everybody can see.

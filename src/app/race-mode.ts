@@ -28,7 +28,7 @@ export class RaceMode implements Mode {
       onNote: host.onNote,
       onQuit: () => {
         host.sound.nope();
-        if (this.scene.confirmQuit()) location.reload();
+        if (this.scene.confirmQuit()) host.goHome();
       },
       toScene: host.toScene,
     });

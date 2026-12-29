@@ -26,7 +26,7 @@ export class BeautyMode extends FinaleMode {
 
   protected get finale(): Finale { return this.games[this.game]; }
   protected override get finales(): readonly Finale[] { return Object.values(this.games); }
-  protected override choose(visit: number): void { this.game = (this.host.practice?.game as BeautyGame | undefined) ?? BEAUTY_GAMES[finaleAfter(visit, BEAUTY_GAMES.length, this.host.seed)]!; }
+  protected override choose(visit: number): void { this.game = (this.host.practice?.game as BeautyGame | undefined) ?? BEAUTY_GAMES[finaleAfter(visit, BEAUTY_GAMES.length, this.host.hospital?.order ?? this.host.seed)]!; }
 
   override get debug(): object { return { ...super.debug, beautyGame: () => this.games[this.game].core, gameName: () => this.game }; }
 

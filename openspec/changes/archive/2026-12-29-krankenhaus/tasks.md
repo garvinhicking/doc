@@ -17,8 +17,8 @@
 
 ## 4. Abschluss
 
-- [ ] 4.1 Alle Tests grün
-- [ ] 4.2 Review-Runde durch Sonnet in review.md, Befunde umgesetzt
+- [x] 4.1 Alle Tests grün
+- [x] 4.2 Review-Runde durch Sonnet in review.md, Befunde umgesetzt
 
 ## Workflow follow-up
 

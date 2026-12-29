@@ -1526,7 +1526,7 @@ async function hospital(width, height, players) {
     check(!players || new RegExp(players[visit % 2]).test(await page.evaluate(() => window.debug.question())), `${name}: not the turn of ${players?.[visit % 2]}`);
     // Once the dentist, then whoever is there.
     const dentist = before.findIndex((c) => doctorOf(c) === 'dentist');
-    const chosen = visit === 1 && dentist >= 0 ? dentist : visit * 2;
+    const chosen = dentist >= 0 ? dentist : visit * 2;
     await page.waitForTimeout(1400);
     const p = await page.evaluate(([x, y]) => window.debug.toClient(x, y), at[chosen]);
     await page.touchscreen.tap(p.x, p.y);
@@ -1536,6 +1536,8 @@ async function hospital(width, height, players) {
     const met = await page.evaluate((d) => { const { game, clinic, belly } = window.debug; return d === 'dentist' ? game.state.patient.name : JSON.stringify((clinic ?? belly).state.head.look); }, doctor);
     check(met === (doctor === 'dentist' ? guest.name : JSON.stringify(guest.head.look)), `${name}: somebody else is at the ${doctor}`);
     await page.waitForTimeout(400);
+    // Not only the name: the face in the chair is the one that was called in.
+    check(doctor !== 'dentist' || JSON.stringify(await page.evaluate(() => window.debug.shownLook())) === JSON.stringify(guest.look), `${name}: somebody else's face at the dentist`);
     await finish(doctor);
     await places();
     const after = await cards();

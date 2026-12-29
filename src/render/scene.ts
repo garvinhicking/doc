@@ -339,6 +339,8 @@ export class Scene {
     if (rail && tool && state.level === 'easy' && state.tool.active !== tool && this.hud.wayTo(tool)) this.rail.follow(rail, state.tray, tool);
   }
 
+  /** Whose face is drawn. */
+  shownLook: ReadonlyGameState['patient']['look'] | null = null;
   /** Shows only the tools that are needed right now. */
   lean = false;
   private laid: ToolId[] | null = null;
@@ -625,10 +627,15 @@ export class Scene {
 
   update(state: ReadonlyGameState, dt: number): void {
     const time = state.time;
-    if (state.patientNumber !== this.patientNumber) {
+    // The hospital may send somebody else before the very first visit has begun.
+    const replaced = state.patientNumber === this.patientNumber && state.patient.look !== this.shownLook;
+    if (state.patientNumber !== this.patientNumber || replaced) {
       this.patientNumber = state.patientNumber;
+      this.shownLook = state.patient.look;
       this.leaving?.view.destroy({ children: true });
       this.leaving = this.patient;
+      // Nobody has seen the one before, so nobody leaves.
+      if (replaced) { this.patient?.view.destroy({ children: true }); this.leaving = null; }
       this.leaveTime = 0;
       this.patient = new PatientView(state.patient.look);
       this.patientSlot.addChild(this.patient.view);

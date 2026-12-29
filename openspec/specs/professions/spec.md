@@ -7,7 +7,7 @@ Lässt Kinder auf dem Startbild wählen, in welchem Beruf sie spielen, ohne dass
 ## Requirements
 
 ### Requirement: Beruf wählen
-Das Startbild MUST die Wahl zwischen Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt, Augen-Werkstatt und Schönheitschirurg bieten. Titel und Untertitel SHALL zum gewählten Beruf passen. Ohne Auswahl gilt Zahnarzt.
+Unter „Facharzt“ MUST das Startbild die Wahl zwischen Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt, Augen-Werkstatt und Schönheitschirurg bieten. Titel und Untertitel SHALL zum gewählten Beruf passen. Ohne Auswahl in der Leiste gilt Zahnarzt.
 
 #### Scenario: Frisör wählen
 - **WHEN** „Frisör“ gewählt und eine Spielerzahl angetippt wird
@@ -38,7 +38,7 @@ Das Startbild MUST die Wahl zwischen Zahnarzt, Frisör, Bauchdoktor, Unfallchiru
 - **THEN** beginnt der erste Besuch bei Dr. Knautsch
 
 #### Scenario: Nichts gewählt
-- **WHEN** ohne Berufswahl gestartet wird
+- **WHEN** „Facharzt“ aufgeklappt und ohne weitere Wahl gestartet wird
 - **THEN** beginnt das Spiel in der Zahnarztpraxis
 
 ### Requirement: Einheitliche Bedienung
@@ -51,3 +51,18 @@ Schwierigkeitsgrad, Spielerzahl, Namen und Optionen MUST für jeden Beruf gelten
 #### Scenario: Optionen im Rennen
 - **WHEN** die Optionen während der Fahrt geöffnet und geschlossen werden
 - **THEN** geht die Fahrt nach kurzem Einzählen an derselben Stelle weiter
+
+### Requirement: Krankenhaus oder Facharzt
+Das Startbild MUST zuerst genau zwei Möglichkeiten bieten: „Krankenhaus“ und „Facharzt“. Vorgewählt ist „Krankenhaus“. Die Leiste der Berufe MUST nur zu sehen und zu bedienen sein, solange „Facharzt“ gewählt ist. Zurück aus einem Besuch SHALL dieselbe Möglichkeit gewählt sein wie zuvor.
+
+#### Scenario: Aufklappen
+- **WHEN** „Facharzt“ angetippt wird
+- **THEN** klappt die Leiste der Berufe auf
+
+#### Scenario: Einklappen
+- **WHEN** danach „Krankenhaus“ angetippt wird
+- **THEN** klappt die Leiste ein, und ihre Knöpfe sind nicht mehr erreichbar
+
+#### Scenario: Wieder aufklappen
+- **WHEN** erneut „Facharzt“ angetippt wird
+- **THEN** ist der zuletzt gewählte Beruf noch gewählt

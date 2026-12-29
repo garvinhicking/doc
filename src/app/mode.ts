@@ -25,7 +25,9 @@ export interface ModeHost {
   /** Who waited last time; missing while practising or testing. */
   seats?: { readonly kept: unknown; keep(seats: unknown): void };
   /** Sent here from the hospital: the first patient, how often this doctor was at work before, and the way back instead of a waiting room. */
-  hospital?: { readonly guest: unknown; readonly visits: number; leave(): void };
+  hospital?: { readonly guest: unknown; readonly visits: number; /** Seed for the order of the little games, the same for all visits. */ readonly order: number; leave(): void };
+  /** Everybody has had enough: back to the start page. */
+  goHome(): void;
   aim(fingerY: number): Aim;
   /** Sets off a tool that has been aimed. */
   trigger: Trigger;
