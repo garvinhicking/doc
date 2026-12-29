@@ -1,5 +1,5 @@
 import type { Graphics } from 'pixi.js';
-import { type Move, type ReadonlyCase, STEADY, windAt } from '../core/clinic';
+import { type Move, type ReadonlyCase, STEADY } from '../core/clinic';
 import { ELBOW, FEELERS, FLY, HEEL, KNEE, LANDINGS, type NeuroId, ROPE, SENSORS, STEPS_ON_LINE, SYLLABLES } from '../core/neuro';
 import { partBox } from '../core/salon-head';
 import { drawBody, shirtOf } from './body-art';
@@ -15,9 +15,9 @@ const COMPLAINTS: Record<NeuroId, string> = {
   speech: '„Mein Roboter redet Kuddelmuddel.“', faces: '„Mein Gesicht macht, was es will.“',
 };
 const STEPS: Record<NeuroId, readonly string[]> = {
-  eeg: ['Zieh die Haube auf den Kopf!', 'Auf jeden bunten Punkt ein Klecks Gel!', 'Steck jeden Fühler auf seine Farbe!', 'Augen zu! Halt den Knopf, bis die Linie ruhig ist.', 'Woran denkt er gerade? Schau in die Gedankenblase!'],
+  eeg: ['Zieh die Haube auf den Kopf!', 'Auf jeden bunten Punkt ein Klecks Gel!', 'Steck jeden Fühler auf seine Farbe!', 'Augen zu! Halt den Knopf, bis die Linie ruhig ist.', 'Woran denkt der Kopf? Schau in die Gedankenblase!'],
   reflex: ['Klopf drei Mal unter die Kniescheibe!', 'Jetzt der Ellenbogen! Drei Mal klopfen.', 'Und hinten über der Ferse! Drei Mal.', 'Rumms! Wo ist der Schuh gelandet?'],
-  rope: ['Augen zu, ein Bein hoch! Halt mit dem Finger dagegen.', 'Zehe an Ferse! Zeig jeden Schritt auf dem Seil.', 'Bravo! Welcher Orden darf es sein?'],
+  rope: ['Halt mit dem Finger dagegen! Die Kugel soll ins Grüne.', 'Zehe an Ferse! Zeig jeden Schritt auf dem Seil.', 'Bravo! Welcher Orden darf es sein?'],
   feel: ['Kitzle die Hand mit der Feder!', 'Halt die summende Stimmgabel an den Finger!', 'Wo hat es gekitzelt? Tipp auf die Stelle!'],
   speech: ['Der Roboter verdreht alles! Was meint er?', 'Jetzt der Zungenbrecher! Tipp die Blasen nach den Punkten.'],
   faces: ['Such eine Grimasse aus! Der Patient macht sie nach.', 'Noch eine! Welche soll er jetzt machen?', 'Führ die Fliege herum. Kommen die Augen mit?'],
@@ -28,7 +28,7 @@ const FACTS: Record<NeuroId, string> = {
 };
 const FUNNY = ['„Hihi, das kitzelt im Kopf!“', '„Hab ich vergessen, wofür das ist.“', '„Falsches Ende!“', '„Denk noch mal nach!“'] as const;
 /** What the robot says for each word. */
-const TWISTED = ['Nabane!', 'Gapapei!', 'Ketare!', 'Neschecke!'] as const;
+const TWISTED = ['Nabane!', 'Gapapei!', 'Karete!', 'Schnacke!'] as const;
 const BABBLE = ['„Fischers …“', '„… Fritze …“', '„… fischt …“', '„… frische Fische!“'] as const;
 
 const share = (c: ReadonlyCase, step: number, part = 0): number => (c.solved || c.step > step ? 1 : c.step === step ? c.parts[part] ?? 0 : 0);
@@ -52,10 +52,12 @@ function drawThought(g: Graphics, which: number, x: number, y: number, k: number
       for (const [a, b] of [[-22, 0], [-10, -12], [-4, -28]] as const) inkShape(g, d([[a - 7, b + 5], [a - 8, b - 10], [a + 5, b]]), { fill: 0xff8a1f, line: 3 * k });
       return;
     case 2: {
-      // Emptiness with a tumbleweed
-      inkStroke(g, d([[-46, 34], [0, 37], [46, 34]]), 6 * k, 0x9aa6d8, 0);
-      const r = Math.sin(time * 1.4) * 22;
-      for (let i = 0; i < 4; i++) g.ellipse(x + r * k, y + 14 * k, (20 - i * 3) * k, (9 + i * 3) * k).stroke({ color: 0xb87333, width: 4 * k });
+      // Emptiness with a big tumbleweed
+      inkStroke(g, d([[-54, 44], [0, 48], [54, 44]]), 8 * k, 0xd99a4a, 0);
+      const r = Math.sin(time * 1.4) * 14;
+      inkShape(g, d(ellipse(r, 6, 38, 36, 26)), { fill: 0xe0b070, line: 6 * k });
+      for (let i = 0; i < 5; i++) { const a = time * 1.2 + i * 1.26; inkStroke(g, d([[r + Math.cos(a) * 32, 6 + Math.sin(a) * 30], [r + Math.cos(a + 1.4) * 14, 6 + Math.sin(a + 1.4) * 13], [r + Math.cos(a + 2.9) * 32, 6 + Math.sin(a + 2.9) * 30]]), 6 * k, 0x8a5a2b, 0.2); }
+      for (const [a, b] of [[-54, -8], [-60, 14]] as const) inkStroke(g, d([[a, b], [a + 12, b + 1], [a + 22, b]]), 5 * k, INK, 0.3);
       return;
     }
     default:
@@ -111,9 +113,9 @@ function drawEeg(front: Graphics, c: ReadonlyCase, m: Moment): void {
   }
   if (c.step === 4 || calm > 0.4) {
     const s = c.step === 4 ? 1 : (calm - 0.4) / 0.6;
-    for (const [a, b, r] of [[306, 330, 14], [340, 300, 21]] as const) inkShape(front, ellipse(a, b, r * s, r * s, 18), { fill: 0xffffff, line: 6 });
-    inkShape(front, at(smooth([[-112, 10], [-96, -56], [-34, -84], [36, -80], [98, -50], [112, 12], [84, 64], [10, 80], [-74, 68]], true, 6), 460, 230, s), { fill: 0xffffff, line: 8, shade: 0xc9d3f7, lit: 0.94 });
-    if (s > 0.6) drawThought(front, c.variant, 460, 230, 1.05 * s, time);
+    for (const [a, b, r] of [[318, 560, 14], [352, 526, 21]] as const) inkShape(front, ellipse(a, b, r * s, r * s, 18), { fill: 0xffffff, line: 6 });
+    inkShape(front, at(smooth([[-112, 10], [-96, -56], [-34, -84], [36, -80], [98, -50], [112, 12], [84, 64], [10, 80], [-74, 68]], true, 6), 474, 424, s), { fill: 0xffffff, line: 8, shade: 0xc9d3f7, lit: 0.94 });
+    if (s > 0.6) drawThought(front, c.variant, 474, 424, 1.05 * s, time);
   }
 }
 
@@ -209,7 +211,7 @@ function drawRope(g: Graphics, front: Graphics, c: ReadonlyCase, m: Moment, skin
     inkShape(front, ellipse(c.value * (w - 36), by, 31, 25, 24), { fill: Math.abs(c.value) < STEADY ? 0x3fdc5a : 0xffb03a, line: 7, shade: true, lit: 0.86 });
     front.roundRect(-w + 12, by + 42, (w * 2 - 24) * c.parts[0]!, 13, 6).fill(0x3fdc5a);
     // Which way to push
-    const side = -Math.sign(windAt(m.state.time));
+    const side = -Math.sign(c.value);
     if (Math.abs(c.value) > STEADY) for (const k of [0, 1]) { const px = side * (150 + k * 46 + ((m.time * 60) % 30)); inkShape(front, [[px, 560], [px + side * 34, 590], [px, 620]], { fill: 0xffd21f, line: 6 }); }
   }
   if (walking) STEPS_ON_LINE.forEach((p, i) => { if (c.parts[i] === 1) inkShape(front, ellipse(p.x, y + 62, 24, 12, 18), { fill: 0xffffff, line: 5 }); });
@@ -363,7 +365,7 @@ export const NEURO_ART: ClinicArt = {
     // The neck stays on the shoulders, however much everything leans.
     const { x, lean } = stance(c, m);
     const up = 560;
-    return { x: x + Math.sin(lean) * (up - 330), y: ROPE.y - 22 - up + (1 - Math.cos(lean)) * up, scale: 0.4, tilt: lean };
+    return { headOnly: true, x: x + Math.sin(lean) * (up - 330), y: ROPE.y - 22 - up + (1 - Math.cos(lean)) * up, scale: 0.4, tilt: lean };
   },
   mood: (m) => {
     const c = current(m);

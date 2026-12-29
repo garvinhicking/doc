@@ -225,7 +225,9 @@ const EARSHOT = 260;
 /** This upright is upright enough. */
 export const STEADY = 0.3;
 /** What makes people sway: slow, and never quite the same. */
-export const windAt = (time: number): number => Math.sin(time * 1.25) * 0.62 + Math.sin(time * 0.53 + 1) * 0.3;
+export const windAt = (time: number): number => Math.sin(time * 1.25) * 0.78 + Math.sin(time * 0.53 + 1) * 0.32;
+/** The finger is never stronger than this, so even far out it helps now and then. */
+const PUSH = 0.9;
 /** Where a thing is that is pulled slowly. */
 export const handleOf = (c: { readonly parts: readonly number[] }, move: { readonly at: readonly Point[]; readonly to?: readonly Point[] }, i: number): Point => {
   const [a, b, k] = [move.at[i]!, move.to![i]!, c.parts[i] ?? 0];
@@ -918,7 +920,7 @@ export class Clinic {
     const move = c && this.moveOf(c);
     if (!c || move?.way !== 'balance' || this.data.phase !== 'near') return;
     const { tool, time } = this.data;
-    const push = tool.down ? (this.spot.x - move.at[0]!.x) / (move.reach ?? REACH) : 0;
+    const push = tool.down ? Math.max(-PUSH, Math.min(PUSH, (this.spot.x - move.at[0]!.x) / (move.reach ?? REACH))) : 0;
     c.value += (Math.max(-1, Math.min(1, windAt(time) + push)) - c.value) * Math.min(1, STEP * 5);
     if (!tool.down) return;
     tool.working = true;

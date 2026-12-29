@@ -38,6 +38,8 @@ export interface HeadPlace {
   y: number;
   scale: number;
   tilt?: number;
+  /** The picture brings its own body. */
+  headOnly?: boolean;
 }
 
 /** Everything a profession brings along: words and pictures. */
@@ -413,6 +415,7 @@ export class ClinicScene {
     this.headSlot.visible = place !== null;
     this.head!.warp = this.art.warp?.(state) ?? null;
     if (place) {
+      this.head!.headOnly = place.headOnly ?? false;
       this.head!.view.scale.set(place.scale);
       this.head!.view.rotation = place.tilt ?? 0;
       this.head!.view.position.set(place.x, place.y);

@@ -41,6 +41,19 @@ describe('standing on one leg', () => {
     expect(lean(-3)).toBeLessThanOrEqual(1);
   });
 });
+describe('clumsy hands on the rope', () => {
+  const seconds = (x: number | null): number => {
+    const clinic = begin('rope');
+    let t = 0;
+    for (; t < 90 && clinic.current!.step === 0; t += 1 / 120) { if (x !== null) touch(clinic, { x, y: 640 }); clinic.tick(); }
+    return t;
+  };
+  it('holding still or far out takes longer, but it always works', () => {
+    const still = seconds(0);
+    expect(still).toBeGreaterThan(9);
+    for (const x of [-340, -200, 0, 200, 340]) expect(seconds(x)).toBeLessThan(45);
+  });
+});
 describe('what neurologists do', () => {
   it('eeg: cap, gel, sensors, eyes shut, and only then the thought', () => expect(NEURO_AILMENTS.eeg.moves.map((m) => m.way)).toEqual(['fit', 'tap', 'fit', 'hold', 'guess']));
   it('reflexes are only ever started with the hammer', () => { for (const m of NEURO_AILMENTS.reflex.moves.slice(0, 3)) expect(m).toMatchObject({ tool: 'hammer', way: 'tap' }); });

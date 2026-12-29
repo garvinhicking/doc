@@ -1030,6 +1030,10 @@ async function changes() {
   check(await page.locator('#changes article[data-mine]').count() === 1, 'changes: this build is not marked');
   const wide = await page.evaluate(() => document.getElementById('changes').scrollWidth <= innerWidth + 1);
   check(wide, 'changes: sticks out');
+  await page.keyboard.press('Escape');
+  check(!(await page.isVisible('#changes')) && await page.evaluate(() => document.activeElement.id === 'build'), 'changes: Escape does not lead back');
+  await page.keyboard.press('Enter');
+  check(await page.evaluate(() => document.activeElement.matches('#changes .close') && document.getElementById('title').inert), 'changes: the keyboard stays behind it');
   await page.click('#changes .close');
   check(!(await page.isVisible('#changes')) && await page.isVisible('#title'), 'changes: does not close');
 }
@@ -1798,6 +1802,15 @@ async function hunt({ page, touch, client, wait, name }) {
 async function recall({ page, touch, client, wait, name }) {
   await page.waitForFunction(() => window.debug.playing() && window.debug.recall().state.phase === 'lid', null, { timeout: 5000 });
   const next = () => page.evaluate(() => { const r = window.debug.recall(); return { phase: r.state.phase, at: r.next(), open: r.state.open.length, points: r.state.points }; });
+  // A thumb that rests on the edge swallows nothing.
+  const cdp = await page.context().newCDPSession(page);
+  const thumb = await client(-590, 900);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...thumb, id: 7 }] });
+  const screw = (await next()).at;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...thumb, id: 7 }, { ...(await client(screw.x, screw.y)), id: 8 }] });
+  await wait(700);
+  check(await page.evaluate(() => window.debug.recall().state.screws[0] === 1), `${name}: a resting thumb blocks the drill`);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   for (let i = 0; i < 60; i++) {
     const { phase, at, open } = await next();
     if (phase === 'done') break;

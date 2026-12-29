@@ -41,7 +41,7 @@ export class RecallScene extends FinaleFrame {
   handle(event: RecallEvent, state: ReadonlyRecallState): void {
     switch (event.type) {
       case 'unscrewed': { const p = SCREWS[event.index]!; this.fx.burst('dust', 10, p.x, p.y, { speed: 420, life: 0.7 }); return; }
-      case 'opened': this.fx.burst('puff', 16, 0, 420, { speed: 380, gravity: -90, life: 1 }); return this.say('Hallo, Gehirn! Drück auf eine Windung.', 3);
+      case 'opened': this.fx.burst('puff', 16, 0, 420, { speed: 380, gravity: -90, life: 1 }); return this.say('Das Gehirn selbst spürt nichts. Aber ran dürfen in echt nur Chirurgen!', 5);
       case 'pressed': { const f = state.folds[event.index]!; this.poked = { x: f.x, y: f.y, at: this.time }; return; }
       case 'pair':
         this.glad = this.time;

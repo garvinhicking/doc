@@ -34,6 +34,8 @@ export class NeuroMode extends FinaleMode {
       },
       update: (dt) => scene.update(mode.recall.state, dt, mode.recall.next()),
       touch: (x, y) => mode.recall.dispatch({ type: 'touch', x, y }),
+      // Whoever is still resting on the edge does not swallow the next tap.
+      release: () => mode.recall.dispatch({ type: 'lift' }),
       lift: () => mode.recall.dispatch({ type: 'lift' }),
     };
   }
