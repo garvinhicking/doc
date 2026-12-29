@@ -7,7 +7,7 @@ import { limb } from './clinic-draw';
 import { label } from './controls';
 import { Fx } from './fx';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, shadeOf, smooth, starPoly, wonkyBox } from './ink';
-import type { Rect } from './layout';
+import { type Rect, contains } from './layout';
 import { PatientView } from './patient';
 import { SalonHeadView, type Warp } from './salon-head';
 
@@ -51,16 +51,25 @@ const SHIRTS = [0xff3d8b, 0xffd21f, 0x18b89a, 0x8a4dff, 0xffffff] as const;
 const CHAIRS = [0xff6fae, 0x57b8ff, 0xa5e52d] as const;
 const TROUSERS = [0x4b3b7a, 0x2f6bff, 0xff7a1a] as const;
 const PICK_SECONDS = 0.8;
+/** Everybody hops out, chair and all; somebody new hops in the same way. */
+const LEAVE_SECONDS = 1;
+const ARRIVE_SECONDS = 0.8;
 
 /** Three people wait, fool around and hope to be next. */
 export class WaitingScene {
   readonly view = new Container();
-  layout: { options: Rect } = { options: { x: 0, y: 0, w: 0, h: 0 } };
+  layout: { options: Rect; out: Rect } = { options: { x: 0, y: 0, w: 0, h: 0 }, out: { x: 0, y: 0, w: 0, h: 0 } };
+  private readonly out = new Container();
+  /** Since when everybody is on the way out, or -1. */
+  private leftAt = -1;
+  /** Whoever stays keeps fooling around in the same way. */
+  private readonly antics = new WeakMap<object, Antic>();
+  private calm = false;
   private readonly room = new Graphics();
   private readonly people = new Container();
   private readonly fx = new Fx();
   private readonly title = label('', 84, 'Bangers', 0xffd21f);
-  private seats: { guest: WaitingGuest; antic: Antic; x: number; back: Graphics; body: Container; front: Graphics; bubble: Container; sneezed: number }[] = [];
+  private seats: { guest: WaitingGuest; antic: Antic; x: number; back: Graphics; body: Container; front: Graphics; bubble: Container; sneezed: number; arrives: boolean }[] = [];
   private time = 0;
   private picked = -1;
   private pickedAt = 0;
@@ -68,7 +77,7 @@ export class WaitingScene {
 
   constructor(private width: number, private compact: boolean) {
     this.title.style.stroke = { color: INK, width: 18, join: 'round' };
-    this.view.addChild(this.room, this.people, this.title, this.fx.view);
+    this.view.addChild(this.room, this.people, this.title, this.out, this.fx.view);
     this.resize(width, compact);
   }
 
@@ -77,16 +86,25 @@ export class WaitingScene {
   get ready(): boolean { return this.picked >= 0 && this.time - this.pickedAt > PICK_SECONDS; }
   get choice(): number { return this.picked; }
 
-  open(guests: readonly WaitingGuest[], question: string, seed: number): void {
+  /** All chairs are empty and others may come. */
+  get cleared(): boolean { return this.leftAt >= 0 && (this.calm || this.time - this.leftAt > LEAVE_SECONDS); }
+
+  /** `others` tells that they come in the place of those who were sent out. */
+  open(guests: readonly WaitingGuest[], question: string, seed: number, others = false): void {
     this.close();
+    this.leftAt = -1;
     this.time = 0;
     this.picked = -1;
     this.title.text = question;
     this.spoken = [question, ...guests.map((g) => g.says)].join(' ');
+    const known = guests.map(({ puppet }) => this.antics.get(puppet.look));
+    const strangers = others || known.some(Boolean);
     // Everybody does something else.
-    const antics = [...ANTICS].sort((a, b) => ((ANTICS.indexOf(a) + 1) * 7919 * seed) % 101 - ((ANTICS.indexOf(b) + 1) * 7919 * seed) % 101);
+    const antics = [...ANTICS].sort((a, b) => ((ANTICS.indexOf(a) + 1) * 7919 * seed) % 101 - ((ANTICS.indexOf(b) + 1) * 7919 * seed) % 101).filter((a) => !known.includes(a));
     this.seats = guests.map((guest, i) => {
-      const seat = { guest, antic: antics[i % antics.length]!, x: 0, back: new Graphics(), body: new Container(), front: new Graphics(), bubble: new Container(), sneezed: 0 };
+      const antic = known[i] ?? antics.shift()!;
+      this.antics.set(guest.puppet.look, antic);
+      const seat = { guest, antic, x: 0, back: new Graphics(), body: new Container(), front: new Graphics(), bubble: new Container(), sneezed: 0, arrives: strangers && !known[i] };
       guest.puppet.view.scale.set(SCALE);
       const cover = new Graphics().rect(-300, -600, 600, NECK + 600).fill(0xffffff);
       const { look } = guest.puppet;
@@ -119,9 +137,11 @@ export class WaitingScene {
     this.width = width;
     this.compact = compact;
     const size = compact ? 120 : 84;
-    this.layout = { options: { x: -width / 2 + 18, y: 18, w: size, h: size } };
+    const [w, h] = compact ? [250, 104] : [200, 76];
+    this.layout = { options: { x: -width / 2 + 18, y: 18, w: size, h: size }, out: { x: width / 2 - 18 - w, y: 18, w, h } };
+    this.drawOut();
     this.title.position.set(0, compact ? 50 : 66);
-    this.title.scale.set(Math.min(compact ? 0.86 : 1, (width - 2 * size - 80) / Math.max(1, this.title.width / this.title.scale.x)));
+    this.title.scale.set(Math.min(compact ? 0.86 : 1, (width - 2 * w - 80) / Math.max(1, this.title.width / this.title.scale.x)));
     const gap = Math.min(520, (width - 40) / 3);
     this.seats.forEach((seat, i) => { seat.x = (i - (this.seats.length - 1) / 2) * gap; seat.body.parent!.x = seat.x; });
     this.drawRoom();
@@ -130,13 +150,31 @@ export class WaitingScene {
   /** Returns whether somebody was called in by this touch. */
   tap(x: number, y: number): boolean {
     // An impatient second tap on the button before is not a choice.
-    if (this.picked >= 0 || this.time < 1) return false;
+    if (this.picked >= 0 || this.leftAt >= 0 || this.time < 1) return false;
     const i = this.seats.findIndex((seat) => Math.abs(x - seat.x) < Math.min(230, (this.width - 40) / 6) && y > 130 && y < 960);
     if (i < 0) return false;
     this.picked = i;
     this.pickedAt = this.time;
     this.fx.burst('confetti', 26, this.seats[i]!.x, 420, { speed: 560, life: 1.2 });
     return true;
+  }
+
+  /** Returns whether everybody was sent out by this touch. */
+  tapOut(x: number, y: number): boolean {
+    if (this.picked >= 0 || this.leftAt >= 0 || this.time < 1 || !contains(this.layout.out, x, y)) return false;
+    this.leftAt = this.time;
+    return true;
+  }
+
+  private drawOut(): void {
+    for (const c of this.out.removeChildren()) c.destroy({ children: true });
+    const { x, y, w, h } = this.layout.out;
+    const g = new Graphics();
+    inkShape(g, wonkyBox(-w / 2, -h / 2, w, h, 22, 4), { fill: 0xff8a1f, line: 7, shade: true, lit: 0.88 });
+    const text = label('Alle raus!', h * 0.44, 'Bangers', 0xffffff);
+    text.style.stroke = { color: INK, width: h * 0.13, join: 'round' };
+    this.out.addChild(g, text);
+    this.out.position.set(x + w / 2, y + h / 2);
   }
 
   /** Middle of each guest, for the help and the browser test. */
@@ -164,7 +202,9 @@ export class WaitingScene {
 
   update(dt: number, calm: boolean): void {
     this.time += dt;
+    this.calm = calm;
     const { time } = this;
+    this.out.alpha = this.picked >= 0 || this.leftAt >= 0 ? 0.45 : 1;
     this.title.rotation = calm ? 0 : Math.sin(time * 1.6) * 0.012;
     this.seats.forEach((seat, i) => this.drawSeat(seat, i, time, dt, calm));
     this.fx.update(dt);
@@ -172,6 +212,12 @@ export class WaitingScene {
 
   private drawSeat(seat: (typeof this.seats)[number], i: number, time: number, dt: number, calm: boolean): void {
     const { guest, back, front, body, bubble } = seat;
+    // To the door on their side, or in through it.
+    const side = i === 0 ? -1 : 1;
+    const gone = this.leftAt >= 0 ? Math.max(0, (time - this.leftAt - i * 0.08) / LEAVE_SECONDS) : 0;
+    const missing = seat.arrives ? Math.max(0, 1 - time / ARRIVE_SECONDS) : 0;
+    const away = calm ? 0 : Math.max(gone ** 1.6, missing ** 1.6);
+    body.parent!.position.set(seat.x + side * away * (this.width * 0.75 + 400), away > 0 ? -Math.abs(Math.sin(time * 13 + i)) * 54 : 0);
     const chosen = this.picked === i;
     const others = this.picked >= 0 && !chosen;
     const antic = this.picked >= 0 ? 'none' : seat.antic;
@@ -221,7 +267,7 @@ export class WaitingScene {
     inkShape(g, smooth([[-122, seatY - 24], [0, seatY - 34], [122, seatY - 24], [130, seatY + 40], [0, seatY + 56], [-130, seatY + 40]], true, 6), { fill: trousers, line: 8, shade: true, lit: 0.92 });
     if (guest.cactus && !chosen) this.cactus(g, 132, seatY + 26, t);
     this.prop(g, antic, t, seatY, skin);
-    bubble.visible = !others;
+    bubble.visible = !others && this.leftAt < 0;
     bubble.position.set(0, (this.compact ? 178 : 200) - lift * 0.4);
     bubble.rotation = Math.sin(t * 1.4) * 0.02;
     bubble.scale.set(Math.min(1, Math.max(0, time * 3 - i * 0.6)));

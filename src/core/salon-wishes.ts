@@ -24,6 +24,28 @@ export type Wish =
   | { type: 'lipstick'; color: number }
   | { type: 'jewel'; spot: Spot; kind: 'ring' | 'stud'; style: number };
 
+/** Whether something a device has kept is a wish that can be fulfilled. */
+export function isWish(value: unknown): value is Wish {
+  if (typeof value !== 'object' || value === null) return false;
+  const wish = value as Record<string, unknown>;
+  const below = (v: unknown, n: number): boolean => Number.isInteger(v) && (v as number) >= 0 && (v as number) < n;
+  const some = below(wish.count, 9) && wish.count !== 0;
+  switch (wish.type) {
+    case 'wash': case 'short': case 'undercut': case 'bald': case 'mascara': case 'liner': return true;
+    case 'dye': return below(wish.color, DYES.length);
+    case 'streaks': return below(wish.color, DYES.length) && some;
+    case 'hairdo': return ['curl', 'braid', 'dread', 'knot'].includes(wish.hairdo as string) && some;
+    case 'rollers': return some;
+    case 'pins': return below(wish.pin, PINS.length) && some;
+    case 'beard': return wish.shape === null || BEARD_SHAPES.includes(wish.shape as BeardShape);
+    case 'shadow': return below(wish.color, SHADOWS.length);
+    case 'blush': return below(wish.color, BLUSHES.length);
+    case 'lipstick': return below(wish.color, LIPS.length);
+    case 'jewel': return SPOTS.includes(wish.spot as Spot) && (wish.kind === 'ring' || wish.kind === 'stud') && below(wish.style, CHOICES[wish.kind] ?? STUDS.length);
+    default: return false;
+  }
+}
+
 /** Locks that count for colours; stubble does not show them. */
 const HAIR = 0.1;
 export const SHORT = 0.32;

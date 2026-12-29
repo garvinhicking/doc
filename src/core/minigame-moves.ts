@@ -110,9 +110,47 @@ export interface Sweep extends Base {
   /** The tooth that is worked on. */
   tooth: number;
 }
-export type MoveGame = Sweep | Pull | Extract | Noose | Shade | Screw | Spread | Thaw;
+/** Water on a tooth that is about to be dried. */
+export interface Drop extends Point {
+  vx: number;
+  vy: number;
+  /** What is left of it; 1 is a drop of usual size. */
+  water: number;
+  /** Follows the drop, for the wet track behind it. */
+  tail: Point;
+}
+/** Warm air pushes drops off the tooth and makes them smaller on the way. */
+export interface Blow extends Base {
+  kind: 'blow';
+  thing: 'hole' | 'stump';
+  drops: Drop[];
+  /** Water at the beginning. */
+  total: number;
+  /** Seconds of blowing where it is dry already. */
+  strain: number;
+  blowing: boolean;
+}
+/** Germs swim in the mouthwash; the finger stirs it until all are dizzy, then they are spat out. */
+export interface Swirl extends Base {
+  kind: 'swirl';
+  /** 0 fresh to 1 dizzy, one after the other. */
+  dizzy: number[];
+  /** How fast the water turns, in radians per second, and how far it has turned. */
+  spin: number;
+  turn: number;
+  /** Direction of the finger, seen from the middle. */
+  angle: number | null;
+  /** Seconds of stirring much too wildly. */
+  strain: number;
+  /** Since when all are dizzy, on the clock of the game. */
+  since: number;
+  /** Highest place of the finger while it swipes down, and how far it came. */
+  grip: Point | null;
+  out: number;
+}
+export type MoveGame = Blow | Swirl | Sweep | Pull | Extract | Noose | Shade | Screw | Spread | Thaw;
 export type MoveKind = MoveGame['kind'];
-export type Thing = Pull['thing'] | Extract['thing'] | Screw['thing'];
+export type Thing = Blow['thing'] | Pull['thing'] | Extract['thing'] | Screw['thing'];
 
 type Loose<T> = T extends object ? { readonly [K in keyof T]: Loose<T[K]> } : T;
 const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -186,6 +224,37 @@ const GELLED = 0.45;
 const LIT = 1.1;
 export const isGelling = (g: Loose<Sweep>): boolean => g.kind === 'bleach' && g.gel.some((v) => v < 1);
 
+/** Air reaches this far. */
+const AIR = 135;
+const ROLL = 165;
+/** Water a drop loses in a second of warm air. */
+const WARMTH = 0.42;
+/** Seconds beside all drops until it is too much. */
+const DRY_STRAIN = 2;
+export const dropSize = (water: number): number => 8 + 28 * Math.sqrt(water);
+/** 1 at the edge of the wet tooth, less inside; beyond it drops fall off. */
+export const wetEdge = (thing: Blow['thing'], x: number, y: number): number => (thing === 'hole' ? Math.abs(x / 186) ** 3 + Math.abs((y - 6) / 208) ** 3 : Math.abs(x / 186) ** 3 + Math.abs((y + 46) / 128) ** 3);
+/** Middle of the wet part. */
+export const wetMiddle = (thing: Blow['thing']): Point => ({ x: 0, y: thing === 'hole' ? 6 : -46 });
+
+/** The mouth full of water. */
+export const POOL: Point = { x: 0, y: 36 };
+export const POOL_RADIUS = 196;
+const STIR = 135;
+/** Radians per second that do it best, and what is too wild. */
+const GOOD_SPIN = 5;
+const WILD_SPIN = 17;
+const SPIT = 110;
+/** Whoever is still stirring is not spitting yet. */
+const SPIT_PAUSE = 0.6;
+export const isSpitting = (g: Loose<Swirl>): boolean => g.dizzy.every((v) => v === 1);
+/** Dizzy germs drift towards the middle. */
+export function swimmer(g: Loose<Swirl>, i: number): Point {
+  const a = (i / g.dizzy.length) * Math.PI * 2 + g.turn;
+  const r = 146 - g.dizzy[i]! * 72;
+  return { x: POOL.x + Math.cos(a) * r, y: POOL.y + Math.sin(a) * r * 0.86 };
+}
+
 // --- new games ------------------------------------------------------------------------------------------------------
 
 export function createMove(kind: MoveKind, base: Base, rng: Rng, thing: Thing | undefined): MoveGame {
@@ -213,6 +282,23 @@ export function createMove(kind: MoveKind, base: Base, rng: Rng, thing: Thing | 
     }
     case 'polish':
     case 'bleach': return { ...base, kind, stain: Array.from({ length: ROW * 2 }, () => 1), gel: Array.from({ length: ROW * 2 }, () => (kind === 'bleach' ? 0 : 1)), strain: 0, last: null, speed: 0, tooth: -1 };
+    case 'blow': {
+      const on = (thing as Blow['thing']) ?? 'hole';
+      const middle = wetMiddle(on);
+      const drops: Drop[] = [];
+      while (drops.length < many(5, 8, 11)) {
+        // Not on top of each other as far as there is room.
+        let p = middle;
+        for (let i = 0; i < 24; i++) {
+          p = { x: rng.range(-150, 150), y: middle.y + rng.range(-1, 1) * (on === 'hole' ? 165 : 90) };
+          if (wetEdge(on, p.x, p.y) < 0.5 && drops.every((d) => dist(d, p) > 74)) break;
+          p = { x: p.x * 0.6, y: middle.y + (p.y - middle.y) * 0.6 };
+        }
+        drops.push({ ...p, vx: 0, vy: 0, water: rng.range(0.6, 1.3), tail: { ...p } });
+      }
+      return { ...base, kind, thing: on, drops, total: drops.reduce((a, d) => a + d.water, 0), strain: 0, blowing: false };
+    }
+    case 'swirl': return { ...base, kind, dizzy: Array.from({ length: many(4, 6, 8) }, () => 0), spin: 0, turn: rng.range(0, 6), angle: null, strain: 0, since: 0, grip: null, out: 0 };
     case 'thaw': { const pieces = many(5, 6, 8); return { ...base, kind, pieces, left: pieces, strain: 0, blowing: false }; }
   }
 }
@@ -231,6 +317,8 @@ export function playMove(g: MoveGame, touch: Touch | null, fresh: boolean, dt: n
     case 'polish':
     case 'bleach': return playSweep(g, touch, dt, notes);
     case 'thaw': return playThaw(g, touch, dt, notes);
+    case 'blow': return playBlow(g, touch, dt, notes);
+    case 'swirl': return playSwirl(g, touch, fresh, dt, notes);
   }
 }
 /** The handle slips out of the hand; nothing that was done is lost. */
@@ -512,6 +600,97 @@ function playThaw(g: Thaw, touch: Touch | null, dt: number, notes: GameNote[]): 
   notes.push('bounced');
 }
 
+function playBlow(g: Blow, touch: Touch | null, dt: number, notes: GameNote[]): void {
+  const reached = (p: Point): boolean => g.drops.some((d) => dist(d, p) < AIR);
+  // The tool comes first; the finger counts where the tool has nothing to do.
+  const own = touch !== null && !reached(touch.tip) && reached(touch.finger);
+  const air = touch && (own ? touch.finger : touch.tip);
+  g.carry = air && { ...air };
+  g.blowing = air !== null && reached(air);
+  const before = g.drops.length;
+  for (const d of g.drops) {
+    const far = air ? dist(d, air) : Infinity;
+    if (air && far < AIR) {
+      // Straight from above it runs down.
+      const [dx, dy] = far < 1 ? [0, 1] : [(d.x - air.x) / far, (d.y - air.y) / far];
+      const push = ROLL * (1 - (far / AIR) * 0.6);
+      const k = Math.min(1, dt * 7);
+      d.vx += (dx * push - d.vx) * k;
+      d.vy += (dy * push - d.vy) * k;
+      d.water -= dt * WARMTH;
+    } else {
+      const k = Math.exp(-dt * 3.5);
+      d.vx *= k;
+      d.vy *= k;
+    }
+    d.x += d.vx * dt;
+    d.y += d.vy * dt;
+    const k = Math.min(1, dt * 2.6);
+    d.tail.x += (d.x - d.tail.x) * k;
+    d.tail.y += (d.y - d.tail.y) * k;
+  }
+  // Two that touch become one with the water of both.
+  for (let i = 0; i < g.drops.length; i++) for (let j = g.drops.length - 1; j > i; j--) {
+    const [a, b] = [g.drops[i]!, g.drops[j]!];
+    if (a.water <= 0 || b.water <= 0 || dist(a, b) > (dropSize(a.water) + dropSize(b.water)) * 0.72) continue;
+    const share = b.water / (a.water + b.water);
+    for (const key of ['x', 'y', 'vx', 'vy'] as const) a[key] += (b[key] - a[key]) * share;
+    a.water += b.water;
+    g.drops.splice(j, 1);
+    notes.push('turned');
+  }
+  const merged = g.drops.length;
+  g.drops = g.drops.filter((d) => d.water > 0.05 && wetEdge(g.thing, d.x, d.y) < 1);
+  g.progress = g.drops.length ? Math.max(g.progress, Math.min(0.99, 1 - g.drops.reduce((a, d) => a + d.water, 0) / g.total)) : 1;
+  if (g.drops.length < merged) notes.push(g.drops.length ? 'hooked' : 'snapped');
+  if (before > g.drops.length || g.blowing || !air) { g.strain = Math.min(g.strain, 0); return; }
+  g.strain = g.level === 'simple' ? 0 : g.strain + dt;
+  if (g.strain < DRY_STRAIN) return;
+  g.strain = -2;
+  g.slips++;
+  notes.push('bounced');
+}
+
+function playSwirl(g: Swirl, touch: Touch | null, fresh: boolean, dt: number, notes: GameNote[]): void {
+  const finger = touch?.finger ?? null;
+  g.carry = touch && { ...touch.tip };
+  if (isSpitting(g)) {
+    g.spin *= Math.exp(-dt * 0.8);
+    g.turn += g.spin * 0.5 * dt;
+    if (!finger || g.clock - g.since < SPIT_PAUSE) { g.grip = null; return; }
+    if (!g.grip || fresh || finger.y < g.grip.y) g.grip = { ...finger };
+    g.out = Math.max(g.out, clamp((finger.y - g.grip.y) / SPIT));
+    g.progress = g.out === 1 ? 1 : 0.85 + 0.14 * g.out;
+    if (g.out === 1) notes.push('snapped');
+    return;
+  }
+  let speed = 0;
+  // In the very middle there is no direction.
+  if (!finger || Math.hypot(finger.x - POOL.x, finger.y - POOL.y) < 24) g.angle = null;
+  else {
+    const angle = Math.atan2(finger.y - POOL.y, finger.x - POOL.x);
+    if (g.angle !== null && !fresh) {
+      const by = angle - g.angle;
+      speed = clamp(Math.atan2(Math.sin(by), Math.cos(by)) / dt, -24, 24);
+    }
+    g.angle = angle;
+  }
+  g.spin += (speed - g.spin) * (1 - Math.exp(-dt * (finger ? 5 : 1.4)));
+  g.turn += g.spin * 0.5 * dt;
+  if (finger) {
+    const i = g.dizzy.findIndex((v) => v < 1);
+    g.dizzy[i] = Math.min(1, g.dizzy[i]! + (dt * g.dizzy.length * clamp(Math.abs(g.spin) / GOOD_SPIN)) / { simple: 7, easy: 8, tricky: 10 }[g.level]);
+    g.progress = 0.85 * (g.dizzy.reduce((a, b) => a + b, 0) / g.dizzy.length);
+    if (g.dizzy[i] === 1) notes.push('hooked');
+    if (isSpitting(g)) { g.since = g.clock; g.grip = null; g.strain = 0; notes.push('clicked'); return; }
+  }
+  g.strain = Math.abs(g.spin) > WILD_SPIN && g.level !== 'simple' ? g.strain + dt : Math.min(0, g.strain + dt);
+  if (g.strain < 2) return;
+  g.strain = -2;
+  g.slips++;
+  notes.push('bounced');
+}
+
 function playSweep(g: Sweep, touch: Touch | null, dt: number, notes: GameNote[]): void {
   g.carry = null;
   g.tooth = -1;
@@ -618,5 +797,22 @@ export function moveHint(g: Loose<MoveGame>): GameHint {
       return flow(at, g.kind === 'polish' ? { x: at.x + (Math.floor(g.clock * 5) % 2 ? 26 : -26), y: at.y } : at);
     }
     case 'thaw': { const tip = iceTip(g); return flow(tip, tip); }
+    case 'blow': {
+      const from = g.carry ?? wetMiddle(g.thing);
+      const drop = [...g.drops].sort((a, b) => dist(a, from) - dist(b, from))[0]!;
+      const middle = wetMiddle(g.thing);
+      const far = Math.max(1, dist(drop, middle));
+      // From the middle it goes over the edge the short way.
+      const back = Math.min(46, far);
+      const at = { x: drop.x - ((drop.x - middle.x) / far) * back, y: drop.y - ((drop.y - middle.y) / far) * back };
+      return flow(at, at);
+    }
+    case 'swirl': {
+      const on = (a: number): Point => ({ x: POOL.x + Math.cos(a) * STIR, y: POOL.y + Math.sin(a) * STIR });
+      const top = on(-Math.PI / 2);
+      if (!isSpitting(g)) return flow(top, g.angle === null ? (g.down ? top : null) : on(g.angle + 0.45));
+      if (g.grip) return flow(top, { x: g.grip.x, y: g.grip.y + SPIT + 12 });
+      return flow(top, g.carry ? { ...g.carry } : { x: top.x, y: top.y + SPIT + 12 });
+    }
   }
 }

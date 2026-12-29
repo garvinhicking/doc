@@ -100,7 +100,7 @@ const NEEDED_FOR: Partial<Record<ProblemId, Partial<Record<ToolId, string>>>> = 
 const TECHNIQUE_TEXT = { hold: 'dranhalten.', rub: 'hin und her reiben!', tug: 'dranhalten und ruckeln!', tap: 'mehrmals festklopfen!', steady: 'ganz ruhig halten.' } as const;
 const FINE_TEXT: Record<FineKind, string> = {
   drill: 'Alles Braune wegbohren! Mach Pausen, sonst wird er heiß.', fill: 'Fülle das ganze Loch. Nicht kleckern!', scrub: 'Erwischst du jede Stelle? Auch am Rand!',
-  rinse: 'Spül alles weg!', dry: 'Puste jeden Tropfen weg!', cover: 'Alles eindecken, auch an den Rändern!',
+  rinse: 'Spül alles weg!', cover: 'Alles eindecken, auch an den Rändern!',
   hunt: 'Leuchte die Keime ruhig an! Die mit Herz sind nett.', scan: 'Such die wunden Stellen! Je näher, desto schneller piept es.', steady: 'Bleib ganz ruhig im Kreis!',
 };
 const STUFF_TEXT: Partial<Record<Stuff, string>> = {

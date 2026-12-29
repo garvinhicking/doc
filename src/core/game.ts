@@ -8,6 +8,7 @@ import { FINE_START, type Fine, type FineNote, LOUPE, aimOf, createFine, fineHit
 import { Motion, STICKY_REACH, pace, techniqueOf } from './techniques';
 import {
   type Contact, type EyeArea, type HeadPose, LIPS, MOUTH_TARGET, OPEN_ENOUGH, type Point, SPOT_COUNT, TONGUE, TOOTH_COUNT, contactAt, isUpper, MOUTH, spotBox, toFace, type Side, hookSpot } from './geometry';
+import { Seats, isLook, readSeats } from './seats';
 import type { Difficulty } from './level';
 import { type Look, createLook, eyeBoxes, leanX, isChild, type Kind, BLEACH_FROM, stainOf } from './look';
 import { GUISE_IDS, GUISES, type GuiseId } from './guises';
@@ -75,6 +76,12 @@ export type Command =
   | { type: 'examine'; x: number; y: number }
   /** Three people for the waiting room; the choice comes with the next patient. */
   | { type: 'invite' }
+  /** Everybody in the waiting room leaves and others come. */
+  | { type: 'everybodyOut' }
+  /** Who sat in the waiting room when the page was left, as `waiting` told it. */
+  | { type: 'seat'; seats: unknown }
+  /** The child wants to go on with this tooth; only with `simple`. */
+  | { type: 'choose'; tooth: number }
   | { type: 'nextPatient'; guest?: number };
 
 /** The next sensible action. Used by the help button and by the automatic test player. */
@@ -451,6 +458,19 @@ export function nextStep(state: ReadonlyGameState): NextStep {
   return trayStep(state, tool, i) ?? { type: 'tooth', tooth: i, tool };
 }
 
+/** The tooth whose gum glows: with `simple` the one that comes next, as long as nothing else has to be done first. */
+export function glowingTooth(state: ReadonlyGameState): number | null {
+  if (state.level !== 'simple' || state.closeup !== null) return null;
+  const step = nextStep(state);
+  return (step.type === 'tooth' || step.type === 'tray') && step.tooth !== null && step.tooth < TOOTH_COUNT ? step.tooth : null;
+}
+
+/** Whether a child may decide to go on with this one. */
+export function isChoosable(state: ReadonlyGameState, tooth: number): boolean {
+  const { level, phase, closeup, mirror, teeth } = state;
+  return level === 'simple' && phase === 'treat' && closeup === null && mirror === null && Boolean(teeth[tooth]?.problem) && !teeth[tooth]!.healed;
+}
+
 /** The tool that is needed at this very moment, or null if something else comes first. */
 export function toolNow(state: ReadonlyGameState): ToolId | null {
   const step = nextStep(state);
@@ -540,6 +560,9 @@ export class Game {
   private justRemoved = false;
   private lastObstacle: ObstacleId | null = null;
   private guises: GuiseId[] = [];
+  private readonly seats = new Seats<Guest>();
+  /** Names of those who were just sent out. */
+  private sentOut: readonly string[] = [];
 
   /** `problems` fixes the diagnosis of the first patient. */
   constructor(seed: number, options: { problems?: readonly ProblemId[]; obstacle?: ObstacleId; guise?: GuiseId; surprise?: SurpriseId } = {}) {
@@ -743,13 +766,32 @@ export class Game {
       }
       case 'examine':
         return this.examine(command);
+      case 'everybodyOut': {
+        if (s.phase !== 'party' || !s.guests.length) return;
+        const gone = this.seats.clear();
+        this.sentOut = gone.map((g) => g.patient.name);
+        this.fillSeats();
+        this.sentOut = [];
+        // Characters come back later.
+        for (const { patient } of gone) if (patient.look.guise && !this.guises.includes(patient.look.guise)) this.guises.unshift(patient.look.guise);
+        return;
+      }
+      case 'seat':
+        this.seats.put(readSeats(command.seats, (kept) => this.readGuest(kept)));
+        return;
+      case 'choose':
+        if (!isChoosable(s, command.tooth)) return;
+        s.examined = command.tooth;
+        this.clearHint();
+        this.trayDue = true;
+        return;
       case 'nextPatient':
         if (s.phase !== 'party' || !s.canContinue) return;
         return this.nextPatient(command.guest);
       case 'invite':
         if (s.phase !== 'party' || !s.canContinue || s.guests.length) return;
         this.remember();
-        for (let previous = s.patient.look; s.guests.length < 3; previous = s.guests.at(-1)!.patient.look) s.guests.push(this.createGuest(previous, s.guests));
+        this.fillSeats();
         return;
     }
   }
@@ -781,7 +823,7 @@ export class Game {
   private createPatient(now: number, patientNumber: number, previous?: Look, guise: GuiseId | null = null, regular?: Regular, others: readonly Guest[] = []): Patient {
     const look = regular?.look ?? createLook(this.rng, previous, guise);
     return {
-      name: regular?.name ?? patientName(look, patientNumber, look.guise ? [] : [...this.regulars, ...others.map((g) => g.patient)].map((p) => p.name)),
+      name: regular?.name ?? patientName(look, patientNumber, look.guise ? [] : [...[...this.regulars, ...others.map((g) => g.patient)].map((p) => p.name), ...this.sentOut]),
       returning: regular !== undefined,
       hard: false,
       look,
@@ -886,9 +928,9 @@ export class Game {
   private createGuest(previous: Look, others: readonly Guest[] = []): Guest {
     const { s, rng } = this;
     const number = s.patientNumber + 1;
-    const rested = this.regulars.filter((p) => number - p.seen > REGULAR_REST && !others.some((g) => g.patient.name === p.name));
+    const rested = this.regulars.filter((p) => number - p.seen > REGULAR_REST && !this.sentOut.includes(p.name) && !others.some((g) => g.patient.name === p.name));
     const regular = rested.length && rng.chance(REGULAR_CHANCE) ? rng.pick(rested) : undefined;
-    const guise = !regular && rng.chance(GUISE_CHANCE) ? this.drawGuise() : null;
+    const guise = !regular && rng.chance(GUISE_CHANCE) ? this.drawGuise(others) : null;
     const patient = this.createPatient(s.time, number, previous, guise, regular, others);
     patient.hard = !regular && !guise && number >= HARD_FROM && number - this.lastHard >= HARD_REST && !others.some((g) => g.patient.hard) && rng.chance(HARD_CHANCE);
     const teeth = this.createTeeth(this.diagnose(patient.look.kind, guise, regular?.problems, patient.hard));
@@ -896,13 +938,44 @@ export class Game {
     return { patient, teeth, obstacle };
   }
 
+  private fillSeats(): void {
+    const { s } = this;
+    s.guests = this.seats.fill((others) => this.createGuest(others.at(-1)?.patient.look ?? s.patient.look, others));
+  }
+
+  /** The waiting room, to be kept on the device. Only who it is and what is wrong; no moments of this game. */
+  get waiting(): unknown {
+    return this.seats.list.map((g) => g && {
+      look: g.patient.look, name: g.patient.name, returning: g.patient.returning, hard: g.patient.hard, obstacle: g.obstacle?.id ?? null,
+      problems: g.teeth.flatMap((t, i) => (t.problem ? [[i, t.problem]] : [])),
+    });
+  }
+
+  private readGuest({ look, name, returning, hard, obstacle, problems }: Record<string, unknown>): Guest | null {
+    const { s } = this;
+    const known = (id: unknown): id is ProblemId => typeof id === 'string' && Object.hasOwn(PROBLEMS, id);
+    if (!isLook(look) || typeof name !== 'string' || !name || name.length > 40 || !Array.isArray(problems) || !problems.length) return null;
+    if (obstacle !== null && !(typeof obstacle === 'string' && Object.hasOwn(OBSTACLES, obstacle))) return null;
+    const teeth = this.createTeeth([]);
+    for (const entry of problems as unknown[]) {
+      if (!Array.isArray(entry)) return null;
+      const [spot, id] = entry as unknown[];
+      if (!Number.isInteger(spot) || !known(id)) return null;
+      const place = TONGUE_PROBLEMS.includes(id) ? spot === TONGUE : LIP_PROBLEMS.includes(id) ? spot === LIPS : (spot as number) >= 0 && (spot as number) < TOOTH_COUNT;
+      if (!place || MOUTH_PROBLEMS.includes(id) || teeth[spot as number]!.problem) return null;
+      teeth[spot as number]!.problem = id;
+    }
+    const patient = this.createPatient(s.time, s.patientNumber + 1, undefined, null, { look, name, problems: [], seen: 0 });
+    return { patient: { ...patient, returning: returning === true, hard: hard === true }, teeth, obstacle: obstacle === null ? null : createObstacle(obstacle as ObstacleId) };
+  }
+
   private nextPatient(choice = -1): void {
     const s = this.s;
     const number = s.patientNumber + 1;
     this.remember();
-    const guest = s.guests[choice] ?? this.createGuest(s.patient.look);
-    // Characters nobody called in come back later.
-    for (const { patient } of s.guests) if (patient !== guest.patient && patient.look.guise) this.guises.unshift(patient.look.guise);
+    const guest = s.guests[choice] ?? this.createGuest(s.patient.look, this.seats.people);
+    this.seats.take(guest);
+    this.guises = this.guises.filter((id) => id !== guest.patient.look.guise);
     s.guests = [];
     Object.assign(s, guest);
     if (s.patient.hard) this.lastHard = number;
@@ -992,9 +1065,10 @@ export class Game {
   }
 
   /** Nobody returns before all characters have been here. */
-  private drawGuise(): GuiseId {
-    if (this.guises.length === 0) this.guises = this.rng.shuffle(GUISE_IDS.filter((id) => !this.s.guests.some((g) => g.patient.look.guise === id)));
-    return this.guises.pop()!;
+  private drawGuise(others: readonly Guest[]): GuiseId {
+    const free = (id: GuiseId): boolean => !others.some((g) => g.patient.look.guise === id);
+    if (!this.guises.some(free)) this.guises = this.rng.shuffle(GUISE_IDS.filter(free));
+    return this.guises.splice(this.guises.findLastIndex(free), 1)[0]!;
   }
 
   private quirk(seconds: number): void {

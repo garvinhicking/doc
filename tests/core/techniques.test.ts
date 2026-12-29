@@ -58,9 +58,9 @@ describe('techniques', () => {
 });
 
 it('stays with the tooth in work instead of an earlier begun one', () => {
-  const d = new Driver(3, ['cavity', 'broken']).ready();
-  const [a, b] = [d.firstSick(), d.firstSick(() => true, 'broken')];
-  d.hold('drill', () => d.tooth(a), 1.2).hold('dryer', () => d.tooth(b), 0.6).do({ type: 'returnTool' });
+  const d = new Driver(3, ['cavity', 'missing']).ready();
+  const [a, b] = [d.firstSick(), d.firstSick(() => true, 'missing')];
+  d.hold('drill', () => d.tooth(a), 1.2).hold('glue', () => d.tooth(b), 0.6).do({ type: 'returnTool' });
   expect(nextStep(d.s)).toMatchObject({ tooth: b });
   d.hold('drill', () => d.tooth(a), 0.8).do({ type: 'returnTool' });
   expect(nextStep(d.s)).toMatchObject({ tooth: a });
@@ -69,20 +69,20 @@ it('stays with the tooth in work instead of an earlier begun one', () => {
 describe('levels', () => {
   /** Ready to treat, with a finished drill step whose successor lies on the same tray, then plaque foam. */
   const played = (level: Level): Driver => {
-    const d = new Driver(3, ['broken']).do({ type: 'start', level }).ready();
+    const d = new Driver(3, ['blueberry']).do({ type: 'start', level }).ready();
     return d.wait(0.2);
   };
 
   it('easy brings the tray, tricky does not', () => {
     const easy = played('easy');
-    const { d, i } = { d: easy, i: easy.firstSick(() => true, 'broken') };
-    for (let n = 0; n < 9; n++) { if (!d.s.patient.mouthWanted || d.s.patient.tongueWanted) d.do({ type: 'order', order: 'aah' }).wait(0.8); if (d.s.teeth[i]!.step === 0) d.hold('dryer', () => d.tooth(i), 1); }
+    const { d, i } = { d: easy, i: easy.firstSick(() => true, 'blueberry') };
+    for (let n = 0; n < 9; n++) { if (!d.s.patient.mouthWanted || d.s.patient.tongueWanted) d.do({ type: 'order', order: 'aah' }).wait(0.8); if (d.s.teeth[i]!.step === 0) d.hold('shower', () => d.tooth(i), 1); }
     d.wait(0.1);
     expect(d.s.teeth[i]!.step).toBe(1);
-    expect(atHand(d.s.tray, 'glue')).toBe(true);
+    expect(atHand(d.s.tray, 'toothpaste')).toBe(true);
 
     const tricky = played('tricky');
-    tricky.hold('dryer', () => tricky.tooth(i), 3).wait(0.1);
+    tricky.hold('shower', () => tricky.tooth(i), 3).wait(0.1);
     expect(tricky.s.tray).toBe(0);
   });
 

@@ -1,6 +1,7 @@
 import type { Look } from './look';
 import { Rng } from './rng';
 import { type Head, createHead } from './salon-head';
+import { Seats, isHead, isListOf, readSeats } from './seats';
 import { STEADY_SECONDS, STEP } from './stepper';
 
 /** The practice for tummy troubles. Coordinates are those of the scene, the belly is round `BELLY`. */
@@ -66,6 +67,8 @@ export type BellyCommand =
   | { type: 'help'; steady?: boolean }
   /** Three people for the waiting room; the choice comes with the next patient. */
   | { type: 'invite' }
+  | { type: 'everybodyOut' }
+  | { type: 'seat'; seats: unknown }
   | { type: 'nextPatient'; guest?: number };
 
 export type BellyEvent =
@@ -173,6 +176,7 @@ export class Belly {
   private finger: Point | null = null;
   private byFinger = false;
   private readonly wanted: readonly TroubleId[] | undefined;
+  private readonly seats = new Seats<{ head: Head; ids: TroubleId[] }>();
 
   constructor(seed: number, options: { troubles?: readonly TroubleId[]; alone?: boolean } = {}) {
     this.wanted = options.troubles;
@@ -199,6 +203,20 @@ export class Belly {
     this.events.push(event);
   }
 
+  /** The waiting room, to be kept on the device. */
+  get waiting(): unknown { return this.seats.list; }
+
+  private fillSeats(): void {
+    const s = this.data;
+    s.guests = this.seats.fill((others) => {
+      const ids = this.complaints(s.troubles.map((t) => t.id), s.patient + 1);
+      // Everybody has another main complaint.
+      const fresh = TROUBLES.find((id) => !others.some((g) => g.ids[0] === id) && !ids.includes(id));
+      if (fresh && others.some((g) => g.ids[0] === ids[0])) ids[0] = fresh;
+      return { head: createHead(this.rng, (others.at(-1) ?? s).head.look as Look), ids };
+    });
+  }
+
   private enter(phase: BellyState['phase']): void {
     this.data.phase = phase;
     this.data.since = this.data.time;
@@ -217,19 +235,20 @@ export class Belly {
         s.patient++;
         const before = s.troubles.map((t) => t.id);
         const guest = s.guests[command.guest ?? -1];
+        if (guest) this.seats.take(guest);
         s.guests = [];
         s.head = guest?.head ?? createHead(this.rng, s.head.look as Look);
         return this.welcome(before, guest?.ids);
       }
       case 'invite':
         if (s.phase !== 'done' || s.guests.length) return;
-        for (let previous = s.head.look as Look; s.guests.length < 3; previous = s.guests.at(-1)!.head.look) {
-          const ids = this.complaints(s.troubles.map((t) => t.id), s.patient + 1);
-          // Everybody has another main complaint.
-          const fresh = TROUBLES.find((id) => !s.guests.some((g) => g.ids[0] === id) && !ids.includes(id));
-          if (fresh && s.guests.some((g) => g.ids[0] === ids[0])) ids[0] = fresh;
-          s.guests.push({ head: createHead(this.rng, previous), ids });
-        }
+        return this.fillSeats();
+      case 'everybodyOut':
+        if (!s.guests.length) return;
+        this.seats.clear();
+        return this.fillSeats();
+      case 'seat':
+        this.seats.put(readSeats(command.seats, ({ head, ids }) => (isHead(head) && isListOf(TROUBLES, ids) ? { head, ids: ids as TroubleId[] } : null)));
         return;
       case 'takeTool':
         if (s.phase !== 'treat' || !BELLY_TOOLS.includes(command.tool) || s.tool.active === command.tool) return;

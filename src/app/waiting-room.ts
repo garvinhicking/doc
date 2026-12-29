@@ -14,6 +14,8 @@ export class WaitingRoom {
   readonly scene: WaitingScene;
   private pane: HTMLElement | null = null;
   private done: (choice: number) => void = () => undefined;
+  private others: () => readonly WaitingGuest[] = () => [];
+  private question = '';
 
   constructor(private readonly host: WaitingHost, width: number, compact: boolean) {
     this.scene = new WaitingScene(width, compact);
@@ -21,12 +23,13 @@ export class WaitingRoom {
 
   get open(): boolean { return this.pane !== null; }
 
-  enter(guests: readonly WaitingGuest[], question: string, done: (choice: number) => void): void {
-    this.done = done;
+  enter(guests: readonly WaitingGuest[], question: string, done: (choice: number) => void, others: () => readonly WaitingGuest[]): void {
+    Object.assign(this, { done, others, question });
     this.scene.open(guests, question, 1 + Math.floor(Math.random() * 100));
     this.pane = Object.assign(document.createElement('div'), { className: 'pad' });
     this.pane.addEventListener('pointerdown', (e) => {
       const { x, y } = this.host.toScene(e.clientX, e.clientY);
+      if (this.scene.tapOut(x, y)) { this.host.sound.pop(); this.host.sound.swish(); return; }
       if (this.scene.tap(x, y)) { this.host.sound.pop(); this.host.sound.boing(); }
     });
     this.host.stage.append(this.pane);
@@ -36,6 +39,7 @@ export class WaitingRoom {
 
   frame(dt: number, calm: boolean): void {
     this.scene.update(dt, calm);
+    if (this.scene.cleared) return this.scene.open(this.others(), this.question, 1 + Math.floor(Math.random() * 100), true);
     if (!this.scene.ready) return;
     const { choice } = this.scene;
     this.leave();

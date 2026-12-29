@@ -1,6 +1,7 @@
 import { type Look, isChild } from './look';
 import { Rng } from './rng';
 import { type Head, createHead } from './salon-head';
+import { Seats, isHead, isListOf, readSeats } from './seats';
 import { STEADY_SECONDS, STEP } from './stepper';
 
 /**
@@ -109,6 +110,8 @@ export type ClinicCommand =
   | { type: 'help'; steady?: boolean }
   /** Three people for the waiting room, or nobody if somebody urgent comes first; the choice comes with the next patient. */
   | { type: 'invite' }
+  | { type: 'everybodyOut' }
+  | { type: 'seat'; seats: unknown }
   | { type: 'nextPatient'; guest?: number };
 
 /** Somebody in the waiting room and what they come for. */
@@ -116,7 +119,6 @@ export interface ClinicGuest {
   head: Head;
   ids: string[];
 }
-export const WAITING = 3;
 
 export type ClinicEvent =
   | { type: 'turnAnnounced' }
@@ -233,6 +235,7 @@ export class Clinic {
   private quietUntil = 0;
   private done = 0;
   private chosen: ClinicGuest | null = null;
+  private readonly seats = new Seats<ClinicGuest>();
   /** The ambulance is here; nobody can be chosen now. */
   private rushed = false;
   private readonly wanted: readonly string[] | undefined;
@@ -259,6 +262,24 @@ export class Clinic {
     const out = this.events;
     this.events = [];
     return out;
+  }
+
+  /** The waiting room, to be kept on the device. */
+  get waiting(): unknown { return this.seats.list; }
+
+  private fillSeats(): void {
+    const s = this.data;
+    s.guests = this.seats.fill((others) => {
+      const head = createHead(this.rng, (others.at(-1) ?? s).head.look as Look);
+      return { head, ids: this.wanted ? [...this.wanted] : this.complaints(head, this.count(s.patient + 1), others.flatMap((g) => g.ids)) };
+    });
+  }
+
+  /** Whoever was kept on the device, if this profession still knows the complaints. */
+  private readGuest({ head, ids }: Record<string, unknown>): ClinicGuest | null {
+    const { ailments, urgent } = this.plan;
+    if (!isHead(head) || !isListOf(Object.keys(ailments).filter((id) => id !== urgent && !(ailments[id]!.grownUps && isChild(head.look.kind))), ids)) return null;
+    return new Set(ids.map((id) => ailments[id]!.zone)).size === ids.length ? { head, ids } : null;
   }
 
   private emit(event: ClinicEvent): void {
@@ -310,6 +331,7 @@ export class Clinic {
         s.patient++;
         if (s.players.length === 2) s.player = 1 - s.player;
         this.chosen = s.guests[command.guest ?? -1] ?? null;
+        if (this.chosen) this.seats.take(this.chosen);
         s.guests = [];
         s.head = this.chosen?.head ?? createHead(this.rng, s.head.look as Look);
         return this.call();
@@ -317,10 +339,13 @@ export class Clinic {
         if (s.phase !== 'party' || s.time - s.since < PARTY_SECONDS || s.guests.length || this.rushed) return;
         this.rushed = !this.wanted && this.plan.urgent !== undefined && (s.calm >= 2 || this.rng.chance(0.3)) && this.rng.chance(0.5);
         if (this.rushed) return;
-        for (let previous = s.head.look as Look; s.guests.length < WAITING; previous = s.guests.at(-1)!.head.look) {
-          const head = createHead(this.rng, previous);
-          s.guests.push({ head, ids: this.wanted ? [...this.wanted] : this.complaints(head, this.count(s.patient + 1), s.guests.flatMap((g) => g.ids)) });
-        }
+        return this.fillSeats();
+      case 'everybodyOut':
+        if (!s.guests.length) return;
+        this.seats.clear();
+        return this.fillSeats();
+      case 'seat':
+        this.seats.put(readSeats(command.seats, (kept) => this.readGuest(kept)));
         return;
       case 'enter':
         if (s.phase === 'over' && s.cases.some((c) => c.zone === command.zone && !c.solved)) this.approach(command.zone);

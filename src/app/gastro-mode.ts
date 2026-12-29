@@ -2,7 +2,7 @@ import { Container } from 'pixi.js';
 import { isLoopTool } from '../audio/tool-sounds';
 import { Belly, type BellyEvent, type TroubleId, nextCure } from '../core/belly';
 import type { Head } from '../core/salon-head';
-import { headPuppet } from '../render/waiting-scene';
+import { type WaitingGuest, headPuppet } from '../render/waiting-scene';
 import { BellyScene, COMPLAINTS } from '../render/belly-scene';
 import type { Rect } from '../render/layout';
 import { attachBellyInput } from './belly-input';
@@ -26,6 +26,7 @@ export class GastroMode implements Mode {
 
   constructor(private readonly host: ModeHost) {
     this.belly = new Belly(host.seed, host.practice && { alone: true, troubles: host.wanted as TroubleId[] });
+    if (host.seats) this.belly.dispatch({ type: 'seat', seats: host.seats.kept });
     this.scene = new BellyScene(host.width, host.compact);
     this.race = new RaceMode(host, { active: () => this.racing, onAgain: () => this.visit() });
     this.scene.trigger = host.trigger;
@@ -77,7 +78,10 @@ export class GastroMode implements Mode {
     this.view.addChild(this.scene.view);
     const { belly } = this;
     belly.dispatch({ type: 'invite' });
-    this.host.wait(belly.state.guests.map(({ head, ids }) => ({ puppet: headPuppet(head as Head), says: COMPLAINTS[ids[0]!] })), this.race.players[belly.state.patient % 2], (guest) => belly.dispatch({ type: 'nextPatient', guest }));
+    const { seats } = this.host;
+    seats?.keep(belly.waiting);
+    const people = (): WaitingGuest[] => belly.state.guests.map(({ head, ids }) => ({ puppet: headPuppet(head as Head), says: COMPLAINTS[ids[0]!] }));
+    this.host.wait(people(), this.race.players[belly.state.patient % 2], (guest) => { belly.dispatch({ type: 'nextPatient', guest }); seats?.keep(belly.waiting); }, () => { belly.dispatch({ type: 'everybodyOut' }); seats?.keep(belly.waiting); return people(); });
   }
 
   private enter(): void {

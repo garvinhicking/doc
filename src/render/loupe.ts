@@ -25,7 +25,7 @@ const TOOTH: Pt[] = Array.from({ length: 56 }, (_, i): Pt => {
 /** Colours vary a little from cell to cell. */
 const PALETTES: Record<Stuff | 'fill' | 'seal' | 'plaque' | 'berry', readonly [number, number, number]> = {
   hole: [0x6b3f1d, 0x7d4a20, 0x5a3318], fill: [0x7fe3d4, 0x8eeadd, 0x72d8c8], seal: [0xc7a6ff, 0xd4baff, 0xb892fa],
-  dust: [0xe6d3a8, 0xd2b682, 0xf2e6c6], drops: [0x5cc8ff, 0x86dcff, 0x3fb4f2], paste: [0x9ff3e4, 0xffffff, 0x7fe6d6], foam: [0xffffff, 0xeaf6ff, 0xd9f0ff],
+  dust: [0xe6d3a8, 0xd2b682, 0xf2e6c6], paste: [0x9ff3e4, 0xffffff, 0x7fe6d6], foam: [0xffffff, 0xeaf6ff, 0xd9f0ff],
   plaque: [0xd6dc2c, 0xe4e85a, 0xc2c91f], berry: [0x5a34b8, 0x6d47cc, 0x4a2a9c], tartar: [0xb59a5a, 0xcdb878, 0x9c8248], carrot: [0xff8a1f, 0xffa64a, 0xe87412], germs: [0xa9e05a, 0xbdea78, 0x97d048],
   gumline: [0xb9a254, 0xcfbb70, 0x9c8a40], stump: [0x9fd8ff, 0xb8e4ff, 0x86caf5], socket: [0x9fd8ff, 0xb8e4ff, 0x86caf5], crumbs: [0x4fae2b, 0xffb03a, 0xff5b5b],
   fur: [0xb9d66a, 0xd9e8a0, 0x9cc04a], suds: [0xffffff, 0xe2f4ff, 0xcdeaff], flakes: [0xfbe3d2, 0xf3d3bd, 0xffeee2], balm: [0xff9ac4, 0xffb3d3, 0xff86b8], none: [0xffffff, 0xffffff, 0xffffff],
@@ -61,8 +61,6 @@ export class LoupeView {
   private readonly dot = new GraphicsContext().poly(flat(ellipse(0, 0, 17, 17, 9))).fill(0xffffff);
   /** Loose skin with a rolled up corner. */
   private readonly flake = new GraphicsContext().poly([-19, -7, -9, -15, 3, -11, 15, -14, 20, -2, 11, 4, 15, 13, 2, 10, -7, 16, -12, 6, -20, 4]).fill(0xffffff);
-  /** A drop that hangs. */
-  private readonly drop = new GraphicsContext().poly(flat(smooth([[0, -21], [11, 0], [13, 10], [0, 19], [-13, 10], [-11, 0]], true, 4))).fill(0xffffff);
   private cells: { index: number; ink: Graphics; fill: Graphics; size: number }[] = [];
   private key = '';
   private shown = 0;
@@ -190,7 +188,7 @@ export class LoupeView {
     const palette = PALETTES[kind === 'fill' ? 'fill' : kind === 'cover' && stuff === 'hole' ? 'seal' : stuff];
     // Below the foam it still has the colour of what is wrong.
     const stain = stuff === 'foam' ? (problem === 'blueberry' ? PALETTES.berry : problem === 'plaque' ? PALETTES.plaque : problem === 'tartar' ? PALETTES.tartar : null) : null;
-    const form = stuff === 'flakes' ? this.flake : stuff === 'drops' ? this.drop : this.dot;
+    const form = stuff === 'flakes' ? this.flake : this.dot;
     this.cells = [];
     const holed = stuff === 'hole';
     // What was drilled before is still there while it is rinsed.
@@ -210,8 +208,8 @@ export class LoupeView {
         stamp(this.holeInk, INK, 1.4);
         stamp(this.hole, kind === 'drill' ? 0xffd9b0 : index % 3 ? 0x7a2a4a : 0x6a2241, 1.05);
       }
-      // Big drops and flakes stand apart, everything else closes to a surface.
-      if ((form === this.drop && index % 3) || (form === this.flake && index % 2)) continue;
+      // Flakes stand apart, everything else closes to a surface.
+      if (form === this.flake && index % 2) continue;
       const tint = stain && (index * 13) % 5 < 3 ? stain[index % 3]! : palette[(index * 7) % 3]!;
       this.cells.push({ index, ink: stamp(this.dirtInk, kind === 'hunt' ? 0x4e8f1a : form === this.flake ? 0xa8506a : INK, 0, form), fill: stamp(this.dirt, tint, 0, form), size: -1 });
     }

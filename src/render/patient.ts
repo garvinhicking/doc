@@ -106,7 +106,7 @@ export class PatientView {
     lean(behind);
     lean(this.upper);
     this.hairWidth = look.shape.topWidth * SKULLS[look.shape.silhouette].hair;
-    this.head.addChild(behind, this.skull, this.cheeks, this.lather, this.mouth.view, this.beard, this.obstacle.view, this.upper, this.drips);
+    this.head.addChild(behind, this.skull, this.cheeks, this.lather, this.mouth.view, this.beard, this.mouth.glow, this.obstacle.view, this.upper, this.drips);
     this.head.pivot.set(NECK.x, NECK.y);
     // Children are narrower below the head, too.
     if (isChild(look.kind)) body.scale.x = 0.76;

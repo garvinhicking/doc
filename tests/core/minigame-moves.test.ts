@@ -3,12 +3,12 @@ import { LOUPE_RADIUS } from '../../src/core/fine';
 import type { Point } from '../../src/core/geometry';
 import { DIFFICULTIES, type Difficulty } from '../../src/core/level';
 import { type GameNote, type MiniGame, createGame, gameHint, gameStars, playGame } from '../../src/core/minigame';
-import { type Extract, type MoveGame, type MoveKind, type Noose, PLIERS, type Pull, SPREADER, STUMP, type Screw, type Shade, type Spread, type Sweep, THREAD, TUG, type Thaw, type Thing, crownHome, iceTip, isMoment, loopSpot, onWay, sweepSpot, wayLength } from '../../src/core/minigame-moves';
+import { type Blow, type Drop, POOL, type Swirl, isSpitting, wetEdge, type Extract, type MoveGame, type MoveKind, type Noose, PLIERS, type Pull, SPREADER, STUMP, type Screw, type Shade, type Spread, type Sweep, THREAD, TUG, type Thaw, type Thing, crownHome, iceTip, isMoment, loopSpot, onWay, sweepSpot, wayLength } from '../../src/core/minigame-moves';
 import { STEP } from '../../src/core/stepper';
 import { follow } from '../support/play';
 
 const GAMES: readonly (readonly [MoveKind, Thing | undefined])[] = [
-  ['pull', 'food'], ['pull', 'carrot'], ['pull', 'bone'], ['extract', 'rotten'], ['extract', 'wood'], ['noose', undefined], ['shade', undefined], ['screw', 'tooth'], ['screw', 'fang'], ['spread', undefined], ['thaw', undefined], ['polish', undefined], ['bleach', undefined],
+  ['pull', 'food'], ['pull', 'carrot'], ['pull', 'bone'], ['extract', 'rotten'], ['extract', 'wood'], ['noose', undefined], ['shade', undefined], ['screw', 'tooth'], ['screw', 'fang'], ['spread', undefined], ['thaw', undefined], ['blow', 'hole'], ['blow', 'stump'], ['swirl', undefined], ['polish', undefined], ['bleach', undefined],
 ];
 const make = <T extends MoveGame>(kind: T['kind'], level: Difficulty = 'easy', thing?: Thing, seed = 3): T => createGame(kind, seed, level, thing) as MiniGame as T;
 let last: Point | null = null;
@@ -262,5 +262,99 @@ describe('melting an icicle', () => {
     expect([g.left, g.slips]).toEqual([g.pieces, 1]);
     for (let i = 0; i < 120; i++) touch(g, iceTip(g));
     expect(g.left).toBeLessThan(g.pieces);
+  });
+});
+
+describe('blowing drops away', () => {
+  const drop = (x: number, y: number, water = 1): Drop => ({ x, y, vx: 0, vy: 0, water, tail: { x, y } });
+  const wet = (level: Difficulty, ...drops: Drop[]): Blow => { last = null; return Object.assign(make<Blow>('blow', level, 'hole'), { drops, total: drops.reduce((a, d) => a + d.water, 0) }); };
+  it('starts with all drops on the tooth, more of them on higher levels', () => {
+    for (const thing of ['hole', 'stump'] as const) for (const [level, n] of [['simple', 5], ['easy', 8], ['tricky', 11]] as const) for (let seed = 0; seed < 40; seed++) {
+      const g = make<Blow>('blow', level, thing, seed);
+      expect(g.drops).toHaveLength(n);
+      for (const d of g.drops) expect(wetEdge(thing, d.x, d.y)).toBeLessThan(0.75);
+    }
+  });
+  it.each([[-60, 0], [60, 0], [0, -60], [0, 60]])('a drop rolls away from air at %i, %i and gets smaller', (x, y) => {
+    const g = wet('easy', drop(0, 0));
+    stay(g, { x, y }, 0.4);
+    const [d] = g.drops;
+    expect(d!.x * x + d!.y * y).toBeLessThan(-300);
+    expect(d!.water).toBeLessThan(1);
+    expect(g.blowing).toBe(true);
+  });
+  it('lies still without air', () => {
+    const g = wet('easy', drop(40, 20));
+    stay(g, null, 2);
+    expect(g.drops[0]).toMatchObject({ x: 40, y: 20, water: 1 });
+  });
+  it('two become one with the water of both, and nothing done is lost', () => {
+    const g = wet('easy', drop(-14, 0, 0.8), drop(14, 0, 0.7));
+    expect(stay(g, null, 0.05)).toContain('turned');
+    expect(g.drops).toHaveLength(1);
+    expect(g.drops[0]!.water).toBeCloseTo(1.5, 9);
+    expect(g.progress).toBeCloseTo(0, 9);
+  });
+  it('is dry as soon as the last one is over the edge', () => {
+    const g = wet('easy', drop(150, 0));
+    const notes = stay(g, { x: 90, y: 0 }, 0.6);
+    expect([g.drops.length, g.progress, notes.includes('snapped')]).toEqual([0, 1, true]);
+  });
+  it('minds long blowing on a dry place, but not with simple', () => {
+    for (const [level, slips] of [['simple', 0], ['easy', 1], ['tricky', 1]] as const) {
+      const g = wet(level, drop(-140, 0));
+      stay(g, { x: 140, y: 0 }, 3);
+      expect(g.slips).toBe(slips);
+    }
+  });
+});
+
+describe('whirlpool', () => {
+  const stir = (g: Swirl, turns: number, seconds: number): GameNote[] => { const n = Math.round(seconds / STEP); return Array.from({ length: n }, (_, i) => { const a = (i / n) * turns * Math.PI * 2; return touch(g, { x: POOL.x + Math.cos(a) * 130, y: POOL.y + Math.sin(a) * 130 }); }).flat(); };
+  it.each([2, -2])('turning makes one germ after the other dizzy, whatever the direction (%i)', (turns) => {
+    last = null;
+    const g = make<Swirl>('swirl', 'easy');
+    stir(g, turns, 2);
+    expect(g.dizzy[0]).toBe(1);
+    expect(g.dizzy.at(-1)).toBe(0);
+    expect(g.dizzy.filter((v) => v > 0 && v < 1).length).toBeLessThanOrEqual(1);
+    expect(Math.sign(g.spin)).toBe(Math.sign(turns));
+  });
+  it('calms down without a finger, dizzy germs stay dizzy', () => {
+    last = null;
+    const g = make<Swirl>('swirl', 'easy');
+    stir(g, 3, 3);
+    const before = [...g.dizzy];
+    stay(g, null, 5);
+    expect(Math.abs(g.spin)).toBeLessThan(0.1);
+    expect(g.dizzy).toEqual(before);
+  });
+  it('holding still does nothing', () => {
+    last = null;
+    const g = make<Swirl>('swirl', 'easy');
+    stay(g, { x: 100, y: 0 }, 5);
+    expect(g.progress).toBe(0);
+  });
+  it('is spat out by a swipe down, but only once all are dizzy', () => {
+    last = null;
+    const g = make<Swirl>('swirl', 'easy');
+    glide(g, { x: 0, y: -80 }, { x: 0, y: 150 }, 0.4);
+    expect(g.progress).toBeLessThan(0.2);
+    g.dizzy.fill(1);
+    expect(isSpitting(g)).toBe(true);
+    stay(g, null, 0.7);
+    glide(g, { x: 0, y: 100 }, { x: 0, y: -80 }, 0.4);
+    expect(g.out).toBe(0);
+    glide(g, { x: 0, y: -80 }, { x: 0, y: 60 }, 0.4);
+    expect(g.progress).toBe(1);
+  });
+  it('minds only long and very wild stirring, never with simple', () => {
+    for (const [level, turns, slips] of [['simple', 14, 0], ['easy', 14, 1], ['easy', 7, 0]] as const) {
+      last = null;
+      const g = make<Swirl>('swirl', level);
+      // Never finished, so that only the wildness counts.
+      for (let i = 0; i < 4; i++) { stir(g, turns / 4, 1); g.dizzy.fill(0); }
+      expect(g.slips, `${level} ${turns}`).toBe(slips);
+    }
   });
 });

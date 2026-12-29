@@ -1104,14 +1104,22 @@ async function levels(width, height, settings) {
   await touch('touchStart', pin);
   await touch('touchEnd');
   check((await hooked()) === ',', `${name}: the sucker does not come back: ${await hooked()}`);
-  // The counter unfolds the list, a tap on it folds it up.
+  // The counter unfolds the list; a tap on a line chooses that tooth, the counter folds it up again.
   const counter = await page.evaluate(() => { const { counter: r, options: o } = window.debug.layout(); return [window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2), window.debug.toClient(o.x + o.w + 70, 60)]; });
   const listed = () => page.evaluate(() => window.debug.listOpen());
   await touch('touchStart', counter[0]);
   await touch('touchEnd');
   await wait(150);
   check(await listed(), `${name}: the counter does not show the list`);
-  await touch('touchStart', counter[1]);
+  const chosen = () => page.evaluate(() => { const step = window.debug.game.state; return step.examined; });
+  const rows = await page.evaluate(() => window.debug.listRows().map((r) => ({ ...window.debug.toClient(r.x, r.y), tooth: r.tooth })));
+  for (const row of rows) {
+    await touch('touchStart', { x: row.x, y: row.y });
+    await touch('touchEnd');
+    await wait(100);
+    check((await chosen()) === row.tooth && (await listed()), `${name}: the line of ${row.tooth} chooses ${await chosen()}`);
+  }
+  await touch('touchStart', counter[0]);
   await touch('touchEnd');
   check(!(await listed()), `${name}: the list does not close`);
   // Another level from the options counts at once and is remembered.
@@ -1446,6 +1454,28 @@ async function lobby(width, height) {
   await callIn(page, name);
   const state = await page.evaluate(() => { const s = window.debug.game.state; return { name: s.patient.name, number: s.patientNumber, left: s.guests.length }; });
   check(state.name === names[1] && state.number === 2 && state.left === 0, `${name}: ${JSON.stringify(state)} instead of ${names[1]}`);
+  // The other two are still there after loading the page again, on their chairs.
+  await page.reload();
+  await page.waitForSelector('html[data-ready=true]');
+  await page.click('#start');
+  await page.waitForSelector('#title', { state: 'hidden' });
+  await page.evaluate(() => { const g = window.debug.game; const s = g.state; s.obstacle = null; s.phase = 'party'; s.partyAt = s.time; for (let i = 0; i < 420; i++) g.tick(); });
+  await page.waitForTimeout(300);
+  const again = await page.evaluate(() => { const r = window.debug.layout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  await page.touchscreen.tap(again.x, again.y);
+  await page.waitForFunction(() => window.debug.waiting());
+  const seated = () => page.evaluate(() => window.debug.game.state.guests.map((g) => g.patient.name));
+  const later = await seated();
+  check(later[0] === names[0] && later[2] === names[2] && later[1] !== names[1], `${name}: ${later} wait instead of ${names}`);
+  // Everybody out: three others, and nobody is called in by it.
+  await page.waitForTimeout(1400);
+  const out = await page.evaluate(() => { const r = window.debug.everybodyOut(); return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  await page.touchscreen.tap(out.x, out.y);
+  await page.waitForTimeout(2600);
+  const others = await seated();
+  check(others.length === 3 && others.every((n) => !later.includes(n)), `${name}: ${others} instead of others than ${later}`);
+  await callIn(page, name);
+  check((await page.evaluate(() => window.debug.game.state.patient.name)) === others[1], `${name}: somebody else than ${others[1]} was called in`);
 }
 
 /** Back to the start page from the options: only after a second tap, with profession and level still chosen. */
@@ -2010,6 +2040,9 @@ const tests = [
   () => gamesFromList(['Alle Zähne putzen'], 844, 390, { handOffset: 'left' }),
   () => gamesFromList(['Alle Zähne bleichen'], 1180, 820, { trigger: true }),
   () => gamesFromList(['Eiszapfen'], 844, 390, { level: 'tricky' }),
+  () => gamesFromList(['Zahn trocken', 'Zahnstumpf', 'Keim-Strudel'], 1180, 820, {}),
+  () => gamesFromList(['Keim-Strudel', 'Zahn trocken'], 844, 390, { level: 'tricky', handOffset: 'left' }),
+  () => gamesFromList(['Zahnstumpf', 'Keim-Strudel'], 667, 375, { level: 'simple', trigger: true }),
   () => gamesFromList(['Wackelzahn', 'Zange', 'Passende', 'Zahn ziehen'], 667, 375, { level: 'simple' }),
   () => toothMirror(1180, 820, {}),
   () => toothMirror(844, 390, { level: 'simple', trigger: true }),

@@ -69,6 +69,8 @@ export interface InputHost {
   /** The counter was tapped, or the list that belongs to it. */
   onList(): void;
   isOnList(x: number, y: number): boolean;
+  /** A finger came down on the open list. */
+  onListTap(x: number, y: number): void;
   /** The box that shows its grip. */
   shownGrip: Panel | null;
   /** Shows a switch being pulled or turned; null when released. */
@@ -203,7 +205,8 @@ export function attachInput(target: HTMLElement, host: InputHost): { follow(): v
     // Loose germs can be caught with any finger.
     const germ = s.announcing || s.wallOpen ? -1 : germUnder(s.surprise as Surprise | null, toFace(world, s.patient.head), s.time);
     if (germ >= 0) return game.dispatch({ type: 'tapGerm', germ });
-    if (s.phase === 'treat' && layout.lit && !s.announcing && !s.wallOpen && (contains(layout.counter, x, y) || host.isOnList(x, y))) return host.onList();
+    if (s.phase === 'treat' && layout.lit && !s.announcing && !s.wallOpen && contains(layout.counter, x, y)) return host.onList();
+    if (s.phase === 'treat' && layout.lit && !s.announcing && !s.wallOpen && host.isOnList(x, y)) return host.onListTap(x, y);
     if (!busy && e.pointerType === 'touch' && !s.announcing && !s.wallOpen && isAtWork(x, y)) {
       pointer = e.pointerId;
       target.setPointerCapture(e.pointerId);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PROBLEMS, type ProblemId } from '../../src/core/content';
-import { nextStep, treatmentList } from '../../src/core/game';
+import { glowingTooth, isChoosable, nextStep, toolNow, treatmentList } from '../../src/core/game';
 import { Driver } from '../support/play';
 
 const ready = (problems: ProblemId[], level: 'easy' | 'tricky' = 'easy'): Driver => { const d = new Driver(3, problems).ready(); return d.do({ type: 'level', level }); };
@@ -41,5 +41,44 @@ describe('list of everything that is wrong', () => {
     expect(treatmentList(d.s)[0]).toMatchObject({ tooth, problem: 'cavity', steps: [{ tool: 'drill', done: true }, { tool: null }, { tool: null }, { tool: null }] });
     d.do({ type: 'help' });
     expect(treatmentList(d.s)[0]!.steps.map((s) => s.tool)).toEqual(['drill', 'shower', 'dryer', 'filling']);
+  });
+});
+
+describe('choosing a tooth from the list', () => {
+  const simple = (problems: ProblemId[]): Driver => { const d = ready(problems); return d.do({ type: 'level', level: 'simple' }); };
+  const spotOf = (d: Driver, problem: ProblemId): number => d.s.teeth.findIndex((t) => t.problem === problem);
+  it('makes it the one that is worked on, with tool, glow and help', () => {
+    const d = simple(['cavity', 'gums', 'plaque']);
+    for (const problem of ['plaque', 'gums', 'cavity', 'gums'] as const) {
+      const tooth = spotOf(d, problem);
+      d.do({ type: 'choose', tooth }).wait(0.2);
+      expect(treatmentList(d.s).filter((e) => e.current).map((e) => e.tooth)).toEqual([tooth]);
+      expect([toolNow(d.s), glowingTooth(d.s)]).toEqual([PROBLEMS[problem][0]!.tool, tooth]);
+    }
+  });
+  it('keeps what was done on the tooth before', () => {
+    const d = simple(['cavity', 'gums']);
+    const [first, second] = [spotOf(d, 'cavity'), spotOf(d, 'gums')];
+    d.work('drill', first).do({ type: 'returnTool' }).do({ type: 'choose', tooth: second }).wait(0.1);
+    expect(glowingTooth(d.s)).toBe(second);
+    d.do({ type: 'choose', tooth: first }).wait(0.1);
+    expect([d.s.teeth[first]!.step, toolNow(d.s)]).toEqual([1, PROBLEMS.cavity[1]!.tool]);
+  });
+  it('stays with it until it is healed', () => {
+    const d = simple(['cavity', 'gums']);
+    const tooth = spotOf(d, 'gums');
+    d.do({ type: 'choose', tooth }).work('scraper', tooth).do({ type: 'returnTool' }).wait(0.1);
+    expect(glowingTooth(d.s)).toBe(tooth);
+  });
+  it('is not possible for healed or healthy ones, nor with other levels', () => {
+    const d = simple(['cavity', 'gums']);
+    const [healed, other] = [spotOf(d, 'cavity'), spotOf(d, 'gums')];
+    jump(d, healed, 3, true);
+    for (const tooth of [healed, d.s.teeth.findIndex((t) => !t.problem), 99, -1]) {
+      expect(isChoosable(d.s, tooth)).toBe(false);
+      d.do({ type: 'choose', tooth });
+      expect(d.s.examined).toBeNull();
+    }
+    for (const level of ['easy', 'tricky'] as const) expect(isChoosable(d.do({ type: 'level', level }).s, other)).toBe(false);
   });
 });

@@ -13,7 +13,7 @@ const follow = (): ((f: Fine) => { x: number; y: number }) => {
   let at = { x: 0, y: 0 };
   return (f) => (at = aimOf(f, at));
 };
-const KINDS = [['drill', 'drill'], ['fill', 'filling'], ['scrub', 'brush'], ['scrub', 'scraper'], ['rinse', 'shower'], ['dry', 'dryer'], ['cover', 'toothpaste'], ['hunt', 'loupe'], ['scan', 'xray'], ['steady', 'syringe']] as const;
+const KINDS = [['drill', 'drill'], ['fill', 'filling'], ['scrub', 'brush'], ['scrub', 'scraper'], ['rinse', 'shower'], ['cover', 'toothpaste'], ['hunt', 'loupe'], ['scan', 'xray'], ['steady', 'syringe']] as const;
 /** Everything that is done under the loupe. */
 const JOBS = Object.values(PROBLEMS).flat().filter((s, i, all) => s.fine && all.indexOf(s) === i);
 

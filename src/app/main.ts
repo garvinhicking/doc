@@ -12,7 +12,7 @@ import { Application, Container, type Texture } from 'pixi.js';
 import { Sound } from '../audio/sound';
 import { Speaker } from '../audio/speaker';
 import { TOOL_SOUNDS } from '../audio/tool-sounds';
-import { fineAim, Game, type GameEvent, type Guest, eyeAreas, atGlass, openGame, toolNow } from '../core/game';
+import { fineAim, Game, type GameEvent, type Guest, eyeAreas, atGlass, isChoosable, openGame, toolNow } from '../core/game';
 import { PROBLEMS, type ProblemId } from '../core/content';
 import { hookSpot, spotBox, toScenePoint, toothBox } from '../core/geometry';
 import { GUISES, type GuiseId } from '../core/guises';
@@ -41,8 +41,9 @@ import type { Puzzle } from '../core/puzzles';
 import { createHead } from '../core/salon-head';
 import { Rng } from '../core/rng';
 import { RaceMode } from './race-mode';
+import { WaitingList } from './waiting-list';
 import { WaitingRoom } from './waiting-room';
-import { patientPuppet } from '../render/waiting-scene';
+import { type WaitingGuest, patientPuppet } from '../render/waiting-scene';
 import { ClinicMode } from './clinic-mode';
 import { EntMode } from './ent-mode';
 import { SkinMode } from './skin-mode';
@@ -163,6 +164,12 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'mirrorClosed': return sound.pop();
     case 'mirrorRefused': return sound.nope();
     case 'gameNote':
+      // Drops burst, germs squeak, and in the end everything goes into the basin.
+      if (event.game === 'blow' && event.note === 'hooked') return sound.plop();
+      if (event.game === 'blow' && event.note === 'turned') return sound.pop();
+      if (event.game === 'swirl' && event.note === 'hooked') return sound.squeak();
+      if (event.game === 'swirl' && event.note === 'snapped') { sound.hiss(); return sound.splat(); }
+      if (event.game === 'swirl' && event.note === 'bounced') return sound.splat();
       switch (event.note) {
         case 'taken': return sound.pop();
         case 'hooked': return sound.click(true);
@@ -195,6 +202,12 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'diagnosed': return sound.stars(3);
     default: return undefined;
   }
+}
+
+/** What can be heard all the time in a little game. */
+function airOrWater(state: Game['state']): 'dryer' | 'mouthwash' | null {
+  const g = openGame(state);
+  return g?.kind === 'blow' && g.carry ? 'dryer' : g?.kind === 'swirl' && g.carry && Math.abs(g.spin) > 1 ? 'mouthwash' : null;
 }
 
 /** Keeps the screen on; not every device can or wants to. */
@@ -357,6 +370,7 @@ async function boot(): Promise<void> {
     if (tone !== 'all') speaker.stop();
     trigger.on = options.trigger;
     scene.lean = options.level === 'simple';
+    scene.checklist.calm = options.calm;
     showLevel();
     const rules = rulesOf(options.level);
     game.dispatch({ type: 'level', level: options.level });
@@ -422,6 +436,13 @@ async function boot(): Promise<void> {
     },
     onList: () => { scene.toggleChecklist(); sound.pop(); },
     isOnList: (x, y) => scene.checklist.at(x, y),
+    onListTap: (x, y) => {
+      const row = game.state.level === 'simple' ? scene.checklist.rowAt(x, y) : null;
+      if (!row) { scene.toggleChecklist(); return sound.pop(); }
+      if (row.tooth === null || !isChoosable(game.state, row.tooth)) return sound.nope();
+      game.dispatch({ type: 'choose', tooth: row.tooth });
+      sound.clink();
+    },
     get shownGrip() { return scene.shownGrip; },
     set shownGrip(panel) { scene.shownGrip = panel; },
     onSwitch: (lamp, drag) => scene.pullSwitch(lamp, drag),
@@ -474,14 +495,20 @@ async function boot(): Promise<void> {
     backdrop = -1;
     placeButtons();
   } }, viewport.width, viewport.scale < 0.55);
-  const wait: ModeHost['wait'] = (guests, player, done) => lobby.enter(guests, player ? `${player}, wen holst du rein?` : 'Wer kommt als Nächstes dran?', done);
+  const wait: ModeHost['wait'] = (guests, player, done, others) => lobby.enter(guests, player ? `${player}, wen holst du rein?` : 'Wer kommt als Nächstes dran?', done, others);
+  const waitingList = new WaitingList(() => localStorage);
+  game.dispatch({ type: 'seat', seats: waitingList.load('dentist') });
+  const keepDentist = (): void => waitingList.save('dentist', game.waiting);
   const inviteToDentist = (): void => {
     game.dispatch({ type: 'invite' });
     const { guests, players, player } = game.state;
-    if (guests.length) wait(guests.map((guest) => {
+    if (!guests.length) return;
+    keepDentist();
+    const people = (): WaitingGuest[] => game.state.guests.map((guest) => {
       const problem = guest.teeth.find((t) => t.problem)!.problem!;
       return { puppet: patientPuppet(guest as Guest, game.state), says: guest.obstacle ? OBSTACLE_TEXT[guest.obstacle.id].mumble : COMPLAINTS[problem] };
-    }), players[1 - player], (guest) => game.dispatch({ type: 'nextPatient', guest }));
+    });
+    wait(people(), players[1 - player], (guest) => { game.dispatch({ type: 'nextPatient', guest }); keepDentist(); }, () => { game.dispatch({ type: 'everybodyOut' }); keepDentist(); return people(); });
   };
 
   for (const button of levels) button.addEventListener('click', () => {
@@ -492,7 +519,7 @@ async function boot(): Promise<void> {
   const last = remembered();
   document.querySelector<HTMLButtonElement>(`#profession button[data-profession="${CSS.escape(last.profession ?? '')}"]`)?.click();
   /** The practice closes, its place on the screen belongs to the other profession. */
-  const open = (create: (host: ModeHost) => Mode, players?: string[], extra: Pick<ModeHost, 'wanted' | 'practice'> = {}): void => {
+  const open = (create: (host: ModeHost) => Mode, players?: string[], extra: Pick<ModeHost, 'wanted' | 'practice' | 'seats'> = {}): void => {
     close();
     root.removeChildren();
     // Every visit has a glass pane of its own, so nothing of the one before reacts to fingers.
@@ -562,7 +589,7 @@ async function boot(): Promise<void> {
   };
   const start = (players?: string[]): void => {
     wake();
-    if (profession !== 'dentist') return open(MODES[profession], players);
+    if (profession !== 'dentist') return open(MODES[profession], players, wish.has('cases') ? {} : { seats: { kept: waitingList.load(profession), keep: (seats) => waitingList.save(profession, seats) } });
     game.dispatch({ type: 'start', level: options.level, ...(players && { players }) });
   };
   startButton.addEventListener('click', () => start());
@@ -675,6 +702,7 @@ async function boot(): Promise<void> {
     // Tools fall silent while the options are open.
     if (paused) sound.tool(null, 0);
     else if (!state.tool.down && slurping) sound.tool('suction', 1);
+    else if (airOrWater(state)) sound.tool(airOrWater(state), 1);
     else sound.tool(state.tool.down ? state.tool.active : null, state.tool.working || state.tool.target ? 1 : 0);
     // The dance follows the flourish of the party.
     sound.play(state.phase === 'title' || state.announcing ? null : state.phase !== 'party' ? 'sneak' : state.time > state.partyAt + 2.4 ? 'dance' : null);
@@ -700,7 +728,7 @@ async function boot(): Promise<void> {
     return [x - aim(low).x, low];
   };
   // Read-only access for the browser smoke test.
-  const basics = { skip, biteSpot, gameHint: () => { const g = openGame(game.state); return g && gameHint(g); }, boxAt, shownGrip: () => scene.shownGrip, listOpen: () => scene.checklist.open, game, toolNow, hook: (state: Game['state'], side: 1 | -1) => toScenePoint(hookSpot(side, state.patient.mouthOpen), state.patient.head), germAt, spotBox, aim, fingerFor, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null) };
+  const basics = { skip, biteSpot, gameHint: () => { const g = openGame(game.state); return g && gameHint(g); }, boxAt, shownGrip: () => scene.shownGrip, listOpen: () => scene.checklist.open, listRows: () => scene.checklist.places, game, toolNow, hook: (state: Game['state'], side: 1 | -1) => toScenePoint(hookSpot(side, state.patient.mouthOpen), state.patient.head), germAt, spotBox, aim, fingerFor, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null), everybodyOut: () => lobby.scene.layout.out };
   if (params.has('debug')) Object.assign(window, { debug: basics });
   document.getElementById('build')!.textContent = __BUILD__;
   startButton.textContent = '1 Spieler';

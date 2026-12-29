@@ -5,9 +5,9 @@ import type { Thing } from '../core/minigame-moves';
 const NAMES: Record<GameKind, string> = {
   polish: 'Alle Zähne putzen', bleach: 'Alle Zähne bleichen',
   bands: 'Gummis einhängen', build: 'Brücke bauen', pull: 'Essensrest herausziehen', extract: 'Zahn ziehen', noose: 'Wackelzahn-Schlinge',
-  shade: 'Passende Krone finden', screw: 'Ersatzzahn eindrehen', spread: 'Zange spreizen', thaw: 'Eiszapfen auftauen',
+  shade: 'Passende Krone finden', screw: 'Ersatzzahn eindrehen', spread: 'Zange spreizen', thaw: 'Eiszapfen auftauen', blow: 'Zahn trocken pusten', swirl: 'Keim-Strudel',
 };
-const OTHER: Partial<Record<Thing, string>> = { carrot: 'Möhre herausruckeln', bone: 'Gräte lösen', wood: 'Holzzahn ziehen', fang: 'Eckzahn eindrehen' };
+const OTHER: Partial<Record<Thing, string>> = { carrot: 'Möhre herausruckeln', bone: 'Gräte lösen', wood: 'Holzzahn ziehen', fang: 'Eckzahn eindrehen', stump: 'Zahnstumpf trocken pusten' };
 export const gameName = (game: GameKind, thing: Thing | null): string => `Minispiel: ${(thing && OTHER[thing]) ?? NAMES[game]}`;
 
 const TEXT: Record<GameKind, string> = {
@@ -16,6 +16,7 @@ const TEXT: Record<GameKind, string> = {
   pull: 'Pack den Rest und zieh ihn an den Punkten entlang heraus!', extract: 'Erst links und rechts wackeln, dann nach unten ziehen!',
   noose: 'Leg den Faden um den Zahn. Zupf, wenn er grün wird!', shade: 'Welche Krone hat dieselbe Farbe wie die Nachbarn?',
   screw: 'Dreh im Kreis, bis der Ring grün ist. Dann loslassen!', spread: 'Halten spreizt. Lass los, wenn der Zeiger im Grünen ist!', thaw: 'Taue den Eiszapfen von der Spitze her auf!',
+  blow: 'Puste alle Tropfen vom Zahn, bis keiner mehr da ist!', swirl: 'Kreise mit dem Finger, bis allen Keimen schwindlig ist!',
 };
 const TEXTS: Partial<Record<Thing, string>> = {
   carrot: 'Ruckle die Möhre hin und her, dann zieh sie heraus!', bone: 'Die Gräte hat Widerhaken: erst hineinschieben, dann ziehen!',
@@ -34,5 +35,7 @@ const NOTES: Record<GameKind, Partial<Record<GameNote, string>>> = {
   screw: { bounced: 'Mir wird ganz schwindelig! Loslassen!', clicked: 'Fest! Jetzt loslassen.', snapped: 'Der sitzt!' },
   spread: { twang: 'Schnapp! Zu weit. Noch mal.', clicked: 'Genau richtig!', snapped: 'Platz geschafft!' },
   thaw: { bounced: 'Knacks! Fang unten an der Spitze an.', snapped: 'Aufgetaut!' },
+  blow: { bounced: 'Heiß! Da ist es doch schon trocken.', snapped: 'Knochentrocken! Nicht ein Tröpfchen.' },
+  swirl: { bounced: 'Platsch! Du machst ja alles nass. Etwas sanfter.', clicked: 'Allen ist schwindlig! Wisch nach unten: ausspucken!', snapped: 'Pfffft! Ab ins Becken!' },
 };
 export const gameNoteText = (game: GameKind, note: GameNote): string | undefined => NOTES[game][note];

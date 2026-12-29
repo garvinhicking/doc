@@ -2,7 +2,7 @@
 
 Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt, Schönheitschirurg oder in der Augen-Werkstatt seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
 
-Nach jedem Besuch sucht ihr im Wartezimmer aus, wer als Nächstes drankommt. Der kleine Stern unten rechts im Hauptmenü öffnet „Alle Puzzles“: jede Aufgabe aller Berufe einzeln, mit Häkchen, die auf dem Gerät bleiben.
+Nach jedem Besuch sucht ihr im Wartezimmer aus, wer als Nächstes drankommt. Wer nicht drankommt, bleibt sitzen, auch nach dem Neuladen, und nur ein Stuhl wird neu besetzt. „Alle raus!“ tauscht alle drei aus. Der kleine Stern unten rechts im Hauptmenü öffnet „Alle Puzzles“: jede Aufgabe aller Berufe einzeln, mit Häkchen, die auf dem Gerät bleiben.
 
 ## Starten
 
@@ -26,6 +26,7 @@ Der Ordner `dist/` lässt sich auf jeden Webserver kopieren.
 2. Alle drei Lampen einschalten und auf den Mund ziehen, dann das Lätzchen umhängen.
 3. „Aaah machen!“ antippen, Werkzeug vom Tablett nehmen und den kranken Zahn behandeln.
 4. Steckt etwas im Mund, zieh es heraus. Mit den Pfeilen durch die vier Tabletts blättern, Keimlupe, Schlürfi, Spülbrause und Trockner liegen immer bereit. Bei heiklen Handgriffen öffnet sich die große Lupe. Das Fragezeichen zeigt den nächsten Schritt.
+   Bei „Sehr leicht“ leuchtet das Zahnfleisch an dem Zahn, der dran ist. Wollt ihr einen anderen, tippt oben links auf den Zahnzähler und dann auf seine Zeile.
 5. Sind alle Zähne gesund, gibt es ein Fest und ein Foto für die Praxis-Wand. Tippt es an, um die Patientenakte zu sehen.
 6. „Feierabend“ an der Praxis-Wand beendet die Runde. Danach sind die Fotos weg, ebenso beim Neuladen der Seite. Wer an der Wand „Fotos behalten?“ antippt, findet sie später im Album auf dem Startbild. Das Album liegt nur auf dem Gerät und enthält keine Namen der Kinder. Manche Browser löschen gespeicherte Daten, wenn eine Seite lange nicht geöffnet wird, dann ist auch das Album leer.
 

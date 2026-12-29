@@ -117,7 +117,7 @@ export type FineNote = 'slip' | 'spill' | 'friend' | 'hot' | 'cool' | 'caught' |
 
 /** So much longer than a good worker somebody needs before the tip starts to grow, so nobody gets stuck. */
 export const PATIENCE = 1.9;
-const SIZES: Record<FineKind, readonly [easy: number, tricky: number]> = { drill: [30, 23], fill: [34, 26], scrub: [54, 42], rinse: [58, 46], dry: [58, 46], cover: [48, 38], hunt: [38, 28], scan: [44, 30], steady: [54, 42] };
+const SIZES: Record<FineKind, readonly [easy: number, tricky: number]> = { drill: [30, 23], fill: [34, 26], scrub: [54, 42], rinse: [58, 46], cover: [48, 38], hunt: [38, 28], scan: [44, 30], steady: [54, 42] };
 /** Seconds the x-ray has to rest on a place. */
 const HOLD = 2.4;
 /** Of the working time may be spent without moving before a star is gone. */
@@ -146,7 +146,6 @@ export function createFine(kind: FineKind, tool: ToolId, seed: number, f: 1 | -1
     for (let i = 0; i < 6; i++) blobs.push([-130 + i * 52, -f * (165 - Math.abs(i - 2.5) * 12) + rng.range(-18, 18), rng.range(32, 48)]);
     for (let i = 0; i < 2; i++) blobs.push([rng.range(-90, 90), f * rng.range(-20, 120), rng.range(24, 34)]);
   } else if (stuff === 'carrot') scatter(8, 120, 185, 26, 42);
-  else if (stuff === 'drops') scatter(10, 125, 200, 24, 38);
   else if (stuff === 'suds') scatter(9, 140, 190, 34, 52);
   else if (stuff === 'flakes') for (let i = 0; i < 14; i++) blobs.push([-235 + (i % 7) * 78 + rng.range(-14, 14), (i < 7 ? -48 : 62) + rng.range(-12, 12), rng.range(30, 44)]);
   else if (stuff === 'germs') for (let i = 0; i < 4; i++) blobs.push([rng.range(-110, 110), rng.range(-160, 160), rng.range(26, 40)]);
@@ -180,9 +179,9 @@ export function createFine(kind: FineKind, tool: ToolId, seed: number, f: 1 | -1
 }
 
 /** What a tool works on if nothing else is said. */
-const usual = (kind: FineKind, tool: ToolId): Stuff => ({ drill: 'hole', fill: 'hole', scrub: tool === 'scraper' ? 'tartar' : 'foam', rinse: 'dust', dry: 'drops', cover: 'paste', hunt: 'germs', scan: 'none', steady: 'none' } as const)[kind];
+const usual = (kind: FineKind, tool: ToolId): Stuff => ({ drill: 'hole', fill: 'hole', scrub: tool === 'scraper' ? 'tartar' : 'foam', rinse: 'dust', cover: 'paste', hunt: 'germs', scan: 'none', steady: 'none' } as const)[kind];
 /** Found by trying: how much of the time is lost on the way, with pauses and at the edges. */
-const TEMPO: Record<FineKind, number> = { drill: 1.35, fill: 1.35, scrub: 1.5, rinse: 2.3, dry: 2.6, cover: 1.6, hunt: 2, scan: 1, steady: 1 };
+const TEMPO: Record<FineKind, number> = { drill: 1.35, fill: 1.35, scrub: 1.5, rinse: 2.3, cover: 1.6, hunt: 2, scan: 1, steady: 1 };
 
 /** The circle to stay in while injecting wanders slowly. */
 export const steadyAt = (f: { readonly target: Point; readonly clock: number; readonly hard: boolean }): Point => {

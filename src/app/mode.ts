@@ -21,7 +21,9 @@ export interface ModeHost {
   /** One single puzzle instead of whole visits; `finale` is the race or the little game at the end, `game` which one if there are several. */
   practice?: { finale: boolean; game?: string; next(): void };
   /** Lets a child choose who comes next. */
-  wait(guests: readonly WaitingGuest[], player: string | undefined, done: (choice: number) => void): void;
+  wait(guests: readonly WaitingGuest[], player: string | undefined, done: (choice: number) => void, others: () => readonly WaitingGuest[]): void;
+  /** Who waited last time; missing while practising or testing. */
+  seats?: { readonly kept: unknown; keep(seats: unknown): void };
   aim(fingerY: number): Aim;
   /** Sets off a tool that has been aimed. */
   trigger: Trigger;

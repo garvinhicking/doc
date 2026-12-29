@@ -1,7 +1,7 @@
 import type { Container } from 'pixi.js';
 import { Clinic, type ClinicEvent, type Plan, type ReadonlyCase } from '../core/clinic';
 import type { Head } from '../core/salon-head';
-import { headPuppet } from '../render/waiting-scene';
+import { type WaitingGuest, headPuppet } from '../render/waiting-scene';
 import type { ClinicLayout } from '../render/clinic-layout';
 import { type ClinicArt, ClinicScene } from '../render/clinic-scene';
 import { attachClinicInput } from './clinic-input';
@@ -19,6 +19,7 @@ export class ClinicMode implements Mode {
   constructor(protected readonly host: ModeHost, plan: Plan, protected readonly art: ClinicArt) {
     if (host.practice) this.art = art = { ...art, nextLabel: NEXT_PUZZLE };
     this.clinic = new Clinic(plan, host.seed, host.wanted && { ailments: host.wanted });
+    if (host.seats) this.clinic.dispatch({ type: 'seat', seats: host.seats.kept });
     this.scene = new ClinicScene(this.clinic, art, host.width, host.compact);
     this.scene.trigger = host.trigger;
     attachClinicInput(host.canvas, {
@@ -35,7 +36,10 @@ export class ClinicMode implements Mode {
     clinic.dispatch({ type: 'invite' });
     const { guests, players, player } = clinic.state;
     if (!guests.length) return clinic.dispatch({ type: 'nextPatient' });
-    this.host.wait(guests.map(({ head, ids }) => ({ puppet: headPuppet(head as Head, art.waiting?.(head, ids)), says: art.complaint({ id: ids[0]! } as ReadonlyCase), cactus: ids.includes('cactus') })), players[1 - player], (guest) => clinic.dispatch({ type: 'nextPatient', guest }));
+    const { seats } = this.host;
+    seats?.keep(clinic.waiting);
+    const people = (): WaitingGuest[] => clinic.state.guests.map(({ head, ids }) => ({ puppet: headPuppet(head as Head, art.waiting?.(head, ids)), says: art.complaint({ id: ids[0]! } as ReadonlyCase), cactus: ids.includes('cactus') }));
+    this.host.wait(people(), players[1 - player], (guest) => { clinic.dispatch({ type: 'nextPatient', guest }); seats?.keep(clinic.waiting); }, () => { clinic.dispatch({ type: 'everybodyOut' }); seats?.keep(clinic.waiting); return people(); });
   }
   /** Fingers belong to the clinic. */
   protected get active(): boolean { return true; }

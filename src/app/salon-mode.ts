@@ -3,7 +3,7 @@ import { isLoopTool } from '../audio/tool-sounds';
 import { Salon, type SalonEvent, type SalonLevel, nextTask } from '../core/salon';
 import { type Head, spotPoint } from '../core/salon-head';
 import { wishSpeech } from '../render/salon-text';
-import { headPuppet } from '../render/waiting-scene';
+import { type WaitingGuest, headPuppet } from '../render/waiting-scene';
 import type { Wish } from '../core/salon-wishes';
 import { type SalonLayout, choiceCells } from '../render/salon-layout';
 import { SalonScene } from '../render/salon-scene';
@@ -20,6 +20,7 @@ export class SalonMode implements Mode {
 
   constructor(private readonly host: ModeHost, wish?: Wish) {
     this.salon = new Salon(host.seed, wish && { wishes: [wish], fitting: true });
+    if (host.seats) this.salon.dispatch({ type: 'seat', seats: host.seats.kept });
     this.scene = new SalonScene(host.width, host.compact, this.salon.state, host.snap);
     this.scene.trigger = host.trigger;
     this.input = attachSalonInput(host.canvas, {
@@ -57,7 +58,11 @@ export class SalonMode implements Mode {
     const { salon } = this;
     salon.dispatch({ type: 'invite' });
     const { guests, players, player } = salon.state;
-    if (guests.length) this.host.wait(guests.map(({ head, wishes }) => ({ puppet: headPuppet(head as Head), says: wishSpeech(wishes[0]!) })), players[1 - player], (guest) => salon.dispatch({ type: 'nextCustomer', guest }));
+    if (!guests.length) return;
+    const { seats } = this.host;
+    seats?.keep(salon.waiting);
+    const people = (): WaitingGuest[] => salon.state.guests.map(({ head, wishes }) => ({ puppet: headPuppet(head as Head), says: wishSpeech(wishes[0]!) }));
+    this.host.wait(people(), players[1 - player], (guest) => { salon.dispatch({ type: 'nextCustomer', guest }); seats?.keep(salon.waiting); }, () => { salon.dispatch({ type: 'everybodyOut' }); seats?.keep(salon.waiting); return people(); });
   }
 
   help(): void { this.salon.dispatch({ type: 'help', steady: true }); }
