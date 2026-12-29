@@ -1,7 +1,7 @@
 import type { Ailment, Move, Plan, Point } from './clinic';
 
 /** The skin doctor: slimy, stringy and icy, but never bloody, and never at the expense of anybody. */
-export const SKIN_TOOLS = ['cloth', 'swabs', 'tonic', 'steam', 'loop', 'file', 'freezer', 'tweezers', 'bronzer', 'brush', 'glitter', 'cream', 'wrap', 'tickcard', 'spray', 'pen', 'sunscreen', 'gel', 'lens', 'footbath', 'powder', 'laser', 'testdrops', 'comb'] as const;
+export const SKIN_TOOLS = ['cloth', 'swabs', 'tonic', 'steam', 'loop', 'file', 'freezer', 'tweezers', 'bronzer', 'brush', 'glitter', 'cream', 'wrap', 'tickcard', 'spray', 'pen', 'sunscreen', 'gel', 'lens', 'footbath', 'powder', 'laser', 'testdrops', 'comb', 'pricker'] as const;
 export type SkinTool = (typeof SKIN_TOOLS)[number];
 export const SKIN_IDS = ['pimple', 'blackhead', 'wart', 'tan', 'paint', 'eczema', 'tick', 'sun', 'mosquito', 'mole', 'callus', 'fungus', 'tattoo', 'allergy', 'hairlens'] as const;
 export type SkinId = (typeof SKIN_IDS)[number];
@@ -97,6 +97,7 @@ export const SKIN_AILMENTS: Record<SkinId, Ailment> = {
   ] },
   allergy: { zone: 'arm', variants: 4, moves: [
     { tool: 'testdrops', way: 'tap', at: DROPS, amount: 1, reach: 74 },
+    { tool: 'pricker', way: 'tap', at: DROPS, amount: 1, reach: 74 },
     { tool: null, way: 'hold', at: [TIMER], amount: 1.8, reach: 130 },
     { ...pick('guess'), look: true },
     { tool: 'cloth', way: 'hold', at: DROPS, amount: 1.2, reach: 95, look: true },

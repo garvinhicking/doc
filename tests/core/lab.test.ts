@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOTTLES, CELL, DISH, FEWEST, GROUPS, GROUP_TILES, LAB_GAMES, Lab, type LabGame, NET, bunch, hueOf, sticks } from '../../src/core/lab';
+import { BOTTLES, CELL, CUPS, DISH, FEWEST, FILTER_TILES, type FilterGame, type Hole, MESH_Y, type SwimGame, type Swimmer, WHEEL, blocking, cupFor, GROUPS, GROUP_TILES, LAB_GAMES, Lab, type LabGame, NET, bunch, hueOf, sticks } from '../../src/core/lab';
 import { Turns } from '../../src/core/finales';
 import { STEP } from '../../src/core/stepper';
 
@@ -162,15 +162,98 @@ describe('the net', () => {
     expect(shuffled).toBeGreaterThan(0);
   });
 });
+describe('the filter', () => {
+  const game = (l: Lab): FilterGame => l.state.game as FilterGame;
+  const choose = (l: Lab, hole: Hole): void => tap(l, FILTER_TILES[game(l).order.indexOf(hole)]!);
+  it('the wrong holes tell what goes wrong, and one may choose again', () => {
+    const l = begin('filter', 2);
+    choose(l, 'tiny');
+    choose(l, 'huge');
+    expect(l.drainEvents()).toEqual([{ type: 'leaks', hole: 'tiny' }, { type: 'leaks', hole: 'huge' }]);
+    expect([game(l).stage, l.state.slips]).toEqual(['choose', 2]);
+    choose(l, 'right');
+    expect(game(l).stage).toBe('pump');
+  });
+  it('a lump stops the pump until it is tapped away', () => {
+    const l = begin('filter', 3);
+    choose(l, 'right');
+    const turn = (n: number): void => { for (let i = 0; i < n; i++) { const a = i * 0.3; l.dispatch({ type: 'touch', x: WHEEL.x + Math.cos(a) * 100, y: WHEEL.y + Math.sin(a) * 100 }); l.tick(); } l.dispatch({ type: 'lift' }); };
+    turn(400);
+    const at = game(l).flow;
+    expect([at, blocking(game(l))]).toEqual([game(l).lumps[0]!.at, 0]);
+    turn(100);
+    expect(game(l).flow).toBe(at);
+    l.drainEvents();
+    for (let i = 0; i < 2; i++) tap(l, { x: game(l).lumps[0]!.x, y: MESH_Y });
+    // The first one only makes it wobble.
+    expect(l.drainEvents().map((e) => e.type === 'hit' && e.n)).toEqual([0, 1]);
+    turn(20);
+    expect(game(l).flow).toBeGreaterThan(at);
+  });
+});
+describe('the swimmers', () => {
+  const game = (l: Lab): SwimGame => l.state.game as SwimGame;
+  const carry = (l: Lab, i: number, to: { x: number; y: number }): void => { const { x, y } = game(l).swimmers[i]!; l.dispatch({ type: 'touch', x, y }); expect(game(l).held).toBe(i); l.dispatch({ type: 'touch', ...to }); l.dispatch({ type: 'lift' }); };
+  it.each(['easy', 'tricky'] as const)('twelve have to go, some for each cup, and others may stay (%s)', (level) => {
+    for (let seed = 0; seed < 60; seed++) {
+      const { swimmers, wanted } = game(begin('swim', seed, level));
+      const n = [0, 1, 2, -1].map((cup) => swimmers.filter((s) => cupFor(s, wanted) === cup).length);
+      expect(n.slice(0, 3)).toEqual([5, 3, 4]);
+      expect(n[3]).toBeGreaterThanOrEqual(6);
+      for (const s of swimmers) { expect(s.still && (s.eyes > 2 || s.tails > 1 || s.prop)).toBe(false); if (level === 'easy' && cupFor(s, wanted) !== 0) expect(s.color).not.toBe(wanted); }
+    }
+  });
+  it('more than two eyes or more than one drive is odd; not moving comes first', () => {
+    const s = { still: false, eyes: 2, tails: 1, prop: false, color: 1 };
+    expect([s, { ...s, color: 2 }, { ...s, eyes: 3 }, { ...s, tails: 2 }, { ...s, prop: true }, { ...s, still: true }, { ...s, still: true, eyes: 4 }].map((e) => cupFor(e, 1))).toEqual([0, -1, 2, 2, 2, 1, 1]);
+  });
+  /** One of each kind, far from each other: the wanted colour, a still one, an odd one, and one that may stay. */
+  const four = (): Lab => {
+    const l = begin('swim', 1);
+    const g = l.state.game as unknown as { wanted: number; swimmers: Swimmer[] };
+    g.wanted = 0;
+    const plain = { a: 0, pace: 0, still: false, eyes: 2, tails: 1, prop: false, cup: -1 };
+    g.swimmers = [{ ...plain, x: -150, y: 400, color: 0 }, { ...plain, x: 150, y: 400, color: 0, still: true }, { ...plain, x: -150, y: 600, color: 0, prop: true }, { ...plain, x: 150, y: 600, color: 3 }];
+    l.drainEvents();
+    return l;
+  };
+  it('a wrong cup gives it back with the reason, whichever it is', () => {
+    for (const [i, right] of [0, 1, 2, -1].entries()) for (const cup of [0, 1, 2]) {
+      const l = four();
+      carry(l, i, CUPS[cup]!);
+      const told = l.drainEvents().filter((e) => e.type === 'wrongCup');
+      if (cup === right) { expect([told.length, l.state.points, game(l).swimmers[i]!.cup]).toEqual([0, 1, cup]); continue; }
+      expect(told).toMatchObject([{ cup: right }]);
+      expect([l.state.points, l.state.slips, game(l).swimmers[i]!.cup]).toEqual([0, 1, -1]);
+      expect(Math.hypot(game(l).swimmers[i]!.x - DISH.x, game(l).swimmers[i]!.y - DISH.y)).toBeLessThan(DISH.r);
+    }
+  });
+  it('let go anywhere else it swims on, and nothing counts', () => {
+    const l = four();
+    carry(l, 0, { x: -900, y: 100 });
+    expect([l.state.points, l.state.slips, game(l).held]).toEqual([0, 0, -1]);
+    expect(Math.hypot(game(l).swimmers[0]!.x - DISH.x, game(l).swimmers[0]!.y - DISH.y)).toBeLessThan(DISH.r);
+  });
+  it('is over after the twelfth', () => {
+    const l = begin('swim', 7);
+    solve(l);
+    expect([l.state.phase, game(l).swimmers.filter((s) => s.cup >= 0).length]).toEqual(['done', 12]);
+  });
+  it('stay in the dish, however long they swim', () => {
+    const l = begin('swim', 4, 'tricky');
+    for (let n = 0; n < 40; n++) { wait(l, 1); for (const s of game(l).swimmers) expect(Math.hypot(s.x - DISH.x, s.y - DISH.y)).toBeLessThan(DISH.r - 20); }
+  });
+});
 describe('the turns', () => {
-  it('bring all five before one comes back, whatever happens in between, and begin with the count', () => {
+  it('bring all before one comes back, whatever happens in between, and begin with the count', () => {
     for (let seed = 0; seed < 30; seed++) {
-      const turns = new Turns(LAB_GAMES.length);
-      const met = Array.from({ length: 10 }, (_, i) => turns.next(seed + i * 100));
+      const N = LAB_GAMES.length;
+      const turns = new Turns(N);
+      const met = Array.from({ length: N * 2 }, (_, i) => turns.next(seed + i * 100));
       expect(met[0]).toBe(0);
-      expect(new Set(met.slice(0, 5)).size).toBe(5);
-      expect(new Set(met.slice(5)).size).toBe(5);
-      expect(met[5]).not.toBe(met[4]);
+      expect(new Set(met.slice(0, N)).size).toBe(N);
+      expect(new Set(met.slice(N)).size).toBe(N);
+      expect(met[N]).not.toBe(met[N - 1]);
     }
   });
 });

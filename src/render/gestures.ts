@@ -28,7 +28,7 @@ const GESTURES: Readonly<Record<string, readonly [Gesture, string]>> = {
   wrench: g('hold', 'Drehen'), putty: g('rub', 'Kneten'), stamp: g('plunge', 'Stempeln'), rollingpin: g('rub', 'Rollen'), net: g('swing', 'Fangen'), remover: g('rub', 'Wischen'), stapler: g('plunge', 'Tackern'), waxer: g('rub', 'Streichen'), strip: g('hold', 'Andrücken'), lotion: g('rub', 'Cremen'), wand: g('hold', 'Malen'),
   // Emergency room
   sponge: g('rub', 'Tupfen'), needle: g('stab', 'Nähen'), plaster: g('rub', 'Gipsen'), saw: g('buzz', 'Sägen'), water: g('pour', 'Kühlen'), ice: g('hold', 'Kühlen'), salve: g('rub', 'Cremen'),
-  earthermo: g('hold', 'Messen'), swab: g('rub', 'Tupfen'), testdrops: g('squeeze', 'Tropfen'), inkroll: g('rub', 'Rollen'),
+  earthermo: g('hold', 'Messen'), swab: g('rub', 'Tupfen'), testdrops: g('squeeze', 'Tropfen'), inkroll: g('rub', 'Rollen'), pricker: g('stab', 'Pieks!'), numbing: g('rub', 'Cremen'),
   bandage: g('hold', 'Wickeln'), tape: g('hold', 'Kleben'), strap: g('hold', 'Wickeln'), cuff: g('hold', 'Wickeln'), probe: g('shine', 'Suchen'), hammer: g('swing', 'Klopfen'), soap: g('rub', 'Seifen'), bag: g('plunge', 'Pumpen'),
 };
 

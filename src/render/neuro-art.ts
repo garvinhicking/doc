@@ -3,17 +3,18 @@ import { BEAT, type Move, type ReadonlyCase, STEADY } from '../core/clinic';
 import { ELBOW, FEELERS, FLY, HEEL, KNEE, LANDINGS, type NeuroId, ROPE, SENSORS, STEPS_ON_LINE, SYLLABLES } from '../core/neuro';
 import { partBox } from '../core/salon-head';
 import { drawBody, shirtOf } from './body-art';
-import { at, birds, drawMotif, drawPalm, limb, sparkles, turned } from './clinic-draw';
+import { at, birds, drawMotif, drawPalm, drawPlaster, limb, sparkles, turned } from './clinic-draw';
 import { type ClinicArt, type HeadPlace, type Moment, tiledRoom } from './clinic-scene';
+import { drawSpine } from './vessel-art';
 import { thoughts } from './exam-art';
 import { drawThing } from './hunt-scene';
 import { INK, type Pt, ellipse, inkShape, inkStroke, mix, shadeOf, smooth, wonkyBox } from './ink';
 import { NEURO_SOUNDS, NEURO_TOOL_NAMES, createNeuroTool } from './neuro-tools';
 
-const NAMES: Record<NeuroId, string> = { eeg: 'Gehirnströme (EEG)', reflex: 'Reflexe testen', rope: 'Seiltanz-Test', feel: 'Fühltest', speech: 'Sprachtest', faces: 'Grimassen-Check', mri: 'MRT im Klopf-Wal' };
+const NAMES: Record<NeuroId, string> = { eeg: 'Gehirnströme (EEG)', reflex: 'Reflexe testen', rope: 'Seiltanz-Test', feel: 'Fühltest', speech: 'Sprachtest', faces: 'Grimassen-Check', mri: 'MRT im Klopf-Wal', spine: 'Rückenwasser-Test' };
 const COMPLAINTS: Record<NeuroId, string> = {
   eeg: '„In meinem Kopf läuft ein Radio.“', reflex: '„Mein Bein tritt, wann es will!“', rope: '„Der Boden wackelt. Oder ich.“', feel: '„Wer kitzelt mich da?“',
-  speech: '„Mein Roboter redet Kuddelmuddel.“', faces: '„Mein Gesicht macht, was es will.“', mri: '„Was ist eigentlich in meinem Kopf los?“',
+  speech: '„Mein Roboter redet Kuddelmuddel.“', faces: '„Mein Gesicht macht, was es will.“', mri: '„Was ist eigentlich in meinem Kopf los?“', spine: '„Mein Kopf brummt wie ein Bär.“',
 };
 const STEPS: Record<NeuroId, readonly string[]> = {
   eeg: ['Zieh die Haube auf den Kopf!', 'Auf jeden bunten Punkt ein Klecks Gel!', 'Steck jeden Fühler auf seine Farbe!', 'Augen zu! Halt den Knopf, bis die Linie ruhig ist.', 'Woran denkt der Kopf? Schau in die Gedankenblase!'],
@@ -21,10 +22,12 @@ const STEPS: Record<NeuroId, readonly string[]> = {
   rope: ['Halt mit dem Finger dagegen! Die Kugel soll ins Grüne.', 'Zehe an Ferse! Zeig jeden Schritt auf dem Seil.', 'Bravo! Welcher Orden darf es sein?'],
   feel: ['Kitzle die Hand mit der Feder!', 'Halt die summende Stimmgabel an den Finger!', 'Wo hat es gekitzelt? Tipp auf die Stelle!'],
   speech: ['Der Roboter verdreht alles! Was meint er?', 'Jetzt der Zungenbrecher! Tipp die Blasen nach den Punkten.'],
+  spine: ['Mach einen Katzenbuckel! Zieh die Schultern nach unten.', 'Reib die Betäubungscreme ein, dann pikst es kaum!', 'Taste zwischen die Knochen: Wo ist die weiche Lücke?', 'Jetzt ganz still! Halt den Knopf gedrückt.', 'Stell das Gläschen unter das Schläuchlein!', 'Halt es fest: Tröpfchen für Tröpfchen!', 'Bravo! Welches Pflaster soll drauf?'],
   mri: ['Setz den Kopfhörer auf! Gleich wird es laut.', 'Schieb die Liege in den Klopf-Wal!', 'Tock, tock! Klopf mit, wenn der Ring den Knopf trifft.', 'Was war auf dem Bild zu sehen?'],
   faces: ['Such eine Grimasse aus! Der Patient macht sie nach.', 'Noch eine! Welche soll er jetzt machen?', 'Führ die Fliege herum. Kommen die Augen mit?'],
 };
 const FACTS: Record<NeuroId, string> = {
+  spine: 'Klares Wasser polstert Gehirn und Rückenmark. Diesen Test machen nur Ärztinnen und Ärzte!',
   mri: 'Das MRT macht Bilder mit einem starken Magneten. Es klopft laut, tut aber nicht weh.',
   eeg: 'Dein Gehirn macht winzigen Strom, Tag und Nacht. Gedanken lesen kann ein EEG zum Glück nicht.', reflex: 'Reflexe sind schneller als Denken: Das Bein wartet gar nicht erst aufs Gehirn.',
   rope: 'Augen, Ohren und Füße halten dich zusammen im Gleichgewicht. Augen zu macht es schwerer.', feel: 'In den Fingerspitzen sitzen besonders viele Fühler.', speech: 'Sprechen ist Teamarbeit im Kopf. Manche brauchen dafür etwas länger, und das ist okay.', faces: 'Für jede Grimasse arbeiten viele kleine Muskeln zusammen.',
@@ -424,6 +427,7 @@ export const NEURO_ART: ClinicArt = {
     const { look } = m.state.head;
     switch (c.id as NeuroId) {
       case 'eeg': return drawEeg(front, c, m);
+      case 'spine': return drawSpine(back, front, c, m, look.skin, shirtOf(look));
       case 'mri': return drawMri(back, front, c, m, shirtOf(look));
       case 'reflex': return drawReflex(back, front, c, m, look.skin);
       case 'rope': return drawRope(back, front, c, m, look.skin, shirtOf(look));
@@ -434,6 +438,7 @@ export const NEURO_ART: ClinicArt = {
   },
   tile: (g, c, i, x, y, m) => {
     if (c.id === 'eeg') return drawThought(g, i, x, y, 0.95, m.time);
+    if (c.id === 'spine') return drawPlaster(g, i, x, y, 0.62);
     if (c.id === 'mri') return thoughts(g, i, x, y, 0.42, m.time, 1);
     if (c.id === 'reflex') { g.save().scaleTransform(0.82).translateTransform(x, y); drawThing(g, LANDINGS[i]!); g.restore(); return; }
     if (c.id === 'speech') return drawWord(g, i, x, y, 0.92);

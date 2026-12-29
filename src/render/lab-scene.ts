@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
-import { BOTTLES, CELL, DISH, FIELDS, FORMS, type Form, GROUPS, GROUP_TILES, type Group, HUE_EXACT, type LabEvent, type LabGame, type LabHint, NET, type ReadonlyLabState, type Sort, bunch, hueOf, spotOf } from '../core/lab';
+import { BOTTLES, CELL, CUPS, DISH, FILTER_TILES, type Hole, MESH_Y, WHEEL, blocking, cupAt, FIELDS, FORMS, type Form, GROUPS, GROUP_TILES, type Group, HUE_EXACT, type LabEvent, type LabGame, type LabHint, NET, type ReadonlyLabState, type Sort, bunch, hueOf, spotOf } from '../core/lab';
 import type { Head } from '../core/salon-head';
 import { label } from './controls';
 import { FinaleFrame } from './finale-frame';
@@ -12,7 +12,11 @@ const PINK = 0xff5fb0;
 /** What stops the leak; every colour has a shape of its own. */
 const PLATES = [0xffd21f, 0x57b8ff, 0x8fe06a, 0xff8a1f, 0xb58cff] as const;
 export const FORM_NAMES: Record<Form, string> = { target: 'Zielscheibe', drop: 'Tropfen', sickle: 'Sichel', star: 'Stachelkugel', egg: 'Ei' };
-const ICONS: Record<LabGame, Sort> = { count: 'white', stain: 'white', clump: 'red', safari: 'target', net: 'plate' };
+const ICONS: Record<LabGame, Sort> = { count: 'white', stain: 'white', clump: 'red', safari: 'target', net: 'plate', filter: 'red', swim: 'red' };
+/** Colours of the swimmers, with a name for the note. */
+const SWIM_TINTS = [0xff3d8b, 0x3a9bff, 0xffc21f, 0x4fc04a, 0x9b59f0] as const;
+const SWIM_NAMES = ['pinken', 'blauen', 'gelben', 'grünen', 'lila'] as const;
+const WASTE = [0xa5e04a, 0xc9a04a, 0x7fbf9a] as const;
 type Of<K extends LabGame> = Extract<ReadonlyLabState['game'], { kind: K }>;
 
 const placed = (points: readonly Pt[], x: number, y: number, k = 1, tilt = 0): Pt[] => points.map(([a, b]): Pt => [x + (a * Math.cos(tilt) - b * Math.sin(tilt)) * k, y + (a * Math.sin(tilt) + b * Math.cos(tilt)) * k]);
@@ -110,6 +114,8 @@ export class LabScene extends FinaleFrame {
     this.hugs = [];
     this.spin = 0;
     this.flash = -9;
+    this.leakAt = -9;
+    this.leakSeen = -9;
   }
 
   handle(event: LabEvent, state: ReadonlyLabState): void {
@@ -117,6 +123,7 @@ export class LabScene extends FinaleFrame {
       case 'hit':
         this.fx.burst('star', this.kind === 'net' ? Math.min(18, event.n * 2) : 7, event.at.x, event.at.y, { speed: 420, life: 0.7 });
         if (this.kind === 'net') return this.fall(state, event.at);
+        if (this.kind === 'filter') return this.say(['Er wackelt! Noch einmal.', 'Zack! Klumpen gelöst.'][event.n] ?? 'Blitzsauber! Eine Dialyse hilft, wenn die Nieren es nicht allein schaffen.', event.n > 1 ? 3 : 1.4);
         if (this.kind === 'safari') { this.flash = this.time; return this.say('Klick! Tolles Foto!', 1.4); }
         if (this.kind === 'clump' && event.at.y > 700) return this.say(`Genau, Gruppe ${(state.game as Of<'clump'>).group === '0' ? 'Null' : (state.game as Of<'clump'>).group}!`, 1.6);
         return;
@@ -126,8 +133,12 @@ export class LabScene extends FinaleFrame {
       case 'poured': return;
       case 'little': return this.say('Die Farbe stimmt! Gieß von beiden noch etwas mehr.', 2.8);
       case 'early': return this.say('Erst beide Schalen prüfen!', 1.8);
-      case 'right': return this.say('Genau die Farbe! Jetzt im Kreis schwenken.', 3);
+      case 'right': if (this.kind === 'filter') return this.say('Der passt! Müll raus, Zellen bleiben. Jetzt pumpen!', 3); return this.say('Genau die Farbe! Jetzt im Kreis schwenken.', 3);
       case 'tested': return this.say(event.clump ? 'Hut entdeckt! Alle haken sich ein: Das klumpt.' : 'Kein Hut, nichts klumpt. Auch das ist ein Ergebnis!', 2.8);
+      case 'leaks': return this.say(event.hole === 'tiny' ? 'Zu kleine Löcher! Da geht gar nichts durch.' : 'Zu große Löcher! Halt, die Blutkörperchen fallen mit durch.', 3);
+      case 'pumped': return;
+      case 'caught': return;
+      case 'wrongCup': this.giggle = { ...event.at, at: this.time }; return this.say(['Der ist gesund und hat die gesuchte Farbe!', 'Der rührt sich nicht mehr. Ab in den Becher mit den X-Augen!', 'Zähl mal nach: zu viele Augen oder zu viel Antrieb!'][event.cup] ?? 'Der ist gesund, hat aber eine andere Farbe. Er darf bleiben.', 3.2);
       case 'shuffled': this.shown = []; return this.say('Nichts passt mehr? Einmal schütteln!', 2);
       case 'round':
         if (this.kind === 'count') return this.say('Alle weißen gezählt! Jetzt die gelben Plättchen.', 3);
@@ -162,8 +173,8 @@ export class LabScene extends FinaleFrame {
     this.shown = [...grid];
   }
 
-  protected trophy(g: Graphics, x: number, y: number, k: number): void { drawCell(g, this.kind === 'count' ? 'white' : this.kind === 'net' ? 'plate' : 'red', x, y, k * 1.5, 0, true); }
-  protected override icon(g: Graphics, x: number, y: number, k: number): void { drawCell(g, ICONS[this.which] ?? 'red', x, y, k * (this.which === 'net' ? 1.2 : 0.85)); }
+  protected trophy(g: Graphics, x: number, y: number, k: number): void { if (this.which === 'swim') return drawSwimmer(g, { x: x + 20 * k, y, a: -0.3, color: 1, still: false, eyes: 2, tails: 1, prop: false }, k * 1.5, this.time); drawCell(g, this.kind === 'count' ? 'white' : this.kind === 'net' ? 'plate' : 'red', x, y, k * 1.5, 0, true); }
+  protected override icon(g: Graphics, x: number, y: number, k: number): void { if (this.which === 'swim') return drawSwimmer(g, { x: x + 14 * k, y, a: 0, color: 1, still: false, eyes: 2, tails: 1, prop: false }, k * 0.6, 0); drawCell(g, ICONS[this.which] ?? 'red', x, y, k * (this.which === 'net' ? 1.2 : 0.85)); }
 
   // --- things that stand still ----------------------------------------------------------------------------------------
 
@@ -368,6 +379,106 @@ export class LabScene extends FinaleFrame {
     for (let i = 0; i < Math.round(share * 3); i++) inkStroke(g, [[cx - half + i * 8, y + 4 + i * 14], [cx, y + 8 + i * 15], [cx + half - i * 8, y + 4 + i * 14]], 6, 0xffffff, 0.6);
   }
 
+  /** Above the filter swims what comes from the body, below runs clean water that takes the waste along. */
+  private drawFilter(g: Graphics, game: Of<'filter'>): void {
+    this.still('filter', (b) => {
+      inkShape(b, wonkyBox(-470, 196, 940, 200, 60, 3), { fill: 0xffeef0, line: 11, shade: true, lit: 0.98 });
+      inkShape(b, wonkyBox(-470, 446, 940, 170, 60, 3), { fill: 0xbfeaff, line: 11, shade: true, lit: 0.98 });
+      for (const s of [-1, 1]) inkShape(b, wonkyBox(s * 520 - 60, 250, 120, 90, 20, 2), { fill: 0xffd3da, line: 9, shade: true, lit: 0.94 });
+    });
+    const { time } = this;
+    const since = time - this.leakAt;
+    if (game.wrong && game.tried !== this.leakSeen) { this.leakSeen = game.tried; this.leakAt = time; }
+    const trying = game.wrong !== null && since < 2.6 ? game.wrong : null;
+    const moving = game.stage === 'pump' && game.angle !== null && blocking(game) < 0;
+    this.flow += moving ? 5 : 0.8;
+    // Red ones go round, whatever happens; only through huge holes they drop.
+    for (let i = 0; i < 9; i++) {
+      const x = -420 + ((i * 97 + this.flow * 0.9) % 840);
+      const fall = trying === 'huge' ? Math.min(1, Math.max(0, since * 1.4 - (i % 3) * 0.3)) : 0;
+      drawCell(g, 'red', x, 286 + Math.sin(i * 2.1 + time * 2) * 46 + fall * 236, 0.92, 0, fall > 0 ? false : game.flow > 0.5);
+    }
+    for (let i = 0; i < 12; i++) {
+      const gone = game.flow * 12 > i;
+      const x = -400 + ((i * 71 + this.flow * 0.6) % 800);
+      const leak = trying === 'huge' ? Math.min(1, Math.max(0, since * 1.4 - (i % 4) * 0.2)) : 0;
+      const age = gone ? Math.min(1, (game.flow * 12 - i) * 0.8) : leak;
+      if (gone && age >= 1) { const t = (time * 0.4 + i / 12) % 1; if (i % 2) waste(g, i, -440 + t * 880, 530 + Math.sin(i + time * 2) * 32, 0.62, time); continue; }
+      // Holes that are too small: everything bumps against them and stays.
+      if (trying === 'tiny') { waste(g, i, x, 372 - Math.abs(Math.sin(time * 5 + i * 1.3)) * 60, 0.8, time); continue; }
+      waste(g, i, x, 300 + Math.cos(i * 1.7 + time * 1.6) * 52 + age * 220, 0.8, time);
+    }
+    this.mesh(g, trying ?? (game.stage === 'pump' ? 'right' : null), 420, 440, 1);
+    game.lumps.forEach((l, i) => {
+      if (l.left <= 0 || game.flow < l.at - 0.06 || game.stage !== 'pump') return;
+      const k = 0.8 + l.left * 0.25;
+      const shake = this.wobbleOf(l.x, MESH_Y) * 20 + (blocking(game) === i ? Math.sin(time * 9) * 3 : 0);
+      inkShape(g, smooth(ring(9, (n) => (n % 2 ? 62 : 48) * k).map(([a, b]): Pt => [l.x + a + shake, MESH_Y - 12 + b * 0.8]), true, 4), { fill: 0xa5e04a, line: 8, shade: true, lit: 0.88 });
+      eyes(g, l.x + shake, MESH_Y - 20, 1.7);
+      if (blocking(game) === i) this.front.circle(l.x, MESH_Y, 86 + Math.sin(time * 6) * 7).stroke({ color: INK, width: 13 }).circle(l.x, MESH_Y, 86 + Math.sin(time * 6) * 7).stroke({ color: 0xffd21f, width: 7 });
+    });
+    if (game.stage === 'choose') game.order.forEach((hole, i) => {
+      const p = FILTER_TILES[i]!;
+      const lift = Math.sin(time * 3 + i) * 5;
+      inkShape(this.front, wonkyBox(p.x - 92, p.y - 80 + lift, 184, 160, 24, 3), { fill: [0xfff3b0, 0xd6f7ff, 0xffd9ec][i]!, line: 8, shade: true, lit: 0.95 });
+      // One cell and one piece of waste above the holes, to compare the sizes
+      this.mesh(this.front, hole, p.y + lift + 44, 74, 0.72, p.x);
+      drawCell(this.front, 'red', p.x - 32, p.y + lift - 14, 0.56);
+      waste(this.front, 0, p.x + 34, p.y + lift - 10, 0.36, 0);
+      if (game.wrong === hole) { const c: Pt = [p.x + 66, p.y - 58 + lift]; for (const s of [-1, 1]) { inkStroke(this.front, [[c[0] - 17, c[1] - 17 * s], c, [c[0] + 17, c[1] + 17 * s]], 19, INK, 1); inkStroke(this.front, [[c[0] - 17, c[1] - 17 * s], c, [c[0] + 17, c[1] + 17 * s]], 10, 0xff3d6e, 1); } }
+    });
+    else {
+      const a = game.angle ?? game.flow * Math.PI * 6;
+      inkShape(this.front, ellipse(WHEEL.x, WHEEL.y, WHEEL.r + 22, WHEEL.r + 18, 48), { fill: 0x3a7bff, line: 10, shade: true, lit: 0.92 });
+      inkShape(this.front, ellipse(WHEEL.x, WHEEL.y, WHEEL.r - 22, WHEEL.r - 24, 40), { fill: 0xffffff, line: 7 });
+      for (let i = 0; i < 3; i++) { const b = a + (i / 3) * Math.PI * 2; inkStroke(this.front, [[WHEEL.x, WHEEL.y], [WHEEL.x + Math.cos(b) * 50, WHEEL.y + Math.sin(b) * 48], [WHEEL.x + Math.cos(b) * WHEEL.r, WHEEL.y + Math.sin(b) * (WHEEL.r - 4)]], 19, INK, 1); }
+      inkShape(this.front, ellipse(WHEEL.x + Math.cos(a) * WHEEL.r, WHEEL.y + Math.sin(a) * (WHEEL.r - 4), 31, 31, 24), { fill: 0xffd21f, line: 8, shade: true, lit: 0.86 });
+      eyes(this.front, WHEEL.x, WHEEL.y - 4, 1.8, moving);
+    }
+    // How clean it is
+    const { gauge } = this.layout;
+    inkShape(this.gauges, wonkyBox(gauge.x + 260, gauge.y + 40, gauge.w - 280, 50, 20, 2), { fill: 0xffffff, line: 7 });
+    if (game.flow > 0.02) this.gauges.roundRect(gauge.x + 266, gauge.y + 46, (gauge.w - 292) * game.flow, 38, 14).fill(0x5fc43a);
+  }
+  private leakAt = -9;
+  private leakSeen = -9;
+  /** A net with small, middle or big holes; `null` is still open. */
+  private mesh(g: Graphics, hole: Hole | null, y: number, half: number, k: number, x = 0): void {
+    if (hole === null) { for (let i = 0; i < 16; i++) g.rect(x - half + i * (half / 8), y - 5, half / 14, 10).fill({ color: INK, alpha: 0.35 }); return; }
+    const gap = { tiny: 15, right: 38, huge: 92 }[hole] * (half < 100 ? 0.5 : 1);
+    const beam = (hole === 'tiny' ? 13 : 19) * k;
+    for (let q = x - half; q <= x + half + 1; q += gap + beam) inkShape(g, wonkyBox(q - beam / 2, y - 22 * k, beam, 44 * k, 5, 1), { fill: 0x19b89a, line: 4 * k });
+  }
+
+  private drawSwim(g: Graphics, s: ReadonlyLabState, game: Of<'swim'>): void {
+    this.still('pond', (b) => this.drawDish(b, DISH.r, 0xe2f8ff));
+    const shown = game.swimmers.map((it, i) => ({ it, i })).filter(({ it }) => it.cup < 0);
+    // The one at the hook lies on top of everything.
+    for (const { it, i } of shown) if (i !== game.held) drawSwimmer(g, { ...it, a: it.a + this.wobbleOf(it.x, it.y) }, 1.05, this.time + i);
+    CUPS.forEach((c, i) => {
+      const over = game.held >= 0 && s.finger !== null && cupAt(s.finger) === i;
+      const f = this.front;
+      const inside = game.swimmers.filter((it) => it.cup === i);
+      const [w, y] = [i === 0 ? 132 : 132, c.y - (over ? 8 : 0)];
+      inkShape(f, [[c.x - w, y - 58], [c.x + w, y - 58], [c.x + w - 22, y + 74], [c.x - w + 22, y + 74]], { fill: over ? 0xfff3b0 : 0xffffff, line: 9, shade: true, lit: 0.95 });
+      // What belongs in here is painted on the cup.
+      // The third cup shows one reason after the other: eyes, a second tail, a propeller.
+      const why = i === 2 ? Math.floor(this.time / 1.6) % 3 : -1;
+      const sample = { x: c.x - 58, y: y + 10, a: -0.15, still: i === 1, eyes: why === 0 ? 3 : 2, tails: why === 1 ? 2 : 1, prop: why === 2, color: i === 0 ? game.wanted : -1 };
+      drawSwimmer(f, sample, 0.95, i === 1 ? 0 : this.time);
+      const places = [5, 3, 4][i]!;
+      for (let n = 0; n < places; n++) { const [px, py] = [c.x + 22 + (n % 3) * 34, y - 12 + Math.floor(n / 3) * 38]; f.circle(px, py, 13).fill(n < inside.length ? 0x3fdc5a : 0xe6ecff).stroke({ color: INK, width: 5 }); }
+    });
+    const held = game.swimmers[game.held];
+    if (held) {
+      const f = this.front;
+      inkStroke(f, [[held.x + 8, held.y - 34], [held.x + 60, held.y - 190], [held.x + 90, held.y - 420]], 13, INK, 1);
+      inkStroke(f, [[held.x + 8, held.y - 34], [held.x + 60, held.y - 190], [held.x + 90, held.y - 420]], 5, 0xffffff, 1);
+      f.circle(held.x, held.y, 58).stroke({ color: INK, width: 14 }).circle(held.x, held.y, 58).stroke({ color: 0xff8a1f, width: 7 });
+      drawSwimmer(f, { ...held, a: held.still ? held.a : Math.sin(this.time * 9) * 0.4 }, 1.25, this.time * 2);
+    }
+  }
+
   /** What is looked for, with numbers or ticks. */
   private board(items: readonly (readonly [Sort, string])[], now: number): void {
     const g = this.gauges;
@@ -401,6 +512,8 @@ export class LabScene extends FinaleFrame {
       case 'safari': return 'Such die besonderen Formen und halt die Kamera drauf!';
       case 'stain': return game.stage === 'swirl' ? 'Schwenk die Schale im Kreis!' : game.pouring && Math.abs(hueOf(game) - game.target) < HUE_EXACT[s.level] && game.blue + game.pink > 0.45 ? 'Stimmt! Loslassen!' : 'Halt eine Flasche gedrückt! Misch die Farbe vom Rand.';
       case 'clump': return game.fields.some((f) => f.result === 'open') ? 'Was steckt unterm Tuch? Tipp die Zellen an!' : 'Welche Blutgruppe ist das?';
+      case 'filter': return game.stage === 'choose' ? 'Welcher Filter lässt den Müll durch und hält die Zellen fest?' : blocking(game) >= 0 ? 'Verstopft! Tipp den Klumpen weg.' : 'Dreh das Pumpenrad im Kreis!';
+      case 'swim': return `Angel alle ${SWIM_NAMES[game.wanted]!}, alle Reglosen und alle mit zu vielen Augen oder zwei Antrieben!`;
       case 'net': return 'Flick das Loch im Schlauch: Tipp auf drei oder mehr gleiche!';
     }
   }
@@ -419,6 +532,8 @@ export class LabScene extends FinaleFrame {
         case 'stain': this.drawStain(g, game, dt); break;
         case 'clump': this.drawClump(g, game, dt); break;
         case 'net': this.drawNet(g, s, game, dt); break;
+        case 'filter': this.drawFilter(g, game); break;
+        case 'swim': this.drawSwim(g, s, game); break;
       }
       if (next && this.time < this.helpUntil) {
         const star = flat(starPoly(next.x, next.y, 14, 78 + Math.sin(this.time * 9) * 7, 64 + Math.sin(this.time * 9) * 7, this.time));
@@ -433,6 +548,40 @@ function cloth(g: Graphics, x: number, y: number): void {
   inkShape(g, smooth([[x - 34, y - 8], [x - 26, y - 44], [x, y - 58], [x + 26, y - 44], [x + 34, y - 8], [x + 16, y - 16], [x, y - 7], [x - 16, y - 16]], true, 4), { fill: 0xb58cff, line: 5, shade: true, lit: 0.9 });
   inkStroke(g, [[x - 8, y - 42], [x + 2, y - 48], [x + 8, y - 39], [x, y - 31]], 5, 0xffffff, 0.5);
   g.circle(x, y - 23, 3.2).fill(0xffffff);
+}
+/** A little pest that has to go. */
+function waste(g: Graphics, i: number, x: number, y: number, k: number, time: number): void {
+  inkShape(g, placed(ring(12, (n) => (n % 2 ? 25 : 16)), x, y, k, time * 0.6 + i), { fill: WASTE[i % 3]!, line: 4.5 * k, shade: true, lit: 0.86 });
+  eyes(g, x, y - 2 * k, 0.72 * k);
+}
+type Fish = { x: number; y: number; a: number; color: number; still: boolean; eyes: number; tails: number; prop: boolean };
+/** A colourful fantasy swimmer: a drop with eyes in front and its drive behind. */
+export function drawSwimmer(g: Graphics, it: Readonly<Fish>, k: number, time: number): void {
+  // On a cup a colourless one means any colour.
+  const fill = it.color < 0 ? 0xd3d8e8 : SWIM_TINTS[it.color % SWIM_TINTS.length]!;
+  const d = (points: readonly Pt[]): Pt[] => placed(points, it.x, it.y, k, it.a);
+  for (let n = 0; n < it.tails; n++) {
+    const off = it.tails > 1 ? (n - (it.tails - 1) / 2) * 24 : 0;
+    const wag = it.still ? 0 : Math.sin(time * 9 + n * 2) * 13;
+    const tail: Pt[] = [[-22, off * 0.5], [-40, off + wag * 0.4], [-58, off * 1.3 - wag], [-78, off * 1.5 + wag * (it.still ? 0 : 1)]];
+    inkStroke(g, d(tail), 15 * k, INK, 0.5);
+    inkStroke(g, d(tail), 7 * k, fill, 0.5);
+  }
+  if (it.prop) {
+    // Three bright blades on a short shaft, close to the body
+    const turn = it.still ? 0 : time * 6;
+    inkStroke(g, d([[-10, -18], [-14, -28], [-16, -36]]), 11 * k, INK, 1);
+    [0xff3d4e, 0xffd21f, 0xffffff].forEach((tint, n) => { const a = turn + (n / 3) * Math.PI * 2; inkShape(g, d(ellipse(0, 0, 15, 8, 14).map(([p, q]): Pt => [-16 + (p + 14) * Math.cos(a) - q * Math.sin(a), -38 + (p + 14) * Math.sin(a) + q * Math.cos(a)])), { fill: tint, line: 4 * k }); });
+  }
+  inkShape(g, d(smooth([[36, 0], [26, 20], [0, 26], [-22, 15], [-30, 0], [-22, -15], [0, -26], [26, -20]], true, 5)), { fill, line: 5.5 * k, shade: true, lit: 0.88 });
+  const spots: Pt[] = it.eyes === 2 ? [[14, -9], [14, 9]] : it.eyes === 3 ? [[17, -22], [32, 0], [17, 22]] : [[32, -10], [32, 10], [12, -25], [12, 25], [10, 0]];
+  // Too many of them stick out all round, so that they can be counted on a phone.
+  const big = it.eyes > 2 ? 1.35 : 1;
+  for (const [a, b] of spots) {
+    const [[x, y]] = d([[a, b]]) as [Pt];
+    if (it.still) { for (const s of [-1, 1]) inkStroke(g, [[x - 5 * k, y - 5 * k * s], [x, y], [x + 5 * k, y + 5 * k * s]], 4 * k, INK, 1); continue; }
+    g.circle(x, y, 7.5 * k * big).fill(0xffffff).stroke({ color: INK, width: 3 * k }).circle(x + Math.cos(it.a) * 2 * k, y + Math.sin(it.a) * 2 * k, 3.2 * k * big).fill(INK);
+  }
 }
 function tick(g: Graphics, x: number, y: number, k: number): void {
   const line: Pt[] = [[x - 18 * k, y], [x - 4 * k, y + 15 * k], [x + 22 * k, y - 18 * k]];

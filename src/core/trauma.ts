@@ -3,7 +3,7 @@ import type { Move, Plan, Point } from './clinic';
 /** The emergency room: funny accidents, no blood, and everybody gets well. Places are those of the close-up. */
 export const TRAUMA_TOOLS = ['sponge', 'tweezers', 'needle', 'xray', 'plaster', 'saw', 'water', 'ice', 'salve', 'bandage', 'tape', 'strap', 'spray', 'syringe', 'cuff', 'gel', 'probe', 'torch', 'hammer', 'soap', 'bag', 'stethoscope', 'inkroll'] as const;
 export type TraumaTool = (typeof TRAUMA_TOOLS)[number];
-export const INJURIES = ['fracture', 'cut', 'cactus', 'burn', 'muscle', 'blood', 'bump', 'shoulder', 'bottle', 'splinter', 'pressure', 'sonar', 'ecg', 'oxygen', 'ct', 'lipid', 'sinking', 'sugar', 'strips', 'lungs', 'candles', 'print', 'cpr'] as const;
+export const INJURIES = ['fracture', 'cut', 'cactus', 'burn', 'muscle', 'blood', 'bump', 'shoulder', 'bottle', 'splinter', 'pressure', 'sonar', 'ecg', 'oxygen', 'ct', 'lipid', 'sinking', 'sugar', 'strips', 'lungs', 'candles', 'print', 'vessel', 'cpr'] as const;
 export type InjuryId = (typeof INJURIES)[number];
 
 const p = (x: number, y: number): Point => ({ x, y });
@@ -44,6 +44,10 @@ export const BOXES: readonly Point[] = [p(-290, 690), p(290, 560), p(290, 700)];
 /** Where the lungs are listened to, and where they are knocked at. */
 export const LUNGS: readonly Point[] = [p(-130, 330), p(130, 330), p(-140, 520), p(140, 520)];
 const KNOCKS: readonly Point[] = [p(-135, 430), p(135, 430)];
+
+/** The big vessel in the calf, and where it can be jammed. */
+export const VESSEL: readonly Point[] = [p(-30, 150), p(-64, 250), p(-30, 350), p(26, 440), p(40, 540), p(8, 640)];
+export const JAMS: readonly Point[] = [p(-60, 240), p(-24, 360), p(34, 470), p(26, 590)];
 
 /** In the laboratory: garages for small, middle and big, the finger with its drop, and the meter with its slot. */
 export const GARAGES: readonly Point[] = [p(-220, 370), p(-10, 360), p(222, 340)];
@@ -221,6 +225,14 @@ export const AILMENTS: Record<InjuryId, Plan['ailments'][string]> = {
       wipe('inkroll', [p(-40, 270), p(30, 400), p(-10, 540)], 380, 115),
       { tool: null, way: 'pull', at: [p(0, 330)], to: [p(0, 520)], amount: 1, reach: 200 },
       { tool: null, way: 'guess', at: TILES, amount: 1, reach: TILE_REACH, look: true },
+    ],
+  },
+  vessel: {
+    zone: 'calf', variants: 4, moves: [
+      wipe('gel', [p(-40, 280), p(20, 500)], 380, 125),
+      { tool: 'probe', way: 'trace', at: VESSEL, amount: 1, reach: 80 },
+      { tool: 'probe', way: 'seek', at: JAMS, amount: 1.1, reach: 58, look: true },
+      wipe('sponge', [p(-40, 280), p(20, 500)], 380, 125),
     ],
   },
   cpr: {

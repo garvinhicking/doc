@@ -1,6 +1,6 @@
 import type { Graphics } from 'pixi.js';
 import type { ReadonlyCase } from '../core/clinic';
-import { CALENDAR, FRECKLES, MUSHROOMS, PATCHES, PIMPLES, PORES, type SkinId, WARTS } from '../core/skin';
+import { DROPS, CALENDAR, FRECKLES, MUSHROOMS, PATCHES, PIMPLES, PORES, type SkinId, WARTS } from '../core/skin';
 import { drawBody, paintMark, paintedSkin, shirtOf } from './body-art';
 import { MOTIF_COLORS, at, drawBandage, drawMotif, drawPalm, drawPlaster, limb, sparkles, turned } from './clinic-draw';
 import { FINDS_TINTS, drawAllergen, drawAllergy, drawHairlens } from './checks-art';
@@ -32,7 +32,7 @@ const STEPS: Record<SkinId, readonly string[]> = {
   callus: ['Erst einweichen! Halt den Fuß ins Fußbad.', 'Hobel die Hornhaut mit der Feile weg!', 'Eincremen, dann bleibt es weich!'],
   fungus: ['Ernte die Pilze zwischen den Zehen!', 'Puder dazwischen, Pilze mögen es nicht trocken!', 'Frische Socke an!'],
   tattoo: ['Schutzbrille auf, vorher kein Laser!', 'Radier das alte Tattoo mit dem Laser weg!', 'Welches neue Klebe-Tattoo soll drauf?'],
-  allergy: ['Setz auf jede Stelle einen Tropfen!', 'Halt die Eieruhr und warte: Juckt etwas?', 'Eine Stelle ist dick geworden! Welches Bild gehört dazu?', 'Kühl die juckende Stelle mit dem Tuch!'],
+  allergy: ['Setz auf jede Stelle einen Tropfen!', 'Tipp mit dem Mini-Pikser durch jeden Tropfen!', 'Halt die Eieruhr und warte: Juckt etwas?', 'Eine Stelle ist dick geworden! Welches Bild gehört dazu?', 'Kühl die juckende Stelle mit dem Tuch!'],
   hairlens: ['Fahr mit der Lupe durchs Haar!', 'Huch! Was steckt denn da?', 'Kämm es heraus!'],
 };
 const FACTS: Record<SkinId, string> = {
@@ -405,6 +405,9 @@ function drawBites(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void 
   }
 }
 
+/** By place on the arm. */
+const PRICKS = ['Pieks! Hallo, Katze.', 'Pieks! Kitzelt nur.', 'Pieks! Hatschi, Staub.', 'Pieks! Ganz schön tapfer.'] as const;
+
 export const SKIN_ART: ClinicArt = {
   shelf: 'Hautarztpraxis', listTitle: 'Haut-Sachen', cheers: ['Haut nah dran!', 'Glatt gelaufen!', 'Porentief klasse!', 'Zart wie Butter!'], nextLabel: 'Auf zur Plopp-Parade!',
   callAbove: 'Jetzt drückt', callBelow: (other) => `${other} reicht die Tücher`,
@@ -466,7 +469,7 @@ export const SKIN_ART: ClinicArt = {
         if (event.way === 'press') { fx.burst('foam', 16, event.at.x, event.at.y - 40, { angle: -Math.PI / 2, spread: 0.9, speed: 720, life: 0.8, tint: 0xfff3a0 }); return 'PLOPP!'; }
         if (event.id === 'blackhead' && event.way === 'pull') return ['Schlüüürf!', 'Wie lang ist der denn?', 'Spaghetti-Alarm!', 'Noch ein Löffel Soße?'][event.index % 4]!;
         return null;
-      case 'touched': if (event.id === 'wart' && event.way === 'tap') { fx.burst('dust', 10, event.at.x, event.at.y, { speed: 320, life: 0.7, tint: 0xffffff }); return 'Ratsch! Plumps, eine fällt ab.'; } return null;
+      case 'touched': if (event.id === 'allergy' && event.tool === 'pricker') return PRICKS[DROPS.findIndex((p) => p.x === event.at.x)] ?? null; if (event.id === 'wart' && event.way === 'tap') { fx.burst('dust', 10, event.at.x, event.at.y, { speed: 320, life: 0.7, tint: 0xffffff }); return 'Ratsch! Plumps, eine fällt ab.'; } return null;
       case 'missed': return event.id === 'allergy' ? 'Schau noch mal: Welche Stelle ist dick?' : event.id === 'hairlens' ? 'Nein, schau genau hin!' : 'Der ist rund und einfarbig, alles gut. Welcher ist zackig?';
       case 'picked': return event.id === 'paint' ? ['Tiger! Raaar!', 'Galaxie! Bitte anschnallen!', 'Dino! Vorsicht, Schwanz!', 'Blumen! Achtung, Bienen!'][event.index]! : null;
       case 'stepDone': if (event.id === 'fungus' && event.step === 1) fx.burst('puff', 24, 0, 440, { speed: 420, gravity: -60, life: 1 }); return null;

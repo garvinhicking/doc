@@ -5,6 +5,7 @@ import { partBox } from '../core/salon-head';
 import { drawBody, shirtOf } from './body-art';
 import { at, birds, cactusFace, drawBandage, drawMotif, drawPalm, drawPlaster, limb, sparkles, turned } from './clinic-draw';
 import { drawBlood, drawCt, drawEcg, drawFind, drawOxygen, drawPressure, drawSonar, knocksIn, pointing, slideOf } from './exam-art';
+import { drawVessel } from './vessel-art';
 import { NOISES, PRINT_COLORS, drawCandles, drawFootprint, drawLungs, drawNoise, drawPrint } from './checks-art';
 import { drawLabTable, drawPattern, drawSinking, drawStrips, drawSugar, drawTaxis } from './lab-art';
 import { type ClinicArt, type Moment, tiledRoom } from './clinic-scene';
@@ -13,13 +14,13 @@ import { TRAUMA_SOUNDS, TRAUMA_TOOL_NAMES, createTraumaTool } from './trauma-too
 
 const NAMES: Record<InjuryId, string> = {
   fracture: 'Arm gebrochen', cut: 'Knie zerkratzt', cactus: 'Bauch voller Stacheln', burn: 'Hand verbrannt', muscle: 'Wade gezerrt', blood: 'Blut abnehmen', bump: 'Riesenbeule',
-  shoulder: 'Schulter ausgekugelt', bottle: 'Finger in der Flasche', splinter: 'Splitter im Fuß', pressure: 'Blutdruck messen', sonar: 'Ultraschall', ecg: 'EKG', oxygen: 'Sauerstoff messen', ct: 'CT im Riesen-Donut', lipid: 'Fett-Taxis', sinking: 'Blutsenkung', sugar: 'Blutzucker', strips: 'Teststreifen', lungs: 'Lunge abhören', candles: 'Lungentest', print: 'Fußabdruck', cpr: 'Notfall!',
+  shoulder: 'Schulter ausgekugelt', bottle: 'Finger in der Flasche', splinter: 'Splitter im Fuß', pressure: 'Blutdruck messen', sonar: 'Ultraschall', ecg: 'EKG', oxygen: 'Sauerstoff messen', ct: 'CT im Riesen-Donut', lipid: 'Fett-Taxis', sinking: 'Blutsenkung', sugar: 'Blutzucker', strips: 'Teststreifen', lungs: 'Lunge abhören', candles: 'Lungentest', print: 'Fußabdruck', vessel: 'Ader-Ultraschall', cpr: 'Notfall!',
 };
 const COMPLAINTS: Record<InjuryId, string> = {
   fracture: '„Ich bin vom Einhorn gefallen!“', cut: '„Die Rutsche war kürzer als gedacht.“', cactus: '„Ich hab mit dem Kaktus gekuschelt.“', burn: '„Der Toaster hat zurückgetoastet!“', muscle: '„Ich hab gegen eine Schnecke verloren.“',
   blood: '„Pieksen? Ich? Och nö …“', bump: '„Die Tür war zu. Ich nicht.“', shoulder: '„Mein Drachen wollte in den Urlaub.“', bottle: '„Da war noch ein Tropfen drin!“', splinter: '„Barfuß übers Piratenschiff gerannt.“', pressure: '„Mein Herz ist Achterbahn gefahren.“', sonar: '„In meinem Bauch quietscht was!“', ecg: '„Mein Herz macht Hampelmänner.“', oxygen: '„Ich hab 100 Kerzen ausgepustet!“', ct: '„Mein Helm hat eine Delle. Und ich?“',
   lipid: '„In mir fahren Taxis?“', sinking: '„Mein Blut ist heute so müde.“', sugar: '„Ich hab mit Marmelade gemalt.“', strips: '„Ich hab den Becher fast getroffen.“',
-  lungs: '„In mir pfeift ein Teekessel!“', candles: '„Mir ist die Puste ausgegangen.“', print: '„Mein Schuh und ich sind zerstritten.“',
+  lungs: '„In mir pfeift ein Teekessel!“', candles: '„Mir ist die Puste ausgegangen.“', print: '„Mein Schuh und ich sind zerstritten.“', vessel: '„In meinem Bein ist Stau!“',
   cpr: 'Tatütata! Hier geht es um Sekunden!',
 };
 const STEPS: Record<InjuryId, readonly string[]> = {
@@ -47,6 +48,7 @@ const STEPS: Record<InjuryId, readonly string[]> = {
   strips: ['Tauch den Teststreifen in den Becher!', 'Halt die Sanduhr: Die Farben brauchen einen Moment.', 'Welche Karte sieht genauso aus?'],
   lungs: ['Halt das Stethoskop auf jeden Punkt und horch!', 'Klopf auf beide Seiten! Hohl wie eine Trommel?', 'Was war da zu hören?'],
   candles: ['Klammer auf die Nase, damit alle Luft durch den Mund geht!', 'Tief einatmen: halten und im grünen Feld loslassen! Puh!'],
+  vessel: ['Kaltes Gel auf die Wade! Verreib es im Kreis.', 'Fahr mit dem Schallkopf an der Ader entlang!', 'Wo stauen sich die Zellen? Such die enge Stelle!', 'Wisch das Gel wieder ab!'],
   print: ['Mal die Sohle bunt an! Achtung, kitzelig.', 'Zieh den Fuß nach unten aufs Papier!', 'Welcher Abdruck gehört dazu?'],
   cpr: ['Tipp an die Schulter und ruf laut: „Hallo?“', 'Keine Antwort. Hebt sich der Bauch? Leg die Hand auf und schau genau!', 'Keine Atmung! Ruf Hilfe: Wähl 1 1 2!', 'Drück 30 Mal auf die Brust, immer wenn der Ring das Herz trifft!', 'Beatmen, zwei Mal: Drück den Beutel und lass im grünen Feld los!'],
 };
@@ -58,7 +60,7 @@ const FACTS: Record<InjuryId, string> = {
   ecg: 'Dein Herz macht winzigen Strom. Das EKG malt ihn auf. Weh tut das nie.', oxygen: 'Mit rotem Licht sieht der Clip, wie viel Sauerstoff im Blut ist. 95 bis 100 ist super.', ct: 'Das CT macht viele Röntgenbilder rundherum. Gemacht wird es nur, wenn es sein muss.',
   lipid: 'Alle geparkt! Fett schwimmt nicht allein durchs Blut, es fährt in winzigen Kügelchen mit.', sinking: 'Abgelesen! Wie schnell die Zellen sinken, ist für Ärzte ein kleiner Hinweis.',
   sugar: 'Piep, fertig! Zucker im Blut ist Treibstoff für Muskeln und Gehirn.', strips: 'Volltreffer! Im Becher ist Pipi, und die Felder zeigen, was darin steckt.',
-  lungs: 'Alles frei! Beim Atmen rauscht die Luft, das hört man mit dem Stethoskop.', candles: 'Alle aus! Beim Lungentest misst ein Gerät, wie viel Luft du auspusten kannst.', print: 'Gedruckt! Füße sehen ganz verschieden aus, und das ist gut so.',
+  lungs: 'Alles frei! Beim Atmen rauscht die Luft, das hört man mit dem Stethoskop.', candles: 'Alle aus! Beim Lungentest misst ein Gerät, wie viel Luft du auspusten kannst.', print: 'Gedruckt! Füße sehen ganz verschieden aus, und das ist gut so.', vessel: 'Gefunden! Der Ultraschall zeigt nur, wo es stockt. Dann weiß die Praxis, was hilft.',
   cpr: 'Gerettet! 112 wählen, drücken, nicht aufhören: Das kann jeder lernen.',
 };
 const FUNNY = ['„Hihi, das kitzelt!“', '„Damit repariert mein Opa sein Fahrrad!“', '„Falsche Baustelle!“', '„Bist du sicher, dass du Arzt bist?“', '„Das ist mein Lieblingskörperteil!“'] as const;
@@ -437,6 +439,7 @@ export const TRAUMA_ART: ClinicArt = {
       case 'strips': return drawStrips(back, front, c, m);
       case 'lungs': return drawLungs(back, front, c, m, skin, shirt);
       case 'candles': return drawCandles(front, c, m);
+      case 'vessel': return drawVessel(back, front, c, m, skin);
       case 'print': return drawFootprint(back, c, m, skin);
       case 'ct': return drawCt(back, front, c, m, skin, shirt);
       case 'bump': return drawHeadCase(front, c, m, skin);
@@ -472,6 +475,7 @@ export const TRAUMA_ART: ClinicArt = {
         if (event.id === 'bump' && event.tool === 'torch') return 'Pupille wird klein. Sehr gut!'; return null;
       case 'stepDone':
         if (event.id === 'blood' && event.step === 1) return 'Da ist sie! Hallo, Ader!';
+        if (event.id === 'vessel' && event.step === 2) return 'Da ist der Stau! Gut gefunden.';
         if (event.id === 'sonar' && event.step === 1) return 'Da ist ja was!';
         if (event.id === 'ct' && event.step === 3) return ['Ein Hamster im Rad! Daher die vielen Ideen.', 'Popcorn! Da oben ist immer was los.', 'Eine Discokugel! Jetzt ist alles klar.', 'Ein Goldfisch! Deshalb vergisst du die Mütze.'][m.state.cases.find((e) => e.id === 'ct')!.variant] ?? null;
         if (event.id === 'fracture' && event.step === 4) fx.burst('dust', 24, 0, 420, { speed: 520, life: 0.9 });

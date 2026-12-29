@@ -2,7 +2,7 @@ import { Rng } from './rng';
 import { STEP } from './stepper';
 
 /** The little games in the blood laboratory. They take turns after the visits. */
-export const LAB_GAMES = ['count', 'stain', 'clump', 'safari', 'net'] as const;
+export const LAB_GAMES = ['count', 'stain', 'clump', 'safari', 'net', 'filter', 'swim'] as const;
 export type LabGame = (typeof LAB_GAMES)[number];
 type Level = 'easy' | 'tricky';
 interface At { x: number; y: number }
@@ -66,6 +66,34 @@ export function bunch(grid: readonly number[], from: number): number[] {
   return found;
 }
 
+// --- filter -----------------------------------------------------------------------------------------------------------
+
+/** Holes that hold everything back, that sort, and that let everything through. */
+export const HOLES = ['tiny', 'right', 'huge'] as const;
+export type Hole = (typeof HOLES)[number];
+export const FILTER_TILES: readonly At[] = [-210, 0, 210].map((x) => ({ x, y: 740 }));
+/** The wheel of the pump, and the line where the filter lies. */
+export const WHEEL = { x: 0, y: 740, r: 104 } as const;
+export const MESH_Y = 420;
+const PUMP_TURNS = 3;
+const LUMP_TAPS = 2;
+export interface FilterGame { kind: 'filter'; /** What lies on the tiles. */ order: Hole[]; stage: 'choose' | 'pump'; /** The one that was tried and failed, and when. */ wrong: Hole | null; tried: number; /** 0 to 1, how much waste is out. */ flow: number; angle: number | null; lumps: { x: number; at: number; left: number }[] }
+/** The lump that blocks the way right now. */
+export const blocking = (g: { readonly flow: number; readonly lumps: readonly { readonly x: number; readonly at: number; readonly left: number }[] }): number => g.lumps.findIndex((l) => l.left > 0 && g.flow >= l.at - 1e-9);
+
+// --- swimmers ---------------------------------------------------------------------------------------------------------
+
+/** One cup for the wanted colour, one for those that do not move, one for those with too much of something. */
+export const CUPS: readonly At[] = [-330, 0, 330].map((x) => ({ x, y: 880 }));
+export const SWIM_COLORS = 5;
+export const TO_SORT = 12;
+export interface Swimmer extends At { /** Where it is heading. */ a: number; pace: number; color: number; still: boolean; eyes: number; tails: number; /** A propeller is one more drive. */ prop: boolean; /** The cup it is in, or -1. */ cup: number }
+export interface SwimGame { kind: 'swim'; wanted: number; swimmers: Swimmer[]; held: number }
+const isOdd = (s: { readonly eyes: number; readonly tails: number; readonly prop: boolean }): boolean => s.eyes > 2 || s.tails + (s.prop ? 1 : 0) > 1;
+/** Where one belongs, or -1 if it stays in the dish. Not moving comes first, then odd, then the colour. */
+export const cupFor = (s: { readonly still: boolean; readonly eyes: number; readonly tails: number; readonly prop: boolean; readonly color: number }, wanted: number): number => (s.still ? 1 : isOdd(s) ? 2 : s.color === wanted ? 0 : -1);
+export const cupAt = (p: At): number => (p.y < 800 ? -1 : CUPS.findIndex((c) => Math.abs(c.x - p.x) < 150));
+
 // ----------------------------------------------------------------------------------------------------------------------
 
 export type LabCommand = { type: 'start'; level: Level } | { type: 'touch'; x: number; y: number } | { type: 'lift' };
@@ -81,6 +109,12 @@ export type LabEvent =
   | { type: 'early' }
   | { type: 'tested'; field: number; clump: boolean }
   | { type: 'shuffled' }
+  /** This filter does not sort. */
+  | { type: 'leaks'; hole: Hole }
+  | { type: 'pumped' }
+  | { type: 'caught'; at: At }
+  /** Hops back into the dish: it belongs to `cup`, or to none. */
+  | { type: 'wrongCup'; at: At; cup: number }
   | { type: 'round'; round: number }
   | { type: 'finished'; stars: number };
 export interface LabState {
@@ -96,7 +130,7 @@ export interface LabState {
   slips: number;
   stars: number;
   finger: At | null;
-  game: CountGame | SafariGame | StainGame | ClumpGame | NetGame;
+  game: CountGame | SafariGame | StainGame | ClumpGame | NetGame | FilterGame | SwimGame;
 }
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
 export type ReadonlyLabState = DeepReadonly<LabState>;
@@ -105,7 +139,7 @@ export interface LabHint extends At { hold: boolean }
 
 /** Slips for three stars and for two. */
 const LIMITS: Record<LabGame, Record<Level, readonly [number, number]>> = {
-  count: { easy: [2, 6], tricky: [2, 5] }, safari: { easy: [1, 4], tricky: [1, 3] }, stain: { easy: [8, 16], tricky: [10, 18] }, clump: { easy: [0, 2], tricky: [0, 2] }, net: { easy: [3, 8], tricky: [3, 8] },
+  count: { easy: [2, 6], tricky: [2, 5] }, safari: { easy: [1, 4], tricky: [1, 3] }, stain: { easy: [8, 16], tricky: [10, 18] }, clump: { easy: [0, 2], tricky: [0, 2] }, net: { easy: [3, 8], tricky: [3, 8] }, filter: { easy: [1, 3], tricky: [1, 3] }, swim: { easy: [2, 5], tricky: [2, 5] },
 };
 const REST = 0.45;
 /** Before somebody is told that this one is quite ordinary. */
@@ -194,6 +228,28 @@ export class Lab {
         s.goal = hard ? 60 : 44;
         return this.shake();
       }
+      case 'filter':
+        s.game = { kind: 'filter', order: rng.shuffle(HOLES), stage: 'choose', wrong: null, tried: -9, flow: 0, angle: null, lumps: (hard ? [0.25, 0.5, 0.78] : [0.35, 0.7]).map((at) => ({ x: rng.range(-260, 260), at, left: LUMP_TAPS })) };
+        s.goal = s.rounds;
+        return;
+      case 'swim': {
+        const wanted = rng.int(0, SWIM_COLORS - 1);
+        const other = (): number => (wanted + rng.int(1, SWIM_COLORS - 1)) % SWIM_COLORS;
+        // With `tricky` the colour alone is not enough.
+        const any = (): number => (hard && rng.chance(0.4) ? wanted : other());
+        const plain = { still: false, eyes: 2, tails: 1, prop: false };
+        const odd = [{ eyes: 3 }, { tails: 2 }, { prop: true }, { eyes: 5 }];
+        const kinds = [
+          ...Array.from({ length: 5 }, () => ({ ...plain, color: wanted })),
+          ...Array.from({ length: 3 }, () => ({ ...plain, still: true, color: any() })),
+          ...odd.map((o) => ({ ...plain, ...o, color: any() })),
+          ...Array.from({ length: hard ? 9 : 6 }, () => ({ ...plain, color: other() })),
+        ];
+        const places = this.scatter(kinds.length, 100);
+        s.game = { kind: 'swim', wanted, held: -1, swimmers: rng.shuffle(kinds).map((k, i) => ({ ...k, ...places[i]!, a: rng.range(0, Math.PI * 2), pace: rng.range(22, hard ? 52 : 38), cup: -1 })) };
+        s.goal = TO_SORT;
+        return;
+      }
     }
   }
   /** Mixes until there is a bunch to be found. */
@@ -217,12 +273,15 @@ export class Lab {
     if (command.type === 'start') {
       if (s.phase !== 'ready') return;
       s.level = command.level;
-      s.rounds = this.kind === 'stain' ? (s.level === 'easy' ? 3 : 4) : this.kind === 'clump' ? (s.level === 'easy' ? 2 : 3) : 1;
+      s.rounds = this.kind === 'stain' ? (s.level === 'easy' ? 3 : 4) : this.kind === 'clump' ? (s.level === 'easy' ? 2 : 3) : this.kind === 'filter' ? 2 : 1;
       s.phase = 'play';
       return this.deal();
     }
     if (command.type === 'lift') {
+      const last = s.finger;
       s.finger = null;
+      if (s.game.kind === 'swim' && last) this.drop(s.game, last);
+      if (s.game.kind === 'filter') s.game.angle = null;
       if (s.game.kind === 'stain') this.settle(s.game);
       if (s.game.kind === 'safari') Object.assign(s.game, { on: -1, rest: 0 });
       return;
@@ -239,6 +298,8 @@ export class Lab {
       case 'stain': return this.stir(game, s.finger, fresh);
       case 'clump': return this.hook(game, s.finger, fresh);
       case 'net': return fresh ? this.knot(game, s.finger) : undefined;
+      case 'filter': return this.pump(game, s.finger, fresh);
+      case 'swim': return this.fish(game, s.finger, fresh);
     }
   }
 
@@ -346,12 +407,98 @@ export class Lab {
     this.events.push({ type: 'shuffled' });
   }
 
+  private pump(game: FilterGame, p: At, fresh: boolean): void {
+    if (game.stage === 'choose') {
+      if (!fresh) return;
+      const i = FILTER_TILES.findIndex((t) => Math.abs(t.x - p.x) < 95 && Math.abs(t.y - p.y) < 90);
+      if (i < 0) return;
+      const hole = game.order[i]!;
+      if (hole === 'right') { game.stage = 'pump'; game.wrong = null; return void this.events.push({ type: 'right' }); }
+      Object.assign(game, { wrong: hole, tried: this.data.time });
+      this.data.slips++;
+      return void this.events.push({ type: 'leaks', hole });
+    }
+    const stuck = blocking(game);
+    if (stuck >= 0) {
+      const lump = game.lumps[stuck]!;
+      game.angle = null;
+      if (!fresh || dist(p, { x: lump.x, y: MESH_Y }) > 90) return;
+      lump.left--;
+      // 0 as long as it still sits there
+      return this.hit({ x: lump.x, y: MESH_Y }, lump.left > 0 ? 0 : 1);
+    }
+    const far = dist(p, WHEEL);
+    const angle = far > 26 && far < 230 ? Math.atan2(p.y - WHEEL.y, p.x - WHEEL.x) : null;
+    if (game.angle !== null && angle !== null && !fresh) {
+      const by = Math.abs(Math.atan2(Math.sin(angle - game.angle), Math.cos(angle - game.angle)));
+      const before = Math.floor(game.flow * 8);
+      // It stops right at the next lump.
+      const next = Math.min(1, ...game.lumps.filter((l) => l.left > 0).map((l) => l.at));
+      game.flow = Math.min(next, game.flow + Math.min(by, 0.6) / (Math.PI * 2 * PUMP_TURNS));
+      if (Math.floor(game.flow * 8) > before) this.events.push({ type: 'pumped' });
+      if (game.flow === 1) { this.data.points++; this.hit({ x: 0, y: MESH_Y }, 3); this.roundDone(); }
+    }
+    game.angle = angle;
+  }
+
+  private fish(game: SwimGame, p: At, fresh: boolean): void {
+    if (fresh) {
+      const near = game.swimmers.map((s, i) => ({ s, i, d: dist(s, p) })).filter(({ s, d }) => s.cup < 0 && d < CELL + 30).sort((a, b) => a.d - b.d);
+      // Whoever has to go somewhere is easier to catch than whoever may stay.
+      const best = near.find(({ s, d }) => cupFor(s, game.wanted) >= 0 && d < near[0]!.d + 26) ?? near[0];
+      if (!best) return;
+      game.held = best.i;
+      this.events.push({ type: 'caught', at: { x: best.s.x, y: best.s.y } });
+    }
+    const held = game.swimmers[game.held];
+    if (held) Object.assign(held, { x: Math.max(-640, Math.min(640, p.x)), y: Math.max(170, Math.min(930, p.y)) });
+  }
+  /** Let go: into a cup, or back into the dish. */
+  private drop(game: SwimGame, p: At): void {
+    const s = this.data;
+    const it = game.swimmers[game.held];
+    game.held = -1;
+    if (!it) return;
+    const cup = cupAt(p);
+    const right = cupFor(it, game.wanted);
+    if (cup >= 0 && cup === right) {
+      it.cup = cup;
+      s.points++;
+      this.hit(CUPS[cup]!);
+      if (s.points === s.goal) this.roundDone();
+      return;
+    }
+    // Back into the water
+    const d = dist(it, DISH);
+    const room = DISH.r - CELL - 14;
+    if (d > room) Object.assign(it, { x: DISH.x + ((it.x - DISH.x) / d) * room, y: DISH.y + ((it.y - DISH.y) / d) * room });
+    if (cup < 0) return;
+    s.slips++;
+    this.events.push({ type: 'wrongCup', at: { x: it.x, y: it.y }, cup: right });
+  }
+  private swim(game: SwimGame): void {
+    game.swimmers.forEach((it, i) => {
+      if (it.cup >= 0 || i === game.held) return;
+      if (it.still) { it.y += Math.sin(this.data.time * 1.2 + i) * 0.02; return; }
+      it.a += Math.sin(this.data.time * (0.7 + (i % 5) * 0.13) + i * 1.9) * STEP * 1.1;
+      it.x += Math.cos(it.a) * it.pace * STEP;
+      it.y += Math.sin(it.a) * it.pace * STEP;
+      const d = dist(it, DISH);
+      if (d < DISH.r - CELL - 8) return;
+      // Turns round at the rim
+      it.a = Math.atan2(DISH.y - it.y, DISH.x - it.x) + Math.sin(i) * 0.5;
+      it.x += ((DISH.x - it.x) / d) * 1.5;
+      it.y += ((DISH.y - it.y) / d) * 1.5;
+    });
+  }
+
   tick(): void {
     const s = this.data;
     s.time += STEP;
     if (s.phase !== 'play') return;
     const { game } = s;
     if (game.kind === 'count' || game.kind === 'safari') this.drift(game.cells);
+    if (game.kind === 'swim') this.swim(game);
     if (this.nextAt === Infinity) {
       if (game.kind === 'stain' && game.pouring) {
         game[game.pouring] += STEP * 0.27;
@@ -423,6 +570,24 @@ export class Lab {
       case 'clump': {
         for (const field of game.fields) if (field.result === 'open') { const c = field.cells.find((e) => !e.hooked)!; return { x: c.x, y: c.y, hold: false }; }
         return { ...GROUP_TILES[GROUPS.indexOf(game.group)]!, hold: false };
+      }
+      case 'filter': {
+        if (game.stage === 'choose') return { ...FILTER_TILES[game.order.indexOf('right')]!, hold: false };
+        const stuck = blocking(game);
+        if (stuck >= 0) return { x: game.lumps[stuck]!.x, y: MESH_Y, hold: false };
+        const a = (game.angle ?? -Math.PI / 2) + 0.4;
+        return { x: WHEEL.x + Math.cos(a) * WHEEL.r, y: WHEEL.y + Math.sin(a) * WHEEL.r, hold: true };
+      }
+      case 'swim': {
+        const held = game.swimmers[game.held];
+        if (held) {
+          const cup = cupFor(held, game.wanted);
+          // Whoever may stay is let go; over the right cup as well.
+          if (cup < 0 || (s.finger && cupAt(s.finger) === cup)) return null;
+          return { ...CUPS[cup]!, hold: true };
+        }
+        const it = game.swimmers.find((e) => e.cup < 0 && cupFor(e, game.wanted) >= 0);
+        return it ? { x: it.x, y: it.y, hold: true } : null;
       }
       case 'net': { const b = this.best(game.grid); return b ? { ...spotOf(b.at), hold: false } : null; }
     }

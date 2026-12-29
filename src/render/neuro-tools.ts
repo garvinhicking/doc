@@ -3,9 +3,10 @@ import type { LoopTool } from '../audio/tool-sounds';
 import type { NeuroTool } from '../core/neuro';
 import { STEEL, SimpleTool, handle, shiver } from './clinic-draw';
 import { INK, ellipse, inkShape, inkStroke, smooth, wonkyBox } from './ink';
+import { drawSalve } from './trauma-tools';
 
-export const NEURO_TOOL_NAMES: Record<NeuroTool, string> = { hammer: 'Hämmerchen', feather: 'Feder', fork: 'Stimmgabel', gel: 'Haargel' };
-export const NEURO_SOUNDS: Record<NeuroTool, LoopTool | undefined> = { hammer: undefined, feather: 'wipe', fork: 'uv', gel: undefined };
+export const NEURO_TOOL_NAMES: Record<NeuroTool, string> = { hammer: 'Hämmerchen', feather: 'Feder', fork: 'Stimmgabel', gel: 'Haargel', numbing: 'Betäubungscreme' };
+export const NEURO_SOUNDS: Record<NeuroTool, LoopTool | undefined> = { hammer: undefined, feather: 'wipe', fork: 'uv', gel: undefined, numbing: 'lipBalm' };
 const DRAW: Record<NeuroTool, (g: Graphics) => void> = {
   hammer: (g) => { handle(g, STEEL, 40, 9); inkShape(g, [[-64, 26], [0, -20], [64, 26], [54, 48], [-54, 48]], { fill: 0xff7a4a, line: 8, shade: true, lit: 0.86 }); },
   feather: (g) => {
@@ -23,6 +24,7 @@ const DRAW: Record<NeuroTool, (g: Graphics) => void> = {
     inkShape(g, wonkyBox(-34, 130, 68, 70, 10, 2), { fill: 0xffffff, line: 4 });
     inkShape(g, ellipse(0, 165, 16, 18, 18), { fill: 0x8a4dff, line: 4 });
   },
+  numbing: (g) => drawSalve(g, 0x5fd0ff),
 };
 export const createNeuroTool = (id: string): SimpleTool => {
   const draw = DRAW[id as NeuroTool];

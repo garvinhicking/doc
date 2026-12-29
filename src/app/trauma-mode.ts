@@ -51,6 +51,7 @@ export class TraumaMode extends FinaleMode {
     const { sound } = this.host;
     if (event.type === 'partDone' && event.id === 'candles' && event.way === 'press') return sound.hiss();
     super.play(event);
+    if (event.type === 'partDone' && event.id === 'vessel' && event.way === 'trace') return sound.heart(false);
     // What is in the lungs: heard at every place, and again after a wrong guess.
     if ('id' in event && event.id === 'lungs' && ((event.type === 'partDone' && event.tool === 'stethoscope') || event.type === 'missed')) {
       const c = this.clinic.state.cases.find((e) => e.id === 'lungs')!;
@@ -68,6 +69,10 @@ export class TraumaMode extends FinaleMode {
       case 'little': case 'early': return sound.squeak();
       case 'tested': return event.clump ? sound.stars(2) : sound.squeak();
       case 'shuffled': return sound.swish();
+      case 'leaks': return event.hole === 'tiny' ? sound.boing() : sound.splat();
+      case 'pumped': return sound.gulp();
+      case 'caught': return sound.plop();
+      case 'wrongCup': return sound.boing();
       case 'round': return sound.stars(3);
       case 'finished': return sound.party();
     }

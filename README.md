@@ -54,10 +54,11 @@ Wem beim Rennen schwindelig wird, der schaltet in den Optionen „Weniger wackel
 1. Rote Sterne zeigen, wo es wehtut. Antippen holt die Stelle groß heran, „Zurück“ führt wieder zum ganzen Patienten.
 2. Unten liegt, was hier gebraucht wird, bei „Knifflig“ auch einiges, das nicht hilft. Der Zettel nennt den nächsten Schritt, das Fragezeichen zeigt ihn.
 3. Untersucht wird auch: Blut abnehmen (Ader ertasten, genau treffen, langsam aufziehen), Blutdruck, Ultraschall, EKG, Sauerstoff-Krokodil und CT im Riesen-Donut.
+   Auch die Adern im Bein zeigt der Ultraschall, samt Stau.
    Dazu Lunge abhören und abklopfen, Kerzen auspusten beim Lungentest und ein bunter Fußabdruck.
 4. Knochen puzzeln, Gips bemalen, Stacheln ziehen, nähen, verbinden: Gearbeitet wird mit dem Werkzeug oder dem bloßen Finger.
 5. Am Labortisch parkt ihr Fett-Taxis, lest die Blutsenkung ab, messt Blutzucker und vergleicht Teststreifen.
-6. Nach jedem Besuch ohne Notfall geht es ins Blutlabor, immer mit einem anderen Spiel: Zellen zählen, Farben mischen, Klumpen-Party (Blutgruppe), Zellen-Safari oder Flickennetz.
+6. Nach jedem Besuch ohne Notfall geht es ins Blutlabor, immer mit einem anderen Spiel: Zellen zählen, Farben mischen, Klumpen-Party (Blutgruppe), Zellen-Safari, Flickennetz, Filter-Station (Dialyse) oder Zappel-Angeln. Beim Angeln kommen zwölf bunte Zappler in drei Becher: eine Farbe, die reglosen und die Sonderlinge mit zu vielen Augen oder zu viel Antrieb.
 7. Manchmal kippt jemand um oder kommt mit Blaulicht: nachsehen, 112 wählen, 30 Mal im Takt drücken, zwei Mal beatmen. Das gelingt immer.
 
 Das Spiel ersetzt keinen Erste-Hilfe-Kurs.
@@ -95,6 +96,7 @@ Kinder mit Papierkrone und Lolli warten auf den großen Kinder-Check. An vier od
 
 1. Dr. Grübel misst Gehirnströme, klopft auf Reflexe und lässt balancieren. Beim Seiltanz haltet ihr mit dem Finger dagegen, umfallen kann niemand.
 2. Beim Fühltest kitzelt es kurz an einer Stelle. Merkt sie euch und tippt sie an. Der Roboter verdreht Wörter: Was meint er?
+   Beim Rückenwasser-Test macht ihr einen Katzenbuckel, tastet die Lücke und fangt klare Tröpfchen auf. Das machen in echt nur Ärztinnen und Ärzte.
    Beim MRT geht es mit Kopfhörern in den Klopf-Wal: Klopft im Takt mit!
 3. Beim Gedankenblitz löst der Bohrer vier Schrauben, dann klappt der Schädeldeckel auf. Drückt zwei Windungen mit derselben Erinnerung oder demselben Ton.
 

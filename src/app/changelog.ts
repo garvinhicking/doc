@@ -1,6 +1,7 @@
 /** What is new, told roughly, the newest first. `build` is the first one that has it. */
 export interface Release { build: number; date: string; title: string; points: readonly string[] }
 export const CHANGELOG: readonly Release[] = [
+  { build: 117, date: '29.12.2026', title: 'Filter und Zappler', points: ['Blutlabor: Filter-Station (Dialyse) und Zappel-Angeln', 'Unfallchirurg: Ader-Ultraschall', 'Neurologe: Rückenwasser-Test', 'Allergietest mit Mini-Pikser'] },
   { build: 116, date: '29.12.2026', title: 'Kinder-Check', points: ['Kinderarzt in der Klinik: acht Stationen und ein Stempelheft', 'Neurologe: MRT im Klopf-Wal', 'Bauchdoktor: Atemtest mit Ballon'] },
   { build: 115, date: '29.12.2026', title: 'Dreizehn neue Untersuchungen', points: ['Unfallchirurg: Lunge abhören, Lungentest mit Kerzen, Fußabdruck', 'HNO: Fieber, Piep-Test, Trommelfell-Test, Geschmackstest, Rachenabstrich', 'Augen: 3D-Sehtest und Glühwürmchen. Haut: Allergietest und Lupe ins Haar', 'Zahnarzt: Bissprobe'] },
   { build: 114, date: '29.12.2026', title: 'Doktor Sloppy', points: ['Das Spiel hat einen neuen Namen mit bunten Buchstaben', '„Sloppy“ sieht bei jedem Start anders aus'] },

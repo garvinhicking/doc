@@ -1,9 +1,9 @@
 import type { Ailment, Move, Plan, Point } from './clinic';
 
 /** The neurologist: everything that is measured, tapped and tickled without hurting. */
-export const NEURO_TOOLS = ['hammer', 'feather', 'fork', 'gel'] as const;
+export const NEURO_TOOLS = ['hammer', 'feather', 'fork', 'gel', 'numbing'] as const;
 export type NeuroTool = (typeof NEURO_TOOLS)[number];
-export const NEURO_IDS = ['eeg', 'reflex', 'rope', 'feel', 'speech', 'faces', 'mri'] as const;
+export const NEURO_IDS = ['eeg', 'reflex', 'rope', 'feel', 'speech', 'faces', 'mri', 'spine'] as const;
 export type NeuroId = (typeof NEURO_IDS)[number];
 /** In the order of the tiles: what somebody thinks of. */
 export const THOUGHTS = ['pizza', 'dino', 'nothing', 'holiday'] as const;
@@ -28,6 +28,10 @@ export const ROPE: Point = p(0, 640);
 export const STEPS_ON_LINE: readonly Point[] = [-280, -190, -100, -10, 80, 170, 260].map((x, i) => p(x, 640 + (i % 2 ? 16 : -16)));
 export const SYLLABLES: readonly Point[] = [p(-225, 700), p(-75, 660), p(75, 700), p(225, 660)];
 export const FLY: readonly Point[] = [p(-280, 180), p(-140, 130), p(0, 200), p(140, 130), p(280, 180), p(300, 420), p(180, 560)];
+
+/** Gaps between the bones of the back, and where the little glass is held. */
+export const GAPS: readonly Point[] = [p(-26, 340), p(-6, 424), p(-6, 508), p(-26, 592)];
+export const DRIP: Point = p(200, 610);
 
 /** Where the headphones belong, and what is knocked at. */
 export const CAP: Point = p(0, 520);
@@ -68,6 +72,15 @@ export const NEURO_AILMENTS: Record<NeuroId, Ailment> = {
     { tool: null, way: 'beat', at: [KNOCKER], amount: 10, reach: 190, onRing: true },
     pick('guess', 1, true),
   ] },
+  spine: { zone: 'back', variants: 4, moves: [
+    { tool: null, way: 'pull', at: [p(0, 200)], to: [p(0, 330)], amount: 1, reach: 170 },
+    { tool: 'numbing', way: 'rub', at: [p(-10, 380), p(-10, 540)], amount: 380, reach: 120 },
+    { tool: null, way: 'seek', at: GAPS, amount: 0.9, reach: 44, look: true },
+    { tool: null, way: 'hold', at: [p(0, 730)], amount: 2, reach: 120 },
+    { tool: null, way: 'fit', at: [p(-240, 710)], to: [DRIP], amount: 1, reach: 110 },
+    { tool: null, way: 'hold', at: [DRIP], amount: 1.8, reach: 120 },
+    pick('choose'),
+  ] },
   faces: { zone: 'head', moves: [
     pick('choose'),
     pick('choose'),
@@ -77,7 +90,7 @@ export const NEURO_AILMENTS: Record<NeuroId, Ailment> = {
 
 export const NEURO: Plan = {
   tools: NEURO_TOOLS,
-  zones: { head: { at: p(6, 84), r: 70 }, mouth: { at: p(0, 246), r: 58 }, hand: { at: p(-300, 625), r: 62 }, knee: { at: p(-92, 745), r: 58 }, foot: { at: p(108, 880), r: 70 } },
+  zones: { head: { at: p(6, 84), r: 70 }, mouth: { at: p(0, 246), r: 58 }, hand: { at: p(-300, 625), r: 62 }, back: { at: p(10, 560), r: 62 }, knee: { at: p(-92, 745), r: 58 }, foot: { at: p(108, 880), r: 70 } },
   ailments: NEURO_AILMENTS,
   players: ['Dr. Grübel', 'Dr. Geistesblitz'],
 };

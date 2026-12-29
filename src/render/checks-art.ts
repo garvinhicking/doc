@@ -355,7 +355,7 @@ export function drawAllergen(g: Graphics, i: number, x: number, y: number, k: nu
 export function drawAllergy(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void {
   const wob = Math.sin(m.time * 20) * m.jelly * 7;
   limb(g, [[-1500, 380], [-560, 400], [0, 410 + wob], [560, 396], [1500, 360]], 250, skin);
-  const swell = during(c, 1) ? c.parts[0]! : past(c, 1) ? 1 - share(c, 3) * 0.75 : 0;
+  const swell = during(c, 2) ? c.parts[0]! : past(c, 2) ? 1 - share(c, 4) * 0.75 : 0;
   DROPS.forEach((p, i) => {
     drawAllergen(g, i, p.x, 216, 0.82);
     inkStroke(g, [[p.x, 268], [p.x + 2, 292], [p.x, 312]], 7, INK, 0.8);
@@ -366,8 +366,10 @@ export function drawAllergy(g: Graphics, c: ReadonlyCase, m: Moment, skin: numbe
       if (swell > 0.6) face(g, p.x, p.y - 4, 0.95, c.solved);
     } else if (during(c, 0) ? c.parts[i] === 1 : !c.solved) inkShape(g, at(smooth([[0, -22], [15, 6], [0, 20], [-15, 6]], true, 5), p.x, p.y), { fill: 0x7fdcff, line: 5, shade: true, lit: 0.8 });
     else if (during(c, 0)) g.circle(p.x, p.y, 24).stroke({ color: shadeOf(skin, 0.4), width: 5 });
+    // A tiny sparkle where it has tickled
+    if (during(c, 1) && c.parts[i] === 1) for (let n = 0; n < 4; n++) { const a = n * 1.57 + 0.4; inkStroke(g, [[p.x + Math.cos(a) * 30, p.y + Math.sin(a) * 28], [p.x + Math.cos(a) * 38, p.y + Math.sin(a) * 36], [p.x + Math.cos(a) * 46, p.y + Math.sin(a) * 44]], 8, 0xffd21f, 0.4); }
   });
-  if (during(c, 1)) drawTimer(g, TIMER.x, TIMER.y, c.parts[0]!, 0.82);
+  if (during(c, 2)) drawTimer(g, TIMER.x, TIMER.y, c.parts[0]!, 0.82);
   if (c.solved) sparkles(g, 0, 400, m.time, 260);
 }
 

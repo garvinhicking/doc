@@ -9,11 +9,13 @@ export const SKIN_TOOL_NAMES: Record<SkinTool, string> = {
   cloth: 'Feuchtes Tuch', swabs: 'Drück-Stäbchen', tonic: 'Hauttonic', steam: 'Dampf', loop: 'Schlinge', file: 'Feile', freezer: 'Eisspray', tweezers: 'Pinzette', bronzer: 'Bräuner', brush: 'Malpinsel', glitter: 'Glitzer',
   cream: 'Fettcreme', wrap: 'Feuchtverband', tickcard: 'Zeckenkarte', spray: 'Spray', pen: 'Stift', sunscreen: 'Sonnencreme', gel: 'Kühlgel', lens: 'Leuchtlupe', footbath: 'Fußbad', powder: 'Puder', laser: 'Laser',
   testdrops: 'Testtropfen', comb: 'Kamm',
+  pricker: 'Mini-Pikser',
 };
 export const SKIN_SOUNDS: Record<SkinTool, LoopTool | undefined> = {
   cloth: 'massage', swabs: 'squeeze', tonic: 'spray', steam: 'dryer', loop: 'noodle', file: 'scraper', freezer: 'freeze', tweezers: 'pick', bronzer: 'dye', brush: 'lipstick', glitter: undefined,
   cream: 'shampoo', wrap: 'bandage', tickcard: 'rod', spray: 'foam', pen: 'liner', sunscreen: 'lipBalm', gel: undefined, lens: 'loupe', footbath: 'shower', powder: 'blush', laser: 'laser',
   testdrops: undefined, comb: 'massage',
+  pricker: undefined,
 };
 const DRAW: Record<SkinTool, (g: Graphics) => void> = {
   cloth: (g) => { inkShape(g, smooth([[-88, -34], [-20, -54], [44, -40], [90, -46], [78, 42], [14, 62], [-70, 50]], true, 7), { fill: 0x9fe0ff, line: 8, shade: true, lit: 0.92 }); for (const x of [-44, 4, 48]) inkStroke(g, [[x, -34], [x + 6, 0], [x - 2, 36]], 7, 0xffffff, 0.3); handle(g, 0x57b8ff, 52, 15); },
@@ -48,6 +50,14 @@ const DRAW: Record<SkinTool, (g: Graphics) => void> = {
     inkShape(g, wonkyBox(-96, 26, 192, 46, 14, 2), { fill: 0xff3d8b, line: 8, shade: true, lit: 0.88 });
     for (let i = 0; i < 9; i++) inkShape(g, wonkyBox(-88 + i * 21, -44, 11, 76, 4, 0.5), { fill: 0xff3d8b, line: 5 });
     handle(g, 0xff3d8b, 66, 18);
+  },
+  pricker: (g) => {
+    // More a pen with a smile than a needle
+    inkShape(g, [[0, -10], [7, 14], [-7, 14]], { fill: STEEL, line: 4 });
+    inkShape(g, wonkyBox(-24, 12, 48, 40, 12, 2), { fill: 0xffd21f, line: 6 });
+    handle(g, 0xff8ac6, 48, 24);
+    for (const s of [-1, 1]) g.circle(s * 9, 100, 4.5).fill(INK);
+    inkStroke(g, [[-8, 114], [0, 120], [8, 114]], 5, INK, 0.4);
   },
 };
 const cloud = (g: Graphics, time: number, color: number, up: number): void => { for (let i = 0; i < 6; i++) { const t = (time * 0.9 + i / 6) % 1; g.poly(flat(ellipse(Math.sin(i * 2.3) * 70 * t, -20 - t * up, 14 + t * 34, 12 + t * 26, 16) as Pt[])).fill({ color, alpha: 0.65 * (1 - t) }); } };
