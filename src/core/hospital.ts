@@ -1,5 +1,6 @@
 import { BEAUTY } from './beauty';
 import { Belly } from './belly';
+import { CHECKUP } from './checkup';
 import { Clinic, type Plan } from './clinic';
 import { ENT } from './ent';
 import { Game } from './game';
@@ -12,7 +13,7 @@ import { SKIN } from './skin';
 import { TRAUMA } from './trauma';
 
 /** Who works in the hospital. Even a hairdresser, because hair can be an emergency. */
-export const DOCTORS = ['dentist', 'salon', 'race', 'trauma', 'ent', 'skin', 'optics', 'beauty', 'neuro'] as const;
+export const DOCTORS = ['dentist', 'salon', 'race', 'trauma', 'ent', 'skin', 'optics', 'beauty', 'neuro', 'checkup'] as const;
 export type Doctor = (typeof DOCTORS)[number];
 export const HOSPITAL_SEATS = 5;
 
@@ -22,7 +23,7 @@ export interface Card {
   guest: unknown;
 }
 
-const PLANS: Record<Exclude<Doctor, 'dentist' | 'salon' | 'race'>, Plan> = { trauma: TRAUMA, ent: ENT, skin: SKIN, optics: OPTICS, beauty: BEAUTY, neuro: NEURO };
+const PLANS: Record<Exclude<Doctor, 'dentist' | 'salon' | 'race'>, Plan> = { trauma: TRAUMA, ent: ENT, skin: SKIN, optics: OPTICS, beauty: BEAUTY, neuro: NEURO, checkup: CHECKUP };
 
 /** Everybody is made by the rules of the doctor they are going to see. */
 function newcomer(doctor: Doctor, seed: number, level: 'easy' | 'tricky'): unknown {

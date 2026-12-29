@@ -13,7 +13,8 @@ const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
 
 describe('troubles', () => {
   it.each(TROUBLES)('%s sits in the belly and is cured step by step', (id) => {
-    expect(onBelly(CURES[id].at.x, CURES[id].at.y, 0.9)).toBe(true);
+    // Only breath is measured at the mouth.
+    expect(onBelly(CURES[id].at.x, CURES[id].at.y, 0.9)).toBe(id !== 'breath');
     const belly = begin([id]);
     cureAll(belly);
     const events = belly.drainEvents();

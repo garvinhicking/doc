@@ -8,9 +8,9 @@ import { STEADY_SECONDS, STEP } from './stepper';
 export const BELLY = { x: 0, y: 560, rx: 330, ry: 262 } as const;
 /** Where food goes in. */
 export const MOUTH = { x: 0, y: 236 } as const;
-export const BELLY_TOOLS = ['stethoscope', 'xray', 'massage', 'meter', 'rod', 'foam', 'plum', 'tea', 'bottle'] as const;
+export const BELLY_TOOLS = ['stethoscope', 'xray', 'massage', 'meter', 'rod', 'foam', 'plum', 'tea', 'bottle', 'juice', 'balloon'] as const;
 export type BellyTool = (typeof BELLY_TOOLS)[number];
-export const TROUBLES = ['bloat', 'swallowed', 'heartburn', 'blocked', 'rumble'] as const;
+export const TROUBLES = ['bloat', 'swallowed', 'heartburn', 'blocked', 'rumble', 'breath'] as const;
 export type TroubleId = (typeof TROUBLES)[number];
 export const ITEMS = ['duck', 'key', 'spoon', 'marble', 'robot'] as const;
 
@@ -33,6 +33,8 @@ export const CURES: Record<TroubleId, { at: Point; steps: readonly TroubleStep[]
   heartburn: { at: STOMACH, steps: [{ tool: 'stethoscope', way: 'hold', amount: 2 }, { tool: 'foam', way: 'spots', amount: 0.45 }] },
   blocked: { at: { x: 160, y: 650 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 2 }, { tool: 'plum', way: 'feed', amount: 3 }, { tool: 'massage', way: 'circle', amount: 2 }] },
   rumble: { at: { x: -30, y: 680 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 2 }, { tool: 'tea', way: 'feed', amount: 1 }, { tool: 'bottle', way: 'hold', amount: 2.4 }] },
+  // Nothing to be heard: a sip, and then what is breathed out tells it.
+  breath: { at: MOUTH, steps: [{ tool: 'juice', way: 'feed', amount: 2 }, { tool: 'balloon', way: 'hold', amount: 2.2 }] },
 };
 /** The wind comes out below. */
 export const EXIT: Point = { x: 0, y: 790 };
@@ -489,7 +491,8 @@ export class Belly {
   private listen(x: number, y: number): void {
     const s = this.data;
     if (!onBelly(x, y, 1.05)) return;
-    const all = s.troubles.filter((t) => !t.solved).map((t) => ({ t, near: Math.max(0, 1 - Math.hypot(CURES[t.id].at.x - x, CURES[t.id].at.y - y) / EARSHOT) }));
+    // Breath is not to be heard in the belly.
+    const all = s.troubles.filter((t) => !t.solved && t.id !== 'breath').map((t) => ({ t, near: Math.max(0, 1 - Math.hypot(CURES[t.id].at.x - x, CURES[t.id].at.y - y) / EARSHOT) }));
     // What has been found already keeps quiet as long as there is something new.
     const fresh = all.filter(({ t }) => t.step === 0);
     // Two in the same place: the one that can be found by listening.

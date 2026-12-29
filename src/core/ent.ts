@@ -115,7 +115,7 @@ export const ENT_AILMENTS: Record<EntId, Ailment> = {
   ] },
   beeps: { zone: 'test', moves: [
     { tool: null, way: 'fit', at: [p(-230, 710)], to: [p(0, 300)], amount: 1, reach: 130 },
-    { tool: null, way: 'beat', at: [BUTTON], amount: 8, reach: 190 },
+    { tool: null, way: 'beat', at: [BUTTON], amount: 8, reach: 190, onRing: true },
   ] },
   tympano: { zone: 'ear', moves: [
     { tool: null, way: 'fit', at: [p(-250, 500)], to: [PLUG], amount: 1, reach: 110 },

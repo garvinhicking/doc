@@ -97,6 +97,17 @@ export function drawSymptom(g: Graphics, doctor: Doctor, { skin, hairColor }: Lo
       inkShape(g, wonkyBox(-17, 380, 34, 20, 5, 2), { fill: 0xffb98a, line: 4 });
       return;
     }
+    case 'checkup': {
+      // A paper crown and a lollipop, ready for the big round.
+      inkShape(g, [[-104, 330], [-116, 236], [-62, 282], [0, 214 - beat * 5], [62, 282], [116, 236], [104, 330], [0, 314]], { fill: 0xffd21f, line: 8, shade: true, lit: 0.92 });
+      for (const [x, y, fill] of [[-62, 304, 0xff3d8b], [0, 286, 0x3a7bff], [62, 304, 0x19b89a]] as const) inkShape(g, ellipse(x, y, 12, 12, 16), { fill, line: 5 });
+      const sway = Math.sin(time * 3) * 4;
+      inkStroke(g, [[128, 660], [134, 596], [132 + sway, 540]], 15, INK, 1);
+      inkStroke(g, [[128, 660], [134, 596], [132 + sway, 540]], 7, 0xffffff, 1);
+      inkShape(g, ellipse(132 + sway, 506, 42, 42, 28), { fill: 0xff5fae, line: 7, shade: true, lit: 0.88 });
+      g.circle(132 + sway, 506, 24).stroke({ color: 0xffffff, width: 6 }).circle(132 + sway, 506, 9).fill(0xffffff);
+      return;
+    }
     case 'neuro': {
       // Already wired: a cap with coloured cables that crackle, and a bulb that goes on and off.
       inkShape(g, smooth([[-118, 352], [-112, 296], [-70, 258], [0, 244], [70, 258], [112, 296], [118, 352], [60, 336], [0, 332], [-60, 336]], true, 6), { fill: 0x8a4dff, line: 8, shade: true, lit: 0.9 });

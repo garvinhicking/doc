@@ -71,3 +71,10 @@ Gefunden MUST eine Beschwerde erst sein, wenn das Stethoskop etwa zwei Sekunden 
 #### Scenario: Weggegangen
 - **WHEN** das Stethoskop länger als zwei Sekunden weg ist
 - **THEN** beginnt das Dranbleiben von vorn
+
+### Requirement: Atemtest
+Beim Atemtest MUST erst Testsaft getrunken und dann ein Ballon aufgepustet werden.
+
+#### Scenario: Ballon
+- **WHEN** der Ballon lange genug an den Mund gehalten wird
+- **THEN** ist er prall, und die Beschwerde ist geklärt

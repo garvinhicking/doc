@@ -15,7 +15,7 @@ const GESTURES: Readonly<Record<string, readonly [Gesture, string]>> = {
   shaver: g('rub', 'Rasieren'), stencil: g('stab', 'Anlegen'), ring: g('stab', 'Klick!'), stud: g('stab', 'Klick!'),
   shadow: g('rub', 'Malen'), liner: g('hold', 'Malen'), mascara: g('rub', 'Tuschen'), blush: g('rub', 'Malen'), lipstick: g('rub', 'Malen'), pad: g('rub', 'Wischen'),
   // Tummy
-  stethoscope: g('hold', 'Horchen'), massage: g('hold', 'Kneten'), meter: g('hold', 'Messen'), rod: g('squeeze', 'Angeln'), foam: g('squeeze', 'Löschen'), plum: g('pour', 'Füttern'), tea: g('pour', 'Trinken'), bottle: g('hold', 'Wärmen'),
+  stethoscope: g('hold', 'Horchen'), massage: g('hold', 'Kneten'), meter: g('hold', 'Messen'), rod: g('squeeze', 'Angeln'), foam: g('squeeze', 'Löschen'), plum: g('pour', 'Füttern'), tea: g('pour', 'Trinken'), bottle: g('hold', 'Wärmen'), juice: g('pour', 'Trinken'), balloon: g('squeeze', 'Pusten'),
   // Ear, nose and throat
   torch: g('shine', 'Leuchten'), scope: g('shine', 'Gucken'), feather: g('rub', 'Kitzeln'), hook: g('hold', 'Angeln'), tweezers: g('squeeze', 'Packen'), gas: g('hold', 'Schlummern'), mallet: g('swing', 'Klopfen'), dropper: g('squeeze', 'Tropfen'),
   stick: g('hold', 'Zeichnen'), coldpack: g('hold', 'Kühlen'), spoon: g('hold', 'Löffeln'), icecream: g('pour', 'Schlecken'), spatula: g('hold', 'Drücken'), inhaler: g('squeeze', 'Atmen'), lancet: g('stab', 'Piks!'), glove: g('swing', 'Boxen'), towel: g('rub', 'Reiben'), fork: g('swing', 'Pling!'),

@@ -41,6 +41,7 @@ Der Ordner `dist/` lässt sich auf jeden Webserver kopieren.
 ## So wird gespielt: Bauchdoktor mit „Ass Zero“
 
 1. Rechts steht, was dem Patienten wehtut. Abhorchen oder röntgen zeigt, was dahintersteckt, dann hilft das passende Werkzeug.
+   Beim Atemtest gibt es zwei Schluck Testsaft, dann pustet ihr einen Ballon auf.
 2. Ist der Bauch wieder froh, wird die Kamera vorbereitet: Backen auseinander, Gleitgel, Licht an.
 3. Im Rennen folgt die Kamera dem ziehenden Finger. Gas, Bremse und die Schlinge „Schnipp!“ liegen rechts. Polypen lassen sich kurz vorher abknipsen oder umfahren. Rote Bete ist rutschig, Klümpchen kleben auf der Linse, Pupswolken geben Schub.
 4. Mit Tastatur: Pfeile lenken, Leertaste schnippt, G gibt Gas, B bremst.
@@ -86,10 +87,15 @@ Echte Pickel bitte nicht selbst drücken.
 
 Das ist kein echter Sehtest.
 
+## So wird gespielt: Kinderarzt in der Klinik
+
+Kinder mit Papierkrone und Lolli warten auf den großen Kinder-Check. An vier oder fünf Stationen wird gemessen, geguckt, gezählt, abgehört, geimpft, gemalt, geklopft und gehüpft. Für jede gibt es einen Stempel ins Heft an der Wand.
+
 ## So wird gespielt: Neurologe mit „Gedankenblitz“
 
 1. Dr. Grübel misst Gehirnströme, klopft auf Reflexe und lässt balancieren. Beim Seiltanz haltet ihr mit dem Finger dagegen, umfallen kann niemand.
 2. Beim Fühltest kitzelt es kurz an einer Stelle. Merkt sie euch und tippt sie an. Der Roboter verdreht Wörter: Was meint er?
+   Beim MRT geht es mit Kopfhörern in den Klopf-Wal: Klopft im Takt mit!
 3. Beim Gedankenblitz löst der Bohrer vier Schrauben, dann klappt der Schädeldeckel auf. Drückt zwei Windungen mit derselben Erinnerung oder demselben Ton.
 
 Echte Köpfe haben keinen Deckel. So etwas machen nur Chirurgen.

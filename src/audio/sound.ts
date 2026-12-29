@@ -365,6 +365,8 @@ export class Sound {
   step(): void { [784, 1047].forEach((f, i) => this.note(f, f, 0.16, 'triangle', 0.35, i * 0.08)); }
   sneeze(pitch: number): void { this.voice([pitch * 1.3, pitch * 1.9, pitch * 0.8], [Sound.A, Sound.I, Sound.O], 0.1, 0.9); this.rumble(2400, 0.5, 1, 0.12); this.rumble(700, 0.7, 0.9, 0.16); }
   /** A skin that is tuned well */
+  /** Somebody knocks on a big barrel. */
+  tock(): void { this.note(300, 210, 0.07, 'square', 0.22); this.rumble(900, 0.05, 0.6, 0); }
   drum(): void { this.note(196, 98, 0.3, 'sine', 0.8); this.note(392, 330, 0.12, 'triangle', 0.25); }
   /** Cow, cat, owl and frog. */
   animal(which: number): void {

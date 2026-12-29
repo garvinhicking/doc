@@ -3,7 +3,7 @@ import type { Ailment, Move, Plan, Point } from './clinic';
 /** The neurologist: everything that is measured, tapped and tickled without hurting. */
 export const NEURO_TOOLS = ['hammer', 'feather', 'fork', 'gel'] as const;
 export type NeuroTool = (typeof NEURO_TOOLS)[number];
-export const NEURO_IDS = ['eeg', 'reflex', 'rope', 'feel', 'speech', 'faces'] as const;
+export const NEURO_IDS = ['eeg', 'reflex', 'rope', 'feel', 'speech', 'faces', 'mri'] as const;
 export type NeuroId = (typeof NEURO_IDS)[number];
 /** In the order of the tiles: what somebody thinks of. */
 export const THOUGHTS = ['pizza', 'dino', 'nothing', 'holiday'] as const;
@@ -28,6 +28,10 @@ export const ROPE: Point = p(0, 640);
 export const STEPS_ON_LINE: readonly Point[] = [-280, -190, -100, -10, 80, 170, 260].map((x, i) => p(x, 640 + (i % 2 ? 16 : -16)));
 export const SYLLABLES: readonly Point[] = [p(-225, 700), p(-75, 660), p(75, 700), p(225, 660)];
 export const FLY: readonly Point[] = [p(-280, 180), p(-140, 130), p(0, 200), p(140, 130), p(280, 180), p(300, 420), p(180, 560)];
+
+/** Where the headphones belong, and what is knocked at. */
+export const CAP: Point = p(0, 520);
+export const KNOCKER: Point = p(0, 700);
 
 export const NEURO_AILMENTS: Record<NeuroId, Ailment> = {
   eeg: { zone: 'head', variants: THOUGHTS.length, moves: [
@@ -57,6 +61,12 @@ export const NEURO_AILMENTS: Record<NeuroId, Ailment> = {
   speech: { zone: 'mouth', moves: [
     pick('guess', 3),
     { tool: null, way: 'sequence', at: SYLLABLES, amount: 1, reach: 72 },
+  ] },
+  mri: { zone: 'head', variants: 4, moves: [
+    { tool: null, way: 'fit', at: [p(-235, 710)], to: [CAP], amount: 1, reach: 115 },
+    { tool: null, way: 'pull', at: [p(0, 740)], to: [p(0, 520)], amount: 1, reach: 140 },
+    { tool: null, way: 'beat', at: [KNOCKER], amount: 10, reach: 190, onRing: true },
+    pick('guess', 1, true),
   ] },
   faces: { zone: 'head', moves: [
     pick('choose'),

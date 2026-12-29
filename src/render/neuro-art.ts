@@ -1,18 +1,19 @@
 import type { Graphics } from 'pixi.js';
-import { type Move, type ReadonlyCase, STEADY } from '../core/clinic';
+import { BEAT, type Move, type ReadonlyCase, STEADY } from '../core/clinic';
 import { ELBOW, FEELERS, FLY, HEEL, KNEE, LANDINGS, type NeuroId, ROPE, SENSORS, STEPS_ON_LINE, SYLLABLES } from '../core/neuro';
 import { partBox } from '../core/salon-head';
 import { drawBody, shirtOf } from './body-art';
 import { at, birds, drawMotif, drawPalm, limb, sparkles, turned } from './clinic-draw';
 import { type ClinicArt, type HeadPlace, type Moment, tiledRoom } from './clinic-scene';
+import { thoughts } from './exam-art';
 import { drawThing } from './hunt-scene';
 import { INK, type Pt, ellipse, inkShape, inkStroke, mix, shadeOf, smooth, wonkyBox } from './ink';
 import { NEURO_SOUNDS, NEURO_TOOL_NAMES, createNeuroTool } from './neuro-tools';
 
-const NAMES: Record<NeuroId, string> = { eeg: 'Gehirnströme (EEG)', reflex: 'Reflexe testen', rope: 'Seiltanz-Test', feel: 'Fühltest', speech: 'Sprachtest', faces: 'Grimassen-Check' };
+const NAMES: Record<NeuroId, string> = { eeg: 'Gehirnströme (EEG)', reflex: 'Reflexe testen', rope: 'Seiltanz-Test', feel: 'Fühltest', speech: 'Sprachtest', faces: 'Grimassen-Check', mri: 'MRT im Klopf-Wal' };
 const COMPLAINTS: Record<NeuroId, string> = {
   eeg: '„In meinem Kopf läuft ein Radio.“', reflex: '„Mein Bein tritt, wann es will!“', rope: '„Der Boden wackelt. Oder ich.“', feel: '„Wer kitzelt mich da?“',
-  speech: '„Mein Roboter redet Kuddelmuddel.“', faces: '„Mein Gesicht macht, was es will.“',
+  speech: '„Mein Roboter redet Kuddelmuddel.“', faces: '„Mein Gesicht macht, was es will.“', mri: '„Was ist eigentlich in meinem Kopf los?“',
 };
 const STEPS: Record<NeuroId, readonly string[]> = {
   eeg: ['Zieh die Haube auf den Kopf!', 'Auf jeden bunten Punkt ein Klecks Gel!', 'Steck jeden Fühler auf seine Farbe!', 'Augen zu! Halt den Knopf, bis die Linie ruhig ist.', 'Woran denkt der Kopf? Schau in die Gedankenblase!'],
@@ -20,9 +21,11 @@ const STEPS: Record<NeuroId, readonly string[]> = {
   rope: ['Halt mit dem Finger dagegen! Die Kugel soll ins Grüne.', 'Zehe an Ferse! Zeig jeden Schritt auf dem Seil.', 'Bravo! Welcher Orden darf es sein?'],
   feel: ['Kitzle die Hand mit der Feder!', 'Halt die summende Stimmgabel an den Finger!', 'Wo hat es gekitzelt? Tipp auf die Stelle!'],
   speech: ['Der Roboter verdreht alles! Was meint er?', 'Jetzt der Zungenbrecher! Tipp die Blasen nach den Punkten.'],
+  mri: ['Setz den Kopfhörer auf! Gleich wird es laut.', 'Schieb die Liege in den Klopf-Wal!', 'Tock, tock! Klopf mit, wenn der Ring den Knopf trifft.', 'Was war auf dem Bild zu sehen?'],
   faces: ['Such eine Grimasse aus! Der Patient macht sie nach.', 'Noch eine! Welche soll er jetzt machen?', 'Führ die Fliege herum. Kommen die Augen mit?'],
 };
 const FACTS: Record<NeuroId, string> = {
+  mri: 'Das MRT macht Bilder mit einem starken Magneten. Es klopft laut, tut aber nicht weh.',
   eeg: 'Dein Gehirn macht winzigen Strom, Tag und Nacht. Gedanken lesen kann ein EEG zum Glück nicht.', reflex: 'Reflexe sind schneller als Denken: Das Bein wartet gar nicht erst aufs Gehirn.',
   rope: 'Augen, Ohren und Füße halten dich zusammen im Gleichgewicht. Augen zu macht es schwerer.', feel: 'In den Fingerspitzen sitzen besonders viele Fühler.', speech: 'Sprechen ist Teamarbeit im Kopf. Manche brauchen dafür etwas länger, und das ist okay.', faces: 'Für jede Grimasse arbeiten viele kleine Muskeln zusammen.',
 };
@@ -34,6 +37,40 @@ const BABBLE = ['„Fischers …“', '„… Fritze …“', '„… fischt …
 const share = (c: ReadonlyCase, step: number, part = 0): number => (c.solved || c.step > step ? 1 : c.step === step ? c.parts[part] ?? 0 : 0);
 const during = (c: ReadonlyCase, step: number): boolean => c.step === step && !c.solved;
 const SENSOR_COLORS = [0xff3d4e, 0xffd21f, 0x3fbf5a, 0x3a7bff] as const;
+
+// --- mri --------------------------------------------------------------------------------------------------------------
+
+const slideIn = (c: ReadonlyCase): number => (c.solved ? 0 : c.step > 1 ? 1 : share(c, 1));
+/** The tube is a whale that likes to knock. */
+function drawMri(back: Graphics, front: Graphics, c: ReadonlyCase, m: Moment, shirt: number): void {
+  const { time } = m;
+  const beat = (m.state.time / BEAT.ideal) % 1;
+  const knock = during(c, 2) ? Math.max(0, 1 - beat * 4) : 0;
+  const puff = 1 + knock * 0.03;
+  for (const s of [-1, 1]) inkShape(back, smooth([[s * 300, 420], [s * 400, 380 + Math.sin(time * 2) * 16], [s * 430, 470], [s * 310, 540]], true, 5), { fill: 0x3a7bff, line: 10, shade: true, lit: 0.92 });
+  inkShape(back, smooth([[0, 18], [210, 50], [340, 220], [344, 430], [240, 610], [0, 660], [-240, 610], [-344, 430], [-340, 220], [-210, 50]], true, 8).map(([x, y]): Pt => [x * puff, 340 + (y - 340) * puff]), { fill: 0x57b8ff, line: 12, shade: true, lit: 0.95 });
+  for (const s of [-1, 1]) { back.circle(s * 226, 176, 34).fill(0xffffff).stroke({ color: INK, width: 8 }); back.circle(s * 222, 180, 14).fill(INK); inkShape(back, ellipse(s * 262, 262, 32, 21, 20), { fill: 0xff9ac4, line: 0 }); }
+  for (let i = 0; i < 4; i++) { const t = (time * 0.8 + i / 4) % 1; inkShape(back, ellipse((i % 2 ? 1 : -1) * t * 60, 10 - Math.sin(t * Math.PI) * 60, 11, 14, 12), { fill: 0xbff3ff, line: 4 }); }
+  inkShape(back, ellipse(0, 336, 196, 186, 48), { fill: 0x2a2147, line: 11 });
+  const head = 580 - 250 * slideIn(c);
+  inkShape(back, wonkyBox(-150, head - 60, 300, 900, 40, 3), { fill: 0xeaf3ff, line: 9 });
+  inkShape(back, smooth([[-62, head + 112], [62, head + 112], [148, head + 170], [160, head + 700], [-160, head + 700], [-148, head + 170]], true, 7), { fill: shirt, line: 9, shade: true, lit: 0.94 });
+  // Headphones: first beside the couch, then on the ears
+  const on = c.step > 0 || c.solved;
+  const p = on ? { x: 0, y: 400 - 250 * slideIn(c) + 116 } : c.pieces[0] ?? { x: -235, y: 710 };
+  const arc = Array.from({ length: 17 }, (_, i): Pt => { const a = Math.PI + (i / 16) * Math.PI; return [p.x + Math.cos(a) * 112, p.y + 30 + Math.sin(a) * 112]; });
+  inkStroke(front, arc, 25, INK, 1); inkStroke(front, arc, 13, 0xffd21f, 1);
+  for (const s of [-1, 1]) inkShape(front, ellipse(p.x + s * 114, p.y + 62, 27, 38, 22), { fill: 0xff3d8b, line: 7, shade: true, lit: 0.88 });
+  if (during(c, 1)) for (const s of [-1, 1]) inkShape(front, ellipse(s * 128, 740 - 220 * slideIn(c), 24, 30, 20), { fill: 0xff8a1f, line: 7, shade: true, lit: 0.88 });
+  if (during(c, 2)) {
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) if (knock > i * 0.25) inkStroke(front, [[s * (226 + i * 38), 280 - i * 14], [s * (244 + i * 40), 340], [s * (226 + i * 38), 400 + i * 14]], 13, 0xffffff, 0.4);
+    const push = Math.max(0, 1 - (m.state.time - m.state.beat.at) * 5) * 14;
+    inkShape(front, ellipse(0, 726, 112, 58, 34), { fill: 0x3b2f63, line: 9 });
+    inkShape(front, ellipse(0, 698 + push, 82, 48, 32), { fill: 0xffd21f, line: 8, shade: true, lit: 0.88 });
+  }
+  if (during(c, 3)) { inkShape(front, wonkyBox(-190, 130, 380, 400, 30, 4), { fill: 0x123a44, line: 11 }); thoughts(front, c.variant, 0, 336, 1.25, time, 1); }
+  if (c.solved) sparkles(front, 0, 400, time, 300);
+}
 
 // --- eeg --------------------------------------------------------------------------------------------------------------
 
@@ -359,6 +396,7 @@ export const NEURO_ART: ClinicArt = {
   clue: (c) => (c.id === 'speech' && during(c, 0) ? `Roboter: „${TWISTED[c.answers[c.parts.findIndex((p) => p < 1)] ?? 0]}“ Was meint er?` : null),
   headPlace: (zone, m): HeadPlace | null => {
     if (zone === null) return { x: 0, y: 0, scale: 0.42 };
+    if (zone === 'head' && current(m)?.id === 'mri') return { x: 0, y: 400 - 250 * slideIn(current(m)!), scale: 0.42 };
     if (zone === 'head') return { x: 0, y: 0, scale: 1 };
     const c = current(m);
     if (c?.id !== 'rope') return null;
@@ -386,6 +424,7 @@ export const NEURO_ART: ClinicArt = {
     const { look } = m.state.head;
     switch (c.id as NeuroId) {
       case 'eeg': return drawEeg(front, c, m);
+      case 'mri': return drawMri(back, front, c, m, shirtOf(look));
       case 'reflex': return drawReflex(back, front, c, m, look.skin);
       case 'rope': return drawRope(back, front, c, m, look.skin, shirtOf(look));
       case 'feel': return drawFeel(back, front, c, m, look.skin);
@@ -395,6 +434,7 @@ export const NEURO_ART: ClinicArt = {
   },
   tile: (g, c, i, x, y, m) => {
     if (c.id === 'eeg') return drawThought(g, i, x, y, 0.95, m.time);
+    if (c.id === 'mri') return thoughts(g, i, x, y, 0.42, m.time, 1);
     if (c.id === 'reflex') { g.save().scaleTransform(0.82).translateTransform(x, y); drawThing(g, LANDINGS[i]!); g.restore(); return; }
     if (c.id === 'speech') return drawWord(g, i, x, y, 0.92);
     if (c.id === 'faces') return tinyFace(g, i, x, y);

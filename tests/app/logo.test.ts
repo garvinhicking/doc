@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { MOTIFS, drawLook, freshSeed, lookOf } from '../../src/app/logo';
-import { DOCTORS } from '../../src/core/hospital';
+import { DOCTORS as ALL } from '../../src/core/hospital';
 import type { Profession } from '../../src/app/professions';
 
+/** The one for children works only in the hospital and has no place on the start page. */
+const DOCTORS = ALL.filter((d) => d !== 'checkup');
 const seeds = Array.from({ length: 300 }, (_, i) => i * 7919);
 describe('the name of the game', () => {
   it('has something from every doctor, and all of it turns up', () => {

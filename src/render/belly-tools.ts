@@ -4,7 +4,7 @@ import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, starPoly, won
 import type { Art } from './tools';
 
 export const BELLY_TOOL_NAMES: Record<BellyTool, string> = {
-  stethoscope: 'Stethoskop', xray: 'Röntgen', massage: 'Massage', meter: 'Pupsometer', rod: 'Angel', foam: 'Löschschaum', plum: 'Pflaumen', tea: 'Kamillentee', bottle: 'Wärmflasche',
+  stethoscope: 'Stethoskop', xray: 'Röntgen', massage: 'Massage', meter: 'Pupsometer', rod: 'Angel', foam: 'Löschschaum', plum: 'Pflaumen', tea: 'Kamillentee', bottle: 'Wärmflasche', juice: 'Testsaft', balloon: 'Ballon',
 };
 const STEEL = 0xdfe6ff;
 
@@ -101,6 +101,16 @@ export class BellyToolArt implements Art {
         g.circle(0, 54, 9).fill(0xffd21f).stroke({ color: INK, width: 3 });
         handle(0xffb27a, 116, 15);
         break;
+      case 'juice':
+        inkStroke(g, [[16, 40], [26, -30], [54, -44]], 17, INK, 1);
+        inkStroke(g, [[16, 40], [26, -30], [54, -44]], 8, 0xffffff, 1);
+        inkShape(g, smooth([[-50, -2], [50, -6], [42, 104], [-42, 104]], true, 5), { fill: 0xeaffff, line: 7 });
+        inkShape(g, smooth([[-43, 26], [44, 22], [38, 98], [-38, 98]], true, 5), { fill: 0xff8a1f, line: 0 });
+        for (const s of [-1, 1]) g.circle(s * 14, 58, 5).fill(INK);
+        inkStroke(g, [[-10, 72], [0, 78], [10, 72]], 5, INK, 0.4);
+        handle(0x4b3b7a, 112, 14);
+        break;
+      case 'balloon': break;
       case 'bottle':
         inkShape(g, wonkyBox(-24, 128, 48, 46, 8, 2), { fill: 0x4b3b7a, line: 6 });
         inkShape(g, smooth([[-66, -56], [66, -60], [82, 30], [60, 122], [22, 138], [-24, 138], [-62, 122], [-82, 30]], true, 6), { fill: 0xff5f5f, line: 8, shade: true, lit: 0.9 });
@@ -119,6 +129,15 @@ export class BellyToolArt implements Art {
     this.base.rotation = 0;
     this.base.scale.set(1);
     switch (this.id) {
+      case 'balloon': {
+        // Limp at first, then round and proud
+        const k = 0.6 + (working || progress > 0 ? progress : 0) * 0.9 + beat(16) * 0.02;
+        inkShape(g, smooth([[-9, -14], [9, -14], [13, 16], [-13, 16]], true, 4), { fill: 0xffffff, line: 5 });
+        inkShape(g, smooth(([[-10, 0], [10, 0], [66, 60], [74, 130], [0, 186], [-74, 130], [-66, 60]] as const).map(([a, b]): Pt => [a * k, 16 + b * k]), true, 7), { fill: 0xff3d8b, line: 7, shade: true, lit: 0.88 });
+        for (const s of [-1, 1]) g.circle(s * 20 * k, 16 + 96 * k, 6 * k).fill(INK);
+        inkStroke(g, [[-14 * k, 16 + 118 * k], [0, 16 + 128 * k], [14 * k, 16 + 118 * k]], 6 * k, INK, 0.4);
+        break;
+      }
       case 'stethoscope': this.base.scale.set(1 + Math.max(0, beat(8)) * 0.06); break;
       case 'meter': {
         // The needle lies above the dial, so it is drawn on the picture itself.

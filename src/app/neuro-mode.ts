@@ -1,4 +1,4 @@
-import type { ClinicEvent } from '../core/clinic';
+import { BEAT, type ClinicEvent } from '../core/clinic';
 import { NEURO } from '../core/neuro';
 import { type Memory, Recall, type RecallEvent, type Tone, isTone } from '../core/recall';
 import { NEURO_ART } from '../render/neuro-art';
@@ -18,6 +18,8 @@ const RING: Record<Tone, (sound: Sound) => void> = {
 export class NeuroMode extends FinaleMode {
   private recall: Recall;
   protected readonly finale: Finale;
+
+  private knock = -1;
 
   constructor(host: ModeHost) {
     super(host, NEURO, NEURO_ART);
@@ -54,9 +56,20 @@ export class NeuroMode extends FinaleMode {
     }
   }
 
+  protected override throbs(id: string): boolean { return id !== 'mri'; }
+  override frame(steps: number, dt: number, paused: boolean): void {
+    super.frame(steps, dt, paused);
+    const c = this.clinic.current;
+    // The whale knocks whenever the ring arrives.
+    const knock = !this.playing && c?.id === 'mri' && c.step === 2 && !c.solved ? Math.floor(this.clinic.state.time / BEAT.ideal) : -1;
+    if (knock !== this.knock && knock >= 0 && !paused) this.host.sound.tock();
+    this.knock = knock;
+  }
+
   protected override play(event: ClinicEvent): void {
-    super.play(event);
     const { sound } = this.host;
+    if (event.type === 'beat' && this.clinic.current?.id === 'mri') return event.good ? sound.click(true) : sound.boing();
+    super.play(event);
     if (event.type === 'touched' && event.id === 'speech') sound.mumble(this.pitch);
     if (event.type === 'touched' && event.id === 'reflex') sound.drum();
   }

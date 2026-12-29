@@ -55,6 +55,7 @@ import { BeautyMode } from './beauty-mode';
 import { setupChangelog } from './changelog';
 import { NeuroMode } from './neuro-mode';
 import { OpticsMode } from './optics-mode';
+import { CheckupMode } from './checkup-mode';
 import { TraumaMode } from './trauma-mode';
 import { GastroMode } from './gastro-mode';
 import { SalonMode } from './salon-mode';
@@ -70,7 +71,7 @@ const menu = document.getElementById('menu') as HTMLElement;
 const names = document.getElementById('names') as HTMLFormElement;
 
 /** Everybody but the dentist. */
-const MODES: Record<Exclude<Profession, 'dentist'>, (host: ModeHost) => Mode> = {
+const MODES: Record<Exclude<Doctor, 'dentist'>, (host: ModeHost) => Mode> = {
   salon: (host) => new SalonMode(host),
   race: (host) => new GastroMode(host),
   ent: (host) => new EntMode(host),
@@ -79,6 +80,7 @@ const MODES: Record<Exclude<Profession, 'dentist'>, (host: ModeHost) => Mode> = 
   neuro: (host) => new NeuroMode(host),
   beauty: (host) => new BeautyMode(host),
   trauma: (host) => new TraumaMode(host),
+  checkup: (host) => new CheckupMode(host),
 };
 
 /** What the children want to be today. */

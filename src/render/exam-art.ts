@@ -297,7 +297,7 @@ export function drawCt(back: Graphics, front: Graphics, c: ReadonlyCase, m: Mome
   if (c.solved) { inkShape(front, wonkyBox(126, 60, 220, 220, 22, 3), { fill: 0x123a44, line: 9 }); thoughts(front, c.variant, 236, 172, 0.6, m.time, 1); sparkles(front, 0, 640, m.time, 200); }
 }
 /** A brain from above with what goes on inside: a hamster in a wheel, popcorn, a disco ball or a goldfish. */
-function thoughts(g: Graphics, which: number, x: number, y: number, k: number, time: number, alpha: number): void {
+export function thoughts(g: Graphics, which: number, x: number, y: number, k: number, time: number, alpha: number): void {
   const d = (points: readonly Pt[]): Pt[] => at(points, x, y, k);
   const line = 6 * Math.max(0.6, k * 0.8);
   const paint = (points: readonly Pt[], fill: number): void => { g.poly(flat(d(points))).fill({ color: fill, alpha }).stroke({ color: INK, width: line, alpha }); };

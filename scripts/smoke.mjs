@@ -882,7 +882,7 @@ async function sounds() {
     return { tools: tools.map(({ id, rms, peak }) => ({ id, rms, peak })), pairs: pairs.slice(0, 8), effects, music, mute, ducked, rest, loops };
   });
   const { tools, pairs, effects, music, mute, ducked, rest, loops } = result;
-  check(tools.length === 70, 'a tool has no sound');
+  check(tools.length === 71, 'a tool has no sound');
   for (const { id, rms, peak } of [...tools, ...music]) check(rms > 0.004 && peak < 1, `sound ${id}: level ${rms.toFixed(4)}, peak ${peak.toFixed(2)}`);
   // Short sounds are judged by their peak, the mean over a second says nothing about them.
   for (const { id, peak } of effects) check(peak > 0.08 && peak < 1, `sound ${id}: peak ${peak.toFixed(2)}`);
@@ -1076,6 +1076,7 @@ async function titles() {
   await plain.click('button[data-profession=ent]');
   await plain.click('[data-place=hospital]');
   await plain.waitForSelector('button[data-profession=ent]', { state: 'hidden', timeout: 5000 });
+  check(!(await plain.isVisible('#profession [data-profession=checkup]')) && await plain.locator('button[data-profession=checkup]').count() === 0, 'titles: the doctor for children is offered outside the hospital');
   check(await plain.evaluate(() => { document.querySelector('button[data-profession=ent]').focus(); return document.activeElement === document.body || !document.activeElement.dataset.profession; }), 'titles: folded doctors can be reached');
   await plain.click('[data-place=specialist]');
   check((await plain.getAttribute('button[data-profession=ent]', 'aria-checked')) === 'true', 'titles: the doctor is forgotten');
@@ -1366,7 +1367,8 @@ function hands(page, cdp, aimed) {
 const AIM_FIRST = `localStorage.setItem('wackelzahn.options', '{"trigger":true,"fullscreen":false}'); Element.prototype.requestFullscreen = undefined;`;
 
 async function clinic(name, profession, width, height, query, cases, after, direct = false, aimed = false) {
-  const page = await open(name, aimed ? AIM_FIRST : () => { Element.prototype.requestFullscreen = undefined; }, `${query}${cases ? `&cases=${cases}` : ''}`, async (p) => { await p.setViewportSize({ width, height }); await p.click(`button[data-profession=${profession}]`); await p.click(`[data-level=${levelOf(name)}]`); await p.click('#start'); });
+  // The doctor for children is only to be met in the hospital.
+  const page = profession === 'checkup' ? await meetChild(name, width, height, query) : await open(name, aimed ? AIM_FIRST : () => { Element.prototype.requestFullscreen = undefined; }, `${query}${cases ? `&cases=${cases}` : ''}`, async (p) => { await p.setViewportSize({ width, height }); await p.click(`button[data-profession=${profession}]`); await p.click(`[data-level=${levelOf(name)}]`); await p.click('#start'); });
   const cdp = await page.context().newCDPSession(page);
   const touch = hands(page, cdp, aimed);
   const client = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
@@ -1417,10 +1419,46 @@ async function clinic(name, profession, width, height, query, cases, after, dire
   await touch('touchStart', button);
   await touch('touchEnd');
   await (after ?? (profession === 'trauma' && cases !== 'cpr' ? lab : null))?.({ page, touch, client, wait, name });
+  if (profession === 'checkup') return void (await page.waitForFunction(() => window.debug.waiting()?.length === 5, null, { timeout: 6000 }).catch(() => { throw new Error(`${name}: not back in the waiting room`); }));
   // The ambulance does not wait for a choice.
   await page.waitForFunction(() => window.debug.waiting() || window.debug.clinic.state.patient === 2, null, { timeout: 6000 });
   if (await page.evaluate(() => window.debug.waiting())) await callIn(page, name);
   await page.waitForFunction(() => window.debug.clinic.state.patient === 2, null, { timeout: 5000 });
+}
+
+/** The breath test from the list: two sips, then the balloon until it is round. */
+async function breath(width, height) {
+  const name = `breath ${width}`;
+  const { page, jump, ticked } = await puzzleMode(name, width, height);
+  await jump('Atemtest');
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+  await page.waitForTimeout(800);
+  for (let n = 0; n < 8 && !(await ticked()); n++) {
+    const next = await page.evaluate(() => { const { belly: b, nextCure, bellyLayout } = window.debug; const c = nextCure(b.state); return c && { ...c, slot: bellyLayout().slots.find((s) => s.tool === c.step.tool)?.rect, active: b.state.tool.active }; });
+    if (!next) break;
+    if (next.active !== next.step.tool) { await touch('touchStart', await page.evaluate(([x, y]) => window.debug.toClient(x, y), [next.slot.x + next.slot.w / 2, next.slot.y + next.slot.h / 2])); await touch('touchEnd'); }
+    await touch('touchStart', await page.evaluate(([x, y]) => window.debug.toClient(...window.debug.fingerFor(x, y)), [next.at.x, next.at.y]));
+    await page.waitForTimeout(next.step.way === 'feed' ? 80 : 1200);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/breath-${width}-${n}.png` });
+    await page.waitForTimeout(next.step.way === 'feed' ? 0 : 1400);
+    await touch('touchEnd');
+  }
+  await page.waitForTimeout(300);
+  check(await ticked(), `${name}: cannot be solved`);
+}
+
+/** Calls the child for the big check out of the hospital's waiting room. */
+async function meetChild(name, width, height, query) {
+  const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, `&place=hospital${query}`, async (p) => { await p.setViewportSize({ width, height }); await p.click('#start'); });
+  const at = await (await page.waitForFunction(() => window.debug.waiting(), null, { timeout: 8000 })).jsonValue();
+  const child = await page.evaluate(() => window.debug.hospital.cards.findIndex((c) => c.doctor === 'checkup'));
+  check(child >= 0, `${name}: no child is waiting, choose another seed`);
+  await page.waitForTimeout(1400);
+  const p = await page.evaluate(([x, y]) => window.debug.toClient(x, y), at[child]);
+  await page.touchscreen.tap(p.x, p.y);
+  await page.waitForFunction(() => !window.debug.waiting() && window.debug.clinic, null, { timeout: 6000 });
+  return page;
 }
 
 /** The waiting room: three guests, a tap calls one in. */
@@ -2219,6 +2257,11 @@ const tests = [
   () => clinic('skinChecks', 'skin', 844, 390, '&seed=8', 'allergy,hairlens', parade),
   () => gamesFromList(['Bissprobe'], 844, 390, { level: 'tricky' }),
   () => gamesFromList(['Bissprobe'], 1180, 820, { level: 'simple', handOffset: 'left' }),
+  () => clinic('checkup', 'checkup', 1180, 820, '&seed=1'),
+  () => clinic('checkupPhone', 'checkup', 667, 375, '&seed=24'),
+  () => breath(844, 390),
+  () => breath(1180, 820),
+  () => clinic('mri', 'neuro', 844, 390, '&seed=5', 'mri', recall),
   () => clinic('lungs', 'trauma', 844, 390, '&seed=5', 'lungs'),
   () => clinic('candles', 'trauma', 667, 375, '&seed=6', 'candles'),
   () => clinic('print', 'trauma', 1180, 820, '&seed=7', 'print'),

@@ -62,6 +62,8 @@ export interface Move {
   slow?: boolean;
   /** What was pressed out does not come back when somebody lets go too early. */
   keeps?: boolean;
+  /** Good is what meets the ring, not what keeps an even pace; beside it counts a little. */
+  onRing?: boolean;
 }
 /** Fingers may miss a place in the overview by this much. */
 export const ZONE_SLACK = 34;
@@ -81,6 +83,10 @@ export interface Plan {
   /** Comes first and interrupts everything. */
   urgent?: string;
   players: readonly [string, string];
+  /** Always so many cases; otherwise it grows from one to three. */
+  count?: Readonly<Record<'easy' | 'tricky', number>>;
+  /** Only children come here. */
+  children?: boolean;
 }
 
 export interface Case {
@@ -199,6 +205,8 @@ export const TRAY_LIMIT = 8;
 export const GREEN_FROM = 0.55;
 /** Seconds between two beats, 100 to 120 a minute with a little mercy. */
 export const BEAT = { from: 0.47, to: 0.63, ideal: 0.545 } as const;
+/** Seconds before or after the ring arrives. */
+const RING_EXACT = 0.14;
 /** Hands work here, whatever the width of the screen. */
 export const DESK = { left: -345, right: 345, top: 50, bottom: 815 } as const;
 const CALL_SECONDS = 0.8;
@@ -276,7 +284,7 @@ export class Clinic {
     const rng = new Rng(holder);
     let head = createHead(rng);
     const adult = options.ailments?.some((id) => plan.ailments[id]?.grownUps);
-    while (adult && isChild(head.look.kind)) head = createHead(rng);
+    while ((adult && isChild(head.look.kind)) || (plan.children && !isChild(head.look.kind))) head = createHead(rng);
     this.data = {
       rngState: holder.rngState, time: 0, phase: 'title', since: 0, level: 'easy', players: [], player: 0, patient: 1, head, cases: [], zone: null, tray: [],
       tool: { active: null, x: 0, y: 0, down: false, working: false }, beat: { at: -9, good: false, inTime: 0 }, calm: 0, faintAfter: -1, interrupted: null, leaveAt: -1, helpUntil: -1, asked: false, seen: {}, guests: [],
@@ -302,9 +310,16 @@ export class Clinic {
     s.guests = this.seats.fill((others) => this.createGuest(others));
   }
 
+  /** Somebody else, and a child where only children come. */
+  private someone(last: Look): Head {
+    let head = createHead(this.rng, last);
+    while (this.plan.children && !isChild(head.look.kind)) head = createHead(this.rng, last);
+    return head;
+  }
+
   private createGuest(others: readonly ClinicGuest[]): ClinicGuest {
     const s = this.data;
-    const head = createHead(this.rng, (others.at(-1) ?? s).head.look as Look);
+    const head = this.someone((others.at(-1) ?? s).head.look as Look);
     return { head, ids: this.wanted ? [...this.wanted] : this.complaints(head, this.count(s.patient + 1), others.flatMap((g) => g.ids), others.map((g) => g.ids[0]!)) };
   }
 
@@ -326,7 +341,7 @@ export class Clinic {
   /** Whoever was kept on the device, if this profession still knows the complaints. */
   private readGuest({ head, ids }: Record<string, unknown>): ClinicGuest | null {
     const { ailments, urgent } = this.plan;
-    if (!isHead(head) || !isListOf(Object.keys(ailments).filter((id) => id !== urgent && !(ailments[id]!.grownUps && isChild(head.look.kind))), ids)) return null;
+    if (!isHead(head) || (this.plan.children && !isChild(head.look.kind)) || !isListOf(Object.keys(ailments).filter((id) => id !== urgent && !(ailments[id]!.grownUps && isChild(head.look.kind))), ids)) return null;
     return new Set(ids.map((id) => ailments[id]!.zone)).size === ids.length ? { head, ids } : null;
   }
 
@@ -382,7 +397,7 @@ export class Clinic {
         this.chosen = s.guests[command.guest ?? -1] ?? null;
         if (this.chosen) this.seats.take(this.chosen);
         s.guests = [];
-        s.head = this.chosen?.head ?? createHead(this.rng, s.head.look as Look);
+        s.head = this.chosen?.head ?? this.someone(s.head.look as Look);
         return this.call();
       case 'invite':
         if (s.phase !== 'party' || s.time - s.since < PARTY_SECONDS || s.guests.length || this.rushed) return;
@@ -488,6 +503,7 @@ export class Clinic {
   }
 
   private count(patient: number): number {
+    if (this.plan.count) return this.plan.count[this.data.level];
     return this.data.level === 'easy' ? Math.min(2, patient) : this.rng.int(2, 3);
   }
 
@@ -675,10 +691,11 @@ export class Clinic {
       case 'beat': {
         if (dist(move.at[0]!, x, y) > reach) return;
         const gap = s.time - s.beat.at;
-        const good = gap >= BEAT.from && gap <= BEAT.to;
+        const phase = (s.time / BEAT.ideal) % 1;
+        const good = move.onRing ? Math.min(phase, 1 - phase) * BEAT.ideal <= RING_EXACT : gap >= BEAT.from && gap <= BEAT.to;
         s.beat = { at: s.time, good, inTime: s.beat.inTime + (good ? 1 : 0) };
         this.emit({ type: 'beat', good, count: Math.round(c.parts[0]! * move.amount) + 1 });
-        return this.grow(c, move, 0, 1 / move.amount);
+        return this.grow(c, move, 0, (move.onRing && !good ? 0.35 : 1) / move.amount);
       }
       case 'choose': {
         const i = move.at.findIndex((p) => dist(p, x, y) <= reach);
