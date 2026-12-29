@@ -1,7 +1,7 @@
 /** What is new, told roughly, the newest first. `build` is the first one that has it. */
 export interface Release { build: number; date: string; title: string; points: readonly string[] }
 export const CHANGELOG: readonly Release[] = [
-  { build: 111, date: '29.12.2026', title: 'Neurologe', points: ['Dr. Grübel mit sechs Untersuchungen: Gehirnströme, Reflexe, Seiltanz, Fühltest, Sprachtest, Grimassen', 'Schlussspiel „Gedankenblitz“: Deckel auf und gleiche Erinnerungen finden, 30 Bilder und 10 Töne', 'Änderungsliste beim Antippen der Buildnummer'] },
+  { build: 112, date: '29.12.2026', title: 'Neurologe', points: ['Dr. Grübel mit sechs Untersuchungen: Gehirnströme, Reflexe, Seiltanz, Fühltest, Sprachtest, Grimassen', 'Schlussspiel „Gedankenblitz“: Deckel auf und gleiche Erinnerungen finden, 30 Bilder und 10 Töne', 'Änderungsliste beim Antippen der Buildnummer'] },
   { build: 109, date: '29.12.2026', title: 'Untersuchungen', points: ['Blut abnehmen mit Ader ertasten und langsam aufziehen', 'Blutdruck, Ultraschall, EKG, Sauerstoff und CT im Riesen-Donut', '„Alle raus!“: hüpfen, wegkriechen, abheben oder als Engel aufsteigen, ohne Flackern', 'Der Frisör arbeitet jetzt auch im Krankenhaus'] },
   { build: 106, date: '29.12.2026', title: 'Krankenhaus', points: ['Startbild mit „Krankenhaus“ und „Facharzt“', 'Großes Wartezimmer mit fünf Leuten für fünf Ärzte', 'Man sieht den Leuten an, zu wem sie wollen'] },
   { build: 104, date: '29.12.2026', title: 'Zahnarzt-Komfort', points: ['„Sehr leicht“: Das Zahnfleisch am richtigen Zahn leuchtet, Zahn in der Liste wählbar', 'Wer im Wartezimmer nicht drankommt, bleibt sitzen', 'Tropfenjagd mit dem Trockner, Keim-Strudel mit dem Spülwasser'] },
