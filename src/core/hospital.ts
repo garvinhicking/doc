@@ -1,0 +1,77 @@
+import { BEAUTY } from './beauty';
+import { Belly } from './belly';
+import { Clinic, type Plan } from './clinic';
+import { ENT } from './ent';
+import { Game } from './game';
+import { OPTICS } from './optics';
+import { Rng } from './rng';
+import { Seats, readSeats } from './seats';
+import { SKIN } from './skin';
+import { TRAUMA } from './trauma';
+
+/** Who works in the hospital. A hairdresser does not. */
+export const DOCTORS = ['dentist', 'race', 'trauma', 'ent', 'skin', 'optics', 'beauty'] as const;
+export type Doctor = (typeof DOCTORS)[number];
+export const HOSPITAL_SEATS = 5;
+
+/** Somebody who waits, and what their doctor has to know. Only the doctor can read the guest. */
+export interface Card {
+  doctor: Doctor;
+  guest: unknown;
+}
+
+const PLANS: Record<Exclude<Doctor, 'dentist' | 'race'>, Plan> = { trauma: TRAUMA, ent: ENT, skin: SKIN, optics: OPTICS, beauty: BEAUTY };
+
+/** Everybody is made by the rules of the doctor they are going to see. */
+function newcomer(doctor: Doctor, seed: number, level: 'easy' | 'tricky'): unknown {
+  if (doctor === 'dentist') return new Game(seed).newcomer();
+  if (doctor === 'race') return new Belly(seed).newcomer(level);
+  return new Clinic(PLANS[doctor], seed).newcomer(level);
+}
+function isTreatable(doctor: Doctor, guest: unknown): boolean {
+  if (doctor === 'dentist') return new Game(1).meet(guest) !== null;
+  return doctor === 'race' ? new Belly(1).admit(guest) : new Clinic(PLANS[doctor], 1).admit(guest);
+}
+
+/** The big waiting room: five people for five different doctors. */
+export class Hospital {
+  private readonly rng: Rng;
+  private readonly seats = new Seats<Card>(HOSPITAL_SEATS);
+  /** Who has just been at work. */
+  private last: Doctor | null = null;
+
+  constructor(seed: number) { this.rng = Rng.fromSeed(seed); }
+
+  get cards(): readonly Card[] { return this.seats.people; }
+  /** To be kept on the device. */
+  get waiting(): unknown { return this.seats.list; }
+
+  /** Empty chairs are taken, always by somebody for a doctor nobody else is waiting for. */
+  fill(level: 'easy' | 'tricky'): readonly Card[] {
+    return this.seats.fill((others) => {
+      const free = DOCTORS.filter((d) => !others.some((o) => o.doctor === d));
+      const doctor = this.rng.pick(free.filter((d) => d !== this.last));
+      return { doctor, guest: newcomer(doctor, this.rng.int(0, 2 ** 31), level) };
+    });
+  }
+
+  /** Somebody is called in. */
+  call(card: Card): void {
+    this.seats.take(card);
+    this.last = card.doctor;
+  }
+
+  everybodyOut(level: 'easy' | 'tricky'): readonly Card[] {
+    this.seats.clear();
+    return this.fill(level);
+  }
+
+  seat(raw: unknown): void {
+    const met = new Set<unknown>();
+    this.seats.put(readSeats(raw, ({ doctor, guest }): Card | null => {
+      if (!DOCTORS.includes(doctor as Doctor) || met.has(doctor) || !isTreatable(doctor as Doctor, guest)) return null;
+      met.add(doctor);
+      return { doctor: doctor as Doctor, guest };
+    }, HOSPITAL_SEATS));
+  }
+}

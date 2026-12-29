@@ -88,7 +88,7 @@ export abstract class FinaleMode extends ClinicMode {
 
   private open(): void {
     const { head, patient } = this.clinic.state;
-    this.choose(patient - 1);
+    this.choose(patient - 1 + (this.host.hospital?.visits ?? 0));
     this.playing = true;
     this.opened = performance.now();
     this.finale.begin(this.host.seed + patient * 7919, this.level);

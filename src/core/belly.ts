@@ -159,6 +159,9 @@ export function placeOf(t: DeepReadonly<Trouble>): Point {
   return at;
 }
 
+export interface BellyGuest { head: Head; ids: TroubleId[] }
+const readGuest = ({ head, ids }: Record<string, unknown>): BellyGuest | null => (isHead(head) && isListOf(TROUBLES, ids) ? { head, ids: ids as TroubleId[] } : null);
+
 export class Belly {
   private readonly data: BellyState;
   private readonly rng: Rng;
@@ -176,7 +179,9 @@ export class Belly {
   private finger: Point | null = null;
   private byFinger = false;
   private readonly wanted: readonly TroubleId[] | undefined;
-  private readonly seats = new Seats<{ head: Head; ids: TroubleId[] }>();
+  private readonly seats = new Seats<BellyGuest>();
+  /** Complaints of somebody who was sent here. */
+  private first: readonly TroubleId[] | undefined;
 
   constructor(seed: number, options: { troubles?: readonly TroubleId[]; alone?: boolean } = {}) {
     this.wanted = options.troubles;
@@ -208,13 +213,31 @@ export class Belly {
 
   private fillSeats(): void {
     const s = this.data;
-    s.guests = this.seats.fill((others) => {
-      const ids = this.complaints(s.troubles.map((t) => t.id), s.patient + 1);
-      // Everybody has another main complaint.
-      const fresh = TROUBLES.find((id) => !others.some((g) => g.ids[0] === id) && !ids.includes(id));
-      if (fresh && others.some((g) => g.ids[0] === ids[0])) ids[0] = fresh;
-      return { head: createHead(this.rng, (others.at(-1) ?? s).head.look as Look), ids };
-    });
+    s.guests = this.seats.fill((others) => this.createGuest(others));
+  }
+
+  private createGuest(others: readonly BellyGuest[]): BellyGuest {
+    const s = this.data;
+    const ids = this.complaints(s.troubles.map((t) => t.id), s.patient + 1);
+    // Everybody has another main complaint.
+    const fresh = TROUBLES.find((id) => !others.some((g) => g.ids[0] === id) && !ids.includes(id));
+    if (fresh && others.some((g) => g.ids[0] === ids[0])) ids[0] = fresh;
+    return { head: createHead(this.rng, (others.at(-1) ?? s).head.look as Look), ids };
+  }
+
+  /** Somebody for the hospital's waiting room. */
+  newcomer(level: BellyState['level']): BellyGuest {
+    this.data.level = level;
+    return this.createGuest([]);
+  }
+
+  /** Before the start: this one is the first patient. Returns whether they can be treated here. */
+  admit(card: unknown): boolean {
+    const [guest] = readSeats([structuredClone(card)], readGuest);
+    if (this.data.phase !== 'title' || !guest) return false;
+    this.data.head = guest.head;
+    this.first = guest.ids;
+    return true;
   }
 
   private enter(phase: BellyState['phase']): void {
@@ -228,7 +251,7 @@ export class Belly {
       case 'start':
         if (s.phase !== 'title') return;
         s.level = command.level;
-        return this.welcome([]);
+        return this.welcome([], this.first);
       case 'level': s.level = command.level; return;
       case 'nextPatient': {
         if (s.phase !== 'done') return;
@@ -248,7 +271,7 @@ export class Belly {
         this.seats.clear();
         return this.fillSeats();
       case 'seat':
-        this.seats.put(readSeats(command.seats, ({ head, ids }) => (isHead(head) && isListOf(TROUBLES, ids) ? { head, ids: ids as TroubleId[] } : null)));
+        this.seats.put(readSeats(command.seats, readGuest));
         return;
       case 'takeTool':
         if (s.phase !== 'treat' || !BELLY_TOOLS.includes(command.tool) || s.tool.active === command.tool) return;

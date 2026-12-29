@@ -73,6 +73,28 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
 #profession svg { height: 1.5em; }
 #profession button[aria-checked=true] { color: var(--ink); background: var(--sun); box-shadow: 0.08em 0.1em 0 var(--ink); transform: rotate(-1.5deg); }
 #profession button:focus-visible { outline: 0.1em solid #fff; outline-offset: 0.08em; }
+#place { flex-basis: 100%; display: flex; justify-content: center; gap: 2vw; }
+#place[hidden] { display: none; }
+#place button {
+  display: flex; align-items: center; gap: 0.35em; min-height: 48px; padding: 0.12em 0.8em 0.12em 0.5em; font: 400 min(6vh, 4vw)/1.1 'Bangers', cursive; letter-spacing: 0.04em; color: #fff; cursor: pointer;
+  background: #5a26c4; border: 0.09em solid var(--ink); border-radius: 0.5em 0.4em 0.6em 0.36em;
+}
+#place b { font-weight: 400; }
+#place svg { height: 1.35em; }
+#place button[aria-checked=true] { color: var(--ink); background: var(--sun); box-shadow: 0.07em 0.1em 0 var(--ink); transform: rotate(-1.5deg); }
+#place button:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
+/* The doctors unfold below, and everything else makes a little room. */
+@media (min-height: 501px) {
+  #title[data-at=specialist]:not(.naming) #mascot { height: 13vh; }
+  #title[data-at=specialist] h1 { font-size: min(9.5vh, 7.6vw); }
+  #title[data-at=specialist] h1.long { font-size: min(8.5vh, 6.4vw); }
+  #title[data-at=specialist] #place button { font-size: min(4.8vh, 3.4vw); }
+  #title[data-at=specialist] #question { font-size: min(4vh, 3vw); }
+  #title[data-at=specialist] #menu > button.big { font-size: min(6vh, 4.8vw); }
+}
+#profession { max-height: 60vh; transition: max-height 0.3s ease-out, opacity 0.25s; }
+#title[data-at=hospital] #profession { max-height: 0; margin: 0; opacity: 0; overflow: hidden; visibility: hidden; transition: max-height 0.2s ease-in, opacity 0.15s, visibility 0s 0.2s; }
+@media (prefers-reduced-motion: reduce) { #profession, #title[data-at=hospital] #profession { transition: none; } }
 #open-album { position: absolute; right: max(2vw, env(safe-area-inset-right, 0px)); top: 2vh; margin: 0; font-size: min(5vh, 3.6vw); background: #fff; }
 #title[data-profession]:not([data-profession=dentist]) :is(#open-album, #open-book) { display: none; }
 #title[data-profession]:not([data-profession=dentist]) #open-options { top: 2vh; }
@@ -239,6 +261,8 @@ button.big:focus-visible { outline: 0.08em solid #fff; outline-offset: 0.08em; }
   /* Four and three instead of a single one below */
   #profession { gap: 4px 7px; margin-bottom: 0; max-width: min(96vw, 640px); }
   #profession button { font-size: 17px; }
+  #place { gap: 12px; }
+  #place button { min-height: 44px; font-size: 21px; }
   #profession > span, #question { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   #level { margin-bottom: 0; }
   #level > span { font-size: 18px; }

@@ -269,10 +269,28 @@ export class Clinic {
 
   private fillSeats(): void {
     const s = this.data;
-    s.guests = this.seats.fill((others) => {
-      const head = createHead(this.rng, (others.at(-1) ?? s).head.look as Look);
-      return { head, ids: this.wanted ? [...this.wanted] : this.complaints(head, this.count(s.patient + 1), others.flatMap((g) => g.ids)) };
-    });
+    s.guests = this.seats.fill((others) => this.createGuest(others));
+  }
+
+  private createGuest(others: readonly ClinicGuest[]): ClinicGuest {
+    const s = this.data;
+    const head = createHead(this.rng, (others.at(-1) ?? s).head.look as Look);
+    return { head, ids: this.wanted ? [...this.wanted] : this.complaints(head, this.count(s.patient + 1), others.flatMap((g) => g.ids)) };
+  }
+
+  /** Somebody for the hospital's waiting room. */
+  newcomer(level: ClinicState['level']): ClinicGuest {
+    this.data.level = level;
+    return this.createGuest([]);
+  }
+
+  /** Before the start: this one is the first patient. Returns whether they can be treated here. */
+  admit(card: unknown): boolean {
+    const [guest] = readSeats([structuredClone(card)], (kept) => this.readGuest(kept));
+    if (this.data.phase !== 'title' || !guest) return false;
+    this.data.head = guest.head;
+    this.chosen = guest;
+    return true;
   }
 
   /** Whoever was kept on the device, if this profession still knows the complaints. */

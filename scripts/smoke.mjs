@@ -1025,12 +1025,24 @@ async function titles() {
   await page.goto(url);
   await page.waitForSelector('html[data-ready=true]', { timeout: 20000 });
   const professions = await page.$$eval('#profession button', (all) => all.map((b) => b.dataset.profession));
+  // Without anything chosen it is the hospital, and the doctors are folded up.
+  const plain = await (await browser.newContext({ viewport: { width: 1180, height: 820 } })).newPage();
+  await plain.goto(url.split('?')[0]);
+  await plain.waitForSelector('html[data-ready=true]', { timeout: 20000 });
+  check((await plain.getAttribute('[data-place=hospital]', 'aria-checked')) === 'true' && !(await plain.isVisible('button[data-profession=ent]')), 'titles: does not begin with the hospital');
+  await plain.click('[data-place=specialist]');
+  await plain.click('button[data-profession=ent]');
+  await plain.click('[data-place=hospital]');
+  await plain.waitForSelector('button[data-profession=ent]', { state: 'hidden', timeout: 5000 });
+  check(await plain.evaluate(() => { document.querySelector('button[data-profession=ent]').focus(); return document.activeElement === document.body || !document.activeElement.dataset.profession; }), 'titles: folded doctors can be reached');
+  await plain.click('[data-place=specialist]');
+  check((await plain.getAttribute('button[data-profession=ent]', 'aria-checked')) === 'true', 'titles: the doctor is forgotten');
   for (const [width, height] of [[1180, 820], [1024, 768], [932, 430], [844, 390], [667, 375], [640, 360]]) {
     await page.setViewportSize({ width, height });
     for (const profession of professions) {
       await page.click(`[data-profession=${profession}]`);
       const bad = await page.evaluate(() => {
-        const boxes = [...document.querySelectorAll('#title h1, #profession button, #level button, #start, #pair, #open-options, #open-book, #open-puzzles')].filter((e) => e.offsetParent !== null).map((e) => ({ name: e.id || e.textContent.trim().slice(0, 20), touch: e.tagName === 'BUTTON', r: e.getBoundingClientRect() }));
+        const boxes = [...document.querySelectorAll('#title h1, #place button, #profession button, #level button, #start, #pair, #open-options, #open-book, #open-puzzles')].filter((e) => e.offsetParent !== null).map((e) => ({ name: e.id || e.textContent.trim().slice(0, 20), touch: e.tagName === 'BUTTON', r: e.getBoundingClientRect() }));
         const out = boxes.filter(({ r, touch }) => r.left < -2 || r.top < -2 || r.right > innerWidth + 2 || r.bottom > innerHeight + 2 || (touch && Math.min(r.width, r.height) < 42)).map((b) => b.name);
         const flat = boxes.filter((b) => b.touch);
         flat.forEach((a, i) => flat.slice(i + 1).forEach((b) => { if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 4 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 4) out.push(`${a.name} on ${b.name}`); }));
@@ -1481,6 +1493,60 @@ async function lobby(width, height) {
   check(others.length === 3 && others.every((n) => !later.includes(n)), `${name}: ${others} instead of others than ${later}`);
   await callIn(page, name);
   check((await page.evaluate(() => window.debug.game.state.patient.name)) === others[1], `${name}: somebody else than ${others[1]} was called in`);
+}
+
+/** The hospital: five people for five doctors, visits at different doctors in turn, and everybody is still there after loading. */
+async function hospital(width, height, players) {
+  const name = `hospital ${width}${players ? ' pair' : ''}`;
+  const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, `&place=hospital&seed=${width}`, async (p) => {
+    await p.setViewportSize({ width, height });
+    if (!players) return p.click('#start');
+    await p.click('#pair');
+    await p.fill('.one input', players[0]);
+    await p.fill('.two input', players[1]);
+    await p.click('#go');
+  });
+  const cards = () => page.evaluate(() => window.debug.hospital.cards.map((c) => JSON.stringify(c)));
+  const doctorOf = (card) => JSON.parse(card).doctor;
+  const places = async () => (await page.waitForFunction(() => window.debug.waiting(), null, { timeout: 8000 })).jsonValue();
+  /** Straight to the end of a visit and of the little game behind it. */
+  const finish = async (doctor) => {
+    if (doctor === 'dentist') {
+      await page.evaluate(() => { const g = window.debug.game; const s = g.state; s.announcing = false; s.obstacle = null; s.phase = 'party'; s.partyAt = s.time; for (let i = 0; i < 420; i++) g.tick(); });
+      await page.waitForTimeout(200);
+      const at = await page.evaluate(() => { const r = window.debug.layout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+      return page.touchscreen.tap(at.x, at.y);
+    }
+    await page.evaluate(() => window.debug.endVisit());
+  };
+  for (let visit = 0; visit < 3; visit++) {
+    const at = await places();
+    const before = await cards();
+    check(at.length === 5 && new Set(before.map(doctorOf)).size === 5, `${name}: ${before.map(doctorOf)} wait`);
+    check(!players || new RegExp(players[visit % 2]).test(await page.evaluate(() => window.debug.question())), `${name}: not the turn of ${players?.[visit % 2]}`);
+    // Once the dentist, then whoever is there.
+    const dentist = before.findIndex((c) => doctorOf(c) === 'dentist');
+    const chosen = visit === 1 && dentist >= 0 ? dentist : visit * 2;
+    await page.waitForTimeout(1400);
+    const p = await page.evaluate(([x, y]) => window.debug.toClient(x, y), at[chosen]);
+    await page.touchscreen.tap(p.x, p.y);
+    await page.waitForFunction(() => !window.debug.waiting(), null, { timeout: 6000 });
+    const doctor = doctorOf(before[chosen]);
+    const { guest } = JSON.parse(before[chosen]);
+    const met = await page.evaluate((d) => { const { game, clinic, belly } = window.debug; return d === 'dentist' ? game.state.patient.name : JSON.stringify((clinic ?? belly).state.head.look); }, doctor);
+    check(met === (doctor === 'dentist' ? guest.name : JSON.stringify(guest.head.look)), `${name}: somebody else is at the ${doctor}`);
+    await page.waitForTimeout(400);
+    await finish(doctor);
+    await places();
+    const after = await cards();
+    check(after.every((c, i) => (i === chosen ? doctorOf(c) !== doctor : c === before[i])), `${name}: after the ${doctor} ${after.map(doctorOf)} wait instead of ${before.map(doctorOf)}`);
+  }
+  const kept = await cards();
+  await page.reload();
+  await page.waitForSelector('html[data-ready=true]');
+  await page.click('#start');
+  await places();
+  check((await cards()).join() === kept.join(), `${name}: others wait after loading`);
 }
 
 /** Back to the start page from the options: only after a second tap, with profession and level still chosen. */
@@ -2015,6 +2081,9 @@ const tests = [
   () => puzzleTicks(1180, 820),
   () => puzzleTicks(667, 375),
   () => lobby(1180, 820),
+  () => hospital(1180, 820),
+  () => hospital(844, 390, ['Mia', 'Ben']),
+  () => hospital(667, 375),
   () => lobby(844, 390),
   () => homePhotos(),
   () => steadyHelp('dentist'),

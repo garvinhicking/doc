@@ -1,8 +1,8 @@
 # Dr. Wackelzahn
 
-Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr, ob ihr heute Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt, Schönheitschirurg oder in der Augen-Werkstatt seid. Es läuft im Browser, am besten auf einem Tablet im Querformat.
+Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr „Krankenhaus“ oder „Facharzt“. Im Krankenhaus warten fünf Leute auf fünf verschiedene Ärzte. Wen ihr hereinholt, der bestimmt, was ihr als Nächstes seid. Beim Facharzt klappt die Leiste auf, und ihr bleibt bei einem Beruf: Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt, Schönheitschirurg oder in der Augen-Werkstatt. Es läuft im Browser, am besten auf einem Tablet im Querformat.
 
-Nach jedem Besuch sucht ihr im Wartezimmer aus, wer als Nächstes drankommt. Wer nicht drankommt, bleibt sitzen, auch nach dem Neuladen, und nur ein Stuhl wird neu besetzt. „Alle raus!“ tauscht alle drei aus. Der kleine Stern unten rechts im Hauptmenü öffnet „Alle Puzzles“: jede Aufgabe aller Berufe einzeln, mit Häkchen, die auf dem Gerät bleiben.
+Nach jedem Besuch beim Facharzt sucht ihr im Wartezimmer aus, wer als Nächstes drankommt. Wer nicht drankommt, bleibt sitzen, auch nach dem Neuladen, und nur ein Stuhl wird neu besetzt. „Alle raus!“ tauscht alle drei aus. Der kleine Stern unten rechts im Hauptmenü öffnet „Alle Puzzles“: jede Aufgabe aller Berufe einzeln, mit Häkchen, die auf dem Gerät bleiben.
 
 ## Starten
 

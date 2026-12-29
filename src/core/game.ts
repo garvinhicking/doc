@@ -528,6 +528,11 @@ const STILL_SECONDS = 35;
 const EXCUSED_REACH = 60;
 const toothIn = (c: Contact): number => (c.kind === 'tooth' ? c.tooth : -1);
 
+/** What has to be kept of somebody who waits. */
+const cardOf = ({ patient, teeth, obstacle }: Guest): unknown => ({
+  look: patient.look, name: patient.name, returning: patient.returning, hard: patient.hard, obstacle: obstacle?.id ?? null, problems: teeth.flatMap((t, i) => (t.problem ? [[i, t.problem]] : [])),
+});
+
 export class Game {
   private readonly s: GameState;
   private readonly rng: Rng;
@@ -947,10 +952,30 @@ export class Game {
 
   /** The waiting room, to be kept on the device. Only who it is and what is wrong; no moments of this game. */
   get waiting(): unknown {
-    return this.seats.list.map((g) => g && {
-      look: g.patient.look, name: g.patient.name, returning: g.patient.returning, hard: g.patient.hard, obstacle: g.obstacle?.id ?? null,
-      problems: g.teeth.flatMap((t, i) => (t.problem ? [[i, t.problem]] : [])),
-    });
+    return this.seats.list.map((g) => g && cardOf(g));
+  }
+
+  /** Somebody for the hospital's waiting room. */
+  newcomer(): unknown { return cardOf(this.createGuest(this.s.patient.look)); }
+
+  /** Whoever is on a card, as they will sit in the chair; null if the card cannot be read. */
+  meet(card: unknown): Guest | null { return readSeats([card], (kept) => this.readGuest(kept))[0]!; }
+
+  /** Somebody is sent here from the hospital, before the first visit or after one. `player` is whose turn it is. */
+  admit(card: unknown, level: Level, players?: readonly string[], player = 0): boolean {
+    const { s } = this;
+    const guest = this.meet(card);
+    if (!guest || (s.phase !== 'title' && s.phase !== 'party')) return false;
+    if (s.phase === 'title') {
+      Object.assign(s, guest, { player });
+      this.dispatch({ type: 'start', level, ...(players && { players }) });
+      return true;
+    }
+    s.level = level;
+    // It goes to the other one as soon as somebody new comes in.
+    if (s.players.length) s.player = 1 - player;
+    this.bringIn(guest);
+    return true;
   }
 
   private readGuest({ look, name, returning, hard, obstacle, problems }: Record<string, unknown>): Guest | null {
@@ -972,11 +997,16 @@ export class Game {
   }
 
   private nextPatient(choice = -1): void {
-    const s = this.s;
-    const number = s.patientNumber + 1;
+    const { s } = this;
     this.remember();
     const guest = s.guests[choice] ?? this.createGuest(s.patient.look, this.seats.people);
     this.seats.take(guest);
+    this.bringIn(guest);
+  }
+
+  private bringIn(guest: Guest): void {
+    const { s } = this;
+    const number = s.patientNumber + 1;
     this.guises = this.guises.filter((id) => id !== guest.patient.look.guise);
     s.guests = [];
     Object.assign(s, guest);

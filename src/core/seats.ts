@@ -8,7 +8,9 @@ export const SEATS = 3;
 
 /** Who waits on which chair. Whoever is not called in stays; only empty chairs are taken by somebody new. */
 export class Seats<G extends object> {
-  private seats: (G | null)[] = Array.from({ length: SEATS }, () => null);
+  private seats: (G | null)[];
+
+  constructor(private readonly chairs = SEATS) { this.seats = Array.from({ length: chairs }, () => null); }
 
   /** Everybody by chair, null is empty. */
   get list(): readonly (G | null)[] { return this.seats; }
@@ -16,7 +18,7 @@ export class Seats<G extends object> {
 
   /** `create` makes somebody new and is told who is there already. */
   fill(create: (others: readonly G[]) => G): G[] {
-    for (let i = 0; i < SEATS; i++) this.seats[i] ??= create(this.people);
+    for (let i = 0; i < this.chairs; i++) this.seats[i] ??= create(this.people);
     return this.people;
   }
   /** Somebody is called in. */
@@ -26,7 +28,7 @@ export class Seats<G extends object> {
     this.put([]);
     return gone;
   }
-  put(list: readonly (G | null)[]): void { this.seats = Array.from({ length: SEATS }, (_, i) => list[i] ?? null); }
+  put(list: readonly (G | null)[]): void { this.seats = Array.from({ length: this.chairs }, (_, i) => list[i] ?? null); }
 }
 
 // --- reading what a device has kept -----------------------------------------------------------------------------------
@@ -56,8 +58,8 @@ export function isLook(value: unknown): value is Look {
 export const isHead = (value: unknown): value is Head => isLike(createHead(Rng.fromSeed(1)), value) && isLook((value as Head).look);
 
 /** Reads the chairs one by one; whoever cannot be read leaves an empty one. */
-export function readSeats<G>(raw: unknown, read: (value: Record<string, unknown>) => G | null): (G | null)[] {
-  return Array.from({ length: SEATS }, (_, i) => {
+export function readSeats<G>(raw: unknown, read: (value: Record<string, unknown>) => G | null, chairs = SEATS): (G | null)[] {
+  return Array.from({ length: chairs }, (_, i) => {
     const value: unknown = Array.isArray(raw) ? raw[i] : null;
     return typeof value === 'object' && value !== null ? read(value as Record<string, unknown>) : null;
   });

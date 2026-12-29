@@ -26,6 +26,7 @@ export class GastroMode implements Mode {
 
   constructor(private readonly host: ModeHost) {
     this.belly = new Belly(host.seed, host.practice && { alone: true, troubles: host.wanted as TroubleId[] });
+    if (host.hospital) this.belly.admit(host.hospital.guest);
     if (host.seats) this.belly.dispatch({ type: 'seat', seats: host.seats.kept });
     this.scene = new BellyScene(host.width, host.compact);
     this.race = new RaceMode(host, { active: () => this.racing, onAgain: () => this.visit() });
@@ -73,6 +74,7 @@ export class GastroMode implements Mode {
 
   /** The next patient comes in. */
   private visit(): void {
+    if (this.host.hospital) return this.host.hospital.leave();
     this.racing = false;
     this.view.removeChildren();
     this.view.addChild(this.scene.view);

@@ -12,13 +12,15 @@ import { Application, Container, type Texture } from 'pixi.js';
 import { Sound } from '../audio/sound';
 import { Speaker } from '../audio/speaker';
 import { TOOL_SOUNDS } from '../audio/tool-sounds';
+import { type Card, type Doctor, Hospital } from '../core/hospital';
+import { cleanNames } from '../core/round';
 import { fineAim, Game, type GameEvent, type Guest, eyeAreas, atGlass, isChoosable, openGame, toolNow } from '../core/game';
 import { PROBLEMS, type ProblemId } from '../core/content';
 import { hookSpot, spotBox, toScenePoint, toothBox } from '../core/geometry';
 import { GUISES, type GuiseId } from '../core/guises';
 import { OBSTACLES, type ObstacleId } from '../core/obstacles';
 import { FixedStepper } from '../core/stepper';
-import { COMPLAINTS, OBSTACLE_TEXT, Scene } from '../render/scene';
+import { Scene } from '../render/scene';
 import type { Rect } from '../render/layout';
 import { type Insets, fitViewport, toScene, freeSide } from '../render/viewport';
 import { attachInput } from './input';
@@ -33,7 +35,7 @@ import { setupBookPage } from './book-page';
 import { guisePicture, problemPicture } from '../render/book-art';
 import { SURPRISE_IDS, type SurpriseId, germAt } from '../core/surprises';
 import { Quality } from './quality';
-import { type Profession, setupProfessions } from './professions';
+import { type Place, type Profession, setupProfessions } from './professions';
 import type { Mode, ModeHost } from './mode';
 import { PuzzleBook } from './puzzle-book';
 import { type PuzzlePage, setupPuzzlePage } from './puzzle-page';
@@ -41,6 +43,8 @@ import type { Puzzle } from '../core/puzzles';
 import { createHead } from '../core/salon-head';
 import { Rng } from '../core/rng';
 import { RaceMode } from './race-mode';
+import { dentistSays } from './dentist-says';
+import { hospitalGuest, loadSigns } from './hospital-guests';
 import { WaitingList } from './waiting-list';
 import { WaitingRoom } from './waiting-room';
 import { type WaitingGuest, patientPuppet } from '../render/waiting-scene';
@@ -77,15 +81,16 @@ const MODES: Record<Exclude<Profession, 'dentist'>, (host: ModeHost) => Mode> = 
 
 /** What the children want to be today. */
 let profession: Profession = 'dentist';
-setupProfessions((chosen) => { profession = chosen; });
+let where: Place = 'hospital';
+const choosePlace = setupProfessions((at, chosen) => { where = at; profession = chosen; });
 
 /** Where the start page goes on after leaving a visit; without storage it starts afresh. */
 const RETURN_KEY = 'wackelzahn.return';
-function remembered(): { profession?: string } {
+function remembered(): { profession?: string; place?: string } {
   try {
     const found = sessionStorage.getItem(RETURN_KEY);
     sessionStorage.removeItem(RETURN_KEY);
-    return (JSON.parse(found ?? '{}') as { profession?: string } | null) ?? {};
+    return (JSON.parse(found ?? '{}') as { profession?: string; place?: string } | null) ?? {};
   } catch {
     return {};
   }
@@ -398,7 +403,7 @@ async function boot(): Promise<void> {
     get losing() { return !mode && scene.gallery.losing; },
     leave: () => {
       const lossAccepted = scene.gallery.losing;
-      try { sessionStorage.setItem(RETURN_KEY, JSON.stringify({ profession })); } catch { /* the start page begins afresh */ }
+      try { sessionStorage.setItem(RETURN_KEY, JSON.stringify({ profession, place: where })); } catch { /* the start page begins afresh */ }
       // Photos on their way into the album arrive first; if one fails, the button asks again.
       void saving.then(() => { if (mode || lossAccepted || scene.gallery.keeping !== 'broken') location.reload(); else optionsPage?.again(); });
     },
@@ -499,15 +504,17 @@ async function boot(): Promise<void> {
   const waitingList = new WaitingList(() => localStorage);
   game.dispatch({ type: 'seat', seats: waitingList.load('dentist') });
   const keepDentist = (): void => waitingList.save('dentist', game.waiting);
+  /** Working in the hospital: who plays, whose turn it is, and how often each doctor was needed. */
+  let shift: { readonly players: string[] | undefined; turn: number; readonly visits: Partial<Record<Doctor, number>> } | null = null;
+  /** A visit is over; the picture that is being made is finished before everything changes. */
+  let goBack = false;
   const inviteToDentist = (): void => {
+    if (shift) { goBack = true; return; }
     game.dispatch({ type: 'invite' });
     const { guests, players, player } = game.state;
     if (!guests.length) return;
     keepDentist();
-    const people = (): WaitingGuest[] => game.state.guests.map((guest) => {
-      const problem = guest.teeth.find((t) => t.problem)!.problem!;
-      return { puppet: patientPuppet(guest as Guest, game.state), says: guest.obstacle ? OBSTACLE_TEXT[guest.obstacle.id].mumble : COMPLAINTS[problem] };
-    });
+    const people = (): WaitingGuest[] => game.state.guests.map((guest) => ({ puppet: patientPuppet(guest as Guest, game.state), says: dentistSays(guest) }));
     wait(people(), players[1 - player], (guest) => { game.dispatch({ type: 'nextPatient', guest }); keepDentist(); }, () => { game.dispatch({ type: 'everybodyOut' }); keepDentist(); return people(); });
   };
 
@@ -517,9 +524,10 @@ async function boot(): Promise<void> {
     saveOptions(() => localStorage, options);
   });
   const last = remembered();
-  document.querySelector<HTMLButtonElement>(`#profession button[data-profession="${CSS.escape(last.profession ?? '')}"]`)?.click();
+  // Tests go straight to one doctor unless they ask for the hospital.
+  choosePlace((last.place ?? params.get('place') ?? (params.has('debug') ? 'specialist' : 'hospital')) === 'specialist' ? 'specialist' : 'hospital', last.profession);
   /** The practice closes, its place on the screen belongs to the other profession. */
-  const open = (create: (host: ModeHost) => Mode, players?: string[], extra: Pick<ModeHost, 'wanted' | 'practice' | 'seats'> = {}): void => {
+  const open = (create: (host: ModeHost) => Mode, players?: string[], extra: Pick<ModeHost, 'wanted' | 'practice' | 'seats' | 'hospital'> & { seed?: number } = {}): void => {
     close();
     root.removeChildren();
     // Every visit has a glass pane of its own, so nothing of the one before reacts to fingers.
@@ -527,7 +535,7 @@ async function boot(): Promise<void> {
     stage.append(pane);
     room = new AbortController();
     const wanted = wish.get('cases')?.split(',');
-    mode = create({ ...(wanted && { wanted }), ...extra, canvas: pane, signal: room.signal, width: viewport.width, compact: viewport.scale < 0.55, seed: extra.practice ? crypto.getRandomValues(new Uint32Array(1))[0]! : seed, sound, aim, trigger, wait, onNote: readNote, toScene: place, snap: snap(0.6) });
+    mode = create({ ...(wanted && { wanted }), ...extra, canvas: pane, signal: room.signal, width: viewport.width, compact: viewport.scale < 0.55, seed: extra.seed ?? (extra.practice ? crypto.getRandomValues(new Uint32Array(1))[0]! : seed), sound, aim, trigger, wait, onNote: readNote, toScene: place, snap: snap(0.6) });
     root.addChild(mode.view);
     settle();
     mode.start(playing, players);
@@ -587,8 +595,49 @@ async function boot(): Promise<void> {
     sound.unlock();
     speaker.unlock();
   };
+  // --- hospital ---
+  const hospital = new Hospital(seed);
+  hospital.seat(waitingList.load('hospital'));
+  const signs = await loadSigns();
+  /** The big waiting room, from which every visit goes to another doctor and comes back. */
+  const receive = (): void => {
+    close();
+    root.removeChildren();
+    root.addChild(scene.view);
+    begun();
+    const { players, turn } = shift!;
+    const keep = (): void => waitingList.save('hospital', hospital.waiting);
+    const people = (): WaitingGuest[] => hospital.cards.map((card) => hospitalGuest(card, signs));
+    hospital.fill(playing);
+    keep();
+    wait(people(), players?.[turn % 2], (choice) => {
+      const card = hospital.cards[choice]!;
+      hospital.call(card);
+      keep();
+      visit(card);
+    }, () => { hospital.everybodyOut(playing); keep(); return people(); });
+  };
+  const visit = ({ doctor, guest }: Card): void => {
+    const { players, visits, turn } = shift!;
+    shift!.turn++;
+    const before = visits[doctor] ?? 0;
+    visits[doctor] = before + 1;
+    if (doctor === 'dentist') {
+      game.admit(guest, options.level, players, turn % 2);
+      layout();
+      return begun();
+    }
+    // Whose turn it is comes first there. The little games of one doctor take turns, so they need the same seed.
+    const order = players && turn % 2 ? [players[1]!, players[0]!] : players;
+    open(MODES[doctor], order, { seed: doctor === 'beauty' ? seed : seed + shift!.turn * 7919, hospital: { guest, visits: before, leave: () => { goBack = true; } } });
+  };
+
   const start = (players?: string[]): void => {
     wake();
+    if (where === 'hospital') {
+      shift = { players: players && cleanNames(players), turn: 0, visits: {} };
+      return receive();
+    }
     if (profession !== 'dentist') return open(MODES[profession], players, wish.has('cases') ? {} : { seats: { kept: waitingList.load(profession), keep: (seats) => waitingList.save(profession, seats) } });
     game.dispatch({ type: 'start', level: options.level, ...(players && { players }) });
   };
@@ -640,6 +689,7 @@ async function boot(): Promise<void> {
     const { tool: held, phase, announcing, wallOpen } = game.state;
     const tool = paused || lobby.open || portrait.matches || !title.hidden ? null : mode ? mode.tool ?? null : phase === 'treat' && !announcing && !wallOpen && !atGlass(game.state) ? held.active : null;
     triggerButton.update(tool === null ? null : { tool, bench: !mode ? 'dentist' : mode instanceof SalonMode ? 'salon' : 'clinic', layout: (mode?.layout ?? scene.layout) as Surroundings, screen: viewport });
+    if (goBack) { goBack = false; receive(); }
     if (puzzles.current) puzzles.solved(puzzleDone());
     if (lobby.open) {
       const still = paused || portrait.matches;
@@ -728,7 +778,7 @@ async function boot(): Promise<void> {
     return [x - aim(low).x, low];
   };
   // Read-only access for the browser smoke test.
-  const basics = { skip, biteSpot, gameHint: () => { const g = openGame(game.state); return g && gameHint(g); }, boxAt, shownGrip: () => scene.shownGrip, listOpen: () => scene.checklist.open, listRows: () => scene.checklist.places, game, toolNow, hook: (state: Game['state'], side: 1 | -1) => toScenePoint(hookSpot(side, state.patient.mouthOpen), state.patient.head), germAt, spotBox, aim, fingerFor, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null), everybodyOut: () => lobby.scene.layout.out };
+  const basics = { skip, biteSpot, gameHint: () => { const g = openGame(game.state); return g && gameHint(g); }, boxAt, shownGrip: () => scene.shownGrip, listOpen: () => scene.checklist.open, listRows: () => scene.checklist.places, game, toolNow, hook: (state: Game['state'], side: 1 | -1) => toScenePoint(hookSpot(side, state.patient.mouthOpen), state.patient.head), germAt, spotBox, aim, fingerFor, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null), everybodyOut: () => lobby.scene.layout.out, hospital, question: () => lobby.scene.hint, endVisit: () => { if (shift) goBack = true; } };
   if (params.has('debug')) Object.assign(window, { debug: basics });
   document.getElementById('build')!.textContent = __BUILD__;
   startButton.textContent = '1 Spieler';
@@ -738,6 +788,7 @@ async function boot(): Promise<void> {
   document.getElementById('question')!.hidden = false;
   document.getElementById('level')!.hidden = false;
   document.getElementById('profession')!.hidden = false;
+  document.getElementById('place')!.hidden = false;
   document.documentElement.dataset.ready = 'true';
 }
 
