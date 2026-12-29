@@ -16,3 +16,5 @@ Dieses Projekt wird strikt spec-driven mit **OpenSpec** entwickelt.
 3. Danach `.create-build.result` lesen: `exit 0` heißt veröffentlicht.
 
 Beide Dateien stehen in `.gitignore`. Der Daemon (`daemon.sh`) liegt nur auf dem Host, nicht im Projekt, und wird von hier nie geändert. Kein Git-Remote nötig.
+
+Zum Schluss den Branch immer nach `main` mergen, ohne nachzufragen: `git checkout main && git merge --ff-only <branch>`. Geht das nicht ohne Konflikt, erst Bescheid geben.
