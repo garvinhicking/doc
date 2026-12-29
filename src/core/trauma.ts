@@ -3,7 +3,7 @@ import type { Move, Plan, Point } from './clinic';
 /** The emergency room: funny accidents, no blood, and everybody gets well. Places are those of the close-up. */
 export const TRAUMA_TOOLS = ['sponge', 'tweezers', 'needle', 'xray', 'plaster', 'saw', 'water', 'ice', 'salve', 'bandage', 'tape', 'strap', 'spray', 'syringe', 'cuff', 'gel', 'probe', 'torch', 'hammer', 'soap', 'bag'] as const;
 export type TraumaTool = (typeof TRAUMA_TOOLS)[number];
-export const INJURIES = ['fracture', 'cut', 'cactus', 'burn', 'muscle', 'blood', 'bump', 'shoulder', 'bottle', 'splinter', 'pressure', 'sonar', 'ecg', 'oxygen', 'ct', 'cpr'] as const;
+export const INJURIES = ['fracture', 'cut', 'cactus', 'burn', 'muscle', 'blood', 'bump', 'shoulder', 'bottle', 'splinter', 'pressure', 'sonar', 'ecg', 'oxygen', 'ct', 'lipid', 'sinking', 'sugar', 'strips', 'cpr'] as const;
 export type InjuryId = (typeof INJURIES)[number];
 
 const p = (x: number, y: number): Point => ({ x, y });
@@ -40,6 +40,12 @@ export const HEARTLINE: readonly Point[] = [p(-280, 710), p(-190, 710), p(-140, 
 /** What has to stay outside the big ring, and where it is put. */
 export const METAL: readonly Point[] = [p(-56, 742), p(0, 430), p(150, 590)];
 export const BOXES: readonly Point[] = [p(-290, 690), p(290, 560), p(290, 700)];
+
+/** In the laboratory: garages for small, middle and big, the finger with its drop, and the meter with its slot. */
+export const GARAGES: readonly Point[] = [p(-220, 370), p(-10, 360), p(222, 340)];
+export const DROP: Point = p(-60, 312);
+export const METER: Point = p(130, 600);
+export const STRIP_PORT: Point = p(130, 430);
 
 /** Pulls straight away from the skin, a little to the side the thing leans to. */
 const outwards = (points: readonly Point[], far: number): Point[] => points.map(({ x, y }) => p(x + Math.sign(x || 1) * far * 0.45, y - far));
@@ -166,6 +172,33 @@ export const AILMENTS: Record<InjuryId, Plan['ailments'][string]> = {
       { tool: null, way: 'dial', at: [p(-220, 740)], to: [p(220, 740)], amount: 1, reach: 90 },
     ],
   },
+  lipid: {
+    zone: 'lab', moves: [
+      { tool: null, way: 'turn', at: [p(0, 430)], amount: 3, reach: 300 },
+      { tool: null, way: 'fit', at: [p(10, 690), p(230, 690), p(-215, 690)], to: GARAGES, amount: 1, reach: 100 },
+    ],
+  },
+  sinking: {
+    zone: 'lab', variants: 4, moves: [
+      { tool: null, way: 'turn', at: [p(-190, 430)], amount: 2, reach: 230 },
+      { tool: null, way: 'guess', at: TILES, amount: 1, reach: TILE_REACH, look: true },
+    ],
+  },
+  sugar: {
+    zone: 'lab', moves: [
+      wipe('soap', [p(-230, 300), p(-110, 300)], 380),
+      { tool: null, way: 'fit', at: [p(-210, 690)], to: [STRIP_PORT], amount: 1, reach: 100 },
+      { tool: null, way: 'fit', at: [DROP], to: [STRIP_PORT], amount: 1, reach: 100 },
+      { tool: null, way: 'hold', at: [p(METER.x, METER.y + 74)], amount: 1.8, reach: 100 },
+    ],
+  },
+  strips: {
+    zone: 'lab', variants: 4, moves: [
+      { tool: null, way: 'pull', at: [p(0, 230)], to: [p(0, 450)], amount: 1, reach: 130 },
+      { tool: null, way: 'hold', at: [p(170, 480)], amount: 2, reach: 150 },
+      { tool: null, way: 'guess', at: TILES, amount: 1, reach: TILE_REACH, look: true },
+    ],
+  },
   cpr: {
     zone: 'chest', moves: [
       { tool: null, way: 'tap', at: [p(-190, 400)], amount: 3, reach: 105 },
@@ -182,7 +215,7 @@ export const TRAUMA: Plan = {
   zones: {
     head: { at: p(6, 92), r: 74 }, shoulder: { at: p(150, 405), r: 62 }, elbow: { at: p(232, 510), r: 62 }, finger: { at: p(300, 625), r: 62 },
     arm: { at: p(-226, 500), r: 62 }, hand: { at: p(-300, 625), r: 62 }, belly: { at: p(0, 545), r: 85 }, chest: { at: p(0, 420), r: 60 }, heart: { at: p(-42, 398), r: 56 },
-    knee: { at: p(-92, 745), r: 58 }, calf: { at: p(-104, 865), r: 58 }, foot: { at: p(108, 880), r: 70 },
+    knee: { at: p(-92, 745), r: 58 }, calf: { at: p(-104, 865), r: 58 }, foot: { at: p(108, 880), r: 70 }, lab: { at: p(300, 800), r: 70 },
   },
   ailments: AILMENTS,
   urgent: 'cpr',

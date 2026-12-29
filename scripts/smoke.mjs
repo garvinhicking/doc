@@ -1391,7 +1391,7 @@ async function clinic(name, profession, width, height, query, cases, after, dire
   const button = await page.evaluate(() => { const r = window.debug.clinicLayout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
   await touch('touchStart', button);
   await touch('touchEnd');
-  await after?.({ page, touch, client, wait, name });
+  await (after ?? (profession === 'trauma' && cases !== 'cpr' ? lab : null))?.({ page, touch, client, wait, name });
   // The ambulance does not wait for a choice.
   await page.waitForFunction(() => window.debug.waiting() || window.debug.clinic.state.patient === 2, null, { timeout: 6000 });
   if (await page.evaluate(() => window.debug.waiting())) await callIn(page, name);
@@ -1661,7 +1661,7 @@ async function leafThrough(part, parts) {
     const bad = await page.evaluate(async () => {
       const d = window.debug;
       const id = d.puzzles().id;
-      const s = () => (d.playing?.() ? (d.mine ?? d.parade ?? d.hunt ?? d.recall ?? d.beautyGame)().state : d.clinic ?? d.salon ?? (d.belly ? d.belly : d.race) ?? d.game).state ?? { time: performance.now() };
+      const s = () => (d.playing?.() ? (d.mine ?? d.parade ?? d.hunt ?? d.recall ?? d.lab ?? d.beautyGame)().state : d.clinic ?? d.salon ?? (d.belly ? d.belly : d.race) ?? d.game).state ?? { time: performance.now() };
       const at = s().time;
       // A busy computer draws late, a dead picture never.
       for (let n = 0; n < 40 && !(s().time > at); n++) d.skip(50, false);
@@ -1827,6 +1827,52 @@ async function recall({ page, touch, client, wait, name }) {
   const button = await page.evaluate(() => { const r = window.debug.finaleLayout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
   await touch('touchStart', button);
   await touch('touchEnd');
+}
+
+/** Any of the games in the laboratory with real touches, just as the help says, up to the stars. */
+async function labPlay({ page, touch, client, wait, name }) {
+  await page.waitForFunction(() => window.debug.playing?.() && window.debug.lab().state.phase === 'play', null, { timeout: 5000 });
+  const look = () => page.evaluate(() => { const l = window.debug.lab(); return { phase: l.state.phase, at: l.next() }; });
+  let down = false;
+  for (const from = Date.now(); Date.now() - from < 45000;) {
+    const { phase, at } = await look();
+    if (phase === 'done') break;
+    if (down && !at?.hold) { await touch('touchEnd'); down = false; continue; }
+    if (!at) { await wait(60); continue; }
+    await touch(down ? 'touchMove' : 'touchStart', await client(at.x, at.y));
+    down = true;
+    if (at.hold) await wait(25);
+    if (!at.hold) { await touch('touchEnd'); down = false; await wait(30); }
+  }
+  const { phase, stars, kind } = await page.evaluate(() => { const l = window.debug.lab(); return { phase: l.state.phase, stars: l.state.stars, kind: l.kind }; });
+  check(phase === 'done' && stars >= 1, `${name}: ${kind} ends ${phase} with ${stars} stars`);
+}
+async function lab(tools) {
+  await labPlay(tools);
+  const { page, touch } = tools;
+  await tools.wait(1300);
+  const button = await page.evaluate(() => { const r = window.debug.finaleLayout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  await touch('touchStart', button);
+  await touch('touchEnd');
+}
+/** One of them straight from the list, turned to another size in between. */
+async function labGame(title, width, height) {
+  const name = `${title} ${width}`;
+  const { page, jump, ticked } = await puzzleMode(name, width, height);
+  await jump(title);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+  const client = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
+  const wait = (ms) => page.waitForTimeout(ms);
+  await wait(300);
+  check(!(await ticked()), `${name}: done before it began`);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await wait(150);
+  await page.setViewportSize({ width, height });
+  await wait(150);
+  await labPlay({ page, touch, client, wait, name });
+  await wait(300);
+  check(await ticked(), `${name}: no tick in the list`);
 }
 
 /** The wrinkle chase: two fingers tuck two wrinkles behind two ears, a tap makes one hop, and the visit ends. */
@@ -2131,6 +2177,15 @@ const tests = [
   () => clinic('examsPhone', 'trauma', 667, 375, '&seed=8', 'pressure,oxygen'),
   () => clinic('exams', 'trauma', 1180, 820, '&seed=9', 'ct,sonar,pressure'),
   () => clinic('aimBlood', 'trauma', 844, 390, '&seed=6', 'blood', undefined, false, true),
+  () => labGame('Zellen zählen', 844, 390),
+  () => labGame('Farben mischen', 1180, 820),
+  () => labGame('Klumpen-Party', 667, 375),
+  () => labGame('Zellen-Safari', 844, 390),
+  () => labGame('Flickennetz', 667, 375),
+  () => clinic('labTable', 'trauma', 1180, 820, '&seed=3', 'lipid'),
+  () => clinic('labSugar', 'trauma', 667, 375, '&seed=4', 'sugar'),
+  () => clinic('labStrips', 'trauma', 844, 390, '&seed=5', 'strips'),
+  () => clinic('labSinking', 'trauma', 844, 390, '&seed=6', 'sinking'),
   () => clinic('traumaPhone', 'trauma', 844, 390, '&seed=6', 'fracture'),
   () => clinicPair('trauma'),
   () => faint(),

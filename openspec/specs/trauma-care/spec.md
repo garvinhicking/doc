@@ -7,7 +7,7 @@ Beschreibt Unfälle, Verletzungen, Werkzeuge und den Notfall des Unfallchirurgen
 ## Requirements
 
 ### Requirement: Unfälle
-Jeder Patient MUST einen lustigen Unfallhergang nennen. Es SHALL mindestens diese Verletzungen geben: Knochenbruch, Schnittwunde, Kaktusstacheln, Verbrennung, Muskelriss, Beule, ausgekugelte Schulter, Finger in der Flasche. Dazu SHALL es Blutabnehmen, Reflexprüfung, Blutdruck, Ultraschall, EKG, Sauerstoffmessung und CT geben. Darstellungen MUST NOT Blut oder offene Wunden zeigen.
+Jeder Patient MUST einen lustigen Unfallhergang nennen. Es SHALL mindestens diese Verletzungen geben: Knochenbruch, Schnittwunde, Kaktusstacheln, Verbrennung, Muskelriss, Beule, ausgekugelte Schulter, Finger in der Flasche. Dazu SHALL es Blutabnehmen, Reflexprüfung, Blutdruck, Ultraschall, EKG, Sauerstoffmessung und CT geben, am Labortisch Fett-Taxis, Blutsenkung, Blutzucker und Teststreifen. Darstellungen MUST NOT Blut oder offene Wunden zeigen.
 
 #### Scenario: Neuer Patient
 - **WHEN** ein Patient hereinkommt
@@ -91,3 +91,14 @@ Vor dem CT MUST alles aus Metall abgelegt werden. Dann MUST der Patient in den R
 #### Scenario: Scharf gestellt
 - **WHEN** der Regler an der richtigen Stelle losgelassen wird
 - **THEN** ist zu sehen, was im Kopf los ist
+
+### Requirement: Labortisch
+Am Tisch neben dem Patienten MUST es vier Aufgaben geben: Fett-Taxis (schleudern, dann nach Größe einparken), Blutsenkung (Uhr vordrehen, dann ablesen, wie weit die Zellen gesunken sind), Blutzucker (Hände waschen, Streifen einstecken, Tropfen auftupfen, warten) und Teststreifen (eintauchen, warten, Farben vergleichen). Sie MUST NOT Werte als gut oder schlecht bewerten.
+
+#### Scenario: Blutzucker
+- **WHEN** der Finger noch klebrig von Marmelade ist
+- **THEN** muss er zuerst gewaschen werden
+
+#### Scenario: Blutsenkung
+- **WHEN** die Uhr vorgedreht wird
+- **THEN** sinken die Zellen langsam nach unten

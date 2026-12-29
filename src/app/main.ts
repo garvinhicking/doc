@@ -48,15 +48,13 @@ import { hospitalGuest, loadSigns } from './hospital-guests';
 import { WaitingList } from './waiting-list';
 import { WaitingRoom } from './waiting-room';
 import { type WaitingGuest, patientPuppet } from '../render/waiting-scene';
-import { ClinicMode } from './clinic-mode';
 import { EntMode } from './ent-mode';
 import { SkinMode } from './skin-mode';
 import { BeautyMode } from './beauty-mode';
 import { setupChangelog } from './changelog';
 import { NeuroMode } from './neuro-mode';
 import { OpticsMode } from './optics-mode';
-import { TRAUMA } from '../core/trauma';
-import { TRAUMA_ART } from '../render/trauma-art';
+import { TraumaMode } from './trauma-mode';
 import { GastroMode } from './gastro-mode';
 import { SalonMode } from './salon-mode';
 
@@ -79,7 +77,7 @@ const MODES: Record<Exclude<Profession, 'dentist'>, (host: ModeHost) => Mode> = 
   optics: (host) => new OpticsMode(host),
   neuro: (host) => new NeuroMode(host),
   beauty: (host) => new BeautyMode(host),
-  trauma: (host) => new ClinicMode(host, TRAUMA, TRAUMA_ART),
+  trauma: (host) => new TraumaMode(host),
 };
 
 /** What the children want to be today. */

@@ -15,3 +15,12 @@ export function finaleAfter(visit: number, count: number, seed: number): number 
   }
   return round[visit % count]!;
 }
+
+/** Counts what has really been played, so that a visit without a little game skips nothing. */
+export class Turns {
+  private played = 0;
+  private seed: number | null = null;
+  constructor(private readonly count: number) {}
+  /** The first seed settles the order. */
+  next(seed: number): number { this.seed ??= seed; return finaleAfter(this.played++, this.count, this.seed); }
+}

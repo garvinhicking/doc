@@ -54,7 +54,9 @@ Wem beim Rennen schwindelig wird, der schaltet in den Optionen „Weniger wackel
 2. Unten liegt, was hier gebraucht wird, bei „Knifflig“ auch einiges, das nicht hilft. Der Zettel nennt den nächsten Schritt, das Fragezeichen zeigt ihn.
 3. Untersucht wird auch: Blut abnehmen (Ader ertasten, genau treffen, langsam aufziehen), Blutdruck, Ultraschall, EKG, Sauerstoff-Krokodil und CT im Riesen-Donut.
 4. Knochen puzzeln, Gips bemalen, Stacheln ziehen, nähen, verbinden: Gearbeitet wird mit dem Werkzeug oder dem bloßen Finger.
-5. Manchmal kippt jemand um oder kommt mit Blaulicht: nachsehen, 112 wählen, 30 Mal im Takt drücken, zwei Mal beatmen. Das gelingt immer.
+5. Am Labortisch parkt ihr Fett-Taxis, lest die Blutsenkung ab, messt Blutzucker und vergleicht Teststreifen.
+6. Nach jedem Besuch ohne Notfall geht es ins Blutlabor, immer mit einem anderen Spiel: Zellen zählen, Farben mischen, Klumpen-Party (Blutgruppe), Zellen-Safari oder Flickennetz.
+7. Manchmal kippt jemand um oder kommt mit Blaulicht: nachsehen, 112 wählen, 30 Mal im Takt drücken, zwei Mal beatmen. Das gelingt immer.
 
 Das Spiel ersetzt keinen Erste-Hilfe-Kurs.
 
