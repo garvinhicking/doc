@@ -106,6 +106,9 @@ function remembered(): { profession?: string; place?: string } {
 /** Back to the start page, with the same choice as before. */
 function goHome(): void {
   try { sessionStorage.setItem(RETURN_KEY, JSON.stringify({ profession, place: where })); } catch { /* the start page begins afresh */ }
+  // A link to a single puzzle would lead straight back into it.
+  const address = new URL(location.href);
+  if (address.searchParams.has('puzzle')) { address.searchParams.delete('puzzle'); history.replaceState(null, '', address); }
   location.reload();
 }
 
@@ -580,6 +583,9 @@ async function boot(): Promise<void> {
   const show = (puzzle: Puzzle): void => {
     if (!title.hidden) wake();
     const { profession: who, task } = puzzle;
+    // Whoever came by a link keeps an address that fits what is on the screen.
+    const address = new URL(location.href);
+    if (address.searchParams.has('puzzle')) { address.search = address.search.replace(/([?&]puzzle=)[^&]*/, `$1${puzzle.id}`); history.replaceState(null, '', address); }
     fit();
     if (who === 'dentist') {
       close();
@@ -808,6 +814,17 @@ async function boot(): Promise<void> {
   document.getElementById('level')!.hidden = false;
   document.getElementById('profession')!.hidden = false;
   document.getElementById('place')!.hidden = false;
+  const linked = params.get('puzzle');
+  if (linked && puzzles.start(linked)) {
+    // Nobody has touched anything yet, and browsers only allow sound and full screen after that.
+    const first = new AbortController();
+    for (const type of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(type, () => {
+      // Not everything counts for the browser, Escape for example.
+      if (navigator.userActivation?.isActive === false) return;
+      first.abort();
+      wake();
+    }, { signal: first.signal, capture: true });
+  }
   document.documentElement.dataset.ready = 'true';
 }
 

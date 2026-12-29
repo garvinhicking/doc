@@ -1,6 +1,7 @@
 /** What is new, told roughly, the newest first. `build` is the first one that has it. */
 export interface Release { build: number; date: string; title: string; points: readonly string[] }
 export const CHANGELOG: readonly Release[] = [
+  { build: 124, date: '29.12.2026', title: 'Links auf Spiele', points: ['Ein Link kann ein einzelnes Puzzle öffnen, zum Beispiel „Ass Zero“'] },
   { build: 123, date: '29.12.2026', title: 'Volles Weltall', points: ['Rettungsraumschiff: 38 neue Hindernisse, viele bewegen sich'] },
   { build: 121, date: '29.12.2026', title: 'Rettungsfahrt', points: ['Unfallchirurg: Oft beginnt der Besuch mit Krankenwagen, Boot, Hubschrauber, Schlitten oder Raumschiff', 'Drei Spuren, 64 schräge Hindernisse, Beulen und ein Engel', 'Alle fünf Fahrten auch einzeln unter „Alle Puzzles“'] },
   { build: 120, date: '29.12.2026', title: 'Direkter und klarer', points: ['„Ass Zero“ bei „Sehr leicht“: Das Licht folgt dem Finger direkt, halb so lange Strecke', '„Ass Zero“: Polypen kommen ohne Ruckeln näher, Darmwand ohne Bildfehler', 'Zahnarzt bei „Sehr leicht“: Der ganze Zahn hat einen leuchtenden Umriss'] },

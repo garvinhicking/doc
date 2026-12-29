@@ -4,6 +4,8 @@ Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem 
 
 Nach jedem Besuch beim Facharzt sucht ihr im Wartezimmer aus, wer als Nächstes drankommt. Wer nicht drankommt, bleibt sitzen, auch nach dem Neuladen, und nur ein Stuhl wird neu besetzt. „Alle raus!“ tauscht alle drei aus. Der kleine Stern unten rechts im Hauptmenü öffnet „Alle Puzzles“: jede Aufgabe aller Berufe einzeln, mit Häkchen, die auf dem Gerät bleiben.
 
+Jedes Puzzle lässt sich verlinken: `?puzzle=race/race` hinter der Adresse öffnet direkt „Ass Zero“. Die Kennungen stehen in `tests/core/__snapshots__/puzzles.test.ts.snap`.
+
 ## Starten
 
 Voraussetzung ist Node.js 24.

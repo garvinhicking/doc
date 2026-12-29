@@ -15,6 +15,8 @@ export interface PuzzlePage {
   /** The list lies above the game. */
   readonly open: boolean;
   next(): void;
+  /** Opens the one with this id, as in a link; returns whether there is one. */
+  start(id: string): boolean;
   /** Told for every frame whether the current puzzle is done. */
   solved(done: boolean): void;
 }
@@ -93,6 +95,11 @@ export function setupPuzzlePage(book: PuzzleBook, host: PuzzleHost): PuzzlePage 
     get current() { return puzzles[at] ?? null; },
     get open() { return !list.hidden; },
     next: () => go(at + 1),
+    start: (id) => {
+      const index = puzzles.findIndex((p) => p.id === id);
+      if (index >= 0) go(index);
+      return index >= 0;
+    },
     solved: (done) => {
       const puzzle = puzzles[at];
       if (!puzzle || !done || bar.classList.contains('fresh')) return;

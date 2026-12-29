@@ -1685,8 +1685,8 @@ async function home(profession, width, height) {
     await p.click('#start');
   });
   await page.click('#gear');
-  await page.click('#options .home');
-  await page.click('#options .home');
+  // Both at once: on a busy computer two clicks of their own may be more than a second apart, and that is no double tap.
+  await page.evaluate(() => { const home = document.querySelector('#options .home'); home.click(); home.click(); });
   await page.waitForTimeout(400);
   check(!(await page.isVisible('#title')), `${name}: a double tap already leaves`);
   // Nothing may lie on top of each other or stick out, not even the longer question.
@@ -1983,6 +1983,32 @@ async function ride(width, height, angel) {
   await page.waitForTimeout(300);
   check((await who() === before) !== Boolean(angel), `${name}: ${angel ? 'the angel' : 'somebody else'} is treated`);
   check(await page.evaluate(() => !window.debug.playing() && ['over', 'alarm', 'near'].includes(window.debug.clinic.state.phase) && window.debug.clinic.state.cases.length > 0), `${name}: no treatment afterwards`);
+}
+/** A link opens a single puzzle at once; the way home leads to the start page, and so does a link to nowhere. */
+async function puzzleLink() {
+  const page = await open('puzzleLink', () => { Element.prototype.requestFullscreen = undefined; }, '&puzzle=race/race', async () => undefined);
+  check(await page.textContent('#puzzlebar .name') === 'Ass Zero: das Rennen', `puzzleLink: opens ${await page.textContent('#puzzlebar .name')}`);
+  await page.waitForFunction(() => window.debug.race.state.phase === 'drive', null, { timeout: 8000 });
+  await page.touchscreen.tap(500, 400);
+  // Leafing on changes the address, so loading again stays there; the dentist can be linked, too.
+  await page.click('#puzzlebar .next');
+  const [name, address] = [await page.textContent('#puzzlebar .name'), page.url()];
+  check(address.includes('puzzle=') && !address.includes('puzzle=race/race'), `puzzleLink: the address stays ${address}`);
+  await page.reload();
+  await page.waitForSelector('html[data-ready=true]');
+  check(await page.textContent('#puzzlebar .name') === name, 'puzzleLink: loading again leads somewhere else');
+  await page.goto(`${url}&puzzle=dentist/cavity`);
+  await page.waitForSelector('html[data-ready=true]');
+  check(await page.evaluate(() => window.debug.puzzles()?.id === 'dentist/cavity' && window.debug.game.state.phase === 'treat'), 'puzzleLink: the dentist does not begin');
+  await page.click('#gear');
+  await page.click('#options .home');
+  await page.waitForTimeout(1100);
+  if (await page.isVisible('#options .home')) await Promise.all([page.waitForEvent('load'), page.click('#options .home')]);
+  await page.waitForSelector('html[data-ready=true]');
+  check(await page.isVisible('#title') && !page.url().includes('puzzle='), 'puzzleLink: no way to the start page');
+  await page.goto(`${url}&puzzle=race/nothing`);
+  await page.waitForSelector('html[data-ready=true]');
+  check(await page.isVisible('#title') && await page.isVisible('#start'), 'puzzleLink: an unknown puzzle hides the start page');
 }
 /** From the list: an angel solves nothing and may try again, whoever arrives gets the tick. Arrow keys work, too. */
 async function rideAlone(title, width, height) {
@@ -2317,6 +2343,7 @@ const tests = [
   () => clinic('aimBlood', 'trauma', 844, 390, '&seed=6', 'blood', undefined, false, true),
   () => ride(1180, 820),
   () => ride(844, 390, true),
+  () => puzzleLink(),
   () => rideAlone('Krankenwagen', 667, 375),
   () => rideAlone('Rettungsboot', 844, 390),
   () => rideAlone('Rettungshubschrauber', 1180, 820),
