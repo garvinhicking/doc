@@ -1,4 +1,4 @@
-export type Profession = 'dentist' | 'salon' | 'race' | 'trauma' | 'ent' | 'skin' | 'optics' | 'beauty';
+export type Profession = 'dentist' | 'salon' | 'race' | 'trauma' | 'ent' | 'skin' | 'optics' | 'beauty' | 'neuro';
 /** The hospital with all doctors, or one of them. */
 export type Place = 'hospital' | 'specialist';
 
@@ -42,6 +42,11 @@ const FACES: Record<Profession | 'hospital', { title: [string, string]; slogan: 
     title: ['Dr.', 'Knautsch'], slogan: 'Salon für neue Nasen. Umtausch jederzeit.', mascot: 'Schnute antippen',
     gags: ['Ich sehe überrascht aus? Das bleibt so.', 'Heute zwei Nasen zum Preis von zwei!', 'Bitte recht straff!', 'Ich bin ein Original. Von dreien.', 'Die Beratung ist gratis. Das Zuhören kostet.'],
     names: ['Dr. Knautsch', 'Dr. Straff'], levels: ['Nur was du gerade brauchst', 'Nur passende Geräte', 'Mehr Wünsche, weniger Tipps'],
+  },
+  neuro: {
+    title: ['Dr.', 'Grübel'], slogan: 'Hier wird jeder Kopf gelüftet', mascot: 'Gehirn antippen',
+    gags: ['Ich denke, also bin ich hier!', 'Moment, ich hab’s gleich!', 'Wo war ich noch mal?', 'Geistesblitz! Autsch.', 'Bitte nicht auf die Windungen treten!'],
+    names: ['Dr. Grübel', 'Dr. Geistesblitz'], levels: ['Nur was du gerade brauchst', 'Nur passende Geräte', 'Mehr zu grübeln, weniger Tipps'],
   },
   race: {
     title: ['Ass', 'Zero'], slogan: 'Das Rennen von hinten nach vorn', mascot: 'Kamera antippen',

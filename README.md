@@ -1,6 +1,6 @@
 # Dr. Wackelzahn
 
-Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr „Krankenhaus“ oder „Facharzt“. Im Krankenhaus warten fünf Leute auf fünf verschiedene Ärzte, manche auch auf den Frisör. Wen ihr hereinholt, der bestimmt, was ihr als Nächstes seid. Beim Facharzt klappt die Leiste auf, und ihr bleibt bei einem Beruf: Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt, Schönheitschirurg oder in der Augen-Werkstatt. Es läuft im Browser, am besten auf einem Tablet im Querformat.
+Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr „Krankenhaus“ oder „Facharzt“. Im Krankenhaus warten fünf Leute auf fünf verschiedene Ärzte, manche auch auf den Frisör. Wen ihr hereinholt, der bestimmt, was ihr als Nächstes seid. Beim Facharzt klappt die Leiste auf, und ihr bleibt bei einem Beruf: Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt, Schönheitschirurg, Neurologe oder in der Augen-Werkstatt. Es läuft im Browser, am besten auf einem Tablet im Querformat.
 
 Nach jedem Besuch beim Facharzt sucht ihr im Wartezimmer aus, wer als Nächstes drankommt. Wer nicht drankommt, bleibt sitzen, auch nach dem Neuladen, und nur ein Stuhl wird neu besetzt. „Alle raus!“ tauscht alle drei aus. Der kleine Stern unten rechts im Hauptmenü öffnet „Alle Puzzles“: jede Aufgabe aller Berufe einzeln, mit Häkchen, die auf dem Gerät bleiben.
 
@@ -81,6 +81,14 @@ Echte Pickel bitte nicht selbst drücken.
 
 Das ist kein echter Sehtest.
 
+## So wird gespielt: Neurologe mit „Gedankenblitz“
+
+1. Dr. Grübel misst Gehirnströme, klopft auf Reflexe und lässt balancieren. Beim Seiltanz haltet ihr mit dem Finger dagegen, umfallen kann niemand.
+2. Beim Fühltest kitzelt es kurz an einer Stelle. Merkt sie euch und tippt sie an. Der Roboter verdreht Wörter: Was meint er?
+3. Beim Gedankenblitz löst der Bohrer vier Schrauben, dann klappt der Schädeldeckel auf. Drückt zwei Windungen mit derselben Erinnerung oder demselben Ton.
+
+Echte Köpfe haben keinen Deckel. So etwas machen nur Chirurgen.
+
 ## So wird gespielt: Schönheitschirurg mit „Falten-Flucht“
 
 1. Bei Dr. Knautsch bestellt die Kundschaft Quatsch: Rüssel statt Nase, Fledermausohren, ein Popo-Kinn. Andere haben sich beim Niesen das Gesicht verrutscht. Was ihr umbaut, bleibt bis zum Ende des Besuchs, danach ist alles wieder wie vorher.
@@ -109,6 +117,8 @@ Die Bedienfelder lassen sich am kleinen Griff oben links verschieben. Zweimal sc
 Das Sammelheft auf dem Startbild zeigt, welche Figuren und Probleme ihr schon entdeckt habt.
 
 Verlieren kann man nicht. Falsche Werkzeuge lohnen sich trotzdem.
+
+Tippt auf dem Startbild auf die Buildnummer unten rechts, dann seht ihr, was in welcher Fassung neu ist.
 
 ## Entwickeln
 

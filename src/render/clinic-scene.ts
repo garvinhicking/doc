@@ -86,6 +86,8 @@ export interface ClinicArt {
   tile(g: Graphics, c: ReadonlyCase, index: number, x: number, y: number, m: Moment): void;
   /** Extra stars, drops and words. */
   react(event: ClinicEvent, fx: Fx, m: Moment): string | null;
+  /** Guessing on the picture itself: small rings instead of tiles. */
+  bare?(c: ReadonlyCase): boolean;
   /** Steps that show their own marks instead of the common ones. */
   quiet?(c: ReadonlyCase, move: Move): boolean;
   /** Steps like `drum:0` whose picture does not show how far they are; they get a ring that fills up. */
@@ -502,6 +504,7 @@ export class ClinicScene {
     switch (move.way) {
       case 'choose': case 'guess':
         move.at.forEach((p, i) => {
+          if (this.art.bare?.(c)) return void g.circle(p.x, p.y, 40 + pulse * 4).stroke({ color: 0xffffff, width: 6, alpha: 0.75 });
           const lift = Math.sin(time * 3 + i) * 4;
           inkShape(g, wonkyBox(p.x - 68, p.y - 68 + lift, 136, 136, 24, 3), { fill: [0xfff3b0, 0xd6f7ff, 0xffd9ec, 0xe2ffd0][i % 4]!, line: 7, shade: true, lit: 0.95 });
           this.art.tile(g, c, i, p.x, p.y + lift, m);
@@ -536,6 +539,7 @@ export class ClinicScene {
         for (const s of [-1, 1]) inkStroke(g, [[k[0] + s * 10, k[1] - 12], [k[0] + s * 24, k[1]], [k[0] + s * 10, k[1] + 12]], 8, INK, 0.6);
         return;
       }
+      case 'balance': return;
       case 'seek': {
         if (!held) return;
         if (move.strict) {

@@ -16,6 +16,9 @@ export function follow(clinic: Clinic, hint: Hint): void {
   const c = clinic.current!;
   switch (move.way) {
     case 'hold': touch(clinic, at); wait(clinic, move.amount + 0.05); return touch(clinic, at, false);
+    case 'balance':
+      for (let i = 0; i < 2400 && clinic.current === c && clinic.moveOf(c) === move; i++) { touch(clinic, (clinic.next() as { at: Point }).at); clinic.tick(); }
+      return touch(clinic, at, false);
     case 'seek': touch(clinic, at); wait(clinic, move.amount + 0.05); return touch(clinic, at, false);
     case 'rub': return stroke(clinic, Array.from({ length: 24 }, (_, i) => ({ x: at.x + (i % 2 ? 36 : -36), y: at.y })));
     case 'tap': case 'sequence': case 'choose': case 'guess': stroke(clinic, [at]); return wait(clinic, 0.1);

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { BEAUTY } from '../../src/core/beauty';
 import { type Case, Clinic, type ClinicState, type Plan } from '../../src/core/clinic';
 import { ENT } from '../../src/core/ent';
+import { NEURO } from '../../src/core/neuro';
 import { OPTICS } from '../../src/core/optics';
 import { SKIN } from '../../src/core/skin';
 import { TRAUMA } from '../../src/core/trauma';
@@ -11,11 +12,12 @@ import { createClinicLayout } from '../../src/render/clinic-layout';
 import type { ClinicArt, Moment } from '../../src/render/clinic-scene';
 import type { Fx } from '../../src/render/fx';
 import { ENT_ART } from '../../src/render/ent-art';
+import { NEURO_ART } from '../../src/render/neuro-art';
 import { OPTICS_ART } from '../../src/render/optics-art';
 import { SKIN_ART } from '../../src/render/skin-art';
 import { TRAUMA_ART } from '../../src/render/trauma-art';
 
-const clinics: [string, Plan, ClinicArt][] = [['ent', ENT, ENT_ART], ['skin', SKIN, SKIN_ART], ['optics', OPTICS, OPTICS_ART], ['trauma', TRAUMA, TRAUMA_ART], ['beauty', BEAUTY, BEAUTY_ART]];
+const clinics: [string, Plan, ClinicArt][] = [['ent', ENT, ENT_ART], ['skin', SKIN, SKIN_ART], ['optics', OPTICS, OPTICS_ART], ['trauma', TRAUMA, TRAUMA_ART], ['beauty', BEAUTY, BEAUTY_ART], ['neuro', NEURO, NEURO_ART]];
 const steps = clinics.flatMap(([name, plan, art]) => Object.entries(plan.ailments).flatMap(([id, { zone, moves }]) => moves.flatMap((move, step) => (move.way === 'hold' || move.way === 'rub' ? [{ name, plan, art, id, zone, move, step }] : []))));
 const lines = (g: Graphics): string => JSON.stringify(g.context.instructions, (key, value: unknown) => (/uid|texture|matrix/i.test(key) ? undefined : value));
 

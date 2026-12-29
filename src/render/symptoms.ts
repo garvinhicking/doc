@@ -97,6 +97,21 @@ export function drawSymptom(g: Graphics, doctor: Doctor, { skin, hairColor }: Lo
       inkShape(g, wonkyBox(-17, 380, 34, 20, 5, 2), { fill: 0xffb98a, line: 4 });
       return;
     }
+    case 'neuro': {
+      // A board in front of the head, as people say, with question marks and a loose cable.
+      inkStroke(g, [[-132, 352], [-150, 372], [-134, 398]], 13, INK, 0.3);
+      inkShape(g, wonkyBox(-132, 318, 264, 66, 9, 5), { fill: 0xd99a4a, line: 8, shade: true, lit: 0.9 });
+      for (const [y, a] of [[336, -100], [356, -60], [370, 10]] as const) inkStroke(g, [[a, y], [a + 46, y + 5], [a + 92, y - 1]], 5, 0x9a6a2c, 0.2);
+      for (const s of [-1, 1]) g.circle(s * 112, 351, 9).fill(0xdfe6ff).stroke({ color: INK, width: 5 });
+      for (const [i, x] of [-86, 2, 88].entries()) {
+        const y = 262 - (i % 2) * 26 - (calm ? 0 : Math.abs(Math.sin(time * 3 + i * 1.4)) * 22);
+        const mark: Pt[] = [[x - 15, y - 16], [x - 6, y - 32], [x + 13, y - 28], [x + 12, y - 10], [x, y], [x, y + 12]];
+        inkStroke(g, mark, 19, INK, 0);
+        inkStroke(g, mark, 9, [0xff3d8b, 0xffd21f, 0x57b8ff][i]!, 0);
+        g.circle(x, y + 30, 9).fill(INK).circle(x, y + 30, 5).fill([0xff3d8b, 0xffd21f, 0x57b8ff][i]!);
+      }
+      return;
+    }
     case 'beauty': {
       // A pink bow and a mirror that has seen better days; the face itself is out of place anyway.
       for (const s of [-1, 1]) inkShape(g, smooth([[0, 292], [s * 40, 250], [s * 84, 262], [s * 80, 318], [s * 38, 324]], true, 5), { fill: 0xff8ac6, line: 7, shade: true, lit: 0.86 });

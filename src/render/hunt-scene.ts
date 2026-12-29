@@ -12,7 +12,7 @@ const WALLS = [0xffb3c8, 0x9fd8ff, 0xc9e89a, 0xffd59a, 0xcbb8ff] as const;
 const COPIES = [[0, 0], [1, 0.2], [-0.9, 0.5], [0.2, -1], [-0.4, -0.8]] as const;
 
 /** Furniture and pets, about 110 wide; the eyes, if any, are at (0, -8). */
-function drawThing(g: Graphics, thing: Thing): void {
+export function drawThing(g: Graphics, thing: Thing): void {
   const eyes = (x = 0, y = -8, k = 1): void => { for (const s of [-1, 1]) g.circle(x + s * 15 * k, y, 9 * k).fill(0xffffff).stroke({ color: INK, width: 4 }).circle(x + s * 15 * k, y + 1, 4 * k).fill(INK); };
   switch (thing) {
     case 'plant': for (const [a, b] of [[-46, -44], [0, -72], [46, -42], [-28, -66], [28, -64]] as const) inkShape(g, smooth([[0, 10], [a * 0.3 - 9, b * 0.5], [a, b], [a * 0.5 + 9, b * 0.4]], true, 5), { fill: 0x5cc046, line: 5 }); inkShape(g, [[-34, 8], [34, 8], [24, 58], [-24, 58]], { fill: 0xe0703a, line: 7, shade: true, lit: 0.88 }); break;

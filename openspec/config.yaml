@@ -25,6 +25,7 @@ rules:
   tasks:
     - Jede Aufgabengruppe liefert ihre Tests mit
     - Für jedes neue Minispiel und jede neue Aktion eine Aufgabe für den Eintrag in „Alle Puzzles“ vorsehen, samt Test, dass er vorhanden und für sich allein lösbar ist
+    - Für jede sichtbare Neuerung eine Aufgabe für den Eintrag in der Änderungsliste (src/app/changelog.ts, Buildnummer = Zahl der Commits bei Veröffentlichung)
     - Tests bevorzugt algorithmisch und mit Fixtures, möglichst wenige visuelle Tests
 
 operations:

@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { BEAUTY } from '../../src/core/beauty';
 import { DESK, TRAY_LIMIT, ZONE_SLACK, type Plan } from '../../src/core/clinic';
 import { ENT } from '../../src/core/ent';
+import { NEURO } from '../../src/core/neuro';
 import { OPTICS } from '../../src/core/optics';
 import { SKIN } from '../../src/core/skin';
 import { TRAUMA } from '../../src/core/trauma';
 import { createClinicLayout, toolSlots } from '../../src/render/clinic-layout';
 import { type Rect, contains } from '../../src/render/layout';
 
-const PLANS: Record<string, Plan> = { trauma: TRAUMA, ent: ENT, skin: SKIN, optics: OPTICS, beauty: BEAUTY };
+const PLANS: Record<string, Plan> = { trauma: TRAUMA, ent: ENT, skin: SKIN, optics: OPTICS, beauty: BEAUTY, neuro: NEURO };
 const apart = (a: Rect, b: Rect): boolean => a.x + a.w <= b.x + 1 || b.x + b.w <= a.x + 1 || a.y + a.h <= b.y + 1 || b.y + b.h <= a.y + 1;
 describe.each([[1334, false, 0.768], [1440, false, 0.82], [1600, false, 0.8], [1779, true, 0.375], [2164, true, 0.39], [2600, true, 0.33]] as const)('clinic layout at width %i', (width, compact, scale) => {
   const l = createClinicLayout(width, compact);

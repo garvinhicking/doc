@@ -392,6 +392,11 @@ export class Sound {
   twang(): void { [620, 880, 540, 760, 480].forEach((f, i) => this.note(f, f * 0.7, 0.11, 'sawtooth', 0.22 - i * 0.03, i * 0.07)); this.rumble(2600, 0.06, 0.8, 0); }
   /** A strip that comes off in one go. */
   rip(): void { for (let i = 0; i < 7; i++) this.rumble(2200 + i * 520, 0.05, 0.75, i * 0.028); this.note(420, 1700, 0.2, 'sawtooth', 0.1); }
+  bell(): void { for (const t of [0, 0.16, 0.32, 0.48]) this.note(1760, 1740, 0.3, 'sine', 0.22, t); }
+  croak(): void { for (const t of [0, 0.3]) for (let i = 0; i < 6; i++) this.note(170 + i * 14, 120, 0.035, 'sawtooth', 0.22, t + i * 0.034); }
+  /** A cat on the piano */
+  tinkle(): void { [523, 587, 659, 494, 784, 740, 1047].forEach((f, i) => this.note(f, f, 0.2, 'triangle', 0.32, i * 0.085)); }
+  cuckoo(): void { for (const t of [0, 0.75]) { this.note(784, 780, 0.22, 'sine', 0.4, t); this.note(622, 618, 0.34, 'sine', 0.4, t + 0.28); } }
   healed(): void { [784, 988, 1175, 1568].forEach((f, i) => this.note(f, f * 1.005, 0.3, 'triangle', 0.32, i * 0.075)); }
 
   party(): void {

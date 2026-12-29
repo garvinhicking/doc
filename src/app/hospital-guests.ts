@@ -9,6 +9,7 @@ import { BEAUTY_ART } from '../render/beauty-art';
 import { COMPLAINTS as BELLY_COMPLAINTS } from '../render/belly-scene';
 import type { ClinicArt } from '../render/clinic-scene';
 import { ENT_ART } from '../render/ent-art';
+import { NEURO_ART } from '../render/neuro-art';
 import { OPTICS_ART } from '../render/optics-art';
 import { DOCTOR_NAMES } from '../render/puzzle-names';
 import { wishSpeech } from '../render/salon-text';
@@ -17,7 +18,7 @@ import { TRAUMA_ART } from '../render/trauma-art';
 import { type WaitingGuest, headPuppet, patientPuppet } from '../render/waiting-scene';
 import { dentistSays } from './dentist-says';
 
-const ARTS: Record<Exclude<Doctor, 'dentist' | 'salon' | 'race'>, ClinicArt> = { trauma: TRAUMA_ART, ent: ENT_ART, skin: SKIN_ART, optics: OPTICS_ART, beauty: BEAUTY_ART };
+const ARTS: Record<Exclude<Doctor, 'dentist' | 'salon' | 'race'>, ClinicArt> = { trauma: TRAUMA_ART, ent: ENT_ART, skin: SKIN_ART, optics: OPTICS_ART, beauty: BEAUTY_ART, neuro: NEURO_ART };
 const SIGN_PIXELS = 160;
 
 /** The pictures of the doctors from the start page, so there is only one of each. */

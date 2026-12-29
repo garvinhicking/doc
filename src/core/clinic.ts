@@ -40,7 +40,9 @@ export type Way =
   /** Find the right one of the places, `amount` rounds. */
   | 'guess'
   /** One of the places is right: find it, guided by how close the tip is, and stay there for `amount` seconds. */
-  | 'seek';
+  | 'seek'
+  /** Somebody sways; the finger holds against it, left and right of the place, for `amount` seconds in balance. */
+  | 'balance';
 
 export interface Move {
   /** `null` is the bare finger. */
@@ -220,6 +222,10 @@ const DIAL_EXACT = 0.07;
 const SAMPLE = 14;
 /** From here on it gets warmer. */
 const EARSHOT = 260;
+/** This upright is upright enough. */
+export const STEADY = 0.3;
+/** What makes people sway: slow, and never quite the same. */
+export const windAt = (time: number): number => Math.sin(time * 1.25) * 0.62 + Math.sin(time * 0.53 + 1) * 0.3;
 /** Where a thing is that is pulled slowly. */
 export const handleOf = (c: { readonly parts: readonly number[] }, move: { readonly at: readonly Point[]; readonly to?: readonly Point[] }, i: number): Point => {
   const [a, b, k] = [move.at[i]!, move.to![i]!, c.parts[i] ?? 0];
@@ -297,7 +303,7 @@ export class Clinic {
   private createGuest(others: readonly ClinicGuest[]): ClinicGuest {
     const s = this.data;
     const head = createHead(this.rng, (others.at(-1) ?? s).head.look as Look);
-    return { head, ids: this.wanted ? [...this.wanted] : this.complaints(head, this.count(s.patient + 1), others.flatMap((g) => g.ids)) };
+    return { head, ids: this.wanted ? [...this.wanted] : this.complaints(head, this.count(s.patient + 1), others.flatMap((g) => g.ids), others.map((g) => g.ids[0]!)) };
   }
 
   /** Somebody for the hospital's waiting room. */
@@ -484,10 +490,10 @@ export class Clinic {
   }
 
   /** Complaints at different places. What has not been here for the longest time comes first, `taken` ones last. */
-  private complaints(head: Head, count: number, taken: readonly string[] = []): string[] {
+  private complaints(head: Head, count: number, taken: readonly string[] = [], /** Main complaints of others, the very last choice. */ mains: readonly string[] = []): string[] {
     const { ailments, urgent } = this.plan;
     const { seen } = this.data;
-    const age = (id: string): number => (taken.includes(id) ? Infinity : seen[id] ?? 0);
+    const age = (id: string): number => (mains.includes(id) ? 2e9 : taken.includes(id) ? 1e9 : seen[id] ?? 0);
     const order = this.rng.shuffle(Object.keys(ailments).filter((id) => id !== urgent && !(ailments[id]!.grownUps && isChild(head.look.kind)))).sort((a, b) => (age(a) === age(b) ? 0 : age(a) - age(b)));
     const zones = new Set<string>();
     return order.filter((id) => zones.size < count && !zones.has(ailments[id]!.zone) && zones.add(ailments[id]!.zone));
@@ -532,7 +538,7 @@ export class Clinic {
     const move = this.moveOf(c);
     if (!move) return;
     this.over = this.tapped = -1;
-    c.parts = ['turn', 'beat', 'dial', 'choose', 'seek'].includes(move.way) ? [0] : move.way === 'guess' ? Array.from({ length: move.amount }, () => 0) : move.at.map(() => 0);
+    c.parts = ['turn', 'beat', 'dial', 'choose', 'seek', 'balance'].includes(move.way) ? [0] : move.way === 'guess' ? Array.from({ length: move.amount }, () => 0) : move.at.map(() => 0);
     c.answers = move.way === 'guess' || move.way === 'seek' ? c.parts.map(() => (move.look ? c.variant : this.rng.int(0, move.at.length - 1))) : [];
     c.pieces = move.way === 'fit' ? move.at.map((p) => ({ x: p.x, y: p.y })) : [];
     c.value = 0;
@@ -607,6 +613,8 @@ export class Clinic {
   private pick(c: Case, tip: Point, finger: Point | null): Point {
     const move = this.ready(c);
     if (!finger || !move) this.byFinger = false;
+    // Holding against something is done by the finger itself, wherever a tip would be.
+    else if (move.way === 'balance') this.byFinger = true;
     else if (this.held < 0 && !(this.doneAt && dist(this.doneAt, (this.byFinger ? finger : tip).x, (this.byFinger ? finger : tip).y) < MOVED)) {
       this.doneAt = null;
       this.byFinger = !this.hits(c, move, tip) && this.hits(c, move, finger);
@@ -629,6 +637,7 @@ export class Clinic {
       case 'turn': { const far = dist(first!, x, y); return far >= HUB && far <= (move.reach ?? 300); }
       case 'dial': return onSlider(first!, move.to![0]!, reach, x, y);
       case 'seek': return dist(move.at[c.answers[0]!]!, x, y) <= reach;
+      case 'balance': return true;
     }
   }
 
@@ -860,6 +869,7 @@ export class Clinic {
   tick(): void {
     const s = this.data;
     s.time += STEP;
+    this.sway();
     if (s.phase === 'alarm' && s.time - s.since > ALARM_SECONDS) return this.approach(this.plan.ailments[this.plan.urgent!]!.zone);
     if (s.phase === 'dance' && s.time - s.since > DANCE_SECONDS) return this.withdraw();
     if (s.phase !== 'near') return;
@@ -902,6 +912,20 @@ export class Clinic {
     } else if ((this.idle += STEP) > 0.12) tool.working = false;
   }
 
+  /** Whoever stands on one leg sways all the time, with a finger or without, and never falls. */
+  private sway(): void {
+    const c = this.current;
+    const move = c && this.moveOf(c);
+    if (!c || move?.way !== 'balance' || this.data.phase !== 'near') return;
+    const { tool, time } = this.data;
+    const push = tool.down ? (this.spot.x - move.at[0]!.x) / (move.reach ?? REACH) : 0;
+    c.value += (Math.max(-1, Math.min(1, windAt(time) + push)) - c.value) * Math.min(1, STEP * 5);
+    if (!tool.down) return;
+    tool.working = true;
+    this.idle = 0;
+    if (Math.abs(c.value) < STEADY) this.grow(c, move, 0, STEP / move.amount);
+  }
+
   /** One moment of looking for the right spot, `far` away from it. */
   private seek(c: Case, move: Move, far: number): void {
     const s = this.data;
@@ -937,7 +961,7 @@ export class Clinic {
     if (!c || !move) return null;
     const index = Math.max(0, c.parts.findIndex((p) => p < 1));
     const [from, to] = [move.at[0]!, move.to?.[0]];
-    const at = move.way === 'fit' ? c.pieces[index]! : move.way === 'dial' ? { x: from.x + (to!.x - from.x) * c.value, y: from.y + (to!.y - from.y) * c.value } : move.way === 'guess' || move.way === 'seek' ? move.at[c.answers[index]!]! : move.slow ? handleOf(c, move, index) : move.at[index]!;
+    const at = move.way === 'balance' ? { x: from.x - windAt(s.time) * (move.reach ?? REACH), y: from.y } : move.way === 'fit' ? c.pieces[index]! : move.way === 'dial' ? { x: from.x + (to!.x - from.x) * c.value, y: from.y + (to!.y - from.y) * c.value } : move.way === 'guess' || move.way === 'seek' ? move.at[c.answers[index]!]! : move.slow ? handleOf(c, move, index) : move.at[index]!;
     return { kind: 'move', id: c.id, move, index, at };
   }
 }

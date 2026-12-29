@@ -1,0 +1,49 @@
+/** What is new, told roughly, the newest first. `build` is the first one that has it. */
+export interface Release { build: number; date: string; title: string; points: readonly string[] }
+export const CHANGELOG: readonly Release[] = [
+  { build: 112, date: '29.12.2026', title: 'Neurologe', points: ['Dr. Grübel mit sechs Untersuchungen: Gehirnströme, Reflexe, Seiltanz, Fühltest, Sprachtest, Grimassen', 'Schlussspiel „Gedankenblitz“: Deckel auf und gleiche Erinnerungen finden, 30 Bilder und 10 Töne', 'Änderungsliste beim Antippen der Buildnummer'] },
+  { build: 109, date: '29.12.2026', title: 'Untersuchungen', points: ['Blut abnehmen mit Ader ertasten und langsam aufziehen', 'Blutdruck, Ultraschall, EKG, Sauerstoff und CT im Riesen-Donut', '„Alle raus!“: hüpfen, wegkriechen, abheben oder als Engel aufsteigen, ohne Flackern', 'Der Frisör arbeitet jetzt auch im Krankenhaus'] },
+  { build: 106, date: '29.12.2026', title: 'Krankenhaus', points: ['Startbild mit „Krankenhaus“ und „Facharzt“', 'Großes Wartezimmer mit fünf Leuten für fünf Ärzte', 'Man sieht den Leuten an, zu wem sie wollen'] },
+  { build: 104, date: '29.12.2026', title: 'Zahnarzt-Komfort', points: ['„Sehr leicht“: Das Zahnfleisch am richtigen Zahn leuchtet, Zahn in der Liste wählbar', 'Wer im Wartezimmer nicht drankommt, bleibt sitzen', 'Tropfenjagd mit dem Trockner, Keim-Strudel mit dem Spülwasser'] },
+  { build: 101, date: '29.12.2026', title: 'Schönheitschirurg', points: ['Dr. Knautsch mit 13 Aufgaben', 'Falten-Flucht, Körperpumpe und vier Knautsch-Minispiele'] },
+  { build: 95, date: '28.12.2026', title: 'Zahnspiegel und Minispiele', points: ['Neun Minispiele unter der Lupe', 'Am Ende alle Zähne putzen oder bleichen', 'Mit dem Zahnspiegel überall hinschauen'] },
+  { build: 88, date: '28.12.2026', title: 'Sehr leicht', points: ['Neue Stufe „Sehr leicht“, Stufe jederzeit in den Optionen', 'Liste der Krankheiten am Zahnzähler', 'Mehr Zoom und plastischere Zähne'] },
+  { build: 83, date: '28.12.2026', title: 'Zielen und Halten', points: ['Zielknopf: erst zielen, dann auslösen', 'Finger und Spitze zählen beide', 'Bauchdoktor ohne Ton spielbar'] },
+  { build: 78, date: '28.12.2026', title: 'Alle Puzzles und Wartezimmer', points: ['Jede Aufgabe einzeln spielbar, mit Häkchen', 'Wartezimmer mit drei albernen Leuten', 'Tröte, Zuckerwatte, Marshmallow und Schnorchel im Mund', 'Hilfe nur auf Wunsch'] },
+  { build: 70, date: '28.12.2026', title: 'Vier neue Ärzte', points: ['Unfallchirurg mit Notfall', 'HNO mit Popel-Bergwerk', 'Hautarzt mit Plopp-Parade', 'Augen-Werkstatt mit Brillen-Alarm'] },
+  { build: 57, date: '27.12.2026', title: 'Bauchdoktor', points: ['Fünf Bauchprobleme', 'Rennen „Ass Zero“, auch zu zweit'] },
+  { build: 50, date: '27.12.2026', title: 'Frisör', points: ['Schneiden, färben, flechten, schminken', 'Kopf in vier Ansichten'] },
+  { build: 47, date: '27.12.2026', title: 'Optionen', points: ['Handversatz, Ton und Vollbild', 'Verschiebbare Bedienfelder', 'Buildnummer auf dem Startbild'] },
+  { build: 41, date: '27.12.2026', title: 'Sammeln und Entdecken', points: ['Lupe für Feinarbeit, Zähne untersuchen', 'Sammelheft und Fotoalbum', 'Überraschungen, Härtefälle, Stammpatienten', 'Vorlesen, läuft ohne Internet und auf dem Handy'] },
+  { build: 26, date: '27.12.2026', title: 'Zu zweit', points: ['Mithelfen mit Teddy und Sauger', 'Begrüßungen, Handgriffe und Schwierigkeitsgrade'] },
+  { build: 21, date: '27.12.2026', title: 'Der Zahnarzt öffnet', points: ['24 Werkzeuge und viele Zahnprobleme', 'Elf Spaßfiguren', 'Lampen, Lätzchen, Klänge und Praxis-Wand'] },
+];
+
+/** The entry this build belongs to; `text` is what stands on the start page. */
+export function releaseOf(text: string): Release | undefined {
+  const build = Number(/Build (\d+)/.exec(text)?.[1] ?? NaN);
+  return CHANGELOG.find((r) => r.build <= build);
+}
+
+/** Opens when the number of the build is tapped. */
+export function setupChangelog(): void {
+  const page = document.getElementById('changes')!;
+  const opener = document.getElementById('build')!;
+  const rows = page.querySelector('.rows')!;
+  opener.addEventListener('click', () => {
+    const mine = releaseOf(opener.textContent ?? '');
+    rows.replaceChildren(...CHANGELOG.map((release) => {
+      const row = document.createElement('article');
+      row.toggleAttribute('data-mine', release === mine);
+      const head = document.createElement('h3');
+      head.append(release.title, Object.assign(document.createElement('small'), { textContent: `ab Build ${release.build} · ${release.date}` }));
+      const list = document.createElement('ul');
+      list.append(...release.points.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+      row.append(head, list);
+      return row;
+    }));
+    page.hidden = false;
+    page.scrollTop = 0;
+  });
+  page.querySelector('.close')!.addEventListener('click', () => { page.hidden = true; opener.focus(); });
+}

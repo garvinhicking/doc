@@ -52,6 +52,8 @@ import { ClinicMode } from './clinic-mode';
 import { EntMode } from './ent-mode';
 import { SkinMode } from './skin-mode';
 import { BeautyMode } from './beauty-mode';
+import { setupChangelog } from './changelog';
+import { NeuroMode } from './neuro-mode';
 import { OpticsMode } from './optics-mode';
 import { TRAUMA } from '../core/trauma';
 import { TRAUMA_ART } from '../render/trauma-art';
@@ -75,6 +77,7 @@ const MODES: Record<Exclude<Profession, 'dentist'>, (host: ModeHost) => Mode> = 
   ent: (host) => new EntMode(host),
   skin: (host) => new SkinMode(host),
   optics: (host) => new OpticsMode(host),
+  neuro: (host) => new NeuroMode(host),
   beauty: (host) => new BeautyMode(host),
   trauma: (host) => new ClinicMode(host, TRAUMA, TRAUMA_ART),
 };
@@ -786,6 +789,7 @@ async function boot(): Promise<void> {
   const basics = { skip, biteSpot, gameHint: () => { const g = openGame(game.state); return g && gameHint(g); }, boxAt, shownGrip: () => scene.shownGrip, listOpen: () => scene.checklist.open, listRows: () => scene.checklist.places, game, toolNow, hook: (state: Game['state'], side: 1 | -1) => toScenePoint(hookSpot(side, state.patient.mouthOpen), state.patient.head), germAt, spotBox, aim, fingerFor, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null), everybodyOut: () => lobby.scene.layout.out, hospital, question: () => lobby.scene.hint, lobby: lobby.scene, shownLook: () => scene.shownLook, endVisit: () => { if (shift) goBack = true; } };
   if (params.has('debug')) Object.assign(window, { debug: basics });
   document.getElementById('build')!.textContent = __BUILD__;
+  setupChangelog();
   startButton.textContent = '1 Spieler';
   startButton.disabled = false;
   pairButton.hidden = false;

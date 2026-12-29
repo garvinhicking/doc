@@ -17,6 +17,7 @@ const MOVES: Record<Move['way'], Move> = {
   dial: { tool: null, way: 'dial', at: [p(-200, 500)], to: [p(200, 500)], amount: 1 },
   guess: { tool: null, way: 'guess', at: [p(-100, 600), p(100, 600)], amount: 3 },
   seek: { tool: 'a', way: 'seek', at: [p(-200, 300), p(200, 300)], amount: 0.5, reach: 40 },
+  balance: { tool: null, way: 'balance', at: [p(0, 600)], amount: 0.8, reach: 200 },
   choose: { tool: null, way: 'choose', at: [p(-100, 600), p(100, 600)], amount: 1 },
 };
 const WAYS = Object.keys(MOVES) as Move['way'][];
@@ -61,7 +62,8 @@ describe('movements', () => {
     stroke(clinic, [p(340, 60), p(330, 60)], 90);
     expect(clinic.state.cases[0]!.step).toBe(0);
   });
-  it.each(WAYS.filter((w) => MOVES[w].tool === null))('%s with the bare finger is not blocked by a tool in the hand', (way) => {
+  // Balancing needs somebody who keeps looking, see neuro.test.ts.
+  it.each(WAYS.filter((w) => MOVES[w].tool === null && w !== 'balance'))('%s with the bare finger is not blocked by a tool in the hand', (way) => {
     const clinic = single(way);
     clinic.dispatch({ type: 'takeTool', tool: 'z' });
     const hint = clinic.next()!;

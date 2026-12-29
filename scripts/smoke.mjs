@@ -1020,6 +1020,19 @@ async function sizes(profession) {
 }
 
 /** Every profession on the title page of every kind of screen: nothing is cut off, everything is big enough to touch. */
+/** What is new opens at the number of the build, marks this build and closes again. */
+async function changes() {
+  const page = await (await browser.newContext({ viewport: { width: 667, height: 375 }, hasTouch: true })).newPage();
+  await page.goto(url);
+  await page.waitForSelector('html[data-ready=true]', { timeout: 20000 });
+  await page.touchscreen.tap(...(await page.evaluate(() => { const r = document.getElementById('build').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })));
+  check(await page.isVisible('#changes article'), 'changes: the number of the build opens nothing');
+  check(await page.locator('#changes article[data-mine]').count() === 1, 'changes: this build is not marked');
+  const wide = await page.evaluate(() => document.getElementById('changes').scrollWidth <= innerWidth + 1);
+  check(wide, 'changes: sticks out');
+  await page.click('#changes .close');
+  check(!(await page.isVisible('#changes')) && await page.isVisible('#title'), 'changes: does not close');
+}
 async function titles() {
   const page = await (await browser.newContext({ viewport: { width: 1180, height: 820 } })).newPage();
   await page.goto(url);
@@ -1351,6 +1364,12 @@ async function clinic(name, profession, width, height, query, cases, after, dire
       for (const p of places) await touch('touchMove', p);
     };
     await touch('touchStart', await under(at.x, at.y), true);
+    if (move.way === 'balance') for (let i = 0; i < 400; i++) {
+      const now = await page.evaluate(() => { const h = window.debug.clinic.next(); return h?.move?.way === 'balance' ? h.at : null; });
+      if (!now) break;
+      await touch('touchMove', await client(now.x, now.y));
+      await wait(60);
+    }
     if (move.way === 'hold' || move.way === 'seek') await wait(move.amount * 1000 + 120);
     else if (move.way === 'press') await wait(move.amount * 760);
     else if (move.way === 'rub') await line(Array.from({ length: 9 }, (_, i) => ({ x: at.x + (i % 2 ? -62 : 62), y: at.y })));
@@ -1775,6 +1794,28 @@ async function hunt({ page, touch, client, wait, name }) {
   await touch('touchEnd');
 }
 
+/** Lid off, pairs of memories, lid on: with real touches only. */
+async function recall({ page, touch, client, wait, name }) {
+  await page.waitForFunction(() => window.debug.playing() && window.debug.recall().state.phase === 'lid', null, { timeout: 5000 });
+  const next = () => page.evaluate(() => { const r = window.debug.recall(); return { phase: r.state.phase, at: r.next(), open: r.state.open.length, points: r.state.points }; });
+  for (let i = 0; i < 60; i++) {
+    const { phase, at, open } = await next();
+    if (phase === 'done') break;
+    if (!at || open === 2) { await wait(400); continue; }
+    await touch('touchStart', await client(at.x, at.y));
+    await wait(phase === 'lid' ? 700 : 40);
+    await touch('touchEnd');
+    await wait(120);
+  }
+  await wait(1900);
+  const { phase, points } = await next();
+  check(phase === 'done' && points >= 4, `${name}: ${points} pairs, ${phase}`);
+  await wait(1200);
+  const button = await page.evaluate(() => { const r = window.debug.finaleLayout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+  await touch('touchStart', button);
+  await touch('touchEnd');
+}
+
 /** The wrinkle chase: two fingers tuck two wrinkles behind two ears, a tap makes one hop, and the visit ends. */
 async function chase({ page, touch, client, wait, name }) {
   await page.waitForFunction(() => window.debug.playing() && window.debug.beautyGame().state.phase === 'play', null, { timeout: 5000 });
@@ -2066,6 +2107,12 @@ const tests = [
   () => sizes('trauma'),
   () => titles(),
   () => clinic('trauma', 'trauma', 1180, 820, '&seed=5'),
+  () => clinic('neuro', 'neuro', 1180, 820, '&seed=5', 'eeg,reflex', recall),
+  () => clinic('neuroPhone', 'neuro', 844, 390, '&seed=6', 'rope,feel', recall),
+  () => clinic('neuroSmall', 'neuro', 667, 375, '&seed=7', 'speech,faces', recall),
+  () => clinic('aimNeuro', 'neuro', 844, 390, '&seed=8', 'reflex,rope', recall, false, true),
+  () => sizes('neuro'),
+  () => changes(),
   () => clinic('blood', 'trauma', 1180, 820, '&seed=5', 'blood,ecg'),
   () => clinic('bloodPhone', 'trauma', 844, 390, '&seed=4', 'blood,sonar'),
   () => clinic('examsPhone', 'trauma', 667, 375, '&seed=8', 'pressure,oxygen'),
