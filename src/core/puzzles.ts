@@ -23,7 +23,7 @@ export type PuzzleProfession = (typeof PUZZLE_PROFESSIONS)[number];
 
 /** The little games that take turns after a visit to the beauty surgeon; the first one always opens. */
 export const BEAUTY_GAMES = ['wrinkles', 'pump', 'lips', 'belt', 'cut', 'rubber'] as const;
-export type FinaleGame = BeautyGame | LabGame | RideKind;
+export type FinaleGame = BeautyGame | LabGame | RideKind | 'prep';
 export type BeautyGame = (typeof BEAUTY_GAMES)[number];
 
 export type PuzzleTask =
@@ -94,6 +94,8 @@ export const PUZZLES: readonly Puzzle[] = [
   ...Object.entries(WISHES).map(([name, wish]) => puzzle('salon', name, { kind: 'wish', wish }, wish)),
   ...TROUBLES.map((id) => puzzle('race', id, { kind: 'case', case: id }, CURES[id].steps.map((s) => [s.tool, s.way]))),
   puzzle('race', 'race', { kind: 'finale' }, null),
+  // The same race, but it begins with getting ready.
+  puzzle('race', 'prep', { kind: 'finale', game: 'prep' }, null),
   ...Object.entries(CLINIC_PLANS as Record<keyof typeof CLINIC_PLANS, Plan>).flatMap(([name, plan]) => {
     const profession = name as keyof typeof CLINIC_PLANS;
     const cases = Object.entries(plan.ailments).map(([id, { moves }]) => puzzle(profession, id, { kind: 'case', case: id }, moves.map((m) => [m.tool, m.way, m.at.length, m.free ?? false, m.look ?? false])));

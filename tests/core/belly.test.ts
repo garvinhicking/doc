@@ -219,4 +219,14 @@ describe('visit', () => {
     belly.dispatch({ type: 'pointer', x: NaN, y: 0, down: true });
     expect(JSON.stringify(belly.state)).toBe(before);
   });
+  it('can begin with getting ready for the race when nothing hurts', () => {
+    for (const level of ['easy', 'tricky'] as const) {
+      const b = new Belly(5, { ready: true });
+      b.dispatch({ type: 'start', level });
+      expect([b.state.phase, b.state.troubles.length, b.state.prep.step]).toEqual(['prep', 0, 0]);
+      b.drainEvents();
+      prepareAll(b);
+      expect(b.drainEvents().map((e) => (e.type === 'prepared' ? e.step : e.type))).toEqual(['cheeks', 'gel', 'light', 'raceReady']);
+    }
+  });
 });

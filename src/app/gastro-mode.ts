@@ -1,6 +1,6 @@
 import { Container } from 'pixi.js';
 import { isLoopTool } from '../audio/tool-sounds';
-import { Belly, type BellyEvent, type TroubleId, nextCure } from '../core/belly';
+import { Belly, type BellyEvent, RIM, SWITCH, type TroubleId, nextCure } from '../core/belly';
 import type { Head } from '../core/salon-head';
 import { type WaitingGuest, headPuppet } from '../render/waiting-scene';
 import { BellyScene, COMPLAINTS } from '../render/belly-scene';
@@ -25,7 +25,7 @@ export class GastroMode implements Mode {
   private leaving = -1;
 
   constructor(private readonly host: ModeHost) {
-    this.belly = new Belly(host.seed, { past: host.past, ...(host.practice && { alone: true, troubles: host.wanted as TroubleId[] }) });
+    this.belly = new Belly(host.seed, { past: host.past, ...(host.practice && (host.practice.finale ? { ready: true } : { alone: true, troubles: host.wanted as TroubleId[] })) });
     if (host.hospital) this.belly.admit(host.hospital.guest);
     if (host.seats) this.belly.dispatch({ type: 'seat', seats: host.seats.kept });
     this.scene = new BellyScene(host.width, host.compact);
@@ -42,10 +42,10 @@ export class GastroMode implements Mode {
   get hint(): string { return this.racing ? this.race.hint : this.scene.hint; }
   get spoken(): string { return this.racing ? this.race.spoken : this.scene.hint; }
   get tool(): string | null { const { phase, tool } = this.belly.state; return !this.racing && phase === 'treat' ? tool.active : null; }
-  get solved(): boolean { const { troubles } = this.belly.state; return troubles.length > 0 && troubles.every((t) => t.solved); }
+  get solved(): boolean { if (this.host.practice?.finale) return this.racing && this.race.solved; const { troubles } = this.belly.state; return troubles.length > 0 && troubles.every((t) => t.solved); }
   get background(): number { return this.racing ? this.race.background : this.belly.state.head.look.background; }
   get calling(): boolean { return this.racing && this.race.calling; }
-  get debug(): object { return { ...this.race.debug, belly: this.belly, bellyLayout: () => this.scene.layout, nextCure, racing: () => this.racing }; }
+  get debug(): object { return { ...this.race.debug, belly: this.belly, bellyLayout: () => this.scene.layout, prepSpots: { rim: RIM, light: SWITCH }, nextCure, racing: () => this.racing }; }
 
   start(level: 'easy' | 'tricky', players?: readonly string[]): void {
     this.level = level;
@@ -74,6 +74,7 @@ export class GastroMode implements Mode {
 
   /** The next patient comes in. */
   private visit(): void {
+    if (this.host.practice) return this.host.practice.next();
     if (this.host.hospital) return this.host.hospital.leave();
     this.racing = false;
     this.view.removeChildren();

@@ -2010,6 +2010,65 @@ async function puzzleLink() {
   await page.waitForSelector('html[data-ready=true]');
   check(await page.isVisible('#title') && await page.isVisible('#start'), 'puzzleLink: an unknown puzzle hides the start page');
 }
+/** The end of the list has an address for everything; without a sheet for sharing it is copied. */
+async function shareLinks(width, height, sheet) {
+  const name = `shareLinks ${width}`;
+  const { page } = await puzzleMode(name, width, height);
+  await page.evaluate((has) => {
+    window.sent = [];
+    Object.defineProperty(navigator, 'share', { configurable: true, value: has ? (data) => { window.sent.push(data.url); return Promise.resolve(); } : undefined });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (url) => { window.sent.push(url); return Promise.resolve(); } } });
+  }, sheet);
+  await page.click('#puzzlebar .more');
+  const total = await page.locator('#puzzles .rows button').count();
+  await page.click('#puzzles .links summary');
+  await page.locator('#puzzles .links li').first().waitFor();
+  check(await page.locator('#puzzles .links li').count() === total + 1, `${name}: ${await page.locator('#puzzles .links li').count()} links for ${total} puzzles`);
+  const row = page.locator('#puzzles .links li', { hasText: '?puzzle=race/prep' });
+  await row.scrollIntoViewIfNeeded();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/links-${width}.png` });
+  await row.locator('button').click();
+  await page.waitForTimeout(50);
+  const { sent, text, wide } = await page.evaluate(() => ({ sent: window.sent, text: [...document.querySelectorAll('#puzzles .links li button')].filter((b) => b.textContent !== 'Teilen').map((b) => b.textContent).join(), wide: document.querySelector('#puzzles .rows').scrollWidth > document.querySelector('#puzzles .rows').clientWidth + 1 }));
+  check(sent.length === 1 && /^http[^?]*\?puzzle=race\/prep$/.test(sent[0]), `${name}: sends ${sent}`);
+  check(text === (sheet ? '' : 'Kopiert!'), `${name}: the button says ${text}`);
+  check(!wide, `${name}: the list is too wide`);
+  await row.locator('a').click();
+  await page.waitForSelector('#puzzles', { state: 'hidden' });
+  await page.waitForSelector('html[data-ready=true]');
+  check(await page.textContent('#puzzlebar .name') === 'Ass Zero: mit Vorbereitung', `${name}: the link leads somewhere else`);
+}
+/** "Ass Zero" from the very beginning: cheeks, gel, light, and off it goes; only the race itself gives the tick. */
+async function raceFromStart(width, height) {
+  const name = `raceFromStart ${width}`;
+  const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, '&puzzle=race/prep', async (p) => { await p.setViewportSize({ width, height }); });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+  const at = (x, y) => page.evaluate(([a, b]) => window.debug.toClient(a, b), [x, y]);
+  const prep = () => page.evaluate(() => { const { phase, prep } = window.debug.belly.state; return `${phase} ${prep.step}`; });
+  const ticked = () => page.evaluate(() => document.querySelector('#puzzlebar .tick').classList.contains('done'));
+  await page.waitForTimeout(300);
+  check(await prep() === 'prep 0', `${name}: begins with ${await prep()}`);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/prep-${width}.png` });
+  const { rim, light } = await page.evaluate(() => window.debug.prepSpots);
+  await touch('touchStart', await at(rim.x + 40, rim.y));
+  for (let i = 1; i <= 10; i++) await touch('touchMove', await at(rim.x + 40 + i * 40, rim.y));
+  await touch('touchEnd');
+  await page.waitForTimeout(200);
+  check(await prep() === 'prep 1', `${name}: the cheeks stay together, ${await prep()}`);
+  await touch('touchStart', await at(rim.x, rim.y));
+  await page.waitForTimeout(1500);
+  await touch('touchEnd');
+  check(await prep() === 'prep 2', `${name}: no gel, ${await prep()}`);
+  await touch('touchStart', await at(light.x, light.y));
+  await touch('touchEnd');
+  await page.waitForFunction(() => window.debug.racing() && ['ready', 'drive'].includes(window.debug.race.state.phase), null, { timeout: 8000 });
+  check(!(await ticked()), `${name}: solved before the race`);
+  await page.evaluate(() => { const { run, track } = window.debug.race.state; run.z = track.length - 1; });
+  await page.waitForFunction(() => window.debug.race.state.phase === 'party', null, { timeout: 15000 });
+  await page.waitForTimeout(300);
+  check(await ticked(), `${name}: no tick after the race`);
+}
 /** From the list: an angel solves nothing and may try again, whoever arrives gets the tick. Arrow keys work, too. */
 async function rideAlone(title, width, height) {
   const name = `${title} ${width}`;
@@ -2344,6 +2403,10 @@ const tests = [
   () => ride(1180, 820),
   () => ride(844, 390, true),
   () => puzzleLink(),
+  () => shareLinks(1180, 820, false),
+  () => shareLinks(667, 375, true),
+  () => raceFromStart(1180, 820),
+  () => raceFromStart(667, 375),
   () => rideAlone('Krankenwagen', 667, 375),
   () => rideAlone('Rettungsboot', 844, 390),
   () => rideAlone('Rettungshubschrauber', 1180, 820),

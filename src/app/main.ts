@@ -599,7 +599,7 @@ async function boot(): Promise<void> {
     const wanted = task.kind === 'case' ? { wanted: [task.case] } : {};
     open(who, (host) => {
       if (task.kind === 'wish') return new SalonMode(host, task.wish);
-      if (who !== 'race' || !practice.finale) return MODES[who](host);
+      if (who !== 'race' || !practice.finale || practice.game === 'prep') return MODES[who](host);
       const race = new RaceMode(host, { active: () => true, onAgain: practice.next });
       race.seat(createHead(new Rng({ rngState: host.seed })));
       return race;
@@ -695,7 +695,8 @@ async function boot(): Promise<void> {
     const p = place(e.clientX, e.clientY);
     hitHelp(help, p.x, p.y);
   }, { capture: true });
-  document.addEventListener('contextmenu', (e) => e.preventDefault());
+  // A long press belongs to the game, except on the links that are there to be copied.
+  document.addEventListener('contextmenu', (e) => { if (!(e.target as Element).closest?.('#puzzles .links a')) e.preventDefault(); });
   document.addEventListener('visibilitychange', () => {
     sound.suspend(document.hidden);
     if (document.hidden) speaker.stop();

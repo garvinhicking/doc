@@ -187,7 +187,10 @@ export class Belly {
   /** Complaints of somebody who was sent here. */
   private first: readonly TroubleId[] | undefined;
 
-  constructor(seed: number, options: { troubles?: readonly TroubleId[]; alone?: boolean; past?: Past } = {}) {
+  private readonly ready: boolean;
+
+  constructor(seed: number, options: { troubles?: readonly TroubleId[]; alone?: boolean; past?: Past; /** Nothing hurts: it begins with getting ready for the race. */ ready?: boolean } = {}) {
+    this.ready = options.ready ?? false;
     this.wanted = options.troubles;
     this.past = options.past;
     const holder = { rngState: seed >>> 0 };
@@ -256,7 +259,9 @@ export class Belly {
       case 'start':
         if (s.phase !== 'title') return;
         s.level = command.level;
-        return this.welcome([], this.first);
+        this.welcome([], this.ready ? [] : this.first);
+        if (this.ready) this.enter('prep');
+        return;
       case 'level': s.level = command.level; return;
       case 'nextPatient': {
         if (s.phase !== 'done') return;

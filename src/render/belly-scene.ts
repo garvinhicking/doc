@@ -133,7 +133,7 @@ export class BellyScene {
   handle(event: BellyEvent, state: ReadonlyBellyState): void {
     const { x, y } = state.tool;
     switch (event.type) {
-      case 'patientArrived': this.say(COMPLAINTS[state.troubles[0]!.id], 3.4); break;
+      case 'patientArrived': if (state.troubles[0]) this.say(COMPLAINTS[state.troubles[0].id], 3.4); break;
       case 'toolTaken': this.say(`${BELLY_TOOL_NAMES[event.tool]}!`, 1.2); break;
       case 'heard': {
         const t = state.troubles.find((entry) => entry.id === event.trouble);
