@@ -1,4 +1,5 @@
 import { type Look, isChild } from './look';
+import type { Past } from './recent';
 import { Rng } from './rng';
 import { type Head, createHead } from './salon-head';
 import { Seats, copyOf, isHead, isListOf, readSeats } from './seats';
@@ -294,8 +295,11 @@ export class Clinic {
   private rushed = false;
   private readonly wanted: readonly string[] | undefined;
 
-  constructor(readonly plan: Plan, seed: number, options: { ailments?: readonly string[] } = {}) {
+  private readonly past: Past | undefined;
+
+  constructor(readonly plan: Plan, seed: number, options: { ailments?: readonly string[]; past?: Past } = {}) {
     this.wanted = options.ailments;
+    this.past = options.past;
     const holder = { rngState: seed >>> 0 };
     const rng = new Rng(holder);
     let head = createHead(rng);
@@ -528,7 +532,9 @@ export class Clinic {
     const { ailments, urgent } = this.plan;
     const { seen } = this.data;
     const age = (id: string): number => (mains.includes(id) ? 2e9 : taken.includes(id) ? 1e9 : seen[id] ?? 0);
-    const order = this.rng.shuffle(Object.keys(ailments).filter((id) => id !== urgent && !(ailments[id]!.grownUps && isChild(head.look.kind)))).sort((a, b) => (age(a) === age(b) ? 0 : age(a) - age(b)));
+    const all = Object.keys(ailments).filter((id) => id !== urgent && !(ailments[id]!.grownUps && isChild(head.look.kind)));
+    // Whoever is here right now counts as just played.
+    const order = this.past?.behind(taken, this.data.cases.map((c) => c.id), mains).order(this.rng, all) ?? this.rng.shuffle(all).sort((a, b) => age(a) - age(b));
     const zones = new Set<string>();
     return order.filter((id) => zones.size < count && !zones.has(ailments[id]!.zone) && zones.add(ailments[id]!.zone));
   }

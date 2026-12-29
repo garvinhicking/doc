@@ -36,10 +36,13 @@ export abstract class FinaleMode extends ClinicMode {
   /** The touch that opened the game is not meant for it. */
   private opened = 0;
   protected abstract readonly finale: Finale;
+  private noted = false;
+  /** The name of the current one, if there are several. */
+  protected get gameId(): string | null { return null; }
   /** All of them, if there are several to take turns. */
   protected get finales(): readonly Finale[] { return [this.finale]; }
-  /** Which one comes next; `visit` counts from 0. */
-  protected choose(_visit: number): void { /* There is only one. */ }
+  /** Which one comes next. */
+  protected choose(): void { /* There is only one. */ }
 
   constructor(host: ModeHost, plan: Plan, art: ClinicArt) {
     super(host, plan, art);
@@ -88,7 +91,7 @@ export abstract class FinaleMode extends ClinicMode {
 
   private open(): void {
     const { head, patient } = this.clinic.state;
-    this.choose(patient - 1 + (this.host.hospital?.visits ?? 0));
+    this.choose();
     this.playing = true;
     this.opened = performance.now();
     this.finale.begin(this.host.seed + patient * 7919, this.level);
@@ -135,6 +138,9 @@ export abstract class FinaleMode extends ClinicMode {
   override frame(steps: number, dt: number, paused: boolean): void {
     if (!this.playing) return super.frame(steps, dt, paused);
     const { finale } = this;
+    // Whoever has several games remembers which one was played.
+    if (finale.done && !this.noted && this.gameId) this.host.past.played(this.gameId);
+    this.noted = finale.done;
     if (!paused) finale.tick(steps);
     this.host.sound.tool(null, 0);
     this.host.sound.play(finale.done ? 'dance' : 'pulse');

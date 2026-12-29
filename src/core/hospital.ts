@@ -6,6 +6,7 @@ import { ENT } from './ent';
 import { Game } from './game';
 import { NEURO } from './neuro';
 import { OPTICS } from './optics';
+import { type Past, Recent } from './recent';
 import { Rng } from './rng';
 import { Seats, readSeats } from './seats';
 import { Salon } from './salon';
@@ -26,11 +27,11 @@ export interface Card {
 const PLANS: Record<Exclude<Doctor, 'dentist' | 'salon' | 'race'>, Plan> = { trauma: TRAUMA, ent: ENT, skin: SKIN, optics: OPTICS, beauty: BEAUTY, neuro: NEURO, checkup: CHECKUP };
 
 /** Everybody is made by the rules of the doctor they are going to see. */
-function newcomer(doctor: Doctor, seed: number, level: 'easy' | 'tricky'): unknown {
-  if (doctor === 'dentist') return new Game(seed).newcomer();
-  if (doctor === 'race') return new Belly(seed).newcomer(level);
-  if (doctor === 'salon') return new Salon(seed).newcomer(level);
-  return new Clinic(PLANS[doctor], seed).newcomer(level);
+function newcomer(doctor: Doctor, seed: number, level: 'easy' | 'tricky', past: Past): unknown {
+  if (doctor === 'dentist') return new Game(seed, { past }).newcomer();
+  if (doctor === 'race') return new Belly(seed, { past }).newcomer(level);
+  if (doctor === 'salon') return new Salon(seed, { past }).newcomer(level);
+  return new Clinic(PLANS[doctor], seed, { past }).newcomer(level);
 }
 function isTreatable(doctor: Doctor, guest: unknown): boolean {
   if (doctor === 'dentist') return new Game(1).meet(guest) !== null;
@@ -45,7 +46,7 @@ export class Hospital {
   /** Who has just been at work. */
   private last: Doctor | null = null;
 
-  constructor(seed: number) { this.rng = Rng.fromSeed(seed); }
+  constructor(seed: number, private readonly recent = new Recent()) { this.rng = Rng.fromSeed(seed); }
 
   get cards(): readonly Card[] { return this.seats.people; }
   /** To be kept on the device. */
@@ -55,8 +56,8 @@ export class Hospital {
   fill(level: 'easy' | 'tricky'): readonly Card[] {
     return this.seats.fill((others) => {
       const free = DOCTORS.filter((d) => !others.some((o) => o.doctor === d));
-      const doctor = this.rng.pick(free.filter((d) => d !== this.last));
-      return { doctor, guest: newcomer(doctor, this.rng.int(0, 2 ** 31), level) };
+      const doctor = this.recent.of('hospital').pick(this.rng, free.filter((d) => d !== this.last));
+      return { doctor, guest: newcomer(doctor, this.rng.int(0, 2 ** 31), level, this.recent.of(doctor)) };
     });
   }
 
@@ -64,6 +65,7 @@ export class Hospital {
   call(card: Card): void {
     this.seats.take(card);
     this.last = card.doctor;
+    this.recent.of('hospital').played(card.doctor);
   }
 
   everybodyOut(level: 'easy' | 'tricky'): readonly Card[] {

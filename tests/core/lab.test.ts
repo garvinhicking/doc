@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { BOTTLES, CELL, CUPS, DISH, FEWEST, FILTER_TILES, type FilterGame, type Hole, MESH_Y, type SwimGame, type Swimmer, WHEEL, blocking, cupFor, GROUPS, GROUP_TILES, LAB_GAMES, Lab, type LabGame, NET, bunch, hueOf, sticks } from '../../src/core/lab';
-import { Turns } from '../../src/core/finales';
 import { STEP } from '../../src/core/stepper';
 
 const wait = (l: Lab, seconds: number): void => { for (let i = Math.round(seconds / STEP); i > 0; i--) l.tick(); };
@@ -242,19 +241,6 @@ describe('the swimmers', () => {
   it('stay in the dish, however long they swim', () => {
     const l = begin('swim', 4, 'tricky');
     for (let n = 0; n < 40; n++) { wait(l, 1); for (const s of game(l).swimmers) expect(Math.hypot(s.x - DISH.x, s.y - DISH.y)).toBeLessThan(DISH.r - 20); }
-  });
-});
-describe('the turns', () => {
-  it('bring all before one comes back, whatever happens in between, and begin with the count', () => {
-    for (let seed = 0; seed < 30; seed++) {
-      const N = LAB_GAMES.length;
-      const turns = new Turns(N);
-      const met = Array.from({ length: N * 2 }, (_, i) => turns.next(seed + i * 100));
-      expect(met[0]).toBe(0);
-      expect(new Set(met.slice(0, N)).size).toBe(N);
-      expect(new Set(met.slice(N)).size).toBe(N);
-      expect(met[N]).not.toBe(met[N - 1]);
-    }
   });
 });
 describe('the safari', () => {

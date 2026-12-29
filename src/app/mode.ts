@@ -1,3 +1,4 @@
+import type { Past } from '../core/recent';
 import type { Container } from 'pixi.js';
 import type { Sound } from '../audio/sound';
 import type { Rect } from '../render/layout';
@@ -15,6 +16,8 @@ export interface ModeHost {
   sound: Sound;
   /** Only while testing: these cases and no others. */
   wanted?: readonly string[];
+  /** What was played here before, on this device. */
+  past: Past;
   snap: Snap;
   /** Ends listeners outside the canvas once the profession is left. */
   signal: AbortSignal;

@@ -16,6 +16,7 @@ import { type Mess, type Target, type Trinket, createMess, findTarget, isHair } 
 import { BURST_PULL, OBSTACLES, type Obstacle, type ObstacleId, createObstacle, isOnObstacle, pickObstacle } from './obstacles';
 import { CALL_SECONDS, MAX_PHOTOS, type Photo, cleanNames, patientName } from './round';
 import { BIB_HOME, BIB_STYLES, BIB_WORN, type Bib, type BibStyle, LAMP_MODELS, type LampModel, isAtNeck } from './practice';
+import type { Past } from './recent';
 import { Rng } from './rng';
 import { STEADY_SECONDS, STEP } from './stepper';
 
@@ -569,12 +570,17 @@ export class Game {
   /** Names of those who were just sent out. */
   private sentOut: readonly string[] = [];
 
+  private readonly past: Past | undefined;
+
   /** `problems` fixes the diagnosis of the first patient. */
-  constructor(seed: number, options: { problems?: readonly ProblemId[]; obstacle?: ObstacleId; guise?: GuiseId; surprise?: SurpriseId } = {}) {
+  constructor(seed: number, options: { problems?: readonly ProblemId[]; obstacle?: ObstacleId; guise?: GuiseId; surprise?: SurpriseId; past?: Past } = {}) {
+    this.past = options.past;
     const holder = { rngState: seed >>> 0 };
     this.rng = new Rng(holder);
     const patient = this.createPatient(0, 1, undefined, options.guise);
-    const teeth = this.createTeeth(options.problems ?? (options.guise ? this.diagnose(patient.look.kind, options.guise) : undefined) ?? this.rng.shuffle<ProblemId>(['cavity', 'plaque', this.rng.pick(fitting(EASY_PROBLEMS, patient.look.kind))]));
+    const teeth = this.createTeeth(options.problems ?? (options.guise ? this.diagnose(patient.look.kind, options.guise) : undefined)
+      // The gentle beginning is for the very first time.
+      ?? (this.past?.knows(['cavity', 'plaque']) ? this.diagnose(patient.look.kind) : undefined) ?? this.rng.shuffle<ProblemId>(['cavity', 'plaque', this.rng.pick(fitting(EASY_PROBLEMS, patient.look.kind))]));
     this.s = Object.assign(holder, {
       phase: 'title' as Phase,
       time: 0,
@@ -865,20 +871,21 @@ export class Game {
   }
 
   /** Three to five different problems, at least two of them on teeth. */
-  private diagnose(kind: Kind, guise: GuiseId | null = null, avoid: readonly ProblemId[] = [], hard = false): ProblemId[] {
+  private diagnose(kind: Kind, guise: GuiseId | null = null, avoid: readonly ProblemId[] = [], hard = false, past = this.past): ProblemId[] {
     const { rng } = this;
     const common = fitting(TOOTH_PROBLEMS, kind).filter((p) => !avoid.includes(p));
-    if (hard) return rng.shuffle([...common]).slice(0, rng.int(6, 7));
+    const mixed = (): ProblemId[] => past?.order(rng, common) ?? rng.shuffle([...common]);
+    if (hard) return mixed().slice(0, rng.int(6, 7));
     if (guise) {
       const own = GUISES[guise].problems;
-      return [...own, ...rng.shuffle([...common]).slice(0, Math.max(2, 4 - own.length))];
+      return [...own, ...mixed().slice(0, Math.max(2, 4 - own.length))];
     }
     const soft: ProblemId[] = [];
     for (const [chance, all] of [[0.3, TONGUE_PROBLEMS], [0.35, LIP_PROBLEMS]] as const) {
       const fresh = all.filter((p) => !avoid.includes(p));
-      if (rng.chance(chance) && fresh.length) soft.push(rng.pick(fresh));
+      if (rng.chance(chance) && fresh.length) soft.push(past?.pick(rng, fresh) ?? rng.pick(fresh));
     }
-    return [...rng.shuffle([...common]).slice(0, Math.max(2, rng.int(3, 5) - soft.length)), ...soft];
+    return [...mixed().slice(0, Math.max(2, rng.int(3, 5) - soft.length)), ...soft];
   }
 
   /** Spreads the problems over both jaws, tongue and lips. */
@@ -940,7 +947,9 @@ export class Game {
     const guise = !regular && rng.chance(GUISE_CHANCE) ? this.drawGuise(others) : null;
     const patient = this.createPatient(s.time, number, previous, guise, regular, others);
     patient.hard = !regular && !guise && number >= HARD_FROM && number - this.lastHard >= HARD_REST && !others.some((g) => g.patient.hard) && rng.chance(HARD_CHANCE);
-    const teeth = this.createTeeth(this.diagnose(patient.look.kind, guise, regular?.problems, patient.hard));
+    const has = (teeth: readonly { problem: ProblemId | null }[]): ProblemId[] => teeth.flatMap((t) => t.problem ?? []);
+    const past = this.past?.behind(others.flatMap((g) => has(g.teeth)), has(s.teeth));
+    const teeth = this.createTeeth(this.diagnose(patient.look.kind, guise, regular?.problems, patient.hard, past));
     const obstacle = guise === null ? pickObstacle(rng, patient.look.kind, others.at(-1)?.obstacle?.id ?? this.lastObstacle) : guise === 'dino' ? createObstacle('bone') : null;
     return { patient, teeth, obstacle };
   }

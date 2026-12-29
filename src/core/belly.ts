@@ -1,4 +1,5 @@
 import type { Look } from './look';
+import type { Past } from './recent';
 import { Rng } from './rng';
 import { type Head, createHead } from './salon-head';
 import { Seats, copyOf, isHead, isListOf, readSeats } from './seats';
@@ -181,12 +182,14 @@ export class Belly {
   private finger: Point | null = null;
   private byFinger = false;
   private readonly wanted: readonly TroubleId[] | undefined;
+  private readonly past: Past | undefined;
   private readonly seats = new Seats<BellyGuest>();
   /** Complaints of somebody who was sent here. */
   private first: readonly TroubleId[] | undefined;
 
-  constructor(seed: number, options: { troubles?: readonly TroubleId[]; alone?: boolean } = {}) {
+  constructor(seed: number, options: { troubles?: readonly TroubleId[]; alone?: boolean; past?: Past } = {}) {
     this.wanted = options.troubles;
+    this.past = options.past;
     const holder = { rngState: seed >>> 0 };
     const head = createHead(new Rng(holder));
     this.data = {
@@ -220,7 +223,7 @@ export class Belly {
 
   private createGuest(others: readonly BellyGuest[]): BellyGuest {
     const s = this.data;
-    const ids = this.complaints(s.troubles.map((t) => t.id), s.patient + 1);
+    const ids = this.complaints(s.troubles.map((t) => t.id), s.patient + 1, others);
     // Everybody has another main complaint.
     const fresh = TROUBLES.find((id) => !others.some((g) => g.ids[0] === id) && !ids.includes(id));
     if (fresh && others.some((g) => g.ids[0] === ids[0])) ids[0] = fresh;
@@ -294,9 +297,9 @@ export class Belly {
     }
   }
 
-  private complaints(before: readonly TroubleId[], patient: number): TroubleId[] {
+  private complaints(before: readonly TroubleId[], patient: number, others: readonly BellyGuest[] = []): TroubleId[] {
     const count = this.data.level === 'easy' ? Math.min(2, patient) : this.rng.int(2, 3);
-    let ids = [...(this.wanted ?? this.rng.shuffle(TROUBLES).slice(0, count))];
+    let ids = [...(this.wanted ?? (this.past?.behind(others.flatMap((g) => g.ids), before, others.map((g) => g.ids[0]!)).order(this.rng, TROUBLES) ?? this.rng.shuffle(TROUBLES)).slice(0, count))];
     // Not the same complaints twice in a row.
     if (!this.wanted && ids.length === before.length && ids.every((id) => before.includes(id))) ids = [TROUBLES.find((id) => !before.includes(id))!, ...ids.slice(1)];
     return ids;

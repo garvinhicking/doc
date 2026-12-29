@@ -20,7 +20,7 @@ export class ClinicMode implements Mode {
 
   constructor(protected readonly host: ModeHost, plan: Plan, protected readonly art: ClinicArt) {
     if (host.practice) this.art = art = { ...art, nextLabel: NEXT_PUZZLE };
-    this.clinic = new Clinic(plan, host.seed, host.wanted && { ailments: host.wanted });
+    this.clinic = new Clinic(plan, host.seed, { past: host.past, ...(host.wanted && { ailments: host.wanted }) });
     if (host.hospital) this.clinic.admit(host.hospital.guest);
     if (host.seats) this.clinic.dispatch({ type: 'seat', seats: host.seats.kept });
     this.scene = new ClinicScene(this.clinic, art, host.width, host.compact);
@@ -80,6 +80,7 @@ export class ClinicMode implements Mode {
     for (const event of clinic.drainEvents()) {
       scene.handle(event);
       this.play(event);
+      if (event.type === 'solved') this.host.past.played(event.id);
     }
     const { state } = clinic;
     const { active, down, working } = state.tool;

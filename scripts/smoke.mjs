@@ -1899,6 +1899,14 @@ async function recall({ page, touch, client, wait, name }) {
   await touch('touchEnd');
 }
 
+/** After a visit: the case and the closing game are remembered on the device. */
+async function remembered(tools) {
+  const kept = () => tools.page.evaluate(() => JSON.parse(localStorage.getItem('wackelzahn.recent') ?? '[]'));
+  check((await kept()).join() === 'trauma/fracture', `${tools.name}: after the visit ${await kept()}`);
+  await lab(tools);
+  check((await kept()).join() === 'trauma/fracture,trauma/game-count', `${tools.name}: after the game ${await kept()}`);
+}
+
 /** Any of the games in the laboratory with real touches, just as the help says, up to the stars. */
 async function labPlay({ page, touch, client, wait, name }) {
   await page.waitForFunction(() => window.debug.playing?.() && window.debug.lab().state.phase === 'play', null, { timeout: 5000 });
@@ -2236,6 +2244,7 @@ const tests = [
   () => sizes('trauma'),
   () => titles(),
   () => gameName(),
+  () => clinic('remembers', 'trauma', 844, 390, '&seed=6', 'fracture', remembered),
   () => clinic('trauma', 'trauma', 1180, 820, '&seed=5'),
   () => clinic('neuro', 'neuro', 1180, 820, '&seed=5', 'eeg,reflex', recall),
   () => clinic('neuroPhone', 'neuro', 844, 390, '&seed=6', 'rope,feel', recall),

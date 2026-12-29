@@ -86,7 +86,7 @@ Gesicht straffen und Enthaaren MUST nur bei erwachsener Kundschaft vorkommen. Ki
 - **THEN** ist keine Aufgabe zum Straffen oder Enthaaren dabei
 
 ### Requirement: Wechselnde Schlussspiele
-Hat der Beruf mehrere Schlussspiele, MUST nach jedem Besuch genau eines folgen. Nach dem ersten Besuch SHALL es die Falten-Flucht sein. Kein Schlussspiel MUST wiederkommen, bevor alle anderen dran waren, und nie zweimal nacheinander.
+Hat der Beruf mehrere Schlussspiele, MUST nach jedem Besuch genau eines folgen. Wurde noch keines gespielt, SHALL es die Falten-Flucht sein. Ein gerade gespieltes MUST erst wiederkommen, wenn die meisten anderen dran waren, und nie zweimal nacheinander.
 
 #### Scenario: Zweiter Besuch
 - **WHEN** der zweite Besuch endet

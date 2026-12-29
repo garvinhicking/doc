@@ -5,6 +5,8 @@ import type { PuzzleBook } from './puzzle-book';
 export interface PuzzleHost {
   /** Puts this puzzle on the screen, in place of whatever is there. */
   show(puzzle: Puzzle): void;
+  /** Told every time one is done, also when it was solved before. */
+  played(puzzle: Puzzle): void;
   sound: { swish(): void; fanfare(): void };
 }
 export interface PuzzlePage {
@@ -95,6 +97,7 @@ export function setupPuzzlePage(book: PuzzleBook, host: PuzzleHost): PuzzlePage 
       const puzzle = puzzles[at];
       if (!puzzle || !done || bar.classList.contains('fresh')) return;
       bar.classList.add('fresh');
+      host.played(puzzle);
       if (book.solve(puzzle)) host.sound.fanfare();
       refresh();
     },

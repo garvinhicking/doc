@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { finaleAfter } from '../../src/core/finales';
 import { FULL, PARTS, PUMP_SECONDS, type Part, Pump, type PumpEvent, type Shape, suits } from '../../src/core/pump';
 
 const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
@@ -83,15 +82,4 @@ describe('body pump', () => {
     expect(FULL).toBeLessThan(1);
   });
   it('is the same for the same seed', () => { const run = (): string => { const p = begin(9, 'tricky'); play(p, 0.4); return JSON.stringify(p.state); }; expect(run()).toBe(run()); });
-});
-
-describe('several games after a visit', () => {
-  it('the first one opens, all have their turn, none comes twice in a row', () => {
-    for (const count of [1, 2, 3, 6]) for (const seed of seeds) {
-      const list = Array.from({ length: count * 4 }, (_, i) => finaleAfter(i, count, seed));
-      expect(list[0]).toBe(0);
-      for (let r = 0; r < 4; r++) expect([...list.slice(r * count, (r + 1) * count)].sort()).toEqual(Array.from({ length: count }, (_, i) => i));
-      if (count > 1) list.forEach((v, i) => { if (i) expect(v).not.toBe(list[i - 1]); });
-    }
-  });
 });

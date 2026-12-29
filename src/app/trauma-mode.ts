@@ -1,14 +1,12 @@
 import type { ClinicEvent } from '../core/clinic';
-import { Turns } from '../core/finales';
+import { gameId, nextGame } from '../core/recent';
+import { Rng } from '../core/rng';
 import { LAB_GAMES, Lab, type LabEvent, type LabGame } from '../core/lab';
 import { TRAUMA } from '../core/trauma';
 import { LabScene } from '../render/lab-scene';
 import { TRAUMA_ART } from '../render/trauma-art';
 import { type Finale, FinaleMode } from './finale-mode';
 import type { ModeHost } from './mode';
-
-/** Whose turn it is lasts until the page is closed, in the hospital as well. */
-const turns = new Turns(LAB_GAMES.length);
 
 /** A visit to the emergency room, and then a look at the blood under the microscope. */
 export class TraumaMode extends FinaleMode {
@@ -39,7 +37,8 @@ export class TraumaMode extends FinaleMode {
 
   override get debug(): object { return { ...super.debug, lab: () => this.lab, gameName: () => this.game }; }
 
-  protected override choose(): void { this.game = (this.host.practice?.game as LabGame | undefined) ?? LAB_GAMES[turns.next(this.host.hospital?.order ?? this.host.seed)]!; }
+  protected override get gameId(): string { return gameId(this.game); }
+  protected override choose(): void { this.game = (this.host.practice?.game as LabGame | undefined) ?? nextGame(this.host.past, Rng.fromSeed(this.host.seed + this.clinic.state.patient), LAB_GAMES); }
 
   /** Whoever has just been saved has had enough excitement. */
   protected override next(): void {

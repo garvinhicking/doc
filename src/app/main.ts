@@ -46,6 +46,7 @@ import { Rng } from '../core/rng';
 import { RaceMode } from './race-mode';
 import { dentistSays } from './dentist-says';
 import { hospitalGuest, loadSigns } from './hospital-guests';
+import { loadRecent } from './recent-book';
 import { WaitingList } from './waiting-list';
 import { WaitingRoom } from './waiting-room';
 import { type WaitingGuest, patientPuppet } from '../render/waiting-scene';
@@ -258,7 +259,8 @@ async function boot(): Promise<void> {
   const obstacle = wish.get('obstacle');
   const guise = wish.get('guise');
   const surprise = wish.get('surprise');
-  const game = new Game(seed, { ...(surprise && SURPRISE_IDS.includes(surprise as SurpriseId) && { surprise: surprise as SurpriseId }), ...(guise && guise in GUISES && { guise: guise as GuiseId }), ...(problems && { problems }), ...(obstacle && obstacle in OBSTACLES && { obstacle: obstacle as ObstacleId }) });
+  const recent = loadRecent(() => localStorage);
+  const game = new Game(seed, { past: recent.of('dentist'), ...(surprise && SURPRISE_IDS.includes(surprise as SurpriseId) && { surprise: surprise as SurpriseId }), ...(guise && guise in GUISES && { guise: guise as GuiseId }), ...(problems && { problems }), ...(obstacle && obstacle in OBSTACLES && { obstacle: obstacle as ObstacleId }) });
   const stepper = new FixedStepper();
   const sound = new Sound();
 
@@ -538,7 +540,7 @@ async function boot(): Promise<void> {
   // Tests go straight to one doctor unless they ask for the hospital.
   choosePlace((last.place ?? params.get('place') ?? (params.has('debug') ? 'specialist' : 'hospital')) === 'specialist' ? 'specialist' : 'hospital', last.profession);
   /** The practice closes, its place on the screen belongs to the other profession. */
-  const open = (create: (host: ModeHost) => Mode, players?: string[], extra: Pick<ModeHost, 'wanted' | 'practice' | 'seats' | 'hospital'> & { seed?: number } = {}): void => {
+  const open = (who: string, create: (host: ModeHost) => Mode, players?: string[], extra: Pick<ModeHost, 'wanted' | 'practice' | 'seats' | 'hospital'> & { seed?: number } = {}): void => {
     close();
     root.removeChildren();
     // Every visit has a glass pane of its own, so nothing of the one before reacts to fingers.
@@ -546,7 +548,7 @@ async function boot(): Promise<void> {
     stage.append(pane);
     room = new AbortController();
     const wanted = wish.get('cases')?.split(',');
-    mode = create({ ...(wanted && { wanted }), ...extra, canvas: pane, signal: room.signal, width: viewport.width, compact: viewport.scale < 0.55, seed: extra.seed ?? (extra.practice ? crypto.getRandomValues(new Uint32Array(1))[0]! : seed), sound, aim, trigger, wait, onNote: readNote, toScene: place, snap: snap(0.6), goHome });
+    mode = create({ past: recent.of(who), ...(wanted && { wanted }), ...extra, canvas: pane, signal: room.signal, width: viewport.width, compact: viewport.scale < 0.55, seed: extra.seed ?? (extra.practice ? crypto.getRandomValues(new Uint32Array(1))[0]! : seed), sound, aim, trigger, wait, onNote: readNote, toScene: place, snap: snap(0.6), goHome });
     root.addChild(mode.view);
     settle();
     mode.start(playing, players);
@@ -589,7 +591,7 @@ async function boot(): Promise<void> {
     }
     const practice = { finale: task.kind === 'finale', ...(task.kind === 'finale' && task.game && { game: task.game }), next: () => puzzles.next() };
     const wanted = task.kind === 'case' ? { wanted: [task.case] } : {};
-    open((host) => {
+    open(who, (host) => {
       if (task.kind === 'wish') return new SalonMode(host, task.wish);
       if (who !== 'race' || !practice.finale) return MODES[who](host);
       const race = new RaceMode(host, { active: () => true, onAgain: practice.next });
@@ -597,7 +599,11 @@ async function boot(): Promise<void> {
       return race;
     }, undefined, { ...wanted, practice });
   };
-  const puzzles: PuzzlePage = setupPuzzlePage(new PuzzleBook(() => localStorage), { show, sound });
+  const puzzles: PuzzlePage = setupPuzzlePage(new PuzzleBook(() => localStorage), {
+    show, sound,
+    // Single steps never heal a tooth, so it is noted here what they belong to.
+    played: ({ task }) => { if (task.kind === 'game') recent.of('dentist').played(task.problem); },
+  });
   const puzzleDone = (): boolean => {
     return mode ? mode.solved : game.state.partyAt < Infinity;
   };
@@ -607,7 +613,7 @@ async function boot(): Promise<void> {
     speaker.unlock();
   };
   // --- hospital ---
-  const hospital = new Hospital(seed);
+  const hospital = new Hospital(seed, recent);
   hospital.seat(waitingList.load('hospital'));
   const signs = await loadSigns();
   /** The big waiting room, from which every visit goes to another doctor and comes back. */
@@ -640,7 +646,7 @@ async function boot(): Promise<void> {
     }
     // Whose turn it is comes first there.
     const order = players && turn % 2 ? [players[1]!, players[0]!] : players;
-    open(MODES[doctor], order, { seed: seed + shift!.turn * 7919, hospital: { guest, visits: before, order: seed, leave: () => { goBack = true; } } });
+    open(doctor, MODES[doctor], order, { seed: seed + shift!.turn * 7919, hospital: { guest, visits: before, order: seed, leave: () => { goBack = true; } } });
   };
 
   const start = (players?: string[]): void => {
@@ -649,7 +655,7 @@ async function boot(): Promise<void> {
       shift = { players: players && cleanNames(players), turn: 0, visits: {} };
       return receive();
     }
-    if (profession !== 'dentist') return open(MODES[profession], players, wish.has('cases') ? {} : { seats: { kept: waitingList.load(profession), keep: (seats) => waitingList.save(profession, seats) } });
+    if (profession !== 'dentist') return open(profession, MODES[profession], players, wish.has('cases') ? {} : { seats: { kept: waitingList.load(profession), keep: (seats) => waitingList.save(profession, seats) } });
     game.dispatch({ type: 'start', level: options.level, ...(players && { players }) });
   };
   startButton.addEventListener('click', () => start());
@@ -727,6 +733,7 @@ async function boot(): Promise<void> {
     if (options.help && !paused && game.state.phase !== 'title') game.dispatch({ type: 'help', steady: true });
     for (let i = steps; i > 0; i--) if (!paused) game.tick();
     for (const event of game.drainEvents()) {
+      if (event.type === 'toothHealed') { const healed = game.state.teeth[event.tooth]?.problem; if (healed) recent.of('dentist').played(healed); }
       if (event.type === 'gameStarted') {
         title.hidden = true;
         stayAwake();

@@ -25,7 +25,7 @@ export class GastroMode implements Mode {
   private leaving = -1;
 
   constructor(private readonly host: ModeHost) {
-    this.belly = new Belly(host.seed, host.practice && { alone: true, troubles: host.wanted as TroubleId[] });
+    this.belly = new Belly(host.seed, { past: host.past, ...(host.practice && { alone: true, troubles: host.wanted as TroubleId[] }) });
     if (host.hospital) this.belly.admit(host.hospital.guest);
     if (host.seats) this.belly.dispatch({ type: 'seat', seats: host.seats.kept });
     this.scene = new BellyScene(host.width, host.compact);
@@ -133,7 +133,7 @@ export class GastroMode implements Mode {
         }
       case 'found': return sound.stars(2);
       case 'stepDone': return sound.step();
-      case 'solved': return sound.healed();
+      case 'solved': this.host.past.played(event.trouble); return sound.healed();
       case 'farted': return sound.fart();
       case 'fed': return sound.gulp();
       case 'doused': return sound.hot();

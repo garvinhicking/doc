@@ -23,3 +23,10 @@ Bei jedem Start MUST „Sloppy“ mit anderen Motiven der Arztarten geschmückt 
 #### Scenario: Facharzt gewählt
 - **WHEN** „Augen-Werkstatt“ gewählt wird
 - **THEN** trägt der Schriftzug eine Brille
+
+### Requirement: Bild der App
+Auf dem Home-Bildschirm und im Browser-Tab MUST das „S“ aus dem Schriftzug mit Gesicht und Arztmütze zu sehen sein. Es MUST auch rund zugeschnitten vollständig sein.
+
+#### Scenario: Auf dem Home-Bildschirm
+- **WHEN** das Spiel auf den Home-Bildschirm gelegt wird
+- **THEN** zeigt sein Bild das „S“ mit Arztmütze

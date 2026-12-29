@@ -7,7 +7,7 @@ Beschreibt die fünf kurzen Laborspiele, mit denen ein Besuch beim Unfallchirurg
 ## Requirements
 
 ### Requirement: Ins Labor
-Nach jedem Besuch beim Unfallchirurgen MUST eines von sieben Laborspielen folgen, außer wenn ein Notfall dabei war. Keines MUST sich wiederholen, bevor alle dran waren. Es MUST NOT Zeitdruck geben, und jedes Spiel MUST mindestens einen Stern bringen.
+Nach jedem Besuch beim Unfallchirurgen MUST eines von sieben Laborspielen folgen, außer wenn ein Notfall dabei war. Ein gerade gespieltes MUST erst wiederkommen, wenn die meisten anderen dran waren. Es MUST NOT Zeitdruck geben, und jedes Spiel MUST mindestens einen Stern bringen.
 
 #### Scenario: Zwei Besuche
 - **WHEN** zwei Besuche nacheinander enden

@@ -4,7 +4,7 @@ import { Salon, type SalonEvent, type SalonLevel, nextTask } from '../core/salon
 import { type Head, spotPoint } from '../core/salon-head';
 import { wishSpeech } from '../render/salon-text';
 import { type WaitingGuest, headPuppet } from '../render/waiting-scene';
-import type { Wish } from '../core/salon-wishes';
+import { type Wish, wishId } from '../core/salon-wishes';
 import { type SalonLayout, choiceCells } from '../render/salon-layout';
 import { SalonScene } from '../render/salon-scene';
 import type { Mode, ModeHost, Settings } from './mode';
@@ -19,7 +19,7 @@ export class SalonMode implements Mode {
   private readonly input: { tick(now: number): void };
 
   constructor(private readonly host: ModeHost, wish?: Wish) {
-    this.salon = new Salon(host.seed, wish && { wishes: [wish], fitting: true });
+    this.salon = new Salon(host.seed, { past: host.past, ...(wish && { wishes: [wish], fitting: true }) });
     if (host.hospital) this.salon.admit(host.hospital.guest);
     if (host.seats) this.salon.dispatch({ type: 'seat', seats: host.seats.kept });
     this.scene = new SalonScene(host.width, host.compact, this.salon.state, host.snap);
@@ -124,7 +124,7 @@ export class SalonMode implements Mode {
       case 'jewelled': return event.on ? sound.clink() : sound.put();
       case 'refused': return event.reason === 'tooWet' ? sound.hot() : sound.nope();
       case 'tickled': return event.where === 'face' ? sound.giggle(pitch) : sound.squeak();
-      case 'wishDone': return sound.stars(3);
+      case 'wishDone': { const done = this.salon.state.wishes[event.wish]; if (done) this.host.past.played(wishId(done.wish as Wish)); return sound.stars(3); }
       case 'allDone': return sound.healed();
       case 'notYet': return sound.mumble(pitch);
       case 'partyStarted': return sound.party();

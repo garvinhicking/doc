@@ -1,4 +1,5 @@
 import type { Point } from './geometry';
+import type { Past } from './recent';
 import { Rng } from './rng';
 import { STEADY_SECONDS, STEP } from './stepper';
 import { BLUSHES, CHOICES, choiceOf, DYES, LIPS, SALON_TOOLS, SALON_TRAYS, SHADOWS, type SalonTool, trayOf } from './salon-content';
@@ -7,7 +8,7 @@ import {
   type View, createHead, hang, inShape, lockAt, locksAt, partBox, spotPoint, tuftPoint,
 } from './salon-head';
 import { Seats, copyOf, isHead, readSeats } from './seats';
-import { type Task, type Wish, createWishes, fulfilled, isWish, suits, guardLength, taskFor } from './salon-wishes';
+import { type Task, type Wish, createWishes, fulfilled, isWish, suits, guardLength, taskFor, wishId } from './salon-wishes';
 
 export type SalonLevel = 'easy' | 'tricky';
 export type SalonMood = 'pain' | 'calm' | 'happy' | 'shocked' | 'giggle' | 'wet';
@@ -129,12 +130,14 @@ export class Salon {
   /** Lock under the finger that was finished in this stroke; it must be left before the tool works on it again. */
   private finished = -1;
   private readonly wanted: readonly Wish[] | undefined;
+  private readonly past: Past | undefined;
   private readonly seats = new Seats<SalonGuest>();
   /** Wishes of somebody who was sent here. */
   private first: readonly Wish[] | undefined;
 
-  constructor(seed: number, options: { wishes?: readonly Wish[]; fitting?: boolean } = {}) {
+  constructor(seed: number, options: { wishes?: readonly Wish[]; fitting?: boolean; past?: Past } = {}) {
     this.wanted = options.wishes;
+    this.past = options.past;
     const holder = { rngState: seed >>> 0 };
     const rng = new Rng(holder);
     let head = createHead(rng);
@@ -163,12 +166,13 @@ export class Salon {
 
   private fillSeats(): void {
     const s = this.data;
-    s.guests = this.seats.fill((others) => this.createGuest((others.at(-1) ?? s).head.look));
+    s.guests = this.seats.fill((others) => this.createGuest((others.at(-1) ?? s).head.look, others));
   }
 
-  private createGuest(previous: Head['look']): SalonGuest {
+  private createGuest(previous: Head['look'], others: readonly SalonGuest[] = []): SalonGuest {
     const head = createHead(this.rng, previous);
-    return { head, wishes: this.wanted ? [...this.wanted] : createWishes(this.rng, head, this.count(this.data.customer + 1)) };
+    const past = this.past?.behind(others.flatMap((g) => g.wishes.map(wishId)), this.data.wishes.map((w) => wishId(w.wish as Wish)));
+    return { head, wishes: this.wanted ? [...this.wanted] : createWishes(this.rng, head, this.count(this.data.customer + 1), past) };
   }
 
   /** Somebody for the hospital's waiting room. */
@@ -269,7 +273,7 @@ export class Salon {
     const s = this.data;
     s.phase = 'style';
     s.arrivedAt = s.time;
-    s.wishes = (this.wanted ?? chosen ?? createWishes(this.rng, s.head, this.count(s.customer))).map((wish) => ({ wish, progress: fulfilled(wish, s.head) }));
+    s.wishes = (this.wanted ?? chosen ?? createWishes(this.rng, s.head, this.count(s.customer), this.past)).map((wish) => ({ wish, progress: fulfilled(wish, s.head) }));
     this.autoTray();
     if (s.players.length === 2) {
       s.announcing = true;
