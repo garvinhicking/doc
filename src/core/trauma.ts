@@ -1,9 +1,9 @@
 import type { Move, Plan, Point } from './clinic';
 
 /** The emergency room: funny accidents, no blood, and everybody gets well. Places are those of the close-up. */
-export const TRAUMA_TOOLS = ['sponge', 'tweezers', 'needle', 'xray', 'plaster', 'saw', 'water', 'ice', 'salve', 'bandage', 'tape', 'strap', 'spray', 'syringe', 'cuff', 'gel', 'probe', 'torch', 'hammer', 'soap', 'bag'] as const;
+export const TRAUMA_TOOLS = ['sponge', 'tweezers', 'needle', 'xray', 'plaster', 'saw', 'water', 'ice', 'salve', 'bandage', 'tape', 'strap', 'spray', 'syringe', 'cuff', 'gel', 'probe', 'torch', 'hammer', 'soap', 'bag', 'stethoscope', 'inkroll'] as const;
 export type TraumaTool = (typeof TRAUMA_TOOLS)[number];
-export const INJURIES = ['fracture', 'cut', 'cactus', 'burn', 'muscle', 'blood', 'bump', 'shoulder', 'bottle', 'splinter', 'pressure', 'sonar', 'ecg', 'oxygen', 'ct', 'lipid', 'sinking', 'sugar', 'strips', 'cpr'] as const;
+export const INJURIES = ['fracture', 'cut', 'cactus', 'burn', 'muscle', 'blood', 'bump', 'shoulder', 'bottle', 'splinter', 'pressure', 'sonar', 'ecg', 'oxygen', 'ct', 'lipid', 'sinking', 'sugar', 'strips', 'lungs', 'candles', 'print', 'cpr'] as const;
 export type InjuryId = (typeof INJURIES)[number];
 
 const p = (x: number, y: number): Point => ({ x, y });
@@ -40,6 +40,10 @@ export const HEARTLINE: readonly Point[] = [p(-280, 710), p(-190, 710), p(-140, 
 /** What has to stay outside the big ring, and where it is put. */
 export const METAL: readonly Point[] = [p(-56, 742), p(0, 430), p(150, 590)];
 export const BOXES: readonly Point[] = [p(-290, 690), p(290, 560), p(290, 700)];
+
+/** Where the lungs are listened to, and where they are knocked at. */
+export const LUNGS: readonly Point[] = [p(-130, 330), p(130, 330), p(-140, 520), p(140, 520)];
+const KNOCKS: readonly Point[] = [p(-135, 430), p(135, 430)];
 
 /** In the laboratory: garages for small, middle and big, the finger with its drop, and the meter with its slot. */
 export const GARAGES: readonly Point[] = [p(-220, 370), p(-10, 360), p(222, 340)];
@@ -196,6 +200,26 @@ export const AILMENTS: Record<InjuryId, Plan['ailments'][string]> = {
     zone: 'lab', variants: 4, moves: [
       { tool: null, way: 'pull', at: [p(0, 230)], to: [p(0, 450)], amount: 1, reach: 130 },
       { tool: null, way: 'hold', at: [p(170, 480)], amount: 2, reach: 150 },
+      { tool: null, way: 'guess', at: TILES, amount: 1, reach: TILE_REACH, look: true },
+    ],
+  },
+  lungs: {
+    zone: 'heart', variants: 4, moves: [
+      { tool: 'stethoscope', way: 'hold', at: LUNGS, amount: 0.8, reach: 82 },
+      { tool: null, way: 'tap', at: KNOCKS, amount: 2, reach: 110 },
+      { tool: null, way: 'guess', at: TILES, amount: 1, reach: TILE_REACH, look: true },
+    ],
+  },
+  candles: {
+    zone: 'head', moves: [
+      { tool: null, way: 'fit', at: [p(-300, 590)], to: [p(0, 420)], amount: 1, reach: 110 },
+      { tool: null, way: 'press', at: [p(0, 720), p(0, 720), p(0, 720)], amount: 1.5, reach: 190 },
+    ],
+  },
+  print: {
+    zone: 'foot', variants: 4, moves: [
+      wipe('inkroll', [p(-40, 270), p(30, 400), p(-10, 540)], 380, 115),
+      { tool: null, way: 'pull', at: [p(0, 330)], to: [p(0, 520)], amount: 1, reach: 200 },
       { tool: null, way: 'guess', at: TILES, amount: 1, reach: TILE_REACH, look: true },
     ],
   },

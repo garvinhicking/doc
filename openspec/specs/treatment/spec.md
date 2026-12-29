@@ -259,3 +259,10 @@ Sind alle Probleme geheilt, MUST als letzter Schritt der ganze Mund gesäubert w
 #### Scenario: Übung
 - **WHEN** in „Alle Puzzles“ ein anderes Zahnproblem geheilt ist
 - **THEN** ist die Übung ohne diesen Schritt geschafft
+
+### Requirement: Der Biss klemmt
+Ein Zahn, der beim Zubeißen zuerst anstößt, MUST mit der Bissprobe geheilt werden.
+
+#### Scenario: Geheilt
+- **WHEN** die Bissprobe geschafft ist
+- **THEN** ist der Zahn gesund

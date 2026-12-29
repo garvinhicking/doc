@@ -148,7 +148,20 @@ export interface Swirl extends Base {
   grip: Point | null;
   out: number;
 }
-export type MoveGame = Blow | Swirl | Sweep | Pull | Extract | Noose | Shade | Screw | Spread | Thaw;
+/** Three bites on coloured paper, then every dot that is left on the tooth is polished away. */
+export interface Bite extends Base {
+  kind: 'bite';
+  bites: number;
+  /** When the last bite was, on the clock of the game. */
+  bitten: number;
+  /** What is left of each dot, 1 to 0. */
+  dots: (Point & { left: number })[];
+  strain: number;
+  polishing: boolean;
+}
+export const BITES = 3;
+const DOT_REACH = 58;
+export type MoveGame = Bite | Blow | Swirl | Sweep | Pull | Extract | Noose | Shade | Screw | Spread | Thaw;
 export type MoveKind = MoveGame['kind'];
 export type Thing = Blow['thing'] | Pull['thing'] | Extract['thing'] | Screw['thing'];
 
@@ -299,6 +312,14 @@ export function createMove(kind: MoveKind, base: Base, rng: Rng, thing: Thing | 
       return { ...base, kind, thing: on, drops, total: drops.reduce((a, d) => a + d.water, 0), strain: 0, blowing: false };
     }
     case 'swirl': return { ...base, kind, dizzy: Array.from({ length: many(4, 6, 8) }, () => 0), spin: 0, turn: rng.range(0, 6), angle: null, strain: 0, since: 0, grip: null, out: 0 };
+    case 'bite': {
+      const dots: Bite['dots'] = [];
+      while (dots.length < many(2, 3, 5)) {
+        const p = { x: rng.range(-135, 135), y: rng.range(-50, 110) };
+        if (dots.every((d) => dist(d, p) > 82)) dots.push({ ...p, left: 1 });
+      }
+      return { ...base, kind, bites: 0, bitten: -9, dots, strain: 0, polishing: false };
+    }
     case 'thaw': { const pieces = many(5, 6, 8); return { ...base, kind, pieces, left: pieces, strain: 0, blowing: false }; }
   }
 }
@@ -317,6 +338,7 @@ export function playMove(g: MoveGame, touch: Touch | null, fresh: boolean, dt: n
     case 'polish':
     case 'bleach': return playSweep(g, touch, dt, notes);
     case 'thaw': return playThaw(g, touch, dt, notes);
+    case 'bite': return playBite(g, touch, fresh, dt, notes);
     case 'blow': return playBlow(g, touch, dt, notes);
     case 'swirl': return playSwirl(g, touch, fresh, dt, notes);
   }
@@ -574,6 +596,39 @@ function playSpread(g: Spread, finger: Point | null, fresh: boolean, dt: number,
   if (g.progress < 1) g.open = Math.max(0, g.open - dt * 1.6);
 }
 
+function playBite(g: Bite, touch: Touch | null, fresh: boolean, dt: number, notes: GameNote[]): void {
+  g.polishing = false;
+  g.carry = null;
+  if (!touch) { g.strain = 0; return; }
+  if (g.bites < BITES) {
+    if (!fresh) return;
+    g.bites++;
+    g.bitten = g.clock;
+    g.progress = (g.bites / BITES) * 0.3;
+    notes.push(g.bites === BITES ? 'clicked' : 'hooked');
+    return;
+  }
+  // The finger that bit last has to come back first.
+  if (g.clock - g.bitten < 0.35) return;
+  const near = (p: Point): Bite['dots'][number] | undefined => g.dots.filter((d) => d.left > 0 && dist(d, p) < DOT_REACH).sort((a, b) => dist(a, p) - dist(b, p))[0];
+  const own = near(touch.finger);
+  const dot = own ?? near(touch.tip);
+  g.carry = own ? { ...touch.finger } : { ...touch.tip };
+  if (!dot) {
+    g.strain = g.level === 'simple' ? 0 : g.strain + dt;
+    if (g.strain > 1.5) { g.strain = -1.5; g.slips++; notes.push('bounced'); }
+    return;
+  }
+  g.strain = 0;
+  g.polishing = true;
+  dot.left = Math.max(0, dot.left - dt / 1.1);
+  g.progress = 0.3 + 0.7 * (1 - g.dots.reduce((a, d) => a + d.left, 0) / g.dots.length);
+  if (dot.left > 0) return;
+  const done = g.dots.every((d) => d.left === 0);
+  if (done) g.progress = 1;
+  notes.push(done ? 'snapped' : 'turned');
+}
+
 function playThaw(g: Thaw, touch: Touch | null, dt: number, notes: GameNote[]): void {
   g.blowing = false;
   g.carry = null;
@@ -799,6 +854,11 @@ export function moveHint(g: Loose<MoveGame>): GameHint {
       return flow(at, g.kind === 'polish' ? { x: at.x + (Math.floor(g.clock * 5) % 2 ? 26 : -26), y: at.y } : at);
     }
     case 'thaw': { const tip = iceTip(g); return flow(tip, tip); }
+    case 'bite': {
+      if (g.bites < BITES) return flow({ x: 0, y: 20 }, null, lost);
+      const { x, y } = g.dots.find((d) => d.left > 0) ?? g.dots[0]!;
+      return flow({ x, y }, { x, y });
+    }
     case 'blow': {
       const from = g.carry ?? wetMiddle(g.thing);
       const drop = [...g.drops].sort((a, b) => dist(a, from) - dist(b, from))[0]!;

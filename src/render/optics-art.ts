@@ -3,17 +3,19 @@ import type { ReadonlyCase } from '../core/clinic';
 import { FLY_WAY, FRAME_COLORS, GLASSES, type OpticsId } from '../core/optics';
 import { partBox } from '../core/salon-head';
 import { MOTIF_COLORS, at, drawMotif, limb, sparkles, turned } from './clinic-draw';
+import { drawField, drawStereo } from './checks-art';
 import { type ClinicArt, type Moment, tiledRoom } from './clinic-scene';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, shadeOf, smooth, starPoly, wonkyBox } from './ink';
 import { type Specs, drawGlasses, drawIris, drawSign, inDots, rim } from './optics-draw';
 import { OPTICS_SOUNDS, OPTICS_TOOL_NAMES, createOpticsTool } from './optics-tools';
 
 const NAMES: Record<OpticsId, string> = {
-  chart: 'Sehtest', colour: 'Farbtest', lash: 'Wimper im Auge', pressure: 'Augendruck messen', fundus: 'Blick ins Auge', lenses: 'Verrückte Linsen', lazy: 'Faules Auge', build: 'Neue Brille bauen', dirty: 'Brille voller Marmelade', bent: 'Brille verbogen', shades: 'Sonnenbrille tönen',
+  chart: 'Sehtest', colour: 'Farbtest', lash: 'Wimper im Auge', pressure: 'Augendruck messen', fundus: 'Blick ins Auge', lenses: 'Verrückte Linsen', lazy: 'Faules Auge', build: 'Neue Brille bauen', dirty: 'Brille voller Marmelade', bent: 'Brille verbogen', shades: 'Sonnenbrille tönen', stereo: '3D-Sehtest', field: 'Glühwürmchen-Test',
 };
 const COMPLAINTS: Record<OpticsId, string> = {
   chart: '„Ist das ein Elefant oder ein Bus?“', colour: '„Welche Farbe hat mein Pulli?“', lash: '„Da schwimmt was in meinem Auge!“', pressure: '„Mein Auge fühlt sich so prall an.“', fundus: '„Siehst du mein Gehirn?“', lenses: '„Ich will Augen wie ein Kater!“', lazy: '„Ein Auge macht immer Pause.“',
   build: '„Ich brauche eine Brille, aber was für eine!“', dirty: '„Es ist neblig. Seit dem Frühstück.“', bent: '„Mein Hund hat drauf gesessen.“', shades: '„Die Sonne ist mir zu laut.“',
+  stereo: '„Für mich ist alles platt wie ein Pfannkuchen.“', field: '„Ich laufe immer gegen den Türrahmen.“',
 };
 const STEPS: Record<OpticsId, readonly string[]> = {
   chart: ['Linkes Auge: Schieb das Glas, bis die Tafel scharf ist!', 'Rechtes Auge: Das braucht ein anderes Glas!', 'Alles scharf? Welches Bild ist gemeint?'],
@@ -26,12 +28,15 @@ const STEPS: Record<OpticsId, readonly string[]> = {
   build: ['Welche Form soll es sein?', 'Und welche Farbe?', 'Schleif die Gläser rund: im Kreis herum!', 'Setz beide Gläser ein!', 'Schrauben festdrehen, im Kreis herum!'],
   dirty: ['Sprüh die Gläser ein!', 'Polier die Marmelade weg!', 'Halt sie gegen das Licht! Zieh die Brille nach oben.'],
   bent: ['Mach die Bügel warm, dann brechen sie nicht!', 'Bieg beide Bügel gerade!', 'Sitzt sie? Schieb den Knopf, bis sie gerade ist.'],
+  stereo: ['Setz die 3D-Brille auf!', 'Welches Bild schwebt vor der Tafel?', 'Versuch, es zu fangen! Tipp drei Mal.'],
+  field: ['Schau dem Stern in die Augen! Halt den Finger drauf.', 'Schau weiter zum Stern und tipp jedes Glühwürmchen an!'],
   shades: ['Ab ins Farbbad! Halt es an beide Gläser.', 'Welches Bild soll aufs Glas?', 'UV-Prüfung! Leuchte durch beide Gläser.'],
 };
 const FACTS: Record<OpticsId, string> = {
   chart: 'Gestochen scharf! Jedes Auge sieht anders, darum prüft man beide einzeln.', colour: 'Toll geschaut! Etwa jeder zwölfte Junge sieht Rot und Grün anders. Völlig in Ordnung.', lash: 'Frei! Nicht reiben, sondern spülen. Tränen putzen das Auge.', pressure: 'Pfft! Alles prima. So merkt man früh, ob ein Auge zu viel Druck hat.',
   fundus: 'Wow! Im Auge kann man feine Adern ganz direkt anschauen, ohne etwas aufzuschneiden.', lenses: 'Miau! Bunte Linsen gibt es nur vom Fachgeschäft, mit sauberen Händen, nie zum Schlafen.', lazy: 'Weiter so! Das starke Auge hat Pause, damit das andere üben kann.', build: 'Passt! Eine Brille lenkt das Licht genau auf die Netzhaut.',
   dirty: 'Blitzblank! Mit Wasser und weichem Tuch putzen, nie mit dem Pulli.', bent: 'Gerade! Brille immer mit beiden Händen auf- und absetzen.', shades: 'Cool! Gute Sonnenbrillen haben UV-Schutz. Nie direkt in die Sonne schauen!',
+  stereo: 'Hui, 3D! Beide Augen sehen ein bisschen anders. Das Gehirn macht daraus Tiefe.', field: 'Alle erwischt! Auch was man nicht direkt anschaut, sehen die Augen am Rand.',
 };
 /** What is on the chart, in the words of somebody who can see again. */
 const RIDDLES = ['Etwas Gelbes, das quakt!', 'Etwas, das zum Mond fliegt!', 'Zwei rote Kugeln mit Stiel!', 'Etwas Lila, das Buh macht!'] as const;
@@ -271,6 +276,8 @@ export const OPTICS_ART: ClinicArt = {
   shelf: 'Augen-Werkstatt', listTitle: 'Augen-Sachen', cheers: ['Augenschmaus!', 'Voll der Durchblick!', 'Scharf!', 'Adlerauge!'], nextLabel: 'Brillen-Alarm!',
   callAbove: 'Jetzt schaut', callBelow: (other) => `${other} passt auf die Brillen auf`,
   rings: ['shades:2'],
+  // Where the next firefly turns up stays a surprise.
+  quiet: (c, move) => c.id === 'field' && move.way === 'sequence',
   toolNames: OPTICS_TOOL_NAMES, sounds: OPTICS_SOUNDS, tool: createOpticsTool,
   name: (c) => NAMES[c.id as OpticsId], complaint: (c) => COMPLAINTS[c.id as OpticsId], steps: (id) => STEPS[id as OpticsId], fact: (id) => FACTS[id as OpticsId],
   funny: (tool, id, n) => SPECIAL[`${tool}:${id}`] ?? FUNNY[n % FUNNY.length]!,
@@ -284,6 +291,8 @@ export const OPTICS_ART: ClinicArt = {
   clue: (c) => (c.id === 'chart' && c.step === 2 && !c.solved ? `„${RIDDLES[c.answers[c.parts.findIndex((p) => p < 1)] ?? 0]}“ Was sieht die Kundschaft?` : null),
   near: (back, front, c, m) => {
     if (c.id === 'chart') return drawChart(back, c, m);
+    if (c.id === 'stereo') return drawStereo(back, front, c, m);
+    if (c.id === 'field') return drawField(back, c, m);
     if (c.id === 'colour') {
       if (c.step === 0 && !c.solved) return drawDots(back, c, m);
       // Pupils that shrink in the light
@@ -306,7 +315,7 @@ export const OPTICS_ART: ClinicArt = {
     return drawBench(back, c, m);
   },
   tile: (g, c, i, x, y, m) => {
-    if (c.id === 'chart') return drawSign(g, i, x, y, 0.95, 0);
+    if (c.id === 'chart' || c.id === 'stereo') return drawSign(g, i, x, y, 0.95, 0);
     if (c.id === 'colour') {
       if (i < 2) return drawMotif(g, i, x, y, 1.7);
       if (i === 2) return inkShape(g, smooth(Array.from({ length: 18 }, (_, k): Pt => { const outer = k < 9; const a = outer ? 0.75 + (k / 8) * 4.78 : 5.2 - ((k - 9) / 8) * 4.12; return outer ? [x + Math.cos(a) * 46, y + Math.sin(a) * 46] : [x + 17 + Math.cos(a) * 34, y + Math.sin(a) * 34]; }), true, 3), { fill: 0xffd21f, line: 6 });
@@ -326,10 +335,10 @@ export const OPTICS_ART: ClinicArt = {
   react: (event, fx) => {
     switch (event.type) {
       case 'missed': return event.id === 'colour' ? 'Manche Menschen sehen Farben anders, das ist okay! Such ein anderes Bild.' : 'Noch mal genau hinschauen!';
-      case 'picked': return event.id === 'chart' || event.id === 'colour' ? 'Richtig erkannt!' : event.id === 'lenses' ? ['Miau!', 'Hui, mir wird schwindlig!', 'Bunt wie ein Papagei!', 'Sternenklar!'][event.index]! : null;
+      case 'picked': return event.id === 'chart' || event.id === 'colour' || event.id === 'stereo' ? 'Richtig erkannt!' : event.id === 'lenses' ? ['Miau!', 'Hui, mir wird schwindlig!', 'Bunt wie ein Papagei!', 'Sternenklar!'][event.index]! : null;
       case 'splashed': fx.burst('puff', 20, 0, 400, { speed: 620, gravity: 0, life: 0.8 }); return 'PFFFFT! Das war ein Sturm! Macht nichts.';
       case 'partDone': if (event.way === 'press') { fx.burst('puff', 12, 0, 400, { speed: 420, gravity: 0, life: 0.6 }); return 'Pfft!'; } return null;
-      case 'stepDone': if (event.id === 'chart' && event.step < 2) return 'Klick! Gestochen scharf.'; if (event.id === 'build' && event.step === 4) return 'Fertig! Und jetzt aufsetzen.'; return null;
+      case 'stepDone': if (event.id === 'stereo' && event.step === 0) return 'Wow! Da kommt ja etwas heraus!'; if (event.id === 'chart' && event.step < 2) return 'Klick! Gestochen scharf.'; if (event.id === 'build' && event.step === 4) return 'Fertig! Und jetzt aufsetzen.'; return null;
       default: return null;
     }
   },

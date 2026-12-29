@@ -9,7 +9,7 @@ export type ProblemId =
   | 'cavity' | 'plaque' | 'rotten' | 'broken' | 'missing' | 'stuck' | 'wobbly' | 'gums' | 'tartar' | 'root' | 'crooked' | 'blueberry'
   | 'microbes' | 'coatedTongue' | 'dryLips' | 'chappedLips' | 'carrot' | 'fishbone' | 'icicle' | 'goldTooth' | 'brokenFang'
   /** All teeth at once, at the end of every visit: a little discoloured or a lot. */
-  | 'dull' | 'yellow';
+  | 'dull' | 'yellow' | 'bite';
 export type Order = 'aah' | 'tongueIn' | 'tongueOut' | 'swallow' | 'mouthClose' | 'eyesClose' | 'calm';
 
 export interface ToolSpec {
@@ -121,6 +121,7 @@ export const PROBLEMS: Record<ProblemId, readonly TreatmentStep[]> = {
   brokenFang: [RINSE, fine('glue', 8, 'cover', 'stump'), play('spareTooth', 12, 'screw', 'fang')],
   dull: [play('brush', 20, 'polish')],
   yellow: [play('whitener', 25, 'bleach')],
+  bite: [play('drill', 12, 'bite')],
   chappedLips: [fine('brush', 12, 'scrub', 'flakes'), BALM],
 };
 

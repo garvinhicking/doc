@@ -154,6 +154,16 @@ export function drawPattern(g: Graphics, which: number, x: number, y: number, k:
     if (color === 3) g.circle(x, q, 8 * k).stroke({ color: INK, width: 3 * k });
   });
 }
+/** An egg timer that runs on one's own patience. */
+export function drawTimer(g: Graphics, x: number, y: number, done: number, k: number): void {
+  const d = (points: readonly Pt[]): Pt[] => at(points, x, y, k);
+  for (const s of [-1, 1]) inkShape(g, d(wonkyBox(-76, s * 128 - 16, 152, 32, 10, 1)), { fill: 0xb87333, line: 7 });
+  inkShape(g, d(smooth([[-58, -110], [58, -110], [10, 0], [58, 110], [-58, 110], [-10, 0]], true, 5)), { fill: 0xeaffff, line: 8 });
+  const top = -90 + done * 70;
+  g.poly(flat(d([[-46 * (1 - done) - 4, top], [46 * (1 - done) + 4, top], [5, -6], [-5, -6]]))).fill(0xffd21f);
+  g.poly(flat(d([[-48, 106], [48, 106], [14, 104 - done * 70], [-14, 104 - done * 70]]))).fill(0xffd21f);
+  if (done > 0) g.poly(flat(d([[-3, -6], [3, -6], [3, 104], [-3, 104]]))).fill(0xffd21f);
+}
 export function drawStrips(back: Graphics, front: Graphics, c: ReadonlyCase, m: Moment): void {
   table(back, 560);
   const dip = share(c, 0);
@@ -168,13 +178,7 @@ export function drawStrips(back: Graphics, front: Graphics, c: ReadonlyCase, m: 
   if (during(c, 1)) {
     const done = c.parts[0]!;
     drawPattern(front, c.variant, -170, 270, 2.2, done);
-    // An egg timer that runs on one's own patience
-    const [x, y] = [170, 480];
-    for (const s of [-1, 1]) inkShape(front, wonkyBox(x - 76, y + s * 128 - 16, 152, 32, 10, 1), { fill: 0xb87333, line: 7 });
-    inkShape(front, smooth([[x - 58, y - 110], [x + 58, y - 110], [x + 10, y], [x + 58, y + 110], [x - 58, y + 110], [x - 10, y]], true, 5), { fill: 0xeaffff, line: 8 });
-    front.poly([x - 46 * (1 - done) - 4, y - 90 + done * 70, x + 46 * (1 - done) + 4, y - 90 + done * 70, x + 5, y - 6, x - 5, y - 6]).fill(0xffd21f);
-    front.poly([x - 48, y + 106, x + 48, y + 106, x + 14, y + 104 - done * 70, x - 14, y + 104 - done * 70]).fill(0xffd21f);
-    if (done > 0) front.rect(x - 3, y - 6, 6, 110).fill(0xffd21f);
+    drawTimer(front, 170, 480, done, 1);
   }
   if (c.step >= 2 || c.solved) drawPattern(back, c.variant, 0, 350 + (c.solved ? Math.sin(m.time * 6) * 8 : 0), 3.6);
   if (c.solved) sparkles(back, 0, 380, m.time, 220);

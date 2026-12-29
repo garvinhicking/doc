@@ -1,4 +1,4 @@
-import type { ClinicEvent } from '../core/clinic';
+import { BEAT, type ClinicEvent } from '../core/clinic';
 import { ENT } from '../core/ent';
 import { Mine, type MineEvent, nextDig } from '../core/mine';
 import { ENT_ART } from '../render/ent-art';
@@ -13,6 +13,8 @@ const WAYS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], Ar
 export class EntMode extends FinaleMode {
   private mine: Mine;
   protected readonly finale: Finale;
+
+  private beep = -1;
 
   constructor(host: ModeHost) {
     super(host, ENT, ENT_ART);
@@ -57,9 +59,23 @@ export class EntMode extends FinaleMode {
     }
   }
 
+  protected override throbs(id: string): boolean { return id !== 'beeps'; }
+  override frame(steps: number, dt: number, paused: boolean): void {
+    super.frame(steps, dt, paused);
+    const c = this.clinic.current;
+    // Every time the ring arrives there is a tone, high and low in turn.
+    const beep = !this.playing && c?.id === 'beeps' && c.step === 1 && !c.solved ? Math.floor(this.clinic.state.time / BEAT.ideal) : -1;
+    if (beep !== this.beep && beep >= 0 && !paused) this.host.sound.ping([0.2, 0.9, 0.5, 1.2][beep % 4]!);
+    this.beep = beep;
+  }
+
   protected override play(event: ClinicEvent): void {
-    super.play(event);
     const { sound } = this.host;
+    if (event.type === 'beat' && this.clinic.current?.id === 'beeps') return event.good ? sound.click(true) : sound.boing();
+    super.play(event);
+    if (event.type === 'stepDone' && event.id === 'fever' && event.step === 0) return sound.bell();
+    if (event.type === 'stepDone' && event.id === 'tympano' && event.step > 0) return sound.ping(event.step === 1 ? 0.3 : 1.1);
+    if (event.type === 'partDone' && event.id === 'swabbing' && event.way === 'rub') return sound.squeak();
     const c = this.clinic.current;
     // Whoever has to guess hears the animal, at the beginning, after each round and after every mistake.
     const listens = c?.id === 'hearing' && c.step === 0 && !c.solved;

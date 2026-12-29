@@ -53,6 +53,7 @@ const ORDER_CAPTIONS: Record<Order, string> = {
 };
 
 export const PROBLEM_NAMES: Record<ProblemId, string> = {
+  bite: 'Der Biss klemmt',
   cavity: 'Ein Loch mit Untermieter', plaque: 'Klebriger Belag', rotten: 'Der Zahn ist faul', broken: 'Zahn abgebrochen', missing: 'Hier fehlt ein Zahn',
   stuck: 'Da klemmt Essen', wobbly: 'Ein Wackelzahn', gums: 'Entzündetes Zahnfleisch', tartar: 'Steinharter Zahnstein', root: 'Aua, die Wurzel',
   crooked: 'Ein schräger Zahn', blueberry: 'Blaubeerflecken', microbes: 'Der Zahn kribbelt', coatedTongue: 'Pelzige Zunge', dryLips: 'Staubtrockene Lippen', carrot: 'Eine ganze Möhre klemmt fest', fishbone: 'Da steckt eine Fischgräte', icicle: 'Eiszapfen am Zahn',
@@ -76,6 +77,7 @@ export const OBSTACLE_TEXT: Record<ObstacleId, { hint: string; mumble: string; g
 
 /** What the patient feels or a child sees, without giving the tool away. */
 export const COMPLAINTS: Record<ProblemId, string> = {
+  bite: '„Beim Zubeißen macht es immer klack!“',
   cavity: '„Au, da zieht es bei Süßem!“', plaque: '„Der fühlt sich ganz klebrig an.“', rotten: '„Der tut nur noch weh und müffelt!“', broken: '„Knacks! Ich hab auf einen Stein gebissen.“',
   missing: '„Da pfeift der Wind durch!“', stuck: '„Da hängt noch was vom Mittagessen.“', wobbly: '„Der wackelt, wenn ich puste!“', gums: '„Rundherum ist es rot und brennt!“',
   tartar: '„Der ist rau wie ein Felsen.“', root: '„Autsch! Ganz tief drin pocht es.“', crooked: '„Der steht den anderen im Weg.“', blueberry: '„Ich hab nur EINE Blaubeere gegessen. Oder hundert.“', microbes: '„Es kribbelt! Siehst du da was?“',
@@ -129,6 +131,7 @@ const QUIRK_TEXT: Partial<Record<GuiseId, string>> = {
 
 /** Short, true facts after each healed problem. */
 export const FACTS: Record<ProblemId, readonly [string, string]> = {
+  bite: ['Buntes Papier zeigt, wo ein Zahn zu hoch ist!', 'Schon ein Haar zwischen den Zähnen kannst du spüren!'],
   carrot: ['Möhren sind ein super Snack für Zähne!', 'Hasenzähne wachsen ein Leben lang nach!'],
   fishbone: ['Katzen haben 30 Zähne!', 'Milch und Käse enthalten Kalzium. Das macht Zähne stark!'],
   icicle: ['Auf Eis beißen kann Risse in den Zahn machen!', 'Tut Kaltes am Zahn weh? Sag es dem Zahnarzt!'],

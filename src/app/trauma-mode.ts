@@ -1,3 +1,4 @@
+import type { ClinicEvent } from '../core/clinic';
 import { Turns } from '../core/finales';
 import { LAB_GAMES, Lab, type LabEvent, type LabGame } from '../core/lab';
 import { TRAUMA } from '../core/trauma';
@@ -44,6 +45,17 @@ export class TraumaMode extends FinaleMode {
   protected override next(): void {
     if (!this.host.practice && this.clinic.state.cases.some((c) => c.id === TRAUMA.urgent)) return this.invite();
     super.next();
+  }
+
+  protected override play(event: ClinicEvent): void {
+    const { sound } = this.host;
+    if (event.type === 'partDone' && event.id === 'candles' && event.way === 'press') return sound.hiss();
+    super.play(event);
+    // What is in the lungs: heard at every place, and again after a wrong guess.
+    if ('id' in event && event.id === 'lungs' && ((event.type === 'partDone' && event.tool === 'stethoscope') || event.type === 'missed')) {
+      const c = this.clinic.state.cases.find((e) => e.id === 'lungs')!;
+      [() => sound.toot(true), () => sound.hiss(), () => sound.squeak(), () => sound.mumble(70)][c.variant % 4]!();
+    }
   }
 
   private hear(event: LabEvent): void {

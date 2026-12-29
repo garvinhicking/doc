@@ -1,9 +1,9 @@
 import type { Ailment, Move, Plan, Point } from './clinic';
 
 /** The skin doctor: slimy, stringy and icy, but never bloody, and never at the expense of anybody. */
-export const SKIN_TOOLS = ['cloth', 'swabs', 'tonic', 'steam', 'loop', 'file', 'freezer', 'tweezers', 'bronzer', 'brush', 'glitter', 'cream', 'wrap', 'tickcard', 'spray', 'pen', 'sunscreen', 'gel', 'lens', 'footbath', 'powder', 'laser'] as const;
+export const SKIN_TOOLS = ['cloth', 'swabs', 'tonic', 'steam', 'loop', 'file', 'freezer', 'tweezers', 'bronzer', 'brush', 'glitter', 'cream', 'wrap', 'tickcard', 'spray', 'pen', 'sunscreen', 'gel', 'lens', 'footbath', 'powder', 'laser', 'testdrops', 'comb'] as const;
 export type SkinTool = (typeof SKIN_TOOLS)[number];
-export const SKIN_IDS = ['pimple', 'blackhead', 'wart', 'tan', 'paint', 'eczema', 'tick', 'sun', 'mosquito', 'mole', 'callus', 'fungus', 'tattoo'] as const;
+export const SKIN_IDS = ['pimple', 'blackhead', 'wart', 'tan', 'paint', 'eczema', 'tick', 'sun', 'mosquito', 'mole', 'callus', 'fungus', 'tattoo', 'allergy', 'hairlens'] as const;
 export type SkinId = (typeof SKIN_IDS)[number];
 /** Body paintings, in the order of the tiles. */
 export const PAINTINGS = ['tiger', 'galaxy', 'dino', 'flowers'] as const;
@@ -22,6 +22,9 @@ export const CALENDAR: Point = p(255, 660);
 export const MUSHROOMS: readonly Point[] = [p(-190, 400), p(-60, 430), p(70, 430), p(190, 400)];
 /** Beside and on the nose of a head at half size. */
 export const FRECKLES: readonly Point[] = [p(-64, 216), p(0, 238), p(64, 216)];
+/** Four drops on the arm, in the order of the tiles. */
+export const DROPS: readonly Point[] = [p(-225, 400), p(-75, 400), p(75, 400), p(225, 400)];
+export const TIMER: Point = p(0, 650);
 export const PATCHES: readonly Point[] = [p(-160, 340), p(150, 340), p(0, 520)];
 
 export const SKIN_AILMENTS: Record<SkinId, Ailment> = {
@@ -91,6 +94,17 @@ export const SKIN_AILMENTS: Record<SkinId, Ailment> = {
     { tool: null, way: 'fit', at: [p(240, 700)], to: [p(-200, 160)], amount: 1, reach: 115 },
     rub('laser', [p(-100, 380), p(100, 380), p(0, 500)], 480),
     pick('choose'),
+  ] },
+  allergy: { zone: 'arm', variants: 4, moves: [
+    { tool: 'testdrops', way: 'tap', at: DROPS, amount: 1, reach: 74 },
+    { tool: null, way: 'hold', at: [TIMER], amount: 1.8, reach: 130 },
+    { ...pick('guess'), look: true },
+    { tool: 'cloth', way: 'hold', at: DROPS, amount: 1.2, reach: 95, look: true },
+  ] },
+  hairlens: { zone: 'face', variants: 4, moves: [
+    { tool: 'lens', way: 'trace', at: [p(-250, 300), p(-90, 420), p(80, 290), p(240, 430)], amount: 1, reach: 90 },
+    { ...pick('guess'), look: true },
+    rub('comb', [p(-100, 380), p(110, 400)], 420),
   ] },
 };
 

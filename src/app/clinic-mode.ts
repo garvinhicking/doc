@@ -85,7 +85,7 @@ export class ClinicMode implements Mode {
     const { active, down, working } = state.tool;
     sound.tool(!paused && state.phase === 'near' && down && active ? this.art.sounds[active] ?? null : null, working ? 1 : 0);
     // The heart wants a tune with 110 beats a minute.
-    const beating = clinic.current ? clinic.moveOf(clinic.current)?.way === 'beat' : false;
+    const beating = clinic.current ? clinic.moveOf(clinic.current)?.way === 'beat' && this.throbs(clinic.current.id) : false;
     sound.play(state.phase === 'call' || state.phase === 'alarm' ? null : beating ? 'pulse' : state.phase === 'dance' ? 'dance' : state.phase !== 'party' ? 'sneak' : state.time - state.since > 0.8 ? 'dance' : null);
     const { current } = clinic;
     if (!paused && current && this.art.knocks?.(current) && state.time - this.knockedAt > 0.57) { this.knockedAt = state.time; sound.heart(false); }
@@ -93,6 +93,8 @@ export class ClinicMode implements Mode {
     if (!paused) scene.update(dt);
   }
 
+  /** Whether something in time is a heart; other things bring their own sound. */
+  protected throbs(_id: string): boolean { return true; }
   protected get pitch(): number { return VOICES[this.clinic.state.head.look.kind]; }
 
   protected play(event: ClinicEvent): void {

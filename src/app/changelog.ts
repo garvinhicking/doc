@@ -1,6 +1,7 @@
 /** What is new, told roughly, the newest first. `build` is the first one that has it. */
 export interface Release { build: number; date: string; title: string; points: readonly string[] }
 export const CHANGELOG: readonly Release[] = [
+  { build: 115, date: '29.12.2026', title: 'Dreizehn neue Untersuchungen', points: ['Unfallchirurg: Lunge abhören, Lungentest mit Kerzen, Fußabdruck', 'HNO: Fieber, Piep-Test, Trommelfell-Test, Geschmackstest, Rachenabstrich', 'Augen: 3D-Sehtest und Glühwürmchen. Haut: Allergietest und Lupe ins Haar', 'Zahnarzt: Bissprobe'] },
   { build: 114, date: '29.12.2026', title: 'Doktor Sloppy', points: ['Das Spiel hat einen neuen Namen mit bunten Buchstaben', '„Sloppy“ sieht bei jedem Start anders aus'] },
   { build: 113, date: '29.12.2026', title: 'Blutlabor', points: ['Nach dem Unfallchirurgen geht es ins Labor', 'Fünf Spiele: Zellen zählen, Farben mischen, Klumpen-Party, Zellen-Safari, Flickennetz', 'Am Labortisch: Fett-Taxis, Blutsenkung, Blutzucker, Teststreifen'] },
   { build: 112, date: '29.12.2026', title: 'Neurologe', points: ['Dr. Grübel mit sechs Untersuchungen: Gehirnströme, Reflexe, Seiltanz, Fühltest, Sprachtest, Grimassen', 'Schlussspiel „Gedankenblitz“: Deckel auf und gleiche Erinnerungen finden, 30 Bilder und 10 Töne', 'Änderungsliste beim Antippen der Buildnummer'] },

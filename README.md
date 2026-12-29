@@ -53,6 +53,7 @@ Wem beim Rennen schwindelig wird, der schaltet in den Optionen „Weniger wackel
 1. Rote Sterne zeigen, wo es wehtut. Antippen holt die Stelle groß heran, „Zurück“ führt wieder zum ganzen Patienten.
 2. Unten liegt, was hier gebraucht wird, bei „Knifflig“ auch einiges, das nicht hilft. Der Zettel nennt den nächsten Schritt, das Fragezeichen zeigt ihn.
 3. Untersucht wird auch: Blut abnehmen (Ader ertasten, genau treffen, langsam aufziehen), Blutdruck, Ultraschall, EKG, Sauerstoff-Krokodil und CT im Riesen-Donut.
+   Dazu Lunge abhören und abklopfen, Kerzen auspusten beim Lungentest und ein bunter Fußabdruck.
 4. Knochen puzzeln, Gips bemalen, Stacheln ziehen, nähen, verbinden: Gearbeitet wird mit dem Werkzeug oder dem bloßen Finger.
 5. Am Labortisch parkt ihr Fett-Taxis, lest die Blutsenkung ab, messt Blutzucker und vergleicht Teststreifen.
 6. Nach jedem Besuch ohne Notfall geht es ins Blutlabor, immer mit einem anderen Spiel: Zellen zählen, Farben mischen, Klumpen-Party (Blutgruppe), Zellen-Safari oder Flickennetz.
@@ -64,6 +65,7 @@ Das Spiel ersetzt keinen Erste-Hilfe-Kurs.
 
 1. Tippt auf Nase, Ohr oder Mund und fahrt in die Höhle hinein. Bedient wird wie beim Unfallchirurgen.
 2. Beim Hör- und Riechtest steht der Hinweis auch auf dem Zettel, es geht also ohne Ton.
+   Auch Fieber, Piep-Test, Trommelfell, Geschmack und Rachenabstrich gibt es, immer auch zum Sehen statt nur zum Hören.
 3. Danach geht es ins Bergwerk: Tippt dahin, wo die Figur graben soll. Vier Popel passen in die Taschen, abgeladen wird an der Lore.
 4. Kitzelt es, dann schnell an ein Nasenhaar oder in die Lore, sonst fliegt die Beute weg. Mit Tastatur: Pfeile.
 
@@ -78,6 +80,7 @@ Echte Pickel bitte nicht selbst drücken.
 ## So wird gespielt: Augen-Werkstatt mit „Brillen-Alarm“
 
 1. Beim Sehtest ist die Tafel so unscharf, wie das Glas falsch ist. Schiebt den Knopf, bis er grün wird, für jedes Auge einzeln.
+   Mit der 3D-Brille schwebt ein Bild vor der Tafel, und beim Glühwürmchen-Test zählt, was am Rand auftaucht.
 2. An der Werkbank baut, putzt, biegt und tönt ihr Brillen. Was fertig ist, sitzt danach auf der Nase.
 3. Beim Brillen-Alarm macht die Lupe das unscharfe Zimmer klar. Brille entdeckt? Lupe kurz still halten.
 

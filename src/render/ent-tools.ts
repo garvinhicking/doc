@@ -7,11 +7,11 @@ import { drawTweezers } from './trauma-tools';
 
 export const ENT_TOOL_NAMES: Record<EntTool, string> = {
   torch: 'Lampe', scope: 'Ohrspiegel', suction: 'Sauger', shower: 'Nasendusche', feather: 'Feder', hook: 'Häkchen', tweezers: 'Pinzette', gas: 'Schlafgas', mallet: 'Klopfer', dropper: 'Ohrentropfen', syringe: 'Spülspritze',
-  stick: 'Taktstock', coldpack: 'Kühlkissen', spoon: 'Löffel', icecream: 'Eis', spatula: 'Spatel', tea: 'Tee', inhaler: 'Inhalator', lancet: 'Mini-Nadel', glove: 'Boxhandschuh', towel: 'Tuch', fork: 'Stimmgabel',
+  stick: 'Taktstock', coldpack: 'Kühlkissen', spoon: 'Löffel', icecream: 'Eis', spatula: 'Spatel', tea: 'Tee', inhaler: 'Inhalator', lancet: 'Mini-Nadel', glove: 'Boxhandschuh', towel: 'Tuch', fork: 'Stimmgabel', earthermo: 'Ohrthermometer', swab: 'Tupferstäbchen',
 };
 export const ENT_SOUNDS: Record<EntTool, LoopTool | undefined> = {
   torch: undefined, scope: 'loupe', suction: 'suction', shower: 'spray', feather: undefined, hook: 'rod', tweezers: 'pick', gas: 'gas', mallet: undefined, dropper: undefined, syringe: 'shower',
-  stick: 'floss', coldpack: 'ice', spoon: 'bandage', icecream: undefined, spatula: 'spareTooth', tea: undefined, inhaler: 'steam', lancet: undefined, glove: undefined, towel: 'massage', fork: undefined,
+  stick: 'floss', coldpack: 'ice', spoon: 'bandage', icecream: undefined, spatula: 'spareTooth', tea: undefined, inhaler: 'steam', lancet: undefined, glove: undefined, towel: 'massage', fork: undefined, earthermo: undefined, swab: 'massage',
 };
 const bottle = (g: Graphics, fill: number, cap: number): void => {
   inkShape(g, smooth([[-9, 0], [9, 0], [16, 50], [-16, 50]], true, 5), { fill: 0xeaffff, line: 6 });
@@ -42,6 +42,17 @@ const DRAW: Record<EntTool, (g: Graphics) => void> = {
   glove: (g) => { inkShape(g, smooth([[-60, 30], [-56, -34], [-10, -58], [46, -44], [66, 6], [48, 62], [-30, 74]], true, 7), { fill: 0xff3d3d, line: 9, shade: true, lit: 0.86 }); inkShape(g, ellipse(-46, 22, 25, 33, 20), { fill: 0xff5f5f, line: 7 }); inkShape(g, wonkyBox(-38, 66, 84, 48, 10, 3), { fill: 0xffffff, line: 7 }); handle(g, 0xff3d3d, 108, 26); },
   towel: (g) => { inkShape(g, smooth([[-84, -30], [-20, -50], [40, -36], [88, -44], [76, 40], [20, 60], [-60, 52]], true, 7), { fill: 0xffffff, line: 8, shade: 0xc9d3f7, lit: 0.92 }); for (const s of [-34, 4]) inkStroke(g, [[-70, s], [0, s + 12], [72, s]], 9, 0xff8ac6, 0.4); handle(g, 0xff8ac6, 50, 15); },
   fork: (g) => { for (const s of [-1, 1]) { inkStroke(g, [[s * 26, -80], [s * 28, 0], [s * 20, 50], [0, 78]], 24, INK, 0.9); } for (const s of [-1, 1]) inkStroke(g, [[s * 26, -74], [s * 28, 0], [s * 20, 48], [0, 74]], 11, STEEL, 0.9); handle(g, STEEL, 72, 9); },
+  earthermo: (g) => {
+    inkShape(g, smooth([[-15, -14], [15, -16], [30, 40], [-30, 40]], true, 5), { fill: 0xffffff, line: 7 });
+    inkShape(g, wonkyBox(-46, 36, 92, 230, 34, 3), { fill: 0xff8ac6, line: 8, shade: true, lit: 0.9 });
+    inkShape(g, wonkyBox(-28, 66, 56, 56, 9, 1), { fill: 0xd6ffcf, line: 6 });
+    inkStroke(g, [[-10, 88], [0, 100], [12, 82]], 7, INK, 0.7);
+  },
+  swab: (g) => {
+    inkStroke(g, [[0, 20], [4, 160], [0, 300]], 21, INK, 1);
+    inkStroke(g, [[0, 20], [4, 160], [0, 296]], 11, 0xffffff, 1);
+    inkShape(g, ellipse(0, 0, 27, 40, 24), { fill: 0xffffff, line: 7, shade: 0xc9d3f7, lit: 0.86 });
+  },
 };
 
 export const createEntTool = (id: string): SimpleTool => {

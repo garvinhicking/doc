@@ -6,11 +6,11 @@ import { INK, type Pt, ellipse, inkShape, inkStroke, smooth, wonkyBox } from './
 
 export const TRAUMA_TOOL_NAMES: Record<TraumaTool, string> = {
   sponge: 'Tupfer', tweezers: 'Pinzette', needle: 'Nadel', xray: 'Röntgen', plaster: 'Gips', saw: 'Gipssäge', water: 'Wasser', ice: 'Eisbeutel', salve: 'Salbe',
-  bandage: 'Verband', tape: 'Sportband', strap: 'Stauband', spray: 'Spray', syringe: 'Spritze', cuff: 'Manschette', gel: 'Gel', probe: 'Schallkopf', torch: 'Lampe', hammer: 'Hämmerchen', soap: 'Seife', bag: 'Beatmung',
+  bandage: 'Verband', tape: 'Sportband', strap: 'Stauband', spray: 'Spray', syringe: 'Spritze', cuff: 'Manschette', gel: 'Gel', probe: 'Schallkopf', torch: 'Lampe', hammer: 'Hämmerchen', soap: 'Seife', bag: 'Beatmung', stethoscope: 'Stethoskop', inkroll: 'Farbrolle',
 };
 export const TRAUMA_SOUNDS: Record<TraumaTool, LoopTool | undefined> = {
   sponge: 'massage', tweezers: 'pick', needle: 'floss', xray: 'xray', plaster: 'filling', saw: 'saw', water: 'shower', ice: 'ice', salve: 'lipBalm',
-  bandage: 'bandage', tape: 'bandage', strap: 'spreader', spray: 'foam', syringe: 'tube', cuff: 'spreader', gel: 'lipBalm', probe: 'xray', torch: undefined, hammer: undefined, soap: 'shampoo', bag: 'bag',
+  bandage: 'bandage', tape: 'bandage', strap: 'spreader', spray: 'foam', syringe: 'tube', cuff: 'spreader', gel: 'lipBalm', probe: 'xray', torch: undefined, hammer: undefined, soap: 'shampoo', bag: 'bag', stethoscope: undefined, inkroll: 'massage',
 };
 
 /** Two legs with fine tips, shared by all professions that pull something out. */
@@ -131,6 +131,18 @@ const DRAW: Record<TraumaTool, (g: Graphics) => void> = {
   bag: (g) => {
     inkShape(g, smooth([[-40, -10], [40, -14], [52, 26], [20, 56], [-22, 56], [-54, 26]], true, 6), { fill: 0xbff3ff, line: 7, shade: true, lit: 0.88 });
     inkShape(g, wonkyBox(-16, 52, 32, 40, 6, 1), { fill: 0x4b3b7a, line: 5 });
+  },
+  stethoscope: (g) => {
+    inkStroke(g, [[0, 40], [30, 130], [-30, 210], [0, 300]], 24, INK, 1);
+    inkStroke(g, [[0, 40], [30, 130], [-30, 210], [0, 300]], 13, 0x3a7bff, 1);
+    inkShape(g, ellipse(0, 0, 54, 52, 32), { fill: STEEL, line: 8, shade: 0x9aa6d8, lit: 0.86 });
+    inkShape(g, ellipse(0, 0, 31, 30, 26), { fill: 0xffffff, line: 5 });
+  },
+  inkroll: (g) => {
+    inkStroke(g, [[78, 0], [104, 0], [104, 74], [0, 80], [0, 110]], 15, INK, 1);
+    inkStroke(g, [[78, 0], [104, 0], [104, 74], [0, 80], [0, 110]], 6, STEEL, 1);
+    handle(g, 0xff8a1f, 104, 18);
+    inkShape(g, wonkyBox(-82, -34, 164, 70, 26, 3), { fill: 0x9b59f0, line: 8, shade: true, lit: 0.88 });
   },
 };
 

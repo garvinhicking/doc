@@ -1,6 +1,6 @@
 import { type Container, Graphics } from 'pixi.js';
 import { LOUPE_RADIUS } from '../core/fine';
-import { type Blow, dropSize, isSpitting, POOL, POOL_RADIUS, type Swirl, swimmer, CROWN_TAPS, isGelling, ROW, sweepSpot, type Sweep, type Extract, LOOP, type MoveGame, type Noose, PLIERS, type Pull, SCREW, SCREW_RADIUS, SPREADER, STUMP, type Screw, type Shade, type Spread, THREAD, TUG, TUGS, type Thaw, crownHome, iceTip, isMoment, loopSpot, onWay, swingOf, wayLength } from '../core/minigame-moves';
+import { BITES, type Bite, type Blow, dropSize, isSpitting, POOL, POOL_RADIUS, type Swirl, swimmer, CROWN_TAPS, isGelling, ROW, sweepSpot, type Sweep, type Extract, LOOP, type MoveGame, type Noose, PLIERS, type Pull, SCREW, SCREW_RADIUS, SPREADER, STUMP, type Screw, type Shade, type Spread, THREAD, TUG, TUGS, type Thaw, crownHome, iceTip, isMoment, loopSpot, onWay, swingOf, wayLength } from '../core/minigame-moves';
 import { type Enamel, drawEnamel } from './enamel';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, smooth, starPoly, wonkyBox } from './ink';
 
@@ -105,6 +105,11 @@ export function buildMove(b: Graphics, teeth: Container, game: DeepReadonly<Move
         teeth.addChild(g, stain);
       }
       return;
+    case 'bite':
+      // Seen from above: a molar with its valleys
+      b.poly(flat(smooth([[-300, -300], [300, -300], [300, 300], [-300, 300]], true, 3))).fill(GUM);
+      { const g = new Graphics(); inkShape(g, smooth([[-196, -84], [-110, -130], [0, -112], [110, -130], [196, -84], [206, 40], [180, 158], [90, 190], [0, 174], [-90, 190], [-180, 158], [-206, 40]], true, 5), { fill: 0xffffff, line: 10, shade: 0xc9d3f7, lit: 0.92 }); for (const way of [[[-150, 30], [-60, 10], [0, 40], [60, 10], [150, 30]], [[0, -80], [10, -20], [0, 40], [-10, 100], [0, 140]]] as const) inkStroke(g, way as readonly Pt[], 11, 0xc3cdf2, 0.3); teeth.addChild(g); }
+      return;
     case 'thaw':
       gumAbove(b);
       for (const s of [-1, 1]) stands(teeth, s * 196, -100, 84, 92, enamel, s + 1);
@@ -146,6 +151,7 @@ export function drawMove(g: Graphics, teeth: Container, game: DeepReadonly<MoveG
     case 'screw': return drawScrew(g, game, time);
     case 'spread': return drawSpread(g, game, time);
     case 'thaw': return drawThaw(g, game, at, time);
+    case 'bite': return drawBite(g, game, at, time);
     case 'blow': return drawBlow(g, game, at, time);
     case 'swirl': return drawSwirl(g, game, at, time);
   }
@@ -378,6 +384,35 @@ function drawSweep(g: Graphics, teeth: Container, game: DeepReadonly<Sweep>, at:
   inkShape(g, c(wonkyBox(10, -19, 92, 38, 12, 1)), { fill: 0xffffff, line: 6, shade: 0xb9c5f5, lit: 0.84 });
 }
 
+function drawBite(g: Graphics, game: DeepReadonly<Bite>, at: Pt | null, time: number): void {
+  if (game.ending > 0) for (const s of [-1, 0, 1]) sparkle(g, s * 90, 20 + Math.abs(s) * 26, 28 + Math.sin(time * 9 + s) * 8, time);
+  if (game.bites === BITES || game.bites > 0) {
+    // The dots come with every bite and go with the polisher.
+    const shown = game.bites / BITES;
+    game.dots.forEach((d, i) => {
+      if (d.left <= 0) return;
+      const k = (0.5 + d.left * 0.5) * shown;
+      g.poly(flat(ellipse(d.x, d.y, 38 * k, 33 * k, 24))).fill({ color: 0x3a6bff, alpha: 0.35 + d.left * 0.65 }).stroke({ color: INK, width: 5 });
+      if (game.bites === BITES) eyes(g, turned(d.x, d.y - 4, 0), 0, game.polishing ? 'grim' : 'plain', 11 + (i % 2));
+    });
+  }
+  const since = game.clock - game.bitten;
+  if (game.bites < BITES || since < 0.5) {
+    // The upper tooth with coloured paper below it; every tap makes it snap down.
+    const down = since < 0.35 ? Math.sin((since / 0.35) * Math.PI) : 0;
+    const y = -196 + down * 190 - (game.bites === BITES ? Math.max(0, since - 0.25) * 900 : 0);
+    inkShape(g, smooth([[-250, y + 92], [-120, y + 104], [0, y + 90], [120, y + 104], [250, y + 90], [250, y + 126], [120, y + 138], [0, y + 124], [-120, y + 138], [-250, y + 126]], true, 4), { fill: 0x3a6bff, line: 6, shade: true, lit: 0.9 });
+    inkShape(g, smooth([[-180, y - 170], [180, y - 170], [190, y + 20], [150, y + 84], [90, y + 60], [40, y + 92], [-40, y + 92], [-90, y + 60], [-150, y + 84], [-190, y + 20]], true, 5), { fill: 0xffffff, line: 9, shade: 0xc9d3f7, lit: 0.93 });
+    eyes(g, turned(0, y, 0), 0, down > 0.3 ? 'grim' : 'plain', 20);
+    return;
+  }
+  if (!at || game.ending > 0) return;
+  const c = turned(at[0] + 12, at[1] + 12, -0.75);
+  inkShape(g, c(ellipse(0, 0, 25, 25, 18)), { fill: 0xffa9d0, line: 6, shade: true, lit: 0.84 });
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + (game.polishing ? time * 22 : 0); inkStroke(g, c([[0, 0], [Math.cos(a) * 12, Math.sin(a) * 12], [Math.cos(a) * 22, Math.sin(a) * 22]]), 4, INK, 0.6); }
+  inkShape(g, c(wonkyBox(-11, 24, 22, 46, 5, 1)), STEEL);
+  inkShape(g, c(wonkyBox(-19, 66, 38, 120, 12, 2)), { fill: 0x19d3b0, line: 7, shade: true, lit: 0.88 });
+}
 function drawThaw(g: Graphics, game: DeepReadonly<Thaw>, at: Pt | null, time: number): void {
   if (game.ending > 0) { for (const s of [-1, 0, 1]) sparkle(g, s * 60, -60 + Math.abs(s) * 20, 28 + Math.sin(time * 9 + s) * 8, time); return; }
   const share = game.left / game.pieces;

@@ -3,7 +3,7 @@ import type { Ailment, Move, Plan, Point } from './clinic';
 /** The eye workshop: half optician, half eye doctor. Nothing pointed ever comes near an eye. */
 export const OPTICS_TOOLS = ['torch', 'rinse', 'puffer', 'drops', 'slitlamp', 'spray', 'cloth', 'grinder', 'screwdriver', 'heater', 'pliers', 'dye', 'uvlamp'] as const;
 export type OpticsTool = (typeof OPTICS_TOOLS)[number];
-export const OPTICS_IDS = ['chart', 'colour', 'lash', 'pressure', 'fundus', 'lenses', 'lazy', 'build', 'dirty', 'bent', 'shades'] as const;
+export const OPTICS_IDS = ['chart', 'colour', 'lash', 'pressure', 'fundus', 'lenses', 'lazy', 'build', 'dirty', 'bent', 'shades', 'stereo', 'field'] as const;
 export type OpticsId = (typeof OPTICS_IDS)[number];
 /** In the order of the tiles. */
 export const SIGNS = ['duck', 'rocket', 'cherry', 'ghost'] as const;
@@ -20,6 +20,13 @@ const slide: Move = { tool: null, way: 'dial', at: [p(-240, 745)], to: [p(240, 7
 /** Middles of the two glasses on the work bench. */
 export const GLASSES: readonly Point[] = [p(-150, 400), p(150, 400)];
 export const FLY_WAY: readonly Point[] = [p(-280, 180), p(-140, 130), p(0, 200), p(140, 130), p(280, 180), p(300, 420), p(180, 560)];
+
+/** Where fireflies turn up, all at the rim. */
+export const FIREFLIES: readonly Point[] = [p(-300, 190), p(280, 600), p(200, 160), p(-280, 620), p(300, 380), p(-310, 400), p(0, 740)];
+/** Four pictures on the wall; one of them floats. */
+export const CORNERS: readonly Point[] = [p(-138, 210), p(138, 210), p(-138, 460), p(138, 460)];
+/** The star nobody takes their eyes off. */
+export const STAR: Point = p(0, 420);
 
 export const OPTICS_AILMENTS: Record<OpticsId, Ailment> = {
   // Left eye, right eye, and then the customer tells what is on the chart.
@@ -74,6 +81,15 @@ export const OPTICS_AILMENTS: Record<OpticsId, Ailment> = {
     { tool: 'dye', way: 'hold', at: GLASSES, amount: 1.4, reach: 115 },
     pick('choose'),
     { tool: 'uvlamp', way: 'hold', at: GLASSES, amount: 0.9, reach: 115 },
+  ] },
+  stereo: { zone: 'sight', variants: 4, moves: [
+    { tool: null, way: 'fit', at: [p(230, 710)], to: [p(0, 340)], amount: 1, reach: 120 },
+    { ...pick('guess'), look: true },
+    { tool: null, way: 'tap', at: CORNERS, amount: 3, reach: 135, look: true },
+  ] },
+  field: { zone: 'sight', moves: [
+    { tool: null, way: 'hold', at: [STAR], amount: 1.2, reach: 130 },
+    { tool: null, way: 'sequence', at: FIREFLIES, amount: 1, reach: 86 },
   ] },
 };
 

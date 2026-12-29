@@ -216,6 +216,7 @@ export class MirrorGlass {
       case 'fishbone': if (step === 0) { inkStroke(g, at([[w - 4, -h - 16], [w, h + 16]]), 11, INK, 1); inkStroke(g, at([[w - 4, -h - 16], [w, h + 16]]), 5, 0xffffff, 1); for (const b of [-0.6, 0, 0.6]) { inkStroke(g, at([[w - 21, b * h - 8], [w - 2, b * h], [w + 17, b * h - 8]]), 9, INK, 1); inkStroke(g, at([[w - 21, b * h - 8], [w - 2, b * h], [w + 17, b * h - 8]]), 4, 0xffffff, 1); } } return;
       case 'icicle': for (const [a, r] of [[-0.5, 13], [0.1, 18], [0.62, 11]] as const) inkShape(g, at(starPoly(a * w, 0, 6, r * (1 - progress * 0.7), r * 0.55 * (1 - progress * 0.7))), { fill: 0xa9e6ff, line: 4 }); return;
       case 'goldTooth': if (step === 0) for (const r of [0.3, 0.6]) g.poly(flat(at(ellipse(0, 0, w * r, h * r)))).stroke({ color: 0x6b3d1a, width: 5 }); return;
+      case 'bite': for (const [a, b] of [[-0.35, -0.2], [0.4, 0.3]] as const) inkShape(g, at(ellipse(a * w, b * h, 11 * (1 - progress * 0.8), 9 * (1 - progress * 0.8))), { fill: 0x3a6bff, line: 4 }); return;
       case 'crooked': if (step > 0 && progress > 0) inkShape(g, at(ellipse(0, -h, 10, 8)), { fill: 0xdfe6ff, line: 4 }); return;
       default: return;
     }

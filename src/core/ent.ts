@@ -1,9 +1,9 @@
 import type { Ailment, Move, Plan, Point } from './clinic';
 
 /** Ear, nose and throat: three caves and a few tests. Nobody feels a thing, operations begin with sleeping gas. */
-export const ENT_TOOLS = ['torch', 'scope', 'suction', 'shower', 'feather', 'hook', 'tweezers', 'gas', 'mallet', 'dropper', 'syringe', 'stick', 'coldpack', 'spoon', 'icecream', 'spatula', 'tea', 'inhaler', 'lancet', 'glove', 'towel', 'fork'] as const;
+export const ENT_TOOLS = ['torch', 'scope', 'suction', 'shower', 'feather', 'hook', 'tweezers', 'gas', 'mallet', 'dropper', 'syringe', 'stick', 'coldpack', 'spoon', 'icecream', 'spatula', 'tea', 'inhaler', 'lancet', 'glove', 'towel', 'fork', 'earthermo', 'swab'] as const;
 export type EntTool = (typeof ENT_TOOLS)[number];
-export const COMPLAINT_IDS = ['snot', 'thing', 'bleed', 'septum', 'wax', 'drum', 'grommet', 'bug', 'water', 'tonsils', 'fishbone', 'voice', 'snore', 'hearing', 'dizzy', 'smell'] as const;
+export const COMPLAINT_IDS = ['snot', 'thing', 'bleed', 'septum', 'wax', 'drum', 'grommet', 'bug', 'water', 'tonsils', 'fishbone', 'voice', 'snore', 'hearing', 'dizzy', 'smell', 'fever', 'beeps', 'tympano', 'taste', 'swabbing'] as const;
 export type EntId = (typeof COMPLAINT_IDS)[number];
 
 const p = (x: number, y: number): Point => ({ x, y });
@@ -18,6 +18,12 @@ export const CORDS: readonly Point[] = [p(-90, 430), p(90, 430)];
 export const SLIDER: readonly [Point, Point] = [p(-240, 740), p(240, 740)];
 export const SOUNDS_OF = ['cow', 'cat', 'owl', 'frog'] as const;
 export const SMELLS = ['cheese', 'strawberry', 'fish', 'flower'] as const;
+export const TASTES = ['sour', 'sweet', 'salty', 'bitter'] as const;
+/** The button of the beep test, and the tube for the swab. */
+export const BUTTON: Point = p(0, 700);
+export const TUBE: Point = p(235, 600);
+/** At the entrance of the ear, far away from the drum. */
+export const PLUG: Point = p(0, 690);
 export const VOICES_OF = ['mouse', 'bear', 'robot', 'opera'] as const;
 
 export const ENT_AILMENTS: Record<EntId, Ailment> = {
@@ -100,6 +106,31 @@ export const ENT_AILMENTS: Record<EntId, Ailment> = {
   smell: { zone: 'test', moves: [
     pick('guess', 3),
     rub('towel', [p(0, 470)], 420),
+  ] },
+  // Only the two hot pictures ever are the answer: nobody cools somebody who is cool.
+  fever: { zone: 'ear', variants: 2, moves: [
+    { tool: 'earthermo', way: 'hold', at: [p(262, 420)], amount: 1.8, reach: 120 },
+    { ...pick('guess'), look: true },
+    { tool: 'coldpack', way: 'hold', at: [p(0, 190)], amount: 1.6, reach: 170 },
+  ] },
+  beeps: { zone: 'test', moves: [
+    { tool: null, way: 'fit', at: [p(-230, 710)], to: [p(0, 300)], amount: 1, reach: 130 },
+    { tool: null, way: 'beat', at: [BUTTON], amount: 8, reach: 190 },
+  ] },
+  tympano: { zone: 'ear', moves: [
+    { tool: null, way: 'fit', at: [p(-250, 500)], to: [PLUG], amount: 1, reach: 110 },
+    { tool: null, way: 'dial', at: [SLIDER[0]], to: [SLIDER[1]], amount: 1, reach: 70 },
+    { tool: null, way: 'dial', at: [SLIDER[0]], to: [SLIDER[1]], amount: 1, reach: 70 },
+  ] },
+  taste: { zone: 'test', moves: [
+    pick('guess', 3),
+    { tool: 'icecream', way: 'tap', at: [p(0, 540)], amount: 2, reach: 150 },
+  ] },
+  swabbing: { zone: 'throat', moves: [
+    { tool: 'spatula', way: 'hold', at: [p(0, 620)], amount: 1.2, reach: 130 },
+    rub('swab', TONSILS, 300),
+    { tool: null, way: 'fit', at: [p(-230, 690)], to: [TUBE], amount: 1, reach: 110 },
+    { tool: null, way: 'tap', at: [TUBE], amount: 3, reach: 130 },
   ] },
 };
 

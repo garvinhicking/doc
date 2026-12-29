@@ -8,10 +8,12 @@ import { drawSalve, drawSpray, drawTweezers } from './trauma-tools';
 export const SKIN_TOOL_NAMES: Record<SkinTool, string> = {
   cloth: 'Feuchtes Tuch', swabs: 'Drück-Stäbchen', tonic: 'Hauttonic', steam: 'Dampf', loop: 'Schlinge', file: 'Feile', freezer: 'Eisspray', tweezers: 'Pinzette', bronzer: 'Bräuner', brush: 'Malpinsel', glitter: 'Glitzer',
   cream: 'Fettcreme', wrap: 'Feuchtverband', tickcard: 'Zeckenkarte', spray: 'Spray', pen: 'Stift', sunscreen: 'Sonnencreme', gel: 'Kühlgel', lens: 'Leuchtlupe', footbath: 'Fußbad', powder: 'Puder', laser: 'Laser',
+  testdrops: 'Testtropfen', comb: 'Kamm',
 };
 export const SKIN_SOUNDS: Record<SkinTool, LoopTool | undefined> = {
   cloth: 'massage', swabs: 'squeeze', tonic: 'spray', steam: 'dryer', loop: 'noodle', file: 'scraper', freezer: 'freeze', tweezers: 'pick', bronzer: 'dye', brush: 'lipstick', glitter: undefined,
   cream: 'shampoo', wrap: 'bandage', tickcard: 'rod', spray: 'foam', pen: 'liner', sunscreen: 'lipBalm', gel: undefined, lens: 'loupe', footbath: 'shower', powder: 'blush', laser: 'laser',
+  testdrops: undefined, comb: 'massage',
 };
 const DRAW: Record<SkinTool, (g: Graphics) => void> = {
   cloth: (g) => { inkShape(g, smooth([[-88, -34], [-20, -54], [44, -40], [90, -46], [78, 42], [14, 62], [-70, 50]], true, 7), { fill: 0x9fe0ff, line: 8, shade: true, lit: 0.92 }); for (const x of [-44, 4, 48]) inkStroke(g, [[x, -34], [x + 6, 0], [x - 2, 36]], 7, 0xffffff, 0.3); handle(g, 0x57b8ff, 52, 15); },
@@ -36,6 +38,17 @@ const DRAW: Record<SkinTool, (g: Graphics) => void> = {
   footbath: (g) => { inkShape(g, smooth([[-42, -20], [40, -26], [66, 40], [56, 110], [-56, 110], [-66, 40]], true, 6), { fill: 0x7fe8ff, line: 8, shade: true, lit: 0.88 }); for (const [x, y, r] of [[-26, -30, 15], [2, -40, 20], [30, -28, 13]] as const) inkShape(g, ellipse(x, y, r, r, 16), { fill: 0xffffff, line: 4 }); handle(g, 0x2f9bff, 104, 20); },
   powder: (g) => { inkShape(g, ellipse(0, 2, 66, 52, 30), { fill: 0xffffff, line: 8, shade: 0xd9e3f7, lit: 0.86 }); inkShape(g, wonkyBox(-30, 44, 60, 30, 9, 2), { fill: 0xff8ac6, line: 6 }); handle(g, 0xff8ac6, 70, 16); },
   laser: (g) => { inkShape(g, [[-9, -10], [9, -10], [26, 40], [-26, 40]], { fill: STEEL, line: 6 }); inkShape(g, wonkyBox(-38, 36, 76, 90, 18, 3), { fill: 0x4b3b7a, line: 7, shade: true, lit: 0.88 }); for (const [y, c] of [[62, 0xff3d3d], [92, 0x3fdc5a]] as const) g.circle(0, y, 10).fill(c).stroke({ color: INK, width: 4 }); handle(g, 0x19d3b0, 122, 24); },
+  testdrops: (g) => {
+    inkShape(g, smooth([[-9, 0], [9, 0], [16, 50], [-16, 50]], true, 5), { fill: 0xeaffff, line: 6 });
+    inkShape(g, wonkyBox(-26, 48, 52, 40, 9, 2), { fill: 0xff8a1f, line: 6 });
+    inkShape(g, wonkyBox(-46, 84, 92, 170, 24, 3), { fill: 0x57b8ff, line: 7, shade: true, lit: 0.88 });
+    g.circle(0, 160, 24).fill(0xffffff).stroke({ color: INK, width: 5 });
+  },
+  comb: (g) => {
+    inkShape(g, wonkyBox(-96, 26, 192, 46, 14, 2), { fill: 0xff3d8b, line: 8, shade: true, lit: 0.88 });
+    for (let i = 0; i < 9; i++) inkShape(g, wonkyBox(-88 + i * 21, -44, 11, 76, 4, 0.5), { fill: 0xff3d8b, line: 5 });
+    handle(g, 0xff3d8b, 66, 18);
+  },
 };
 const cloud = (g: Graphics, time: number, color: number, up: number): void => { for (let i = 0; i < 6; i++) { const t = (time * 0.9 + i / 6) % 1; g.poly(flat(ellipse(Math.sin(i * 2.3) * 70 * t, -20 - t * up, 14 + t * 34, 12 + t * 26, 16) as Pt[])).fill({ color, alpha: 0.65 * (1 - t) }); } };
 export const createSkinTool = (id: string): SimpleTool => {

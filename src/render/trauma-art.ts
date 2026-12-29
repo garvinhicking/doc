@@ -5,6 +5,7 @@ import { partBox } from '../core/salon-head';
 import { drawBody, shirtOf } from './body-art';
 import { at, birds, cactusFace, drawBandage, drawMotif, drawPalm, drawPlaster, limb, sparkles, turned } from './clinic-draw';
 import { drawBlood, drawCt, drawEcg, drawFind, drawOxygen, drawPressure, drawSonar, knocksIn, pointing, slideOf } from './exam-art';
+import { NOISES, PRINT_COLORS, drawCandles, drawFootprint, drawLungs, drawNoise, drawPrint } from './checks-art';
 import { drawLabTable, drawPattern, drawSinking, drawStrips, drawSugar, drawTaxis } from './lab-art';
 import { type ClinicArt, type Moment, tiledRoom } from './clinic-scene';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, shadeOf, smooth, starPoly, wonkyBox } from './ink';
@@ -12,12 +13,13 @@ import { TRAUMA_SOUNDS, TRAUMA_TOOL_NAMES, createTraumaTool } from './trauma-too
 
 const NAMES: Record<InjuryId, string> = {
   fracture: 'Arm gebrochen', cut: 'Knie zerkratzt', cactus: 'Bauch voller Stacheln', burn: 'Hand verbrannt', muscle: 'Wade gezerrt', blood: 'Blut abnehmen', bump: 'Riesenbeule',
-  shoulder: 'Schulter ausgekugelt', bottle: 'Finger in der Flasche', splinter: 'Splitter im Fuß', pressure: 'Blutdruck messen', sonar: 'Ultraschall', ecg: 'EKG', oxygen: 'Sauerstoff messen', ct: 'CT im Riesen-Donut', lipid: 'Fett-Taxis', sinking: 'Blutsenkung', sugar: 'Blutzucker', strips: 'Teststreifen', cpr: 'Notfall!',
+  shoulder: 'Schulter ausgekugelt', bottle: 'Finger in der Flasche', splinter: 'Splitter im Fuß', pressure: 'Blutdruck messen', sonar: 'Ultraschall', ecg: 'EKG', oxygen: 'Sauerstoff messen', ct: 'CT im Riesen-Donut', lipid: 'Fett-Taxis', sinking: 'Blutsenkung', sugar: 'Blutzucker', strips: 'Teststreifen', lungs: 'Lunge abhören', candles: 'Lungentest', print: 'Fußabdruck', cpr: 'Notfall!',
 };
 const COMPLAINTS: Record<InjuryId, string> = {
   fracture: '„Ich bin vom Einhorn gefallen!“', cut: '„Die Rutsche war kürzer als gedacht.“', cactus: '„Ich hab mit dem Kaktus gekuschelt.“', burn: '„Der Toaster hat zurückgetoastet!“', muscle: '„Ich hab gegen eine Schnecke verloren.“',
   blood: '„Pieksen? Ich? Och nö …“', bump: '„Die Tür war zu. Ich nicht.“', shoulder: '„Mein Drachen wollte in den Urlaub.“', bottle: '„Da war noch ein Tropfen drin!“', splinter: '„Barfuß übers Piratenschiff gerannt.“', pressure: '„Mein Herz ist Achterbahn gefahren.“', sonar: '„In meinem Bauch quietscht was!“', ecg: '„Mein Herz macht Hampelmänner.“', oxygen: '„Ich hab 100 Kerzen ausgepustet!“', ct: '„Mein Helm hat eine Delle. Und ich?“',
   lipid: '„In mir fahren Taxis?“', sinking: '„Mein Blut ist heute so müde.“', sugar: '„Ich hab mit Marmelade gemalt.“', strips: '„Ich hab den Becher fast getroffen.“',
+  lungs: '„In mir pfeift ein Teekessel!“', candles: '„Mir ist die Puste ausgegangen.“', print: '„Mein Schuh und ich sind zerstritten.“',
   cpr: 'Tatütata! Hier geht es um Sekunden!',
 };
 const STEPS: Record<InjuryId, readonly string[]> = {
@@ -43,6 +45,9 @@ const STEPS: Record<InjuryId, readonly string[]> = {
   sinking: ['Dreh die Uhr im Kreis: zwei Stunden vor!', 'Neben welchem Ding fangen die roten Zellen an?'],
   sugar: ['Erst Marmelade ab! Verreib die Seife am Finger.', 'Steck den Streifen oben ins Messgerät!', 'Ein Tropfen reicht: Zieh ihn auf den Streifen!', 'Halt den Knopf, bis es fertig gerechnet hat!'],
   strips: ['Tauch den Teststreifen in den Becher!', 'Halt die Sanduhr: Die Farben brauchen einen Moment.', 'Welche Karte sieht genauso aus?'],
+  lungs: ['Halt das Stethoskop auf jeden Punkt und horch!', 'Klopf auf beide Seiten! Hohl wie eine Trommel?', 'Was war da zu hören?'],
+  candles: ['Klammer auf die Nase, damit alle Luft durch den Mund geht!', 'Tief einatmen: halten und im grünen Feld loslassen! Puh!'],
+  print: ['Mal die Sohle bunt an! Achtung, kitzelig.', 'Zieh den Fuß nach unten aufs Papier!', 'Welcher Abdruck gehört dazu?'],
   cpr: ['Tipp an die Schulter und ruf laut: „Hallo?“', 'Keine Antwort. Hebt sich der Bauch? Leg die Hand auf und schau genau!', 'Keine Atmung! Ruf Hilfe: Wähl 1 1 2!', 'Drück 30 Mal auf die Brust, immer wenn der Ring das Herz trifft!', 'Beatmen, zwei Mal: Drück den Beutel und lass im grünen Feld los!'],
 };
 const FACTS: Record<InjuryId, string> = {
@@ -53,6 +58,7 @@ const FACTS: Record<InjuryId, string> = {
   ecg: 'Dein Herz macht winzigen Strom. Das EKG malt ihn auf. Weh tut das nie.', oxygen: 'Mit rotem Licht sieht der Clip, wie viel Sauerstoff im Blut ist. 95 bis 100 ist super.', ct: 'Das CT macht viele Röntgenbilder rundherum. Gemacht wird es nur, wenn es sein muss.',
   lipid: 'Alle geparkt! Fett schwimmt nicht allein durchs Blut, es fährt in winzigen Kügelchen mit.', sinking: 'Abgelesen! Wie schnell die Zellen sinken, ist für Ärzte ein kleiner Hinweis.',
   sugar: 'Piep, fertig! Zucker im Blut ist Treibstoff für Muskeln und Gehirn.', strips: 'Volltreffer! Im Becher ist Pipi, und die Felder zeigen, was darin steckt.',
+  lungs: 'Alles frei! Beim Atmen rauscht die Luft, das hört man mit dem Stethoskop.', candles: 'Alle aus! Beim Lungentest misst ein Gerät, wie viel Luft du auspusten kannst.', print: 'Gedruckt! Füße sehen ganz verschieden aus, und das ist gut so.',
   cpr: 'Gerettet! 112 wählen, drücken, nicht aufhören: Das kann jeder lernen.',
 };
 const FUNNY = ['„Hihi, das kitzelt!“', '„Damit repariert mein Opa sein Fahrrad!“', '„Falsche Baustelle!“', '„Bist du sicher, dass du Arzt bist?“', '„Das ist mein Lieblingskörperteil!“'] as const;
@@ -375,7 +381,7 @@ function digit(g: Graphics, n: number, x: number, y: number, k: number): void {
 export const TRAUMA_ART: ClinicArt = {
   shelf: 'Notaufnahme', listTitle: 'Aua-Liste', cheers: ['Knochenstark!', 'Aua ade!', 'Geflickt!', 'Heile, heile!'],
   callAbove: 'Jetzt verarztet', callBelow: (other) => `${other} hält Händchen`,
-  rings: ['fracture:0', 'shoulder:0', 'blood:6'],
+  rings: ['lungs:0', 'fracture:0', 'shoulder:0', 'blood:6'],
   toolNames: TRAUMA_TOOL_NAMES, sounds: TRAUMA_SOUNDS, tool: createTraumaTool,
   name: (c) => NAMES[c.id as InjuryId], complaint: (c) => COMPLAINTS[c.id as InjuryId], steps: (id) => STEPS[id as InjuryId], fact: (id) => FACTS[id as InjuryId],
   funny: (tool, id, n) => SPECIAL[`${tool}:${id}`] ?? FUNNY[n % FUNNY.length]!,
@@ -429,6 +435,9 @@ export const TRAUMA_ART: ClinicArt = {
       case 'sinking': return drawSinking(back, front, c, m);
       case 'sugar': return drawSugar(back, front, c, m, skin);
       case 'strips': return drawStrips(back, front, c, m);
+      case 'lungs': return drawLungs(back, front, c, m, skin, shirt);
+      case 'candles': return drawCandles(front, c, m);
+      case 'print': return drawFootprint(back, c, m, skin);
       case 'ct': return drawCt(back, front, c, m, skin, shirt);
       case 'bump': return drawHeadCase(front, c, m, skin);
       case 'shoulder': return drawShoulder(front, c, m, skin, shirt);
@@ -437,13 +446,14 @@ export const TRAUMA_ART: ClinicArt = {
       case 'cpr': return drawChest(back, front, c, m, skin, shirt);
     }
   },
-  tile: (g, c, i, x, y) => { if (c.id === 'fracture') drawMotif(g, i, x, y, 1.7); else if (c.id === 'strips') drawPattern(g, i, x, y, 0.95); else if (c.id === 'sonar' || c.id === 'sinking') drawFind(g, i, x, y, 0.95, [0xffd21f, 0xdfe6ff, 0xff8ac6, 0x5fd0ff][i]!); else drawPlaster(g, i, x, y, 0.62); },
+  tile: (g, c, i, x, y) => { if (c.id === 'fracture') drawMotif(g, i, x, y, 1.7); else if (c.id === 'lungs') drawNoise(g, i, x, y, 0.95); else if (c.id === 'print') drawPrint(g, i, x, y - 6, 0.6, PRINT_COLORS[c.variant % 4]!); else if (c.id === 'strips') drawPattern(g, i, x, y, 0.95); else if (c.id === 'sonar' || c.id === 'sinking') drawFind(g, i, x, y, 0.95, [0xffd21f, 0xdfe6ff, 0xff8ac6, 0x5fd0ff][i]!); else drawPlaster(g, i, x, y, 0.62); },
   react: (event, fx, m) => {
     const { x, y } = m.state.tool;
     switch (event.type) {
       case 'collapsed': return 'Huch! Umgekippt! Schnell, ein Notfall!';
       case 'splashed':
         if (event.id === 'pressure') return 'Pffft! Ein bisschen weit. Macht nichts!';
+        if (event.id === 'candles') { fx.burst('puff', 20, 0, 600, { speed: 620, gravity: -40, life: 0.9 }); return 'PUUUUH! Die Sahne ist weggeflogen. Macht nichts!'; }
         if (event.id === 'oxygen') { fx.burst('puff', 14, 0, 560, { speed: 420, gravity: -80, life: 0.9 }); return 'Puuuh! Das war viel Luft. Macht nichts!'; }
         fx.burst('puff', 14, LIPS.x, LIPS.y, { speed: 420, gravity: -80, life: 0.9 }); return 'Pffft! Etwas viel Luft. Macht nichts!';
       case 'beat':
@@ -453,9 +463,10 @@ export const TRAUMA_ART: ClinicArt = {
         if (event.id === 'cpr' && event.way === 'tap') return '„Hallo! Hörst du mich?“';
         if (event.id === 'splinter' && event.way === 'tap') fx.burst('star', 4, event.at.x, event.at.y, { speed: 300, life: 0.5 });
         return null;
-      case 'missed': return event.id === 'blood' ? '„Hihi, daneben!“ Ziel auf die blaue Ader.' : event.id === 'sonar' ? '„Hihi, nein!“ Schau noch mal auf den Bildschirm.' : event.id === 'sinking' ? 'Schau genau: Wo hört das Gelbe auf?' : event.id === 'strips' ? 'Fast! Vergleich alle drei Felder.' : null;
+      case 'missed': return event.id === 'blood' ? '„Hihi, daneben!“ Ziel auf die blaue Ader.' : event.id === 'sonar' ? '„Hihi, nein!“ Schau noch mal auf den Bildschirm.' : event.id === 'sinking' ? 'Schau genau: Wo hört das Gelbe auf?' : event.id === 'strips' ? 'Fast! Vergleich alle drei Felder.' : event.id === 'lungs' ? 'Nein, das klang anders!' : event.id === 'print' ? 'Fast! Schau auf Zehen, Mitte und Ferse.' : null;
       case 'slipped': return event.id !== 'pressure' ? null : m.state.cases.find((e) => e.id === 'pressure')!.parts[0] === 1 ? 'Es klopft noch! Halt weiter, bis es still ist.' : 'Noch still. Halt weiter, bis es klopft!';
       case 'partDone':
+        if (event.id === 'candles' && event.way === 'press') { fx.burst('puff', 8, -150 + event.index * 150, 580, { speed: 260, gravity: -120, life: 0.8 }); return 'Puh! Eine aus.'; }
         if (event.id === 'pressure' && event.way === 'press') return event.index ? 'Still! Das ist die zweite Zahl.' : 'Es klopft! Das ist die erste Zahl.';
         if (event.id === 'ecg' && event.way === 'pull') fx.burst('star', 5, event.at.x, event.at.y, { speed: 320, life: 0.5 });
         if (event.id === 'bump' && event.tool === 'torch') return 'Pupille wird klein. Sehr gut!'; return null;
@@ -471,6 +482,7 @@ export const TRAUMA_ART: ClinicArt = {
     }
   },
   part: (c) => (c.id === 'pressure' && c.step === 2 && c.parts[0] === 1 ? 'Weiter halten! Loslassen, sobald es still ist.' : null),
+  clue: (c) => (c.id === 'lungs' && c.step === 2 && !c.solved ? `Es machte „${NOISES[c.variant % 4]}“ Was war das?` : null),
   knocks: knocksIn,
   quiet: (c, move: Move) => c.id === 'cpr' && move.way === 'sequence',
 };

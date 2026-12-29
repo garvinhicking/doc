@@ -8,7 +8,7 @@ import { STEP } from '../../src/core/stepper';
 import { follow } from '../support/play';
 
 const GAMES: readonly (readonly [MoveKind, Thing | undefined])[] = [
-  ['pull', 'food'], ['pull', 'carrot'], ['pull', 'bone'], ['extract', 'rotten'], ['extract', 'wood'], ['noose', undefined], ['shade', undefined], ['screw', 'tooth'], ['screw', 'fang'], ['spread', undefined], ['thaw', undefined], ['blow', 'hole'], ['blow', 'stump'], ['swirl', undefined], ['polish', undefined], ['bleach', undefined],
+  ['pull', 'food'], ['pull', 'carrot'], ['pull', 'bone'], ['extract', 'rotten'], ['extract', 'wood'], ['noose', undefined], ['shade', undefined], ['screw', 'tooth'], ['screw', 'fang'], ['spread', undefined], ['bite', undefined], ['thaw', undefined], ['blow', 'hole'], ['blow', 'stump'], ['swirl', undefined], ['polish', undefined], ['bleach', undefined],
 ];
 const make = <T extends MoveGame>(kind: T['kind'], level: Difficulty = 'easy', thing?: Thing, seed = 3): T => createGame(kind, seed, level, thing) as MiniGame as T;
 let last: Point | null = null;

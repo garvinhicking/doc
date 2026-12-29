@@ -137,6 +137,8 @@ export class ToothView {
       case 'carrot': return this.drawCarrot(over, x, y, f, step, progress);
       case 'fishbone': return this.drawFishbone(over, x, y, f, step, progress);
       case 'icicle': return this.drawIcicle(over, x, y, f, progress);
+      // Little stars where it knocks first
+      case 'bite': for (const s of [-1, 1]) inkShape(over, starPoly(s * x * 0.55, y * 0.82 * f, 6, 13 * (1 - progress * 0.8), 6 * (1 - progress * 0.8), s), { fill: 0x57b8ff, line: 4 }); return;
       case 'goldTooth': {
         if (step === 0) for (const a of [-0.45, 0.05, 0.5]) inkStroke(g, [[a * x, -y * 0.6 * f], [a * x + 4, 0], [a * x - 2, y * 0.6 * f]], 4, 0x6b3d1a, 0.3);
         else this.drawGlue(under, x, -y * 0.6 * f, f, step === 1 ? progress : 1);

@@ -341,7 +341,7 @@ export class Clinic {
 
   moveOf(c: ReadonlyCase): Move | null {
     const move = c.solved ? null : this.plan.ailments[c.id]!.moves[c.step] ?? null;
-    return move?.look && (move.way === 'hold' || move.way === 'rub') ? { ...move, at: [move.at[c.variant % move.at.length]!] } : move;
+    return move?.look && (move.way === 'hold' || move.way === 'rub' || move.way === 'tap') ? { ...move, at: [move.at[c.variant % move.at.length]!] } : move;
   }
 
   /** The case that is being looked at. */
