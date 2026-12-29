@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a17-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a17-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a17-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a17-bg-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6b747d"/>
+      <stop offset="100%" stop-color="#444b52"/>
+    </linearGradient>
+    <linearGradient id="a17-bg-left" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4d555e"/>
+      <stop offset="100%" stop-color="#2e3338"/>
+    </linearGradient>
+    <linearGradient id="a17-bg-right" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#30363c"/>
+      <stop offset="100%" stop-color="#191c21"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a17-motion {
+  transform-origin: 256px 256px;
+  animation: a17-motion 6.8s ease-in-out infinite;
+}
+
+@keyframes a17-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-0.2deg); }
+  30%      { transform: translate(-2.0px, -3.5px) rotate(0.6deg); }
+  65%      { transform: translate(2.0px, 3.0px) rotate(-0.6deg); }
+}
+
+@keyframes a17-borg { 0%, 100% { opacity: 1; } 50% { opacity: 0.28; } }
+g[fill="#4dff73"] > *:nth-child(odd)  { animation: a17-borg 2.4s ease-in-out infinite; }
+g[fill="#4dff73"] > *:nth-child(even) { animation: a17-borg 2.4s ease-in-out 1.2s infinite; }
+  ]]></style>
+  <g class="a17-motion">
+  <g transform="translate(254.92, 257.08) scale(-1.0761, 1.0761)" filter="url(#a17-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, 0)">
+      <!-- 3 ISOMETRISCHE WÜRFELSEITEN -->
+      <polygon points="0,-196 170,-98 0,0 -170,-98" fill="url(#a17-bg-top)" stroke-width="3.6"/>
+      <polygon points="-170,-98 0,0 0,196 -170,98" fill="url(#a17-bg-left)" stroke-width="3.6"/>
+      <polygon points="0,0 170,-98 170,98 0,196" fill="url(#a17-bg-right)" stroke-width="3.6"/>
+      <polygon points="0,0 170,-98 170,98 0,196" fill="url(#a17-hatch)" stroke="none"/>
+
+      <!-- KYBERNETISCHES GITTER -->
+      <g opacity="0.85"><line x1="-28.3" y1="-179.7" x2="141.7" y2="-81.7" stroke="#17141d" stroke-width="1.8"/><line x1="28.3" y1="-179.7" x2="-141.7" y2="-81.7" stroke="#17141d" stroke-width="1.8"/><line x1="-170.0" y1="-65.3" x2="0.0" y2="32.7" stroke="#17141d" stroke-width="1.8"/><line x1="-141.7" y1="-81.7" x2="-141.7" y2="114.3" stroke="#17141d" stroke-width="1.8"/><line x1="0.0" y1="32.7" x2="170.0" y2="-65.3" stroke="#17141d" stroke-width="1.8"/><line x1="28.3" y1="-16.3" x2="28.3" y2="179.7" stroke="#17141d" stroke-width="1.8"/><line x1="-56.7" y1="-163.3" x2="113.3" y2="-65.3" stroke="#17141d" stroke-width="1.8"/><line x1="56.7" y1="-163.3" x2="-113.3" y2="-65.3" stroke="#17141d" stroke-width="1.8"/><line x1="-170.0" y1="-32.7" x2="0.0" y2="65.3" stroke="#17141d" stroke-width="1.8"/><line x1="-113.3" y1="-65.3" x2="-113.3" y2="130.7" stroke="#17141d" stroke-width="1.8"/><line x1="0.0" y1="65.3" x2="170.0" y2="-32.7" stroke="#17141d" stroke-width="1.8"/><line x1="56.7" y1="-32.7" x2="56.7" y2="163.3" stroke="#17141d" stroke-width="1.8"/><line x1="-85.0" y1="-147.0" x2="85.0" y2="-49.0" stroke="#17141d" stroke-width="1.8"/><line x1="85.0" y1="-147.0" x2="-85.0" y2="-49.0" stroke="#17141d" stroke-width="1.8"/><line x1="-170.0" y1="0.0" x2="0.0" y2="98.0" stroke="#17141d" stroke-width="1.8"/><line x1="-85.0" y1="-49.0" x2="-85.0" y2="147.0" stroke="#17141d" stroke-width="1.8"/><line x1="0.0" y1="98.0" x2="170.0" y2="0.0" stroke="#17141d" stroke-width="1.8"/><line x1="85.0" y1="-49.0" x2="85.0" y2="147.0" stroke="#17141d" stroke-width="1.8"/><line x1="-113.3" y1="-130.7" x2="56.7" y2="-32.7" stroke="#17141d" stroke-width="1.8"/><line x1="113.3" y1="-130.7" x2="-56.7" y2="-32.7" stroke="#17141d" stroke-width="1.8"/><line x1="-170.0" y1="32.7" x2="0.0" y2="130.7" stroke="#17141d" stroke-width="1.8"/><line x1="-56.7" y1="-32.7" x2="-56.7" y2="163.3" stroke="#17141d" stroke-width="1.8"/><line x1="0.0" y1="130.7" x2="170.0" y2="32.7" stroke="#17141d" stroke-width="1.8"/><line x1="113.3" y1="-65.3" x2="113.3" y2="130.7" stroke="#17141d" stroke-width="1.8"/><line x1="-141.7" y1="-114.3" x2="28.3" y2="-16.3" stroke="#17141d" stroke-width="1.8"/><line x1="141.7" y1="-114.3" x2="-28.3" y2="-16.3" stroke="#17141d" stroke-width="1.8"/><line x1="-170.0" y1="65.3" x2="0.0" y2="163.3" stroke="#17141d" stroke-width="1.8"/><line x1="-28.3" y1="-16.3" x2="-28.3" y2="179.7" stroke="#17141d" stroke-width="1.8"/><line x1="0.0" y1="163.3" x2="170.0" y2="65.3" stroke="#17141d" stroke-width="1.8"/><line x1="141.7" y1="-81.7" x2="141.7" y2="114.3" stroke="#17141d" stroke-width="1.8"/></g>
+
+      <!-- ERHABENE PANZERPLATTEN & ROHRE (Comic-Greebles) -->
+      <g stroke="#17141d" stroke-width="2.2">
+        <!-- Top Greebles -->
+        <polygon points="-48,-132 14,-166 56,-142 -6,-108" fill="#7c8791"/>
+        <polygon points="-98,-102 -46,-132 -16,-114 -68,-84" fill="#3a4147"/>
+        <polygon points="18,-106 88,-146 116,-130 46,-90" fill="#5e6770"/>
+        <!-- Left Greebles -->
+        <polygon points="-142,-50 -86,-18 -86,44 -142,12" fill="#363d45"/>
+        <polygon points="-114,42 -36,88 -36,136 -114,90" fill="#636d78"/>
+        <polygon points="-76,-28 -18,6 -18,52 -76,18" fill="#58616b"/>
+        <!-- Right Greebles -->
+        <polygon points="28,22 92,-16 92,38 28,76" fill="#23272c"/>
+        <polygon points="78,44 148,4 148,66 78,106" fill="#3d444d"/>
+        <polygon points="18,96 74,64 74,116 18,148" fill="#2b3036"/>
+      </g>
+
+      <!-- UNHEIMLICHE BORG-GRÜNE ALKOVEN-LICHTER -->
+      <g fill="#4dff73" stroke="#17141d" stroke-width="1.4">
+        <!-- Top Lichter -->
+        <polygon points="-18,-126 4,-138 14,-132 -8,-120"/>
+        <polygon points="54,-114 74,-126 84,-120 64,-108"/>
+        <circle cx="-64" cy="-98" r="5"/>
+        <!-- Left Lichter -->
+        <polygon points="-126,-26 -104,-14 -104,4 -126,-8"/>
+        <polygon points="-62,14 -36,28 -36,42 -62,28"/>
+        <polygon points="-138,56 -118,68 -118,82 -138,70"/>
+        <circle cx="-78" cy="96" r="5"/>
+        <circle cx="-26" cy="134" r="4.5"/>
+        <!-- Right Lichter -->
+        <polygon points="44,32 72,16 72,32 44,48"/>
+        <polygon points="104,-40 132,-56 132,-42 104,-26"/>
+        <polygon points="102,52 128,36 128,50 102,66"/>
+        <circle cx="44" cy="116" r="5"/>
+      </g>
+
+      <!-- MARKANTE ROHR-STREBEN ÜBER DIE KANTEN -->
+      <g fill="none" stroke="#8994a0" stroke-width="3.5" opacity="0.75">
+        <path d="M -114,-66 L -114,130 M -56,-32 L -56,164"/>
+        <path d="M 56,-32 L 56,164 M 114,-66 L 114,130"/>
+      </g>
+    </g>
+    
+  </g>
+  </g>
+</svg>

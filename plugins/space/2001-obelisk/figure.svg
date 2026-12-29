@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a12-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a12-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a12-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a12-mono-front" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#363d4f"/>
+      <stop offset="45%" stop-color="#1c202b"/>
+      <stop offset="100%" stop-color="#0e1017"/>
+    </linearGradient>
+    <linearGradient id="a12-mono-side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#181b24"/>
+      <stop offset="100%" stop-color="#07080c"/>
+    </linearGradient>
+    <linearGradient id="a12-mono-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#58637d"/>
+      <stop offset="100%" stop-color="#2c3242"/>
+    </linearGradient>
+    <linearGradient id="a12-mono-glint" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9ad8ff" stop-opacity="0.45"/>
+      <stop offset="50%" stop-color="#d2b5ff" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a12-motion {
+  transform-origin: 256px 256px;
+  animation: a12-motion 5.4s ease-in-out infinite;
+}
+
+@keyframes a12-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-0.4deg); }
+  30%      { transform: translate(-2.0px, -7.0px) rotate(1.0deg); }
+  65%      { transform: translate(2.0px, 6.0px) rotate(-1.0deg); }
+}
+
+@keyframes a12-glint { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@keyframes a12-sheen { 0%, 100% { opacity: 0.32; } 50% { opacity: 0.08; } }
+[fill="#fff9d6"], [fill="#a8e2ff"] { animation: a12-glint 2.2s ease-in-out infinite; }
+[fill="#9ad8ff"], [fill="url(#a12-mono-glint)"] { animation: a12-sheen 3.6s ease-in-out infinite; }
+  ]]></style>
+  <g class="a12-motion">
+  <g transform="translate(258.23, 256.00) scale(-1.1158, 1.1158)" filter="url(#a12-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, 2) rotate(-7)">
+      <!-- Kosmische Comic-Energielinien ums Objekt -->
+      <g fill="none" stroke="#6285c4" stroke-width="2" opacity="0.6">
+        <path d="M -116,-144 L -116,-84 M -116,74 L -116,136"/>
+        <path d="M 122,-130 L 122,-70 M 122,86 L 122,144"/>
+      </g>
+
+      <!-- OBERFLÄCHE -->
+      <polygon points="-88,-172 -44,-196 96,-168 52,-144" fill="url(#a12-mono-top)" stroke-width="3.4"/>
+
+      <!-- HAUPTFLÄCHE (glattes Obsidian-Schwarz mit Comic-Glanzbändern) -->
+      <polygon points="-88,-172 52,-144 52,196 -88,168" fill="url(#a12-mono-front)" stroke-width="3.6"/>
+      <!-- Diagonale Spiegelungs-Bänder (spiegelglatte 2001-Oberfläche!) -->
+      <polygon points="-86,-106 50,-16 50,34 -86,-56" fill="url(#a12-mono-glint)" stroke="none"/>
+      <polygon points="-86,-16 50,74 50,92 -86,2" fill="#9ad8ff" opacity="0.22" stroke="none"/>
+      <!-- Scharfe weiße Comic-Kantenreflexion -->
+      <line x1="-82" y1="-166" x2="46" y2="-140" stroke="#a6c8ff" stroke-width="2.4" opacity="0.65"/>
+      <line x1="48" y1="-140" x2="48" y2="188" stroke="#7d96c4" stroke-width="2" opacity="0.5"/>
+
+      <!-- SCHMALE RECHTE SEITENFLÄCHE (Tiefe = 1) -->
+      <polygon points="52,-144 96,-168 96,172 52,196" fill="url(#a12-mono-side)" stroke-width="3.6"/>
+      <polygon points="52,-144 96,-168 96,172 52,196" fill="url(#a12-hatch-light)" stroke="none"/>
+
+      <!-- 4-zackige Comic-Sternenglanz-Funken an den Kanten -->
+      <path d="M 52,-162 L 55,-148 L 69,-144 L 55,-140 L 52,-126 L 49,-140 L 35,-144 L 49,-148 Z" fill="#fff9d6" stroke="#17141d" stroke-width="1.4"/>
+      <path d="M -88,48 L -86,56 L -78,58 L -86,60 L -88,68 L -90,60 L -98,58 L -90,56 Z" fill="#a8e2ff" stroke="#17141d" stroke-width="1.2"/>
+    </g>
+    
+  </g>
+  </g>
+</svg>

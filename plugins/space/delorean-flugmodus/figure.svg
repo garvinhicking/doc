@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a16-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a16-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a16-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a16-dl-steel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e8eef5"/>
+      <stop offset="52%" stop-color="#b8c3cf"/>
+      <stop offset="100%" stop-color="#7c8794"/>
+    </linearGradient>
+    <linearGradient id="a16-dl-side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a3aebc"/>
+      <stop offset="100%" stop-color="#646e7a"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a16-motion {
+  transform-origin: 256px 256px;
+  animation: a16-motion 3.6s ease-in-out infinite;
+}
+
+@keyframes a16-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-0.6deg); }
+  30%      { transform: translate(-3.0px, -6.0px) rotate(1.5deg); }
+  65%      { transform: translate(3.0px, 5.1px) rotate(-1.5deg); }
+}
+
+@keyframes a16-flux { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.42; } }
+[fill="#6be2ff"], [stroke="#5ce1ff"] { animation: a16-flux 0.95s ease-in-out infinite; }
+  ]]></style>
+  <g class="a16-motion">
+  <g transform="translate(261.49, 234.03) scale(-1.0984, 1.0984)" filter="url(#a16-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(2, 12) rotate(-4)">
+      <!-- HINTERES RECHTES SCHWEBERAD (Far front wheel folded flat) -->
+      <ellipse cx="148" cy="24" rx="26" ry="11" fill="#252930" stroke-width="2.6"/>
+      <ellipse cx="148" cy="31" rx="18" ry="6" fill="#6be2ff" opacity="0.8" stroke="none"/>
+
+      <!-- FLUX-AUSPUFFKÄSTEN AM HECK (links hinten, ikonisches BTTF-Feature!) -->
+      <polygon points="-188,-18 -144,-44 -120,-30 -164,-4" fill="#525c66" stroke-width="2.8"/>
+      <polygon points="-164,-4 -120,-30 -120,-14 -164,12" fill="#363d45" stroke-width="2.6"/>
+      <polygon points="-162,2 -118,-24 -94,-10 -138,16" fill="#464f59" stroke-width="2.8"/>
+      <polygon points="-138,16 -94,-10 -94,6 -138,32" fill="#2b3138" stroke-width="2.6"/>
+
+      <!-- UNTERE SCHWARZE STOSSLEISTE / SCHWELLER -->
+      <polygon points="-158,20 88,78 192,32 192,48 88,94 -158,36" fill="#272c33" stroke-width="3"/>
+
+      <!-- GEBÜRSTETE EDELSTAHL-SEITENWAND (klassisches flaches DeLorean-Profil!) -->
+      <polygon points="-158,-12 96,34 192,16 192,32 88,78 -158,20" fill="url(#a16-dl-steel)" stroke-width="3.2"/>
+      <!-- Flügeltür-Spalt & schwarze Seitenleiste -->
+      <line x1="-154" y1="6" x2="90" y2="56" stroke="#272c33" stroke-width="4"/>
+      <line x1="-42" y1="-26" x2="-46" y2="48" stroke="#17141d" stroke-width="2"/>
+      <line x1="28" y1="-12" x2="24" y2="62" stroke="#17141d" stroke-width="2"/>
+
+      <!-- FLACHE MOTORHAUBE VORNE (sehr charakteristisch DeLorean!) -->
+      <polygon points="34,-12 118,-44 192,16 96,34" fill="url(#a16-dl-steel)" stroke-width="3.2"/>
+      <line x1="74" y1="-24" x2="146" y2="18" stroke="#7c8794" stroke-width="1.6"/>
+      <line x1="100" y1="-34" x2="168" y2="14" stroke="#7c8794" stroke-width="1.6"/>
+
+      <!-- FLACHE WINDSCHUTZSCHEIBE + DACH + SEITENFENSTER -->
+      <polygon points="-16,-58 62,-84 118,-44 34,-12" fill="#2c4159" stroke-width="3"/>
+      <line x1="18" y1="-56" x2="66" y2="-32" stroke="#a6dbff" stroke-width="3" opacity="0.75"/>
+      <!-- Flaches kurzes Dach -->
+      <polygon points="-74,-62 -2,-86 62,-84 -16,-58" fill="url(#a16-dl-steel)" stroke-width="3"/>
+      <!-- Seitliches Dreiecks-/Türfenster -->
+      <polygon points="-76,-30 -16,-54 26,-16 -52,-14" fill="#2c4159" stroke-width="2.6"/>
+      <line x1="-18" y1="-52" x2="-22" y2="-14" stroke="#cfd6de" stroke-width="2"/>
+
+      <!-- SCHWARZE HECK-JALOUSIEN (Louvers) -->
+      <polygon points="-158,-12 -74,-62 -2,-86 -86,-34" fill="#323942" stroke-width="3"/>
+      <g stroke="#17141d" stroke-width="2.2">
+        <line x1="-142" y1="-22" x2="-74" y2="-48"/>
+        <line x1="-126" y1="-32" x2="-58" y2="-58"/>
+        <line x1="-110" y1="-42" x2="-42" y2="-68"/>
+        <line x1="-94" y1="-52" x2="-26" y2="-78"/>
+      </g>
+
+      <!-- MR. FUSION KAFFEEMÜHLEN-REAKTOR HINTEN OBEN -->
+      <g transform="translate(-104, -68)">
+        <rect x="-11" y="-32" width="22" height="32" rx="4" fill="#f7f7f5" stroke-width="2.6"/>
+        <rect x="-13" y="-8" width="26" height="10" rx="2" fill="#323942" stroke-width="2.2"/>
+        <rect x="-7" y="-26" width="14" height="8" fill="#d94238" stroke-width="1.4"/>
+      </g>
+
+      <!-- BLAUE FLUX-LEITUNGEN + FUNKEN ENTLANG DER FLANKE -->
+      <path d="M -154,-2 L -74,16 L 44,44 L 100,40" fill="none" stroke="#5ce1ff" stroke-width="4.8"/>
+      <path d="M -154,-2 L -74,16 L 44,44 L 100,40" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-dasharray="6 10"/>
+
+      <!-- SCHWARZE FRONTMASKE MIT DOPPELSCHEINWERFERN & DMC-GRILL -->
+      <polygon points="96,34 192,16 192,36 96,56" fill="#1f242b" stroke-width="2.8"/>
+      <!-- Linke & Rechte Rechteck-Scheinwerfer -->
+      <polygon points="102,37 124,33 124,44 102,48" fill="#fff29e" stroke-width="1.6"/>
+      <polygon points="168,24 188,20 188,31 168,35" fill="#fff29e" stroke-width="1.6"/>
+      <!-- DMC Logo in der Mitte -->
+      <text x="0" y="0" transform="translate(146, 38) rotate(-11) scale(-1, 1)" font-family="sans-serif" font-size="9" font-weight="900" fill="#d8e0e8" stroke="none" text-anchor="middle">DMC</text>
+
+      <!-- 90° EINGEKLAPPTE HOVER-RÄDER MIT BLAUEM SCHUBSTRAHL! -->
+      <g transform="translate(-94, 56)">
+        <ellipse cx="0" cy="14" rx="28" ry="10" fill="#6be2ff" opacity="0.75" stroke="none"/>
+        <ellipse cx="0" cy="16" rx="15" ry="5" fill="#ffffff" opacity="0.9" stroke="none"/>
+        <ellipse cx="0" cy="4" rx="34" ry="15" fill="#252930" stroke-width="3"/>
+        <ellipse cx="0" cy="4" rx="16" ry="7" fill="#c2cad4" stroke-width="2"/>
+      </g>
+      <g transform="translate(52, 92)">
+        <ellipse cx="0" cy="14" rx="28" ry="10" fill="#6be2ff" opacity="0.75" stroke="none"/>
+        <ellipse cx="0" cy="16" rx="15" ry="5" fill="#ffffff" opacity="0.9" stroke="none"/>
+        <ellipse cx="0" cy="4" rx="34" ry="15" fill="#252930" stroke-width="3"/>
+        <ellipse cx="0" cy="4" rx="16" ry="7" fill="#c2cad4" stroke-width="2"/>
+      </g>
+    </g>
+    
+  </g>
+  </g>
+</svg>

@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a21-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a21-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a21-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a21-ser-steel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d6dde6"/>
+      <stop offset="55%" stop-color="#9aa5b3"/>
+      <stop offset="100%" stop-color="#646e7a"/>
+    </linearGradient>
+    <linearGradient id="a21-ser-rust" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d68c5c"/>
+      <stop offset="60%" stop-color="#a85c38"/>
+      <stop offset="100%" stop-color="#703920"/>
+    </linearGradient>
+    <radialGradient id="a21-ser-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fffce0"/>
+      <stop offset="45%" stop-color="#ffd046"/>
+      <stop offset="85%" stop-color="#ff7b1c"/>
+      <stop offset="100%" stop-color="#b83b0e"/>
+    </radialGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a21-motion {
+  transform-origin: 256px 256px;
+  animation: a21-motion 4.6s ease-in-out infinite;
+}
+
+@keyframes a21-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-0.5deg); }
+  30%      { transform: translate(-3.0px, -5.5px) rotate(1.2deg); }
+  65%      { transform: translate(3.0px, 4.7px) rotate(-1.2deg); }
+}
+
+@keyframes a21-firefly { 0%, 100% { opacity: 1; } 50% { opacity: 0.74; } }
+[fill="url(#a21-ser-glow)"], [fill="#ff9e36"] { animation: a21-firefly 1.7s ease-in-out infinite; }
+  ]]></style>
+  <g class="a21-motion">
+  <g transform="translate(257.04, 257.04) scale(1.0443)" filter="url(#a21-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, 8) rotate(-10)">
+      <!-- HINTERE VTOL-TRIEBWERKSGONDEL (Far pod, oben-rechts) -->
+      <path d="M -28,-66 L 16,-116 L 52,-104 L 8,-52 Z" fill="#6d7682" stroke-width="2.8"/>
+      <ellipse cx="44" cy="-108" rx="16" ry="20" transform="rotate(20 44 -108)" fill="#4e5661" stroke-width="2.8"/>
+      <ellipse cx="52" cy="-106" rx="8" ry="12" transform="rotate(20 52 -106)" fill="#ff9e36" stroke-width="1.8"/>
+
+      <!-- IKONISCHER LEUCHTENDER "FIREFLY"-HECKANTRIEB (groß & golden rechts!) -->
+      <path d="M 96,-48 C 166,-44 204,-8 198,28 C 192,62 152,82 96,68 Z" fill="url(#a21-ser-glow)" stroke-width="3.6"/>
+      <!-- Geschwungene Heck-Rippen um den Leuchtkern -->
+      <path d="M 102,-56 C 148,-64 190,-44 206,-14 L 184,-8 C 168,-30 138,-42 98,-38 Z" fill="url(#a21-ser-steel)" stroke-width="2.8"/>
+      <path d="M 98,58 C 142,74 176,68 198,42 L 180,32 C 162,50 136,56 96,44 Z" fill="#707a87" stroke-width="2.8"/>
+      <!-- Weiße Glanz-Streifen auf der Firefly-Kugel -->
+      <path d="M 134,-26 C 160,-18 176,0 176,18" fill="none" stroke="#ffffff" stroke-width="4.5" opacity="0.75"/>
+
+      <!-- HAUPT-FRACHTRUMPF (bauchig, gemischt Stahl + Rost-Bronze!) -->
+      <path d="M -52,-48 C -10,-76 62,-74 116,-48 L 112,64 C 54,84 -16,74 -58,42 Z" fill="url(#a21-ser-steel)" stroke-width="3.4"/>
+      <path d="M -56,16 C -10,48 54,56 114,36 L 112,64 C 54,84 -16,74 -58,42 Z" fill="url(#a21-hatch)" stroke="none"/>
+      <!-- Typische rost-bronzefarbene Seitenpanzerung -->
+      <path d="M -42,-16 C 4,-34 62,-32 104,-14 L 102,28 C 56,42 2,38 -44,18 Z" fill="url(#a21-ser-rust)" stroke-width="2.6"/>
+      <!-- Oberer Brücken-Buckel / Shuttle-Bucht -->
+      <path d="M -32,-54 C 12,-86 68,-82 96,-54 L 68,-38 C 36,-48 -4,-48 -32,-54 Z" fill="#b8c2cf" stroke-width="2.6"/>
+      <!-- Segment-Linien & Details -->
+      <line x1="22" y1="-64" x2="22" y2="70" stroke-width="2"/>
+      <line x1="68" y1="-58" x2="66" y2="68" stroke-width="2"/>
+
+      <!-- LANGER SCHLANKER HALS + SCHWANENKOPF-COCKPIT (links vorne!) -->
+      <path d="M -154,-28 L -42,-46 L -38,16 L -144,14 Z" fill="url(#a21-ser-steel)" stroke-width="3.2"/>
+      <path d="M -146,-4 L -40,-4 L -38,16 L -144,14 Z" fill="url(#a21-hatch)" stroke="none"/>
+      <!-- Hals-Ringe -->
+      <line x1="-110" y1="-34" x2="-106" y2="14" stroke-width="2.2"/>
+      <line x1="-76" y1="-40" x2="-72" y2="15" stroke-width="2.2"/>
+
+      <!-- KOPF / COCKPIT-NASE (rundlich-organisch links!) -->
+      <path d="M -204,2 C -206,-28 -174,-48 -134,-44 C -112,-40 -106,-10 -122,12 C -144,32 -198,28 -204,2 Z" fill="url(#a21-ser-steel)" stroke-width="3.4"/>
+      <path d="M -194,-16 L -150,-22 L -144,-2 L -190,4 Z" fill="#ffd966" stroke-width="2.4"/>
+      <line x1="-172" y1="-19" x2="-168" y2="1" stroke="#17141d" stroke-width="2"/>
+      <!-- Seiten-Luke & Streifen -->
+      <polygon points="-156,12 -118,8 -118,22 -156,22" fill="url(#a21-ser-rust)" stroke-width="1.8"/>
+
+      <!-- VORDERE SEITEN-VTOL-GONDEL (Near pod, links-unten im Vordergrund!) -->
+      <polygon points="-24,18 22,22 6,72 -40,68" fill="#828d9c" stroke-width="3"/>
+      <path d="M -78,66 L 26,46 C 46,44 54,68 42,88 L -64,108 C -84,106 -90,82 -78,66 Z" fill="url(#a21-ser-steel)" stroke-width="3.4"/>
+      <path d="M -70,90 L 42,70 L 42,88 L -64,108 Z" fill="url(#a21-hatch)" stroke="none"/>
+      <polygon points="-46,62 6,52 12,72 -40,82" fill="url(#a21-ser-rust)" stroke-width="2"/>
+      <ellipse cx="-74" cy="87" rx="12" ry="20" transform="rotate(-10 -74 87)" fill="#323842" stroke-width="2.6"/>
+      <ellipse cx="38" cy="67" rx="12" ry="20" transform="rotate(-10 38 67)" fill="#ff9e36" stroke-width="2.4"/>
+      <ellipse cx="40" cy="67" rx="6" ry="11" transform="rotate(-10 40 67)" fill="#fff5b8" stroke="none"/>
+    </g>
+    
+  </g>
+  </g>
+</svg>

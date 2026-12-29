@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a19-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a19-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a19-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a19-or-hull" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f2eee4"/>
+      <stop offset="58%" stop-color="#cbc4b6"/>
+      <stop offset="100%" stop-color="#8c8578"/>
+    </linearGradient>
+    <linearGradient id="a19-or-dark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9e9688"/>
+      <stop offset="100%" stop-color="#5e584f"/>
+    </linearGradient>
+    <radialGradient id="a19-or-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="45%" stop-color="#7ce8ff"/>
+      <stop offset="100%" stop-color="#2c7be5"/>
+    </radialGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a19-motion {
+  transform-origin: 256px 256px;
+  animation: a19-motion 3.4s ease-in-out infinite;
+}
+
+@keyframes a19-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-1.4deg); }
+  22%      { transform: translate(-3.0px, -6.5px) rotate(2.3deg); }
+  52%      { transform: translate(2.1px, 3.9px) rotate(-2.3deg); }
+  78%      { transform: translate(-1.5px, -2.9px) rotate(1.1deg); }
+}
+
+@keyframes a19-overkill { 0%, 100% { opacity: 1; } 50% { opacity: 0.52; } }
+[fill="url(#a19-or-glow)"], [stroke="#ffcf56"] { animation: a19-overkill 1.4s ease-in-out infinite; }
+  ]]></style>
+  <g class="a19-motion">
+  <g transform="translate(264.08, 233.79) scale(-1.0095, 1.0095)" filter="url(#a19-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, 6) rotate(-10)">
+      <!-- UNTERER ANTRIEBS-RING / OVERKILL-LICHTKEGEL -->
+      <ellipse cx="0" cy="64" rx="116" ry="44" fill="url(#a19-or-dark)" stroke-width="3.2"/>
+      <ellipse cx="0" cy="64" rx="116" ry="44" fill="url(#a19-hatch)" stroke="none"/>
+      <ellipse cx="0" cy="76" rx="76" ry="26" fill="url(#a19-or-glow)" stroke-width="2.6"/>
+      <!-- Leuchtende Ausstoß-Düsen unten -->
+      <ellipse cx="0" cy="76" rx="34" ry="12" fill="#ffffff" stroke-width="1.8"/>
+
+      <!-- FLACHE UNTERSCHALE -->
+      <ellipse cx="0" cy="24" rx="204" ry="82" fill="url(#a19-or-dark)" stroke-width="3.4"/>
+      <path d="M 30,104 A 204,82 0 0,0 204,24 L 204,8 A 204,82 0 0,1 30,88 Z" fill="url(#a19-hatch)" stroke="none"/>
+
+      <!-- ZENTRALER RANDRING MIT WARMEN BULLAUGEN -->
+      <path d="M -204,8 A 204,80 0 0,0 204,8 L 204,24 A 204,80 0 0,1 -204,24 Z" fill="#4f4a43" stroke-width="3"/>
+      <path d="M -184,36 Q 0,104 184,36" fill="none" stroke="#ffcf56" stroke-width="4.2" stroke-dasharray="6 10"/>
+
+      <!-- IKONISCHE OBERSEITE DER ORION VII (geschwungene Glocke mit Rippen) -->
+      <ellipse cx="0" cy="8" rx="204" ry="78" fill="url(#a19-or-hull)" stroke-width="3.6"/>
+      <!-- Markante radiale Struktur-Rippen der Orion -->
+      <g stroke="#17141d" stroke-width="2" opacity="0.8">
+        <line x1="-198" y1="8" x2="198" y2="8"/>
+        <line x1="0" y1="-68" x2="0" y2="84"/>
+        <line x1="-144" y1="-48" x2="144" y2="64"/>
+        <line x1="-144" y1="64" x2="144" y2="-48"/>
+      </g>
+      <!-- Mittlerer abgestufter Ring -->
+      <ellipse cx="0" cy="-2" rx="134" ry="50" fill="#dcd6c8" stroke-width="2.8"/>
+      <ellipse cx="0" cy="-8" rx="96" ry="36" fill="#ebe6da" stroke-width="2.6"/>
+
+      <!-- DIE BERÜHMTE GLASKUPPEL / KOMMANDOZENTRALE OBEN -->
+      <path d="M -72,-12 C -72,-82 72,-82 72,-12 A 72,26 0 0,1 -72,-12 Z" fill="#7ec9e8" stroke-width="3.2"/>
+      <!-- Innere Kommando-Konsole (mit kultigem Retro-Charme!) -->
+      <ellipse cx="0" cy="-14" rx="54" ry="18" fill="#4f5866" stroke-width="2"/>
+      <circle cx="-18" cy="-18" r="5" fill="#ffcf56" stroke-width="1.4"/>
+      <circle cx="0" cy="-20" r="6" fill="#e0463c" stroke-width="1.4"/>
+      <circle cx="18" cy="-18" r="5" fill="#6be2ff" stroke-width="1.4"/>
+      <!-- Glanz-Reflex auf der Glaskuppel -->
+      <path d="M -48,-36 C -34,-62 12,-66 36,-52" fill="none" stroke="#ffffff" stroke-width="5" opacity="0.7"/>
+
+      <!-- VORDERE SENSOR-SPITZE / ANTENNE -->
+      <polygon points="154,28 214,42 146,48" fill="#b8b0a2" stroke-width="2.6"/>
+      <text x="0" y="0" transform="translate(-4, 66) rotate(4) scale(-1, 1)" font-family="sans-serif" font-size="11.5" font-weight="900" fill="#2b2722" stroke="none" text-anchor="middle" letter-spacing="1.4">ORION VII</text>
+    </g>
+    
+  </g>
+  </g>
+</svg>

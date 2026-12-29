@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a34-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a34-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a34-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <radialGradient id="a34-uni-sphere" cx="36%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#f5a23d"/>
+      <stop offset="48%" stop-color="#cf6e23"/>
+      <stop offset="82%" stop-color="#754120"/>
+      <stop offset="100%" stop-color="#3d261a"/>
+    </radialGradient>
+    <radialGradient id="a34-uni-maw" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff8b0"/>
+      <stop offset="35%" stop-color="#ff991f"/>
+      <stop offset="72%" stop-color="#d92e14"/>
+      <stop offset="100%" stop-color="#380804"/>
+    </radialGradient>
+    <linearGradient id="a34-uni-horn" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8c96a3"/>
+      <stop offset="55%" stop-color="#525a66"/>
+      <stop offset="100%" stop-color="#272c33"/>
+    </linearGradient>
+    <clipPath id="a34-uni-clip">
+      <circle cx="0" cy="0" r="128"/>
+    </clipPath>
+    
+  </defs>
+  <style><![CDATA[
+.a34-motion {
+  transform-origin: 256px 256px;
+  animation: a34-motion 6.8s ease-in-out infinite;
+}
+
+@keyframes a34-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-0.2deg); }
+  30%      { transform: translate(-2.0px, -3.5px) rotate(0.6deg); }
+  65%      { transform: translate(2.0px, 3.0px) rotate(-0.6deg); }
+}
+
+@keyframes a34-maw { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+[fill="url(#a34-uni-maw)"], [fill="#fff4a8"], [stroke="#ffdf6b"] { animation: a34-maw 1.8s ease-in-out infinite; }
+  ]]></style>
+  <g class="a34-motion">
+  <g transform="translate(275.27, 236.73) scale(1.0707)" filter="url(#a34-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(8, 4) rotate(-14)">
+      <!-- HINTERE HÄLFTE DES MECHANISCHEN SATURNRINGS -->
+      <path d="M -186,-32 A 196,64 0 0,1 186,-32 L 154,-20 A 160,50 0 0,0 -154,-20 Z" fill="#636d78" stroke-width="3"/>
+      <path d="M -186,-32 A 196,64 0 0,1 186,-32 L 154,-20 A 160,50 0 0,0 -154,-20 Z" fill="url(#a34-hatch)" stroke="none"/>
+
+      <!-- HINTERES RIESIGES GEKRÜMMTES HORN -->
+      <path d="M -46,-106 C -118,-154 -192,-124 -214,-56 C -180,-92 -128,-104 -76,-78 Z" fill="url(#a34-uni-horn)" stroke-width="3.4"/>
+      <path d="M -112,-122 L -102,-96 M -154,-116 L -142,-92" stroke="#17141d" stroke-width="2"/>
+
+      <!-- PLANETOIDEN-KUGEL -->
+      <circle cx="0" cy="0" r="128" fill="url(#a34-uni-sphere)" stroke-width="3.6"/>
+      <g clip-path="url(#a34-uni-clip)">
+        <path d="M 68,-122 C 122,-40 106,80 -44,124 L 140,140 L 140,-140 Z" fill="#231a18" opacity="0.36" stroke="none"/>
+        <path d="M 52,-124 C 106,-40 90,76 -56,124 L 140,140 L 140,-140 Z" fill="url(#a34-hatch)" stroke="none"/>
+        <path d="M -132,-46 Q 0,-18 132,-46 L 132,-26 Q 0,2 -132,-26 Z" fill="#5c6470" stroke-width="2.2"/>
+        <path d="M -132,42 Q 0,72 132,42 L 132,62 Q 0,92 -132,62 Z" fill="#5c6470" stroke-width="2.2"/>
+        <path d="M -14,-128 Q 22,0 -10,128" fill="none" stroke="#17141d" stroke-width="2.4"/>
+        <path d="M 52,-128 Q 84,0 56,128" fill="none" stroke="#17141d" stroke-width="2.4"/>
+        <path d="M -108,-36 Q 0,-10 108,-36" fill="none" stroke="#ffdf6b" stroke-width="2.5" stroke-dasharray="6 10"/>
+        <path d="M -102,52 Q 0,78 102,52" fill="none" stroke="#ffdf6b" stroke-width="2.5" stroke-dasharray="6 10"/>
+      </g>
+      <circle cx="0" cy="0" r="128" fill="none" stroke="#17141d" stroke-width="3.6"/>
+
+      <!-- GLÜHENDES PLANETENFRESSER-MAUL -->
+      <g transform="translate(-52, 8) rotate(-8)">
+        <ellipse cx="0" cy="0" rx="54" ry="60" fill="#464d57" stroke-width="3.4"/>
+        <ellipse cx="-4" cy="0" rx="40" ry="44" fill="url(#a34-uni-maw)" stroke-width="2.8"/>
+        <polygon points="-40,-14 -24,-8 -38,6 -22,14 -34,26 -14,22 -18,40 -2,28 8,40 12,24 28,28 20,10 34,2 20,-10 32,-24 14,-22 14,-38 -2,-26 -16,-38 -16,-22 -34,-26" fill="#2c323b" stroke="#17141d" stroke-width="2"/>
+        <circle cx="-4" cy="0" r="14" fill="#fff4a8" stroke="none"/>
+      </g>
+
+      <!-- VORDERE HÄLFTE DES MECHANISCHEN SATURNRINGS -->
+      <path d="M -186,-32 A 196,64 0 0,0 186,-32 L 154,-20 A 160,50 0 0,1 -154,-20 Z" fill="#8d97a3" stroke-width="3.2"/>
+      <path d="M -166,-12 Q 0,34 166,-12" fill="none" stroke="#f0a830" stroke-width="3" stroke-dasharray="14 10"/>
+      <g stroke="#17141d" stroke-width="2">
+        <line x1="-132" y1="-2" x2="-112" y2="-10"/>
+        <line x1="-48" y1="24" x2="-40" y2="12"/>
+        <line x1="48" y1="24" x2="40" y2="12"/>
+        <line x1="132" y1="-2" x2="112" y2="-10"/>
+      </g>
+
+      <!-- VORDERES RIESIGES GEKRÜMMTES HORN -->
+      <path d="M -42,102 C -114,158 -194,132 -218,52 C -182,88 -126,96 -74,72 Z" fill="url(#a34-uni-horn)" stroke-width="3.6"/>
+      <path d="M -42,102 C -114,158 -194,132 -218,52 C -164,104 -108,118 -56,88 Z" fill="url(#a34-hatch)" stroke="none"/>
+      <polygon points="-132,126 -112,94 -94,98 -114,130" fill="#e87d24" stroke-width="2"/>
+    </g>
+    
+  </g>
+  </g>
+</svg>

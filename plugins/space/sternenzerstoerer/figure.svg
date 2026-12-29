@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a18-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a18-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a18-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a18-sd-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f2f5f8"/>
+      <stop offset="65%" stop-color="#ccd4de"/>
+      <stop offset="100%" stop-color="#9ca6b2"/>
+    </linearGradient>
+    <linearGradient id="a18-sd-side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8d97a3"/>
+      <stop offset="100%" stop-color="#515963"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a18-motion {
+  transform-origin: 256px 256px;
+  animation: a18-motion 6.8s ease-in-out infinite;
+}
+
+@keyframes a18-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-0.2deg); }
+  30%      { transform: translate(-2.0px, -3.5px) rotate(0.6deg); }
+  65%      { transform: translate(2.0px, 3.0px) rotate(-0.6deg); }
+}
+
+@keyframes a18-ion { 0%, 100% { opacity: 1; } 50% { opacity: 0.58; } }
+[fill="#6be2ff"] { animation: a18-ion 1.8s ease-in-out infinite; }
+  ]]></style>
+  <g class="a18-motion">
+  <g transform="translate(256.00, 298.62) scale(-1.0928, 1.0928)" filter="url(#a18-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, 14) rotate(8)">
+      <!-- LEUCHTENDE BLAUE HECKTRIEBWERKE (links hinten) -->
+      <ellipse cx="-168" cy="-8" rx="16" ry="12" fill="#6be2ff" stroke-width="2.6"/>
+      <ellipse cx="-146" cy="24" rx="16" ry="12" fill="#6be2ff" stroke-width="2.6"/>
+      <ellipse cx="-186" cy="-36" rx="13" ry="10" fill="#6be2ff" stroke-width="2.4"/>
+
+      <!-- UNTERE RUMPF-KEILFLANKE + SEITENGRABEN -->
+      <polygon points="-192,-52 204,54 -96,104 -184,26" fill="url(#a18-sd-side)" stroke-width="3.2"/>
+      <polygon points="-192,-52 204,54 -96,104 -184,26" fill="url(#a18-hatch)" stroke="none"/>
+      <!-- Dunkler Seiten-Graben mit Fensterpunkten -->
+      <polygon points="-122,52 204,54 -102,78" fill="#2d333b" stroke-width="2.2"/>
+      <line x1="-108" y1="62" x2="144" y2="56" stroke="#ffcf56" stroke-width="2.4" stroke-dasharray="2 8"/>
+
+      <!-- OBERER DREIECKIGER DOLCH-RUMPF -->
+      <polygon points="-192,-52 -66,-116 204,54 -102,68" fill="url(#a18-sd-top)" stroke-width="3.6"/>
+      <!-- Mittellinie / Kamm zum Bug -->
+      <line x1="-130" y1="-82" x2="204" y2="54" stroke-width="2.6"/>
+      <!-- Subtile Panzerplatten-Striche -->
+      <g stroke="#7c8794" stroke-width="1.5">
+        <line x1="-42" y1="-64" x2="16" y2="62"/>
+        <line x1="22" y1="-34" x2="66" y2="60"/>
+        <line x1="88" y1="-4" x2="118" y2="58"/>
+      </g>
+
+      <!-- STUFENFÖRMIGE AUFBAUTEN (Terrassen-Decks) -->
+      <!-- Stufe 1 -->
+      <polygon points="-164,-52 -74,-96 62,14 -88,28" fill="#dde4ec" stroke-width="2.8"/>
+      <polygon points="-88,28 62,14 62,24 -88,38" fill="#8d97a3" stroke-width="2.2"/>
+      <!-- Stufe 2 -->
+      <polygon points="-150,-58 -84,-90 -6,-20 -96,-8" fill="#eef2f7" stroke-width="2.6"/>
+      <polygon points="-96,-8 -6,-20 -6,-10 -96,2" fill="#7c8794" stroke-width="2"/>
+
+      <!-- IKONISCHER T-FÖRMIGER BRÜCKENTURM + ZWILLINGS-SCHILDGENERATOREN -->
+      <!-- Turm-Hals -->
+      <polygon points="-136,-64 -104,-80 -88,-52 -120,-36" fill="#9ca6b2" stroke-width="2.6"/>
+      <polygon points="-136,-116 -104,-132 -104,-80 -136,-64" fill="#cfd6de" stroke-width="2.8"/>
+      <polygon points="-104,-132 -88,-104 -88,-52 -104,-80" fill="#7c8794" stroke-width="2.6"/>
+      <!-- Querbalken der Kommandobrücke -->
+      <polygon points="-172,-126 -72,-162 -56,-144 -156,-108" fill="#eef2f7" stroke-width="3"/>
+      <polygon points="-156,-108 -56,-144 -56,-124 -156,-88" fill="#9ca6b2" stroke-width="2.8"/>
+      <!-- Brückenfenster -->
+      <line x1="-142" y1="-102" x2="-70" y2="-128" stroke="#222a36" stroke-width="4"/>
+      <line x1="-138" y1="-103" x2="-74" y2="-126" stroke="#ffcf56" stroke-width="1.8" stroke-dasharray="3 5"/>
+      <!-- Die zwei berühmten geodätischen Schild-Kugeln oben! -->
+      <circle cx="-146" cy="-146" r="14" fill="#e3eaf2" stroke-width="2.6"/>
+      <path d="M -158,-146 L -134,-146 M -146,-160 L -146,-132" stroke-width="1.3" opacity="0.6"/>
+      <circle cx="-86" cy="-168" r="14" fill="#e3eaf2" stroke-width="2.6"/>
+      <path d="M -98,-168 L -74,-168 M -86,-182 L -86,-154" stroke-width="1.3" opacity="0.6"/>
+      <!-- Sensor-Antenne dazwischen -->
+      <polygon points="-122,-154 -116,-180 -110,-158" fill="#7c8794" stroke-width="2"/>
+    </g>
+    
+  </g>
+  </g>
+</svg>

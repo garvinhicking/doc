@@ -114,11 +114,14 @@ export const BARRIER_NAMES: Record<Barrier, string> = {
 /** What does not hop about. */
 const FIRM: readonly string[] = ['pothole', 'roadworks', 'palm', 'fir', 'stump', 'stone', 'icehole', 'iceblock', 'skier', 'boarder', 'gondola', 'icetooth', ...added.filter((o) => o.still).map((o) => o.id)];
 /** From the folders in plugins/space: the middle of the lower edge stands on the lane. */
-const FILES = new Map(added.map(({ id, name, svg, box: [x, y, w, h], scale }) => [id, { name, draw: (g: Graphics): void => { g.scaleTransform(scale); g.translateTransform(-x - w / 2, -y - h); g.svg(svg); g.resetTransform(); } }]));
+const FILES = new Map(added.map(({ id, name, svg, rich, box: [x, y, w, h], scale }) => [id, { name, ...(rich && { picture: { svg, w: w * scale, h: h * scale } }), draw: (g: Graphics): void => { g.scaleTransform(scale); g.translateTransform(-x - w / 2, -y - h); g.svg(svg); g.resetTransform(); } }]));
 /** What was added to a ride from outside. A folder named like something that is there already only brings a new picture for it. */
 export const addedTo = (kind: RideKind): readonly string[] => (kind === 'spaceship' ? [...FILES.keys()].filter((id) => !(BARRIERS.spaceship as readonly string[]).includes(id)) : []);
-export interface Figure { name: string; firm: boolean; draw: Draw }
+export interface Figure { name: string; firm: boolean; draw: Draw; /** Drawn by the browser instead, this big in the game. */ picture?: { svg: string; w: number; h: number } }
 export function figureOf(id: string, kind: RideKind): Figure {
-  const { name, draw } = (kind === 'spaceship' && FILES.get(id)) || { name: BARRIER_NAMES[id as Barrier], draw: BARRIER_ART[id as Barrier] };
-  return { name, draw, firm: FIRM.includes(id) };
+  const file = kind === 'spaceship' ? FILES.get(id) : undefined;
+  return { ...(file ?? { name: BARRIER_NAMES[id as Barrier], draw: BARRIER_ART[id as Barrier] }), firm: FIRM.includes(id) };
 }
+
+/** Stands in for a picture that is not there yet. */
+export const drawRock: Draw = (g) => { blob(g, [[-70, -40], [-58, -92], [-12, -118], [42, -104], [72, -58], [44, -16], [-22, -10]], 0x7a6aa8); goggle(g, -22, -66, 1.1); };

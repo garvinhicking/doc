@@ -18,6 +18,7 @@ export class TraumaMode extends FinaleMode {
   private readonly laboratory: Finale;
   private readonly journey: Finale;
   private ride: Ride;
+  private readonly road: RideScene;
   private vehicle: RideKind = 'ambulance';
   /** The game on the screen is the ride, not the laboratory. */
   private riding = false;
@@ -45,7 +46,8 @@ export class TraumaMode extends FinaleMode {
       release: () => mode.lab.dispatch({ type: 'lift' }),
       lift: () => mode.lab.dispatch({ type: 'lift' }),
     };
-    const road = new RideScene(host.width, host.compact);
+    const road = this.road = new RideScene(host.width, host.compact);
+    host.signal.addEventListener('abort', () => road.release());
     this.ride = new Ride(host.seed, 'ambulance');
     this.journey = {
       frame: road, fingers: 1, mood: 'race',
@@ -104,6 +106,7 @@ export class TraumaMode extends FinaleMode {
     if (this.host.practice) { if (failed) this.open(); else this.host.practice.next(); return; }
     this.riding = false;
     this.close();
+    this.road.release();
     if (!failed) return;
     this.walksIn = true;
     this.clinic.dispatch({ type: 'replace' });

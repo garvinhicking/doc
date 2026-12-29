@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a22-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a22-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a22-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a22-vip-hull" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f7f5ee"/>
+      <stop offset="60%" stop-color="#d8d4c8"/>
+      <stop offset="100%" stop-color="#a39e93"/>
+    </linearGradient>
+    <linearGradient id="a22-vip-side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#b8b3a6"/>
+      <stop offset="100%" stop-color="#7a756b"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a22-motion {
+  transform-origin: 256px 256px;
+  animation: a22-motion 3.0s ease-in-out infinite;
+}
+
+@keyframes a22-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(0deg); }
+  28%      { transform: translate(-4.0px, -7.5px) rotate(-2.2deg); }
+  55%      { transform: translate(2.0px, 3.8px) rotate(1.5deg); }
+  80%      { transform: translate(4.0px, 6.0px) rotate(2.2deg); }
+}
+
+@keyframes a22-eng { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+[fill="#6be2ff"] { animation: a22-eng 0.45s ease-in-out infinite; }
+  ]]></style>
+  <g class="a22-motion">
+  <g transform="translate(262.42, 258.14) scale(1.0707)" filter="url(#a22-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, 10) rotate(-10)">
+      <!-- HINTERER RECHTER FLÜGEL (Far wing, oben-hinten) -->
+      <polygon points="18,-36 126,-86 154,-64 56,-12" fill="url(#a22-vip-side)" stroke-width="3"/>
+      <polygon points="56,-54 128,-82 140,-72 68,-44" fill="#c9362e" stroke-width="1.8"/>
+
+      <!-- HOHES DORSALES SEITENLEITWERK (obere Heckflosse + oberes Triebwerk!) -->
+      <polygon points="48,-44 134,-128 172,-116 144,-22" fill="url(#a22-vip-hull)" stroke-width="3.2"/>
+      <polygon points="94,-88 134,-128 156,-120 116,-80" fill="#c9362e" stroke-width="2"/>
+      <!-- Oberes 3. Triebwerk -->
+      <path d="M 62,-48 L 166,-68 C 176,-66 178,-42 168,-38 L 66,-18 Z" fill="#8c95a1" stroke-width="3"/>
+      <ellipse cx="168" cy="-53" rx="9" ry="15" fill="#2c333d" stroke-width="2.4"/>
+      <ellipse cx="171" cy="-53" rx="5" ry="10" fill="#6be2ff" stroke="none"/>
+
+      <!-- LANGES SPITZES VIPER-BUGSEGMENT (nach links zeigend!) -->
+      <polygon points="-206,22 72,56 158,34 -198,6" fill="url(#a22-vip-side)" stroke-width="3.2"/>
+      <polygon points="-206,22 72,56 158,34 -198,6" fill="url(#a22-hatch)" stroke="none"/>
+      <polygon points="-208,14 48,-46 156,-20 158,28 -198,22" fill="url(#a22-vip-hull)" stroke-width="3.4"/>
+      <!-- Ikonische rote Viper-Rennstreifen -->
+      <polygon points="-164,8 40,-34 52,-22 -152,18" fill="#c9362e" stroke-width="1.8"/>
+      <line x1="-112" y1="-2" x2="-106" y2="22" stroke-width="1.8"/>
+      <line x1="-48" y1="-16" x2="-42" y2="28" stroke-width="1.8"/>
+
+      <!-- COCKPIT-HAUBE -->
+      <path d="M -46,-16 C -14,-54 44,-60 72,-32 L 54,-8 C 22,-8 -16,-6 -46,-16 Z" fill="#2a3c52" stroke-width="3"/>
+      <line x1="16" y1="-48" x2="10" y2="-8" stroke="#d8d4c8" stroke-width="3"/>
+      <path d="M -22,-24 Q 4,-40 34,-38" fill="none" stroke="#9fd5ff" stroke-width="2.8" opacity="0.8"/>
+
+      <!-- UNTERE ZWILLINGS-TRIEBWERKE HINTEN -->
+      <path d="M 88,4 L 182,-14 C 192,-10 194,14 184,20 L 90,38 Z" fill="#7c8591" stroke-width="3"/>
+      <ellipse cx="185" cy="3" rx="9" ry="16" fill="#2c333d" stroke-width="2.4"/>
+      <ellipse cx="188" cy="3" rx="5" ry="10" fill="#6be2ff" stroke="none"/>
+      <path d="M 74,28 L 166,14 C 176,18 178,42 168,48 L 76,62 Z" fill="#636b75" stroke-width="3"/>
+      <ellipse cx="169" cy="31" rx="9" ry="16" fill="#2c333d" stroke-width="2.4"/>
+      <ellipse cx="172" cy="31" rx="5" ry="10" fill="#6be2ff" stroke="none"/>
+
+      <!-- VORDERER LINKER FLÜGEL -->
+      <polygon points="-24,18 88,36 124,116 42,126 -38,34" fill="url(#a22-vip-hull)" stroke-width="3.4"/>
+      <polygon points="42,126 124,116 116,128 36,136" fill="url(#a22-vip-side)" stroke-width="2.6"/>
+      <polygon points="-14,44 76,62 96,104 34,110" fill="#c9362e" stroke-width="2"/>
+      <!-- Bordkanone am Flügelansatz -->
+      <line x1="-18" y1="34" x2="-92" y2="50" stroke="#17141d" stroke-width="6"/>
+      <line x1="-18" y1="34" x2="-92" y2="50" stroke="#cfd6de" stroke-width="2.6"/>
+    </g>
+    
+  </g>
+  </g>
+</svg>

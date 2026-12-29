@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a36-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a36-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a36-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a36-nor-white" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="60%" stop-color="#dce4ed"/>
+      <stop offset="100%" stop-color="#a2b0bf"/>
+    </linearGradient>
+    <linearGradient id="a36-nor-blue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3a72b8"/>
+      <stop offset="60%" stop-color="#214678"/>
+      <stop offset="100%" stop-color="#122745"/>
+    </linearGradient>
+    <linearGradient id="a36-nor-dark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4e5866"/>
+      <stop offset="100%" stop-color="#252b33"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a36-motion {
+  transform-origin: 256px 256px;
+  animation: a36-motion 3.8s ease-in-out infinite;
+}
+
+@keyframes a36-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-0.6deg); }
+  30%      { transform: translate(-3.5px, -5.5px) rotate(1.5deg); }
+  65%      { transform: translate(3.5px, 4.7px) rotate(-1.5deg); }
+}
+
+@keyframes a36-me { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+[stroke="#5ce1ff"], [fill="#5ce1ff"] { animation: a36-me 1.4s ease-in-out infinite; }
+  ]]></style>
+  <g class="a36-motion">
+  <g transform="translate(269.85, 262.39) scale(1.0653)" filter="url(#a36-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, 6) rotate(-10)">
+      <!-- HINTERER RECHTER KNICKFLÜGEL & GONDEL -->
+      <polygon points="10,-32 108,-102 152,-88 64,-22" fill="url(#a36-nor-dark)" stroke-width="3"/>
+      <path d="M 64,-96 L 178,-104 C 190,-102 192,-86 180,-82 L 72,-72 Z" fill="url(#a36-nor-white)" stroke-width="3"/>
+      <line x1="86" y1="-84" x2="174" y2="-91" stroke="#5ce1ff" stroke-width="5"/>
+
+      <!-- UNTERBAU / KIEL -->
+      <path d="M -212,24 L -32,48 L 164,18 L 154,-6 L -206,14 Z" fill="url(#a36-nor-dark)" stroke-width="3.2"/>
+      <path d="M -212,24 L -32,48 L 164,18 L 154,-6 L -206,14 Z" fill="url(#a36-hatch)" stroke="none"/>
+
+      <!-- SCHNITTIGER HAUPTRUMPF -->
+      <path d="M -216,18 L -88,-32 L 56,-44 L 182,-22 L 164,12 L -32,36 Z" fill="url(#a36-nor-white)" stroke-width="3.6"/>
+      <polygon points="-214,18 -134,-8 -126,2 -208,22" fill="#232a36" stroke-width="2"/>
+
+      <!-- SYSTEMS ALLIANCE BLAU + N7 ROTER AKZENT -->
+      <polygon points="-142,-6 44,-34 156,-18 144,-2 38,-14 -128,8" fill="url(#a36-nor-blue)" stroke-width="2"/>
+      <line x1="-112" y1="6" x2="54" y2="-10" stroke="#e03c31" stroke-width="4.5"/>
+
+      <!-- DORSAL-BRÜCKE -->
+      <path d="M -82,-24 C -48,-52 24,-56 64,-34 L 22,-18 C -22,-14 -58,-14 -82,-24 Z" fill="#223145" stroke-width="2.8"/>
+      <path d="M -56,-28 Q -12,-42 32,-36" fill="none" stroke="#8de8ff" stroke-width="2.8" opacity="0.8"/>
+
+      <!-- HECK-FLOSSE & ANTRIEB -->
+      <polygon points="88,-36 154,-64 176,-56 144,-24" fill="url(#a36-nor-blue)" stroke-width="2.8"/>
+      <ellipse cx="174" cy="-6" rx="10" ry="14" fill="#5ce1ff" stroke-width="2.4"/>
+      <ellipse cx="176" cy="-6" rx="5" ry="8" fill="#ffffff" stroke="none"/>
+
+      <!-- VORDERER LINKER KNICKFLÜGEL -->
+      <polygon points="-4,14 96,12 138,76 34,82 -26,26" fill="url(#a36-nor-white)" stroke-width="3.4"/>
+      <polygon points="22,22 86,20 118,64 48,68" fill="url(#a36-nor-blue)" stroke-width="2"/>
+
+      <!-- VORDERE ZWILLINGS-TANTALUS-GONDELN -->
+      <path d="M 12,56 L 166,34 C 180,36 184,54 170,60 L 18,82 C 4,80 2,62 12,56 Z" fill="url(#a36-nor-white)" stroke-width="3.4"/>
+      <line x1="34" y1="67" x2="156" y2="49" stroke="#5ce1ff" stroke-width="6"/>
+      <line x1="34" y1="67" x2="156" y2="49" stroke="#ffffff" stroke-width="2" stroke-dasharray="14 10"/>
+      <ellipse cx="172" cy="47" rx="8" ry="12" fill="#5ce1ff" stroke-width="2.2"/>
+      <path d="M 4,88 L 152,66 C 166,68 170,86 156,92 L 10,114 C -4,112 -6,94 4,88 Z" fill="url(#a36-nor-dark)" stroke-width="3.4"/>
+      <line x1="26" y1="99" x2="142" y2="81" stroke="#5ce1ff" stroke-width="5.5"/>
+      <ellipse cx="158" cy="79" rx="8" ry="12" fill="#5ce1ff" stroke-width="2.2"/>
+
+      <text x="-34" y="16" transform="rotate(-7 -34 16)" font-family="sans-serif" font-size="11.5" font-weight="900" fill="#17141d" stroke="none" letter-spacing="0.8">SR-2</text>
+    </g>
+    
+  </g>
+  </g>
+</svg>

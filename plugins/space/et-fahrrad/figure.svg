@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a10-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a10-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a10-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a10-et-hoodie" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e84a40"/>
+      <stop offset="100%" stop-color="#9e2620"/>
+    </linearGradient>
+    <linearGradient id="a10-et-sheet" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="70%" stop-color="#e4dfd2"/>
+      <stop offset="100%" stop-color="#bfb7a4"/>
+    </linearGradient>
+    <linearGradient id="a10-et-skin" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a8876c"/>
+      <stop offset="100%" stop-color="#6b523e"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a10-motion {
+  transform-origin: 256px 256px;
+  animation: a10-motion 2.4s ease-in-out infinite;
+}
+
+@keyframes a10-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-1.1deg); }
+  25%      { transform: translate(-3.0px, -8.0px) rotate(2.2deg); }
+  50%      { transform: translate(1.2px, 2.8px) rotate(-1.5deg); }
+  75%      { transform: translate(3.0px, -5.6px) rotate(1.3deg); }
+}
+
+@keyframes a10-finger { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes a10-aura { 0%, 100% { opacity: 0.55; } 50% { opacity: 0.15; } }
+[fill="#ff7033"] { animation: a10-aura 1.4s ease-in-out infinite; }
+[fill="#fff2a6"], [stroke="#ff8844"] { animation: a10-finger 1.4s ease-in-out infinite; }
+  ]]></style>
+  <g class="a10-motion">
+  <g transform="translate(274.43, 242.17) scale(-1.1522, 1.1522)" filter="url(#a10-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, 14) rotate(-14)">
+      <!-- HINTERRAD (links) -->
+      <g transform="translate(-116, 72)">
+        <circle cx="0" cy="0" r="64" fill="none" stroke="#24272e" stroke-width="14"/>
+        <circle cx="0" cy="0" r="64" fill="none" stroke="#17141d" stroke-width="3.2"/>
+        <circle cx="0" cy="0" r="54" fill="none" stroke="#cfd6de" stroke-width="3"/>
+        <g stroke="#8e98a6" stroke-width="1.5">
+          <line x1="-54" y1="0" x2="54" y2="0"/><line x1="0" y1="-54" x2="0" y2="54"/>
+          <line x1="-38" y1="-38" x2="38" y2="38"/><line x1="38" y1="-38" x2="-38" y2="38"/>
+        </g>
+        <circle cx="0" cy="0" r="8" fill="#c2cad4" stroke-width="2.4"/>
+      </g>
+
+      <!-- VORDERRAD (rechts) -->
+      <g transform="translate(118, 68)">
+        <circle cx="0" cy="0" r="64" fill="none" stroke="#24272e" stroke-width="14"/>
+        <circle cx="0" cy="0" r="64" fill="none" stroke="#17141d" stroke-width="3.2"/>
+        <circle cx="0" cy="0" r="54" fill="none" stroke="#cfd6de" stroke-width="3"/>
+        <g stroke="#8e98a6" stroke-width="1.5">
+          <line x1="-54" y1="0" x2="54" y2="0"/><line x1="0" y1="-54" x2="0" y2="54"/>
+          <line x1="-38" y1="-38" x2="38" y2="38"/><line x1="38" y1="-38" x2="-38" y2="38"/>
+        </g>
+        <circle cx="0" cy="0" r="8" fill="#c2cad4" stroke-width="2.4"/>
+      </g>
+
+      <!-- BMX-RAHMEN (knallrot!) -->
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Schwarze Outline + roter Kern -->
+        <path d="M -116,72 L -32,68 L 76,-28 L -52,-20 Z M -32,68 L -56,-34 M 118,68 L 72,-54" stroke="#17141d" stroke-width="11"/>
+        <path d="M -116,72 L -32,68 L 76,-28 L -52,-20 Z M -32,68 L -56,-34 M 118,68 L 72,-54" stroke="#d9382e" stroke-width="5.5"/>
+        <!-- Lenker -->
+        <path d="M 72,-54 L 62,-82 L 42,-88 M 62,-82 L 88,-76" stroke="#17141d" stroke-width="8"/>
+        <path d="M 72,-54 L 62,-82 L 42,-88 M 62,-82 L 88,-76" stroke="#cfd6de" stroke-width="3.5"/>
+      </g>
+      <!-- Sattel & Tretlager -->
+      <ellipse cx="-62" cy="-38" rx="22" ry="8" fill="#2a2d33" stroke-width="2.6"/>
+      <circle cx="-32" cy="68" r="15" fill="#c2cad4" stroke-width="2.6"/>
+      <line x1="-32" y1="68" x2="-16" y2="92" stroke-width="4.5"/>
+      <rect x="-24" y="88" width="18" height="7" rx="2" fill="#2a2d33" stroke-width="2"/>
+
+      <!-- ELLIOTT IM ROTEN KAPUZENPULLI -->
+      <!-- Bein / Jeans & Sneaker -->
+      <path d="M -56,-28 L -14,26 L -18,86 L -40,86 L -38,34 L -76,-12 Z" fill="#3a6094" stroke-width="3"/>
+      <path d="M -42,84 L -6,84 L -2,98 L -42,98 Z" fill="#f2f2f2" stroke-width="2.6"/>
+      <!-- Roter Hoodie-Torso -->
+      <path d="M -86,-22 C -84,-78 -36,-116 4,-96 L 26,-62 L -28,-10 Z" fill="url(#a10-et-hoodie)" stroke-width="3.2"/>
+      <path d="M -86,-22 C -84,-78 -36,-116 4,-96 L 26,-62 L -28,-10 Z" fill="url(#a10-hatch)" stroke="none"/>
+      <!-- Arm zum Lenker -->
+      <path d="M -16,-84 L 54,-84 L 52,-68 L -12,-64 Z" fill="url(#a10-et-hoodie)" stroke-width="3"/>
+      <circle cx="54" cy="-76" r="8" fill="#f2c4a2" stroke-width="2.4"/>
+      <!-- Kopf mit roter Kapuze -->
+      <path d="M -38,-100 C -44,-146 6,-156 20,-118 C 24,-102 10,-88 -12,-88 Z" fill="url(#a10-et-hoodie)" stroke-width="3.2"/>
+      <path d="M -2,-130 C 16,-126 20,-104 4,-94 C -4,-102 -8,-118 -2,-130 Z" fill="#f2c4a2" stroke-width="2.4"/>
+      <circle cx="8" cy="-114" r="2.2" fill="#17141d" stroke="none"/>
+
+      <!-- MILCHKORB VORNE AM LENKER -->
+      <g transform="translate(106, -54)">
+        <polygon points="-34,-12 42,-16 36,42 -28,44" fill="#d9c69e" stroke-width="3"/>
+        <polygon points="-34,-12 42,-16 36,42 -28,44" fill="url(#a10-hatch)" stroke="none"/>
+        <!-- Gitterlinien des Korbs -->
+        <g stroke="#17141d" stroke-width="1.8">
+          <line x1="-14" y1="-13" x2="-10" y2="43"/>
+          <line x1="6" y1="-14" x2="8" y2="43"/>
+          <line x1="24" y1="-15" x2="22" y2="42"/>
+          <line x1="-32" y1="6" x2="40" y2="4"/>
+          <line x1="-30" y1="24" x2="38" y2="22"/>
+        </g>
+
+        <!-- E.T. IN WEISSER DECKE GEWICKELT! -->
+        <!-- Wehende weiße Kapuzendecke -->
+        <path d="M -26,-12 C -32,-64 -16,-94 12,-92 C 36,-90 44,-54 32,-14 C 12,-4 -10,-4 -26,-12 Z" fill="url(#a10-et-sheet)" stroke-width="3.2"/>
+        <path d="M -26,-12 C -46,-18 -56,-34 -42,-44 C -30,-52 -24,-34 -26,-12 Z" fill="url(#a10-et-sheet)" stroke-width="2.6"/>
+        <!-- E.T.s unverwechselbarer Kopf & große Augen -->
+        <ellipse cx="14" cy="-62" rx="18" ry="13" fill="url(#a10-et-skin)" stroke-width="2.6"/>
+        <path d="M 0,-60 Q 14,-54 28,-60" fill="none" stroke="#473425" stroke-width="1.5"/>
+        <!-- Große blaue Augen -->
+        <circle cx="8" cy="-64" r="4.6" fill="#ffffff" stroke-width="1.6"/>
+        <circle cx="9.5" cy="-64" r="2.6" fill="#2f7de0" stroke="none"/>
+        <circle cx="22" cy="-63" r="4.6" fill="#ffffff" stroke-width="1.6"/>
+        <circle cx="23.5" cy="-63" r="2.6" fill="#2f7de0" stroke="none"/>
+        <!-- Lächeln -->
+        <path d="M 10,-54 Q 16,-51 22,-54" fill="none" stroke="#17141d" stroke-width="1.8"/>
+
+        <!-- E.T.s LANGER LEUCHTENDER FINGER! -->
+        <path d="M 28,-38 L 62,-44" stroke="#17141d" stroke-width="9"/>
+        <path d="M 28,-38 L 62,-44" stroke="#a8876c" stroke-width="4.5"/>
+        <!-- Glüh-Stern am Finger -->
+        <circle cx="64" cy="-44" r="16" fill="#ff7033" opacity="0.42" stroke="none"/>
+        <circle cx="64" cy="-44" r="8.5" fill="#ff5522" stroke="#17141d" stroke-width="2.2"/>
+        <circle cx="64" cy="-44" r="3.5" fill="#fff2a6" stroke="none"/>
+        <g stroke="#ff8844" stroke-width="2.2">
+          <line x1="64" y1="-64" x2="64" y2="-56"/>
+          <line x1="64" y1="-32" x2="64" y2="-24"/>
+          <line x1="76" y1="-44" x2="84" y2="-44"/>
+          <line x1="74" y1="-54" x2="80" y2="-60"/>
+          <line x1="74" y1="-34" x2="80" y2="-28"/>
+        </g>
+      </g>
+    </g>
+    
+  </g>
+  </g>
+</svg>

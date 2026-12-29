@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a27-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a27-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a27-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a27-hal-bezel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e8eef5"/>
+      <stop offset="55%" stop-color="#b4bec9"/>
+      <stop offset="100%" stop-color="#76808c"/>
+    </linearGradient>
+    <linearGradient id="a27-hal-face" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#303642"/>
+      <stop offset="50%" stop-color="#171a21"/>
+      <stop offset="100%" stop-color="#0b0d12"/>
+    </linearGradient>
+    <radialGradient id="a27-hal-eye" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff8b0"/>
+      <stop offset="22%" stop-color="#ff3824"/>
+      <stop offset="62%" stop-color="#b80d0d"/>
+      <stop offset="100%" stop-color="#380408"/>
+    </radialGradient>
+    <pattern id="a27-hal-grill" width="10" height="10" patternUnits="userSpaceOnUse">
+      <circle cx="5" cy="5" r="2.2" fill="#17141d"/>
+    </pattern>
+    
+  </defs>
+  <style><![CDATA[
+.a27-motion {
+  transform-origin: 256px 256px;
+  animation: a27-motion 5.4s ease-in-out infinite;
+}
+
+@keyframes a27-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-0.4deg); }
+  30%      { transform: translate(-2.0px, -7.0px) rotate(1.0deg); }
+  65%      { transform: translate(2.0px, 6.0px) rotate(-1.0deg); }
+}
+
+@keyframes a27-hal { 0%, 100% { opacity: 1; } 50% { opacity: 0.58; } }
+[fill="url(#a27-hal-eye)"], [fill="#fff9c4"] { animation: a27-hal 2.8s ease-in-out infinite; }
+  ]]></style>
+  <g class="a27-motion">
+  <g transform="translate(258.08, 258.08) scale(1.0392)" filter="url(#a27-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, 6)">
+      <!-- OBERKANTE DES GEHÄUSES -->
+      <polygon points="-104,-184 -50,-210 102,-180 48,-154" fill="#edf2f7" stroke-width="3.4"/>
+      <!-- RECHTE SEITENWAND -->
+      <polygon points="48,-154 102,-180 102,166 48,196" fill="#7c8794" stroke-width="3.6"/>
+      <polygon points="48,-154 102,-180 102,166 48,196" fill="url(#a27-hatch)" stroke="none"/>
+      <!-- VORDERE HAUPTFLÄCHE -->
+      <polygon points="-104,-184 48,-154 48,196 -104,166" fill="url(#a27-hal-bezel)" stroke-width="3.6"/>
+      <!-- SCHWARZE GLAS-FRONTPLATTE -->
+      <polygon points="-92,-168 36,-142 36,68 -92,42" fill="url(#a27-hal-face)" stroke-width="3"/>
+      <polygon points="-88,-132 32,-68 32,-38 -88,-102" fill="#9fd5ff" opacity="0.14" stroke="none"/>
+
+      <!-- BLAUES "HAL 9000" TYPENSCHILD OBEN -->
+      <polygon points="-76,-152 20,-133 20,-105 -76,-124" fill="#3a86d4" stroke-width="2.2"/>
+      <polygon points="-76,-152 -24,-142 -24,-114 -76,-124" fill="#182230" stroke-width="1.8"/>
+      <text x="0" y="4" transform="translate(-50, -133) skewY(11)" font-family="sans-serif" font-size="14" font-weight="900" fill="#ffffff" stroke="none" text-anchor="middle" letter-spacing="1.2">HAL</text>
+      <text x="0" y="4" transform="translate(-2, -123) skewY(11)" font-family="sans-serif" font-size="13.5" font-weight="900" fill="#ffffff" stroke="none" text-anchor="middle" letter-spacing="0.8">9000</text>
+
+      <!-- DAS BERÜHMTE GLÜHENDE ROTE FISCHEAUGEN-OBJEKTIV -->
+      <g transform="translate(-28, -32) skewY(11)">
+        <ellipse cx="0" cy="0" rx="52" ry="56" fill="#cfd6de" stroke="#17141d" stroke-width="3.2"/>
+        <ellipse cx="-3" cy="0" rx="44" ry="48" fill="#232830" stroke="#17141d" stroke-width="2.6"/>
+        <ellipse cx="-5" cy="0" rx="35" ry="38" fill="url(#a27-hal-eye)" stroke="#17141d" stroke-width="2.2"/>
+        <ellipse cx="-6" cy="0" rx="8" ry="9" fill="#fff9c4" stroke="none"/>
+        <path d="M -22,-22 Q -6,-32 12,-20" fill="none" stroke="#ffffff" stroke-width="4" opacity="0.72"/>
+        <path d="M -18,22 Q -4,28 10,20" fill="none" stroke="#ff9e80" stroke-width="2.5" opacity="0.65"/>
+      </g>
+
+      <!-- UNTERES LAUTSPRECHER-GITTER -->
+      <polygon points="-92,56 36,82 36,178 -92,152" fill="#9ea8b5" stroke-width="2.8"/>
+      <polygon points="-86,64 30,88 30,170 -86,146" fill="url(#a27-hal-grill)" stroke="none"/>
+    </g>
+    
+  </g>
+  </g>
+</svg>

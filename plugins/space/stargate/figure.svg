@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a24-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a24-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a24-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a24-sg-stone" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9ca6b2"/>
+      <stop offset="55%" stop-color="#6c7682"/>
+      <stop offset="100%" stop-color="#434a54"/>
+    </linearGradient>
+    <radialGradient id="a24-sg-puddle" cx="46%" cy="48%" r="54%">
+      <stop offset="0%" stop-color="#e3fbff"/>
+      <stop offset="28%" stop-color="#6be0ff"/>
+      <stop offset="68%" stop-color="#2272d6"/>
+      <stop offset="100%" stop-color="#11367a"/>
+    </radialGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a24-motion {
+  transform-origin: 256px 256px;
+  animation: a24-motion 6.4s ease-in-out infinite;
+}
+
+@keyframes a24-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-0.3deg); }
+  30%      { transform: translate(-2.0px, -4.0px) rotate(0.7deg); }
+  65%      { transform: translate(2.0px, 3.4px) rotate(-0.7deg); }
+}
+
+@keyframes a24-ripple { 0%, 100% { opacity: 0.9; } 50% { opacity: 0.35; } }
+@keyframes a24-chev { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+[stroke="#9ef0ff"], [stroke="#ffffff"] { animation: a24-ripple 1.8s ease-in-out infinite; }
+[fill="#ff8524"], [fill="#ffe57a"] { animation: a24-chev 2.6s ease-in-out infinite; }
+  ]]></style>
+  <g class="a24-motion">
+  <g transform="translate(244.57, 253.92) scale(1.0392)" filter="url(#a24-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, -4)">
+      <!-- 3D-RING-DICKE -->
+      <ellipse cx="22" cy="4" rx="164" ry="196" fill="#3a414a" stroke-width="3.6"/>
+      <ellipse cx="22" cy="4" rx="164" ry="196" fill="url(#a24-hatch)" stroke="none"/>
+
+      <!-- WABERNDER BLAUER EREIGNISHORIZONT -->
+      <ellipse cx="0" cy="0" rx="122" ry="152" fill="url(#a24-sg-puddle)" stroke-width="2.8"/>
+      <g fill="none" stroke-linecap="round">
+        <ellipse cx="-8" cy="-6" rx="94" ry="118" stroke="#9ef0ff" stroke-width="2.4" opacity="0.6" stroke-dasharray="28 14"/>
+        <ellipse cx="-4" cy="-2" rx="64" ry="82" stroke="#ffffff" stroke-width="2.6" opacity="0.72" stroke-dasharray="20 12"/>
+        <ellipse cx="0" cy="0" rx="34" ry="44" stroke="#ffffff" stroke-width="3" opacity="0.85"/>
+        <ellipse cx="0" cy="0" rx="12" ry="16" fill="#ffffff" stroke="none" opacity="0.9"/>
+      </g>
+
+      <!-- ÄUSSERER NAQUADAH-STEINRING -->
+      <path d="M 0,-196 A 162,196 0 1,0 0,196 A 162,196 0 1,0 0,-196 Z M 0,-148 A 118,148 0 1,1 0,148 A 118,148 0 1,1 0,-148 Z" fill="url(#a24-sg-stone)" fill-rule="evenodd" stroke-width="3.6"/>
+      <ellipse cx="0" cy="0" rx="138" ry="170" fill="none" stroke="#17141d" stroke-width="2.2"/>
+      <line x1="118.0" y1="0.0" x2="138.0" y2="0.0" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="116.2" y1="25.7" x2="135.9" y2="29.5" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="110.9" y1="50.6" x2="129.7" y2="58.1" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="102.2" y1="74.0" x2="119.5" y2="85.0" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="90.4" y1="95.1" x2="105.7" y2="109.3" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="75.8" y1="113.4" x2="88.7" y2="130.2" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="59.0" y1="128.2" x2="69.0" y2="147.2" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="40.4" y1="139.1" x2="47.2" y2="159.7" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="20.5" y1="145.8" x2="24.0" y2="167.4" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="0.0" y1="148.0" x2="0.0" y2="170.0" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-20.5" y1="145.8" x2="-24.0" y2="167.4" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-40.4" y1="139.1" x2="-47.2" y2="159.7" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-59.0" y1="128.2" x2="-69.0" y2="147.2" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-75.8" y1="113.4" x2="-88.7" y2="130.2" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-90.4" y1="95.1" x2="-105.7" y2="109.3" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-102.2" y1="74.0" x2="-119.5" y2="85.0" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-110.9" y1="50.6" x2="-129.7" y2="58.1" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-116.2" y1="25.7" x2="-135.9" y2="29.5" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-118.0" y1="0.0" x2="-138.0" y2="0.0" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-116.2" y1="-25.7" x2="-135.9" y2="-29.5" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-110.9" y1="-50.6" x2="-129.7" y2="-58.1" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-102.2" y1="-74.0" x2="-119.5" y2="-85.0" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-90.4" y1="-95.1" x2="-105.7" y2="-109.3" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-75.8" y1="-113.4" x2="-88.7" y2="-130.2" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-59.0" y1="-128.2" x2="-69.0" y2="-147.2" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-40.4" y1="-139.1" x2="-47.2" y2="-159.7" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-20.5" y1="-145.8" x2="-24.0" y2="-167.4" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="-0.0" y1="-148.0" x2="-0.0" y2="-170.0" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="20.5" y1="-145.8" x2="24.0" y2="-167.4" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="40.4" y1="-139.1" x2="47.2" y2="-159.7" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="59.0" y1="-128.2" x2="69.0" y2="-147.2" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="75.8" y1="-113.4" x2="88.7" y2="-130.2" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="90.4" y1="-95.1" x2="105.7" y2="-109.3" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="102.2" y1="-74.0" x2="119.5" y2="-85.0" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="110.9" y1="-50.6" x2="129.7" y2="-58.1" stroke="#232830" stroke-width="1.6" opacity="0.7"/><line x1="116.2" y1="-25.7" x2="135.9" y2="-29.5" stroke="#232830" stroke-width="1.6" opacity="0.7"/>
+
+      <!-- DIE GLÜHENDEN ORANGE-CHEVRONS -->
+      <g transform="translate(0.0,-178.0) rotate(0.0)"><polygon points="-16,-14 16,-14 10,16 -10,16" fill="#525a66" stroke="#17141d" stroke-width="2.4"/><polygon points="-9,-6 9,-6 0,12" fill="#ff8524" stroke="#17141d" stroke-width="1.6"/><polygon points="-4,-3 4,-3 0,6" fill="#ffe57a" stroke="none"/></g><g transform="translate(92.6,-136.4) rotate(40.0)"><polygon points="-16,-14 16,-14 10,16 -10,16" fill="#525a66" stroke="#17141d" stroke-width="2.4"/><polygon points="-9,-6 9,-6 0,12" fill="#ff8524" stroke="#17141d" stroke-width="1.6"/><polygon points="-4,-3 4,-3 0,6" fill="#ffe57a" stroke="none"/></g><g transform="translate(141.8,-30.9) rotate(80.0)"><polygon points="-16,-14 16,-14 10,16 -10,16" fill="#525a66" stroke="#17141d" stroke-width="2.4"/><polygon points="-9,-6 9,-6 0,12" fill="#ff8524" stroke="#17141d" stroke-width="1.6"/><polygon points="-4,-3 4,-3 0,6" fill="#ffe57a" stroke="none"/></g><g transform="translate(124.7,89.0) rotate(120.0)"><polygon points="-16,-14 16,-14 10,16 -10,16" fill="#525a66" stroke="#17141d" stroke-width="2.4"/><polygon points="-9,-6 9,-6 0,12" fill="#ff8524" stroke="#17141d" stroke-width="1.6"/><polygon points="-4,-3 4,-3 0,6" fill="#ffe57a" stroke="none"/></g><g transform="translate(-124.7,89.0) rotate(240.0)"><polygon points="-16,-14 16,-14 10,16 -10,16" fill="#525a66" stroke="#17141d" stroke-width="2.4"/><polygon points="-9,-6 9,-6 0,12" fill="#ff8524" stroke="#17141d" stroke-width="1.6"/><polygon points="-4,-3 4,-3 0,6" fill="#ffe57a" stroke="none"/></g><g transform="translate(-141.8,-30.9) rotate(280.0)"><polygon points="-16,-14 16,-14 10,16 -10,16" fill="#525a66" stroke="#17141d" stroke-width="2.4"/><polygon points="-9,-6 9,-6 0,12" fill="#ff8524" stroke="#17141d" stroke-width="1.6"/><polygon points="-4,-3 4,-3 0,6" fill="#ffe57a" stroke="none"/></g><g transform="translate(-92.6,-136.4) rotate(320.0)"><polygon points="-16,-14 16,-14 10,16 -10,16" fill="#525a66" stroke="#17141d" stroke-width="2.4"/><polygon points="-9,-6 9,-6 0,12" fill="#ff8524" stroke="#17141d" stroke-width="1.6"/><polygon points="-4,-3 4,-3 0,6" fill="#ffe57a" stroke="none"/></g>
+
+      <!-- STARGATE-SOCKEL & RAMPE -->
+      <polygon points="-118,158 128,158 148,194 -138,194" fill="#5e6773" stroke-width="3.2"/>
+      <polygon points="-138,194 148,194 148,210 -138,210" fill="#3a414a" stroke-width="3"/>
+      <polygon points="-64,154 52,154 14,206 -112,206" fill="#7c8794" stroke-width="2.8"/>
+      <line x1="-88" y1="186" x2="28" y2="186" stroke="#ffcf56" stroke-width="2.4" stroke-dasharray="8 6"/>
+    </g>
+    
+  </g>
+  </g>
+</svg>

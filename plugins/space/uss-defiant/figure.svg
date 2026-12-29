@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a08-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a08-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a08-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a08-def-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ced5de"/>
+      <stop offset="58%" stop-color="#98a2ae"/>
+      <stop offset="100%" stop-color="#69727e"/>
+    </linearGradient>
+    <linearGradient id="a08-def-side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7c8591"/>
+      <stop offset="100%" stop-color="#484f59"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a08-motion {
+  transform-origin: 256px 256px;
+  animation: a08-motion 3.8s ease-in-out infinite;
+}
+
+@keyframes a08-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-0.6deg); }
+  30%      { transform: translate(-3.5px, -5.5px) rotate(1.5deg); }
+  65%      { transform: translate(3.5px, 4.7px) rotate(-1.5deg); }
+}
+
+@keyframes a08-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.52; } }
+[stroke="#6be2ff"], [fill="#f09b30"] { animation: a08-pulse 1.6s ease-in-out infinite; }
+  ]]></style>
+  <g class="a08-motion">
+  <g transform="translate(280.65, 247.37) scale(-1.2326, 1.2326)" filter="url(#a08-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, 6) rotate(12)">
+      <!-- HINTERE EINGELASSENE WARPGONDEL (Starboard) -->
+      <path d="M -124,-78 L 28,-112 L 58,-92 L -102,-56 Z" fill="url(#a08-def-side)" stroke-width="3"/>
+      <path d="M 18,-108 L 54,-94 L 38,-86 L 8,-96 Z" fill="#d9463c" stroke-width="2"/>
+
+      <!-- HAUPTRUMPF UNTERBAU / DICKE -->
+      <path d="M -154,-30 L -154,-6 C -112,56 -24,96 84,82 L 196,42 L 196,24 L 84,60 C -24,74 -112,36 -154,-30 Z" fill="url(#a08-def-side)" stroke-width="3.2"/>
+      <path d="M -154,-30 L -154,-6 C -112,56 -24,96 84,82 L 196,42 L 196,24 L 84,60 C -24,74 -112,36 -154,-30 Z" fill="url(#a08-hatch)" stroke="none"/>
+
+      <!-- HAUPTRUMPF OBERSEITE (ikonische Käfer-/Pfeilform) -->
+      <path d="M -154,-30 C -130,-84 -42,-106 64,-78 L 196,12 L 196,28 L 84,62 C -26,76 -114,34 -154,-30 Z" fill="url(#a08-def-top)" stroke-width="3.4"/>
+
+      <!-- ABTRENNBARE GEFECHTSKOPF-NASE -->
+      <path d="M 118,-42 L 200,14 L 196,30 L 112,52 L 122,4 Z" fill="#adb6c2" stroke-width="3"/>
+      <!-- Orange-goldener Deflektor an der Nasenspitze -->
+      <path d="M 176,10 L 200,18 L 194,30 L 170,24 Z" fill="#f09b30" stroke-width="2.2"/>
+      <!-- Puls-Phaser-Kanonen links & rechts der Nase -->
+      <polygon points="108,-48 158,-22 150,-14 102,-38" fill="#5e6670" stroke-width="2.4"/>
+      <polygon points="88,46 142,32 136,44 82,58" fill="#5e6670" stroke-width="2.4"/>
+
+      <!-- PANZERPLATTEN & DETAIL-SEGMENTE AUF DEM RÜCKEN -->
+      <path d="M -112,-20 C -78,-62 12,-74 96,-44 L 82,22 C 0,38 -74,18 -112,-20 Z" fill="#b4beca" stroke-width="2.4"/>
+      <path d="M -68,-14 L 46,-36 M -52,16 L 62,-6 M 18,-56 L 4,30" stroke-width="1.8" opacity="0.75"/>
+      <!-- Eingelassene Brücke -->
+      <ellipse cx="4" cy="-16" rx="28" ry="15" transform="rotate(8 4 -16)" fill="#e2e8f0" stroke-width="2.6"/>
+      <ellipse cx="6" cy="-18" rx="14" ry="7" transform="rotate(8 6 -18)" fill="#8c96a3" stroke-width="1.8"/>
+      <!-- Rote Impuls-Schlitze hinten -->
+      <polygon points="-148,-24 -128,-48 -118,-42 -138,-18" fill="#e0463c" stroke-width="2"/>
+      <polygon points="-136,6 -112,26 -104,18 -128,-2" fill="#e0463c" stroke-width="2"/>
+
+      <!-- VORDERE EINGELASSENE WARPGONDEL (Port / near, wuchtig!) -->
+      <path d="M -128,48 L 38,88 L 76,68 L 62,48 L -102,12 Z" fill="url(#a08-def-top)" stroke-width="3.2"/>
+      <path d="M -128,48 L 38,88 L 34,104 L -126,64 Z" fill="url(#a08-def-side)" stroke-width="3"/>
+      <path d="M -128,48 L 38,88 L 34,104 L -126,64 Z" fill="url(#a08-hatch)" stroke="none"/>
+      <!-- Rotes Bussard-Gitter vorne + blaues Plasma-Band -->
+      <polygon points="34,54 74,64 62,82 28,74" fill="#d9463c" stroke-width="2.4"/>
+      <line x1="-108" y1="48" x2="18" y2="78" stroke="#6be2ff" stroke-width="5"/>
+      <!-- Kennung -->
+      <text x="0" y="0" transform="translate(-48, -18) rotate(12) scale(-1, 1)" font-family="sans-serif" font-size="11" font-weight="900" fill="#2b313a" stroke="none" text-anchor="middle">NX-74205</text>
+    </g>
+    
+  </g>
+  </g>
+</svg>

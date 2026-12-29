@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a05-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a05-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a05-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a05-entd-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ebe8df"/>
+      <stop offset="60%" stop-color="#cac6bc"/>
+      <stop offset="100%" stop-color="#9c988e"/>
+    </linearGradient>
+    <linearGradient id="a05-entd-side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#aba79d"/>
+      <stop offset="100%" stop-color="#6d6a63"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a05-motion {
+  transform-origin: 256px 256px;
+  animation: a05-motion 4.6s ease-in-out infinite;
+}
+
+@keyframes a05-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-0.5deg); }
+  30%      { transform: translate(-3.0px, -5.5px) rotate(1.2deg); }
+  65%      { transform: translate(3.0px, 4.7px) rotate(-1.2deg); }
+}
+
+@keyframes a05-warp { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+[stroke="#6be2ff"], [fill="#ffe082"] { animation: a05-warp 2.1s ease-in-out infinite; }
+  ]]></style>
+  <g class="a05-motion">
+  <g transform="translate(250.32, 272.09) scale(-0.9464, 0.9464)" filter="url(#a05-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, 6) rotate(10)">
+      <!-- HINTERE WARPGONDEL (Starboard / far) -->
+      <path d="M -204,-72 L -56,-98 C -42,-100 -36,-92 -42,-82 L -196,-54 C -208,-52 -212,-68 -204,-72 Z" fill="url(#a05-entd-side)" stroke-width="3"/>
+      <!-- Rotes Bussard-Kollektor-Ende -->
+      <path d="M -62,-97 L -44,-98 C -36,-96 -36,-84 -44,-82 L -60,-79 Z" fill="#e0463c" stroke-width="2.2"/>
+      <!-- Blauer Warp-Streifen -->
+      <line x1="-186" y1="-64" x2="-74" y2="-84" stroke="#6be2ff" stroke-width="4.5"/>
+
+      <!-- HINTERER WARPPYLON (geschwungen) -->
+      <path d="M -112,-64 C -84,-42 -66,-18 -56,6 L -34,4 C -46,-26 -68,-54 -94,-70 Z" fill="url(#a05-entd-side)" stroke-width="2.8"/>
+
+      <!-- MASCHINENRUMPF (Stardrive / Sekundärrumpf) -->
+      <path d="M -134,8 L -28,-6 C 4,-8 30,8 30,28 C 30,48 0,62 -46,56 L -142,32 Z" fill="url(#a05-entd-side)" stroke-width="3.2"/>
+      <path d="M -134,8 L -28,-6 C 4,-8 30,8 30,28 C 30,48 0,62 -46,56 L -142,32 Z" fill="url(#a05-hatch)" stroke="none"/>
+      <path d="M -134,8 L -28,-6 C -2,-8 14,0 18,12 L -134,20 Z" fill="url(#a05-entd-top)" stroke-width="2.4"/>
+
+      <!-- GOLD-AMBER DEFLEKTOR-SCHÜSSEL -->
+      <ellipse cx="14" cy="28" rx="18" ry="12" transform="rotate(-10 14 28)" fill="#f0a830" stroke-width="2.6"/>
+      <ellipse cx="15" cy="28" rx="10" ry="6" transform="rotate(-10 15 28)" fill="#ffe082" stroke-width="1.4"/>
+      <circle cx="16" cy="28" r="3" fill="#6be2ff" stroke="none"/>
+
+      <!-- BREITER GESCHWUNGENER KOBRA-HALS -->
+      <path d="M -42,-8 C -24,-34 10,-46 44,-44 L 58,-12 C 26,-4 -2,8 -28,12 Z" fill="url(#a05-entd-side)" stroke-width="2.8"/>
+      <path d="M -26,-12 Q 8,-22 40,-18" fill="none" stroke="#ffcf56" stroke-width="2.4" stroke-dasharray="4 6"/>
+
+      <!-- VORDERER WARPPYLON (geschwungen nach vorne-unten/links) -->
+      <path d="M -98,28 C -106,58 -122,74 -152,82 L -126,86 C -98,74 -80,52 -74,24 Z" fill="url(#a05-entd-top)" stroke-width="2.8"/>
+
+      <!-- VORDERE WARPGONDEL (Port / near) -->
+      <path d="M -212,72 L -56,42 C -40,40 -34,54 -44,64 L -202,94 C -216,96 -222,76 -212,72 Z" fill="url(#a05-entd-top)" stroke-width="3.2"/>
+      <path d="M -210,84 L -48,54 L -44,64 L -202,94 Z" fill="url(#a05-hatch)" stroke="none"/>
+      <!-- Rotes Bussard-Ende -->
+      <path d="M -62,43 L -44,42 C -34,44 -34,58 -44,62 L -60,64 Z" fill="#e0463c" stroke-width="2.4"/>
+      <!-- Leuchtendes blaues Warp-Gitter -->
+      <line x1="-194" y1="81" x2="-74" y2="57" stroke="#6be2ff" stroke-width="5.5"/>
+      <line x1="-194" y1="81" x2="-74" y2="57" stroke="#17141d" stroke-width="1.5" stroke-dasharray="2 12"/>
+
+      <!-- RIESIGE OVALE GALAXY-UNTERTASSENSEKTION -->
+      <g transform="translate(80, -34) rotate(-6)">
+        <!-- Untertassen-Kante / Dicke -->
+        <ellipse cx="0" cy="11" rx="132" ry="68" fill="url(#a05-entd-side)" stroke-width="3.2"/>
+        <!-- Oberseite -->
+        <ellipse cx="0" cy="0" rx="132" ry="66" fill="url(#a05-entd-top)" stroke-width="3.4"/>
+        <!-- Äußerer Phaser-Ring -->
+        <ellipse cx="4" cy="2" rx="108" ry="52" fill="none" stroke="#858178" stroke-width="3.2"/>
+        <ellipse cx="4" cy="2" rx="108" ry="52" fill="none" stroke="#17141d" stroke-width="1.2"/>
+        <!-- Radiale Aztec-Sektorlinien -->
+        <g stroke="#858178" stroke-width="1.3" opacity="0.75">
+          <line x1="-126" y1="0" x2="126" y2="0"/>
+          <line x1="0" y1="-64" x2="0" y2="64"/>
+          <line x1="-92" y1="-44" x2="92" y2="44"/>
+          <line x1="-92" y1="44" x2="92" y2="-44"/>
+        </g>
+        <!-- Warme Fensterbänder -->
+        <path d="M -98,32 Q 0,68 104,26" fill="none" stroke="#ffcf56" stroke-width="2.6" stroke-dasharray="3 7"/>
+        <!-- Erhöhte Brücken-Terrasse -->
+        <ellipse cx="-6" cy="-6" rx="54" ry="26" fill="#dfdcd3" stroke-width="2.4"/>
+        <ellipse cx="-10" cy="-10" rx="22" ry="11" fill="#f5f3ec" stroke-width="2.2"/>
+        <!-- Roter Impulsantrieb hinten an der Untertasse -->
+        <path d="M -112,-14 L -88,-24 L -84,-14 L -108,-4 Z" fill="#e0463c" stroke-width="1.8"/>
+        <!-- Kennung -->
+        <text x="0" y="0" transform="translate(48, 31) rotate(-6) scale(-1, 1)" font-family="sans-serif" font-size="10.5" font-weight="900" fill="#2c2a29" stroke="none" text-anchor="middle" letter-spacing="0.4">NCC-1701-D</text>
+      </g>
+    </g>
+    
+  </g>
+  </g>
+</svg>

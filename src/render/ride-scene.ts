@@ -1,19 +1,24 @@
-import { Container, Graphics, GraphicsContext } from 'pixi.js';
+import { Container, Graphics, GraphicsContext, Sprite } from 'pixi.js';
 import { END_SECONDS, LANE_Y, MAX_HITS, type ReadonlyRideState, type RideEvent, type RideKind, SPIN_SECONDS, rideShare } from '../core/ride';
 import { Salon } from '../core/salon';
 import type { Head } from '../core/salon-head';
 import { label } from './controls';
 import { FinaleFrame } from './finale-frame';
 import { INK, inkShape, inkStroke, smooth, starPoly, wonkyBox } from './ink';
-import { figureOf } from './ride-barriers';
+import { drawRock, figureOf } from './ride-barriers';
 import { PACE, RideLand } from './ride-land';
 import { SEAT, drawAngel, drawHalo, drawHospital, drawRear, drawStretcher, drawVehicle, drawWreck } from './ride-vehicles';
 import { SalonHeadView } from './salon-head';
+import { SvgFrames, frameAt } from './svg-frames';
 
 const VERDICTS = ['Hoppla, Flügel! Der Engel winkt und kichert.', 'Verbeult, aber da! Ein Stern.', 'Gut gefahren! Zwei Sterne.', 'Kein Kratzer! Drei Sterne.'] as const;
 const HINTS: Record<RideKind, string> = { ambulance: 'Tatütata! Tipp auf eine Spur und weich aus.', boat: 'Leinen los! Tipp auf eine Spur und weich aus.', helicopter: 'Abheben! Tipp auf eine Höhe und weich aus.', sled: 'Ab durch den Schnee! Tipp auf eine Spur und weich aus.', spaceship: 'Drei, zwei, eins, los! Tipp auf eine Höhe und weich aus.' };
 /** No ground below. */
 const flies = (kind: RideKind): boolean => kind === 'helicopter' || kind === 'spaceship';
+/** Pictures are ready so many seconds before they are met. */
+const AHEAD = 16;
+/** Pixels for one unit of the scene. */
+const SHARP = 1.3;
 /** Things further back are smaller. */
 const DEPTH = [0.84, 0.95, 1.08] as const;
 const SKY_DEPTH = [0.9, 0.95, 1] as const;
@@ -35,7 +40,8 @@ export class RideScene extends FinaleFrame {
   private readonly extra = new Graphics();
   private readonly halo = new Graphics();
   private readonly cry = label('AUA!', 74, 'Bangers', 0xffffff);
-  private readonly things = new Map<number, Graphics>();
+  private readonly things = new Map<number, Container>();
+  private readonly frames = new SvgFrames();
   private readonly art = new Map<string, GraphicsContext>();
   private readonly calmly = new Salon(1).state;
   private rider: SalonHeadView | null = null;
@@ -74,10 +80,16 @@ export class RideScene extends FinaleFrame {
     this.rider.headOnly = true;
     this.rider.view.pivot.set(0, CHIN);
     this.passenger.addChild(this.rider.view);
-    for (const g of this.things.values()) g.destroy();
-    this.things.clear();
+    this.release();
     this.criedAt = -9;
     this.swayed = 0;
+  }
+
+  /** The ride is over: pictures of obstacles are only kept while they are needed. */
+  release(): void {
+    for (const g of this.things.values()) g.destroy({ children: true });
+    this.things.clear();
+    this.frames.clear();
   }
 
   /** Where the vehicle stands. */
@@ -153,16 +165,34 @@ export class RideScene extends FinaleFrame {
   private moveThings(s: ReadonlyRideState): void {
     const edge = this.layout.width / 2 + 260;
     s.hurdles.forEach((h, i) => {
+      const { picture, draw, firm } = figureOf(h.kind, this.which);
+      if (picture && h.at > s.way - 4 && h.at < s.way + AHEAD) this.frames.order(h.kind, picture.svg, Math.round(picture.w * SHARP), Math.round(picture.h * SHARP), this.calm);
       const x = this.left + (h.at - s.way) * PACE;
       const near = x < edge && x > -edge;
       let g = this.things.get(i);
-      if (!near) { if (g) { g.destroy(); this.things.delete(i); } return; }
+      if (!near) { if (g) { g.destroy({ children: true }); this.things.delete(i); } return; }
       if (!g) {
-        let context = this.art.get(h.kind);
-        if (!context) { const first = new Graphics(); figureOf(h.kind, this.which).draw(first); context = first.context.clone(); first.destroy(); this.art.set(h.kind, context); }
-        g = new Graphics(context);
+        if (picture) {
+          g = new Container();
+          // A lump of rock stands in until the picture is there, so nobody bumps into nothing.
+          const rock = new Graphics();
+          drawRock(rock);
+          g.addChild(new Sprite({ anchor: { x: 0.5, y: 1 }, visible: false }), rock);
+        } else {
+          let context = this.art.get(h.kind);
+          if (!context) { const first = new Graphics(); draw(first); context = first.context.clone(); first.destroy(); this.art.set(h.kind, context); }
+          g = new Graphics(context);
+        }
         this.things.set(i, g);
         this.lanes[h.lane as 0 | 1 | 2].addChild(g);
+      }
+      if (picture) {
+        const sprite = g.children[0] as Sprite;
+        const all = this.frames.get(h.kind);
+        const texture = all[this.calm ? 0 : frameAt(this.time + i, all.length)];
+        sprite.visible = texture !== undefined;
+        g.children[1]!.visible = !sprite.visible;
+        if (texture && sprite.texture !== texture) { sprite.texture = texture; sprite.setSize(picture.w, picture.h); }
       }
       const swing = this.calm ? 0.35 : 1;
       const bob = Math.sin(this.time * 4.2 + i * 1.7);
@@ -171,7 +201,6 @@ export class RideScene extends FinaleFrame {
       // Whatever has been hit wobbles like jelly for a while.
       const jelly = h.hit && s.time < s.safeUntil ? Math.sin(this.time * 26) * 0.12 * swing : 0;
       g.scale.set(k * (1 + bob * 0.02 + jelly), k * (1 - bob * 0.03 - jelly));
-      const firm = figureOf(h.kind, this.which).firm;
       g.rotation = h.kind === 'pizza' ? 0 : firm ? 0 : bob * 0.05 * swing;
       const hop = floats || this.which === 'boat' ? bob * (floats ? 11 : 6) : firm ? 0 : -Math.abs(bob) * 9;
       g.position.set(x, LANE_Y[this.which][h.lane]! + hop * swing);

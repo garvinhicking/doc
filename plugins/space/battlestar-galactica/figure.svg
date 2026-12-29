@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a31-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a31-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a31-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a31-bsg-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#cfd6de"/>
+      <stop offset="55%" stop-color="#9aa3ad"/>
+      <stop offset="100%" stop-color="#69717a"/>
+    </linearGradient>
+    <linearGradient id="a31-bsg-side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7c858f"/>
+      <stop offset="100%" stop-color="#454b54"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a31-motion {
+  transform-origin: 256px 256px;
+  animation: a31-motion 6.8s ease-in-out infinite;
+}
+
+@keyframes a31-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-0.2deg); }
+  30%      { transform: translate(-2.0px, -3.5px) rotate(0.6deg); }
+  65%      { transform: translate(2.0px, 3.0px) rotate(-0.6deg); }
+}
+
+@keyframes a31-bsg { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+[fill="#6be2ff"], [stroke="#ffcf56"] { animation: a31-bsg 1.7s ease-in-out infinite; }
+  ]]></style>
+  <g class="a31-motion">
+  <g transform="translate(262.24, 244.57) scale(1.0392)" filter="url(#a31-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, 8) rotate(-14)">
+      <!-- HINTERER RECHTER FLUGDECK-POD -->
+      <polygon points="-28,-74 84,-94 98,-72 -14,-52" fill="url(#a31-bsg-side)" stroke-width="3"/>
+      <polygon points="-14,-52 98,-72 98,-54 -14,-34" fill="#4f5761" stroke-width="2.6"/>
+      <polygon points="8,-48 54,-56 58,-28 12,-20" fill="#636c75" stroke-width="2.6"/>
+      <polygon points="-28,-74 -14,-52 -14,-34 -28,-56" fill="#232830" stroke-width="2.4"/>
+      <line x1="-22" y1="-58" x2="-22" y2="-44" stroke="#ffcf56" stroke-width="2.4"/>
+
+      <!-- HINTERER TRIEBWERKSBLOCK -->
+      <polygon points="104,-36 186,-42 198,-10 184,30 104,34" fill="url(#a31-bsg-top)" stroke-width="3.4"/>
+      <polygon points="104,12 196,6 184,30 104,34" fill="url(#a31-hatch)" stroke="none"/>
+      <ellipse cx="188" cy="-22" rx="10" ry="11" fill="#6be2ff" stroke-width="2.2"/>
+      <ellipse cx="192" cy="0" rx="11" ry="12" fill="#6be2ff" stroke-width="2.2"/>
+      <ellipse cx="184" cy="18" rx="9" ry="10" fill="#6be2ff" stroke-width="2.2"/>
+
+      <!-- ZENTRALER GERIPPTER HAUPTRUMPF -->
+      <polygon points="-208,6 -124,42 114,34 114,14 -208,-8" fill="url(#a31-bsg-side)" stroke-width="3.2"/>
+      <polygon points="-208,6 -124,42 114,34 114,14 -208,-8" fill="url(#a31-hatch)" stroke="none"/>
+      <polygon points="-132,-34 114,-38 124,14 -124,22" fill="url(#a31-bsg-top)" stroke-width="3.4"/>
+      <g stroke="#17141d" stroke-width="2" opacity="0.85">
+        <line x1="-102" y1="-34" x2="-96" y2="20"/>
+        <line x1="-74" y1="-35" x2="-68" y2="19"/>
+        <line x1="-46" y1="-35" x2="-40" y2="18"/>
+        <line x1="-18" y1="-36" x2="-12" y2="17"/>
+        <line x1="10" y1="-36" x2="16" y2="16"/>
+        <line x1="38" y1="-37" x2="44" y2="15"/>
+        <line x1="66" y1="-37" x2="72" y2="14"/>
+        <line x1="94" y1="-38" x2="100" y2="14"/>
+      </g>
+      <polygon points="-92,-16 96,-20 96,0 -92,4" fill="#b4bec9" stroke-width="2.4"/>
+
+      <!-- ALLIGATOR-KOPF BUG -->
+      <polygon points="-210,-12 -142,-44 -96,-34 -92,16 -138,28 -208,8" fill="url(#a31-bsg-top)" stroke-width="3.6"/>
+      <polygon points="-192,-8 -144,-30 -128,-26 -176,-4" fill="#b83b32" stroke-width="1.6"/>
+      <polygon points="-174,10 -124,18 -110,14 -162,4" fill="#b83b32" stroke-width="1.6"/>
+      <line x1="-208" y1="-2" x2="-104" y2="-8" stroke-width="2"/>
+      <circle cx="-134" cy="-16" r="5" fill="#5e6773" stroke-width="1.8"/>
+      <circle cx="-116" cy="-16" r="5" fill="#5e6773" stroke-width="1.8"/>
+
+      <!-- VORDERER PYLON ZUM LINKEN FLUGDECK-POD -->
+      <polygon points="-6,14 48,12 36,52 -18,54" fill="url(#a31-bsg-top)" stroke-width="3"/>
+
+      <!-- VORDERER LINKER FLUGDECK-POD -->
+      <polygon points="-76,56 78,42 98,64 -58,80" fill="url(#a31-bsg-top)" stroke-width="3.4"/>
+      <polygon points="-58,80 98,64 98,92 -58,108" fill="url(#a31-bsg-side)" stroke-width="3.4"/>
+      <polygon points="-58,80 98,64 98,92 -58,108" fill="url(#a31-hatch)" stroke="none"/>
+      <line x1="-18" y1="51" x2="0" y2="74" stroke-width="1.8"/>
+      <line x1="22" y1="47" x2="40" y2="70" stroke-width="1.8"/>
+      <line x1="58" y1="44" x2="76" y2="66" stroke-width="1.8"/>
+      <text x="18" y="92" transform="rotate(-6 18 92)" font-family="sans-serif" font-size="11" font-weight="900" fill="#f2efe6" stroke="none" text-anchor="middle" letter-spacing="1">BS-75</text>
+      <polygon points="-76,56 -58,80 -58,108 -76,84" fill="#1e232b" stroke-width="3"/>
+      <line x1="-68" y1="68" x2="-68" y2="96" stroke="#ffcf56" stroke-width="3" stroke-dasharray="4 4"/>
+      <polygon points="-52,62 66,52 72,58 -46,68" fill="#b83b32" stroke-width="1.5"/>
+    </g>
+    
+  </g>
+  </g>
+</svg>

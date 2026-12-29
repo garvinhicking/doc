@@ -18,7 +18,7 @@ plugins/space/gurke/
   meta.json     die Angaben dazu
 ```
 
-Der Ordnername ist die Kennung: nur Kleinbuchstaben, Ziffern und Bindestriche, vorn ein Buchstabe.
+Der Ordnername ist die Kennung: nur Kleinbuchstaben, Ziffern und Bindestriche.
 
 **2. Bild ersetzen**
 
@@ -67,17 +67,20 @@ npm run build
 ## Regeln für das Bild
 
 - Blick nach **links**, dem Raumschiff entgegen.
+- `<svg>` braucht `xmlns="http://www.w3.org/2000/svg"`.
 - Die `viewBox` ist Pflicht, ihre Größe ist beliebig. Ihre Unterkante ist der Boden der Spur, also möglichst wenig leerer Rand.
 - Fertig skaliert darf es höchstens 240 hoch sein.
-- Erlaubt: `path`, `circle`, `ellipse`, `rect`, `polygon`, `polyline`, `line`, `g`.
-- **Nicht möglich:** Text, eingebettete Bilder (PNG, JPG), `transform`, `use`, Filter, Masken, `<style>`.
+- Einfache Formen (`path`, `circle`, `ellipse`, `rect`, `polygon`, `polyline`, `line`, `g`) zeichnet das Spiel als Vektoren.
+- Enthält die Datei mehr, etwa Text, Verläufe, Filter, Muster, `transform` oder `<style>`, zeichnet sie der Browser als Bild. Das passiert von selbst.
+- **Animation:** `animation:` in einem `<style>` der Datei läuft im Spiel mit, gezeigt wird die erste Sekunde, in acht Einzelbildern vor und zurück. Lange, langsame Bewegungen sieht man daher nur im Ansatz. Verstanden wird nur die Kurzform `animation: name 2s …`. Bei „Weniger wackeln“ steht sie still. `<animate>` läuft nicht.
+- **Nicht erlaubt:** eingebettete Bilder (PNG, JPG), Skripte, `foreignObject`, Verweise auf andere Dateien oder Adressen.
 
 Zum Stil passen kräftige Konturen in `#1d1033`, ein Auge größer als das andere und nichts ganz gerade. Für den Schatten liegt unter der hellen Fläche dieselbe Form etwas größer und dunkler.
 
 ### Aus Inkscape
 
-1. Alles markieren, Gruppierungen aufheben, bis keine mehr übrig ist.
-2. „Pfad → Objekt in Pfad umwandeln“, auch für Text.
+1. Alles markieren.
+2. Text mit „Pfad → Objekt in Pfad umwandeln“, sonst hängt er von der Schrift auf dem Gerät ab.
 3. „Dokumenteinstellungen → Seitengröße an Inhalt anpassen“.
 4. Als „Einfaches SVG“ speichern.
 
@@ -89,8 +92,8 @@ Die Meldung nennt Ordner und Ursache:
 |---|---|
 | `meta.json ist kein gültiges JSON` | Meist fehlt ein Anführungszeichen, oder hinter der letzten Angabe steht ein Komma |
 | `meta.json kennt „…“ nicht` | Tippfehler, erlaubt sind nur `name`, `width`, `still` |
-| `<text> kann das Spiel nicht zeichnen` | In Pfade umwandeln |
-| `„transform“ kann das Spiel nicht zeichnen` | Gruppierungen aufheben, in Pfade umwandeln |
+| `„script“ ist nicht erlaubt` (oder `image`, `onload` …) | Dieses Element aus der Datei entfernen |
+| `Verweise auf andere Dateien … sind nicht erlaubt` | Alles muss in der einen SVG-Datei stecken |
 | `Die viewBox fehlt oder ist unvollständig` | `viewBox="0 0 Breite Höhe"` in `<svg>` ergänzen |
 | `Das Bild wird … hoch` | `width` verkleinern oder weglassen |
 

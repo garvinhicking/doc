@@ -22,7 +22,7 @@ describe.each(RIDES)('obstacles for the %s', (kind) => {
 });
 
 describe('obstacles from folders', () => {
-  const svg = '<svg viewBox="0 0 400 200"><path d="M0 0h400v200z"/></svg>';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><path d="M0 0h400v200z"/></svg>';
   const read = (meta: unknown, picture = svg, id = 'gurke') => readObstacle(id, { 'bild.svg': picture, 'meta.json': typeof meta === 'string' ? meta : JSON.stringify(meta) });
   it('those in the project are all in the space ride and nowhere else', () => {
     const ids = readObstacles('plugins/space').map((o) => o.id);
@@ -40,9 +40,13 @@ describe('obstacles from folders', () => {
     expect(read({ name: 'die Gurke', width: 200, still: true })).toMatchObject({ scale: 0.5, still: true });
     expect(read({ name: 'x' }, `<?xml version="1.0"?>\n<!-- <text> -->${svg.replace('0 0 400', '-5,-5.5,400')}`).box).toEqual([-5, -5.5, 400, 200]);
   });
+  it('tells simple shapes from those only a browser can draw', () => {
+    expect(read({ name: 'x' }).rich).toBe(false);
+    for (const more of ['<text>a</text>', '<g transform="scale(2)"/>', '<style>a{fill:url( #b)}</style>', '<rect fill="url(#a)"/><pattern id="a"/>']) expect(read({ name: 'x' }, svg.replace('<path', `${more}<path`)).rich).toBe(true);
+  });
   it.each([
     ['kein gültiges JSON', '{'], ['„name“ fehlt', {}], ['kennt „farbe“ nicht', { name: 'x', farbe: 1 }], ['„width“', { name: 'x', width: 900 }], ['„still“', { name: 'x', still: 1 }],
-    ['<text>', { name: 'x' }, svg.replace('<path', '<text>a</text><path')], ['transform', { name: 'x' }, svg.replace('<path', '<path transform="scale(2)"')], ['viewBox', { name: 'x' }, '<svg></svg>'],
+    ['„script“', { name: 'x' }, svg.replace('<path', '<script>a</script><path')], ['„onload“', { name: 'x' }, svg.replace('<path', '<path onload="a()"')], ['xmlns', { name: 'x' }, '<svg viewBox="0 0 9 9"></svg>'], ['„script“', { name: 'x' }, svg.replace('<path', '<svg:script/><path')], ['Verweise', { name: 'x' }, svg.replace('<path', '<style>a{fill:u\\72l(x)}</style><path')], ['Verweise', { name: 'x' }, svg.replace('<path', '<use href="https://a.b/c"/><path')], ['viewBox', { name: 'x' }, '<svg xmlns="http://www.w3.org/2000/svg"></svg>'],
     ['kein <svg>', { name: 'x' }, 'hallo'], ['hoch, erlaubt', { name: 'x', width: 200 }, svg.replace('400 200', '100 200')], ['Ordnername', { name: 'x' }, svg, 'Meine Gurke'],
   ] as [string, unknown, string?, string?][])('says what is wrong: %s', (message, meta, picture, id) => expect(() => read(meta, picture, id)).toThrow(message));
   it('wants exactly one picture and the file beside it', () => {
