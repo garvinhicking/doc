@@ -57,6 +57,10 @@ export interface ClinicArt {
   complaint(c: ReadonlyCase): string;
   /** What to do in each step. */
   steps(id: string): readonly string[];
+  /** Instead of the text of the step once a part of it is done. */
+  part?(c: ReadonlyCase): string | null;
+  /** Something knocks, for the ears. */
+  knocks?(c: ReadonlyCase): boolean;
   /** What to go by when guessing. */
   clue?(c: ReadonlyCase): string | null;
   /** Something true, once it is healed. */
@@ -382,7 +386,7 @@ export class ClinicScene {
     const c = this.clinic.current;
     if (!c || c.solved) return this.fact || 'Geschafft!';
     if (this.secret(state, c, m.move)) return this.art.trickyHint;
-    return this.art.clue?.(c) ?? this.art.steps(c.id)[c.step] ?? '';
+    return this.art.clue?.(c) ?? (this.art.part?.(c) ?? this.art.steps(c.id)[c.step]!) ?? '';
   }
 
   update(dt: number): void {
@@ -543,7 +547,7 @@ export class ClinicScene {
         // Warmer and warmer: rings round the tip that get faster and closer.
         const { x, y, down } = state.tool;
         if (!down) { const p = move.at.reduce((a, b) => ({ x: a.x + b.x / move.at.length, y: a.y + b.y / move.at.length }), { x: 0, y: 0 }); g.circle(p.x, p.y, 120 + pulse * 40).stroke({ color: 0xffffff, width: 7, alpha: 0.7 }); return; }
-        for (let i = 0; i < 3; i++) { const t = (time * (0.6 + c.value * 2) + i / 3) % 1; g.circle(x, y, 44 + t * (120 - c.value * 60)).stroke({ color: c.value > 0.75 ? 0x3fdc5a : c.value > 0.4 ? 0xffd21f : 0xffffff, width: 5 + c.value * 6, alpha: 1 - t }); }
+        for (let i = 0; i < 3; i++) { const t = (time * (0.6 + c.value * 2) + i / 3) % 1; const r = 44 + t * (120 - c.value * 60); g.circle(x, y, r).stroke({ color: INK, width: 12 + c.value * 6, alpha: (1 - t) * 0.8 }).circle(x, y, r).stroke({ color: c.value > 0.75 ? 0x3fdc5a : c.value > 0.4 ? 0xffd21f : 0xffffff, width: 5 + c.value * 6, alpha: 1 - t }); }
         if (c.parts[0]! > 0) progressRing(g, x, y, 70, c.parts[0]!);
         return;
       }

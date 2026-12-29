@@ -15,6 +15,8 @@ export const NEXT_PUZZLE = 'Nächstes Puzzle!';
 export class ClinicMode implements Mode {
   protected readonly clinic: Clinic;
   protected readonly scene: ClinicScene;
+  /** When something knocked last. */
+  private knockedAt = -9;
 
   constructor(protected readonly host: ModeHost, plan: Plan, protected readonly art: ClinicArt) {
     if (host.practice) this.art = art = { ...art, nextLabel: NEXT_PUZZLE };
@@ -85,6 +87,8 @@ export class ClinicMode implements Mode {
     // The heart wants a tune with 110 beats a minute.
     const beating = clinic.current ? clinic.moveOf(clinic.current)?.way === 'beat' : false;
     sound.play(state.phase === 'call' || state.phase === 'alarm' ? null : beating ? 'pulse' : state.phase === 'dance' ? 'dance' : state.phase !== 'party' ? 'sneak' : state.time - state.since > 0.8 ? 'dance' : null);
+    const { current } = clinic;
+    if (!paused && current && this.art.knocks?.(current) && state.time - this.knockedAt > 0.57) { this.knockedAt = state.time; sound.heart(false); }
     scene.pulse = beating ? sound.phase() : null;
     if (!paused) scene.update(dt);
   }

@@ -7,7 +7,7 @@ Im Krankenhaus wechseln die Kinder von Besuch zu Besuch den Arztberuf, je nachde
 ## Requirements
 
 ### Requirement: Großes Wartezimmer
-Das Krankenhaus MUST mit einem Wartezimmer mit fünf Leuten beginnen, die zu fünf verschiedenen Ärzten wollen: Zahnarzt, Bauchdoktor, Unfallchirurg, HNO, Hautarzt, Augen-Werkstatt oder Schönheitschirurg.
+Das Krankenhaus MUST mit einem Wartezimmer mit fünf Leuten beginnen, die zu fünf verschiedenen Leuten vom Fach wollen: Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt, Augen-Werkstatt oder Schönheitschirurg.
 
 #### Scenario: Beginn
 - **WHEN** „Krankenhaus“ gewählt und eine Spielerzahl angetippt wird
@@ -16,6 +16,10 @@ Das Krankenhaus MUST mit einem Wartezimmer mit fünf Leuten beginnen, die zu fü
 #### Scenario: Hereinholen
 - **WHEN** jemand angetippt wird
 - **THEN** beginnt beim passenden Arzt der Besuch genau dieser Person mit genau diesen Beschwerden
+
+#### Scenario: Zum Frisör
+- **WHEN** jemand mit explodierter Frisur hereingeholt wird
+- **THEN** beginnt der Besuch im Salon mit genau den Wünschen dieser Person, und danach geht es zurück ins große Wartezimmer
 
 ### Requirement: Arzt erkennen
 Jeder Figur MUST anzusehen sein, zu welchem Arzt sie will. Unter ihr MUST das Symbol dieses Arztes stehen, dasselbe wie auf dem Startbild. Ist das Vorlesen an, MUST auch der Arzt genannt werden.

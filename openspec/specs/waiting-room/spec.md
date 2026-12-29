@@ -51,7 +51,7 @@ Mit „Weniger wackeln“ SHALL im Wartezimmer nichts hüpfen. Hinter den Option
 - **THEN** bleiben alle auf ihren Stühlen sitzen
 
 ### Requirement: Alle raus
-Im Wartezimmer MUST ein kleiner Knopf „Alle raus!“ alle drei durch neue Leute ersetzen. Er MUST NOT jemanden drannehmen. Hinausgeschickte Spaßfiguren SHALL später wiederkommen.
+Im Wartezimmer MUST ein kleiner Knopf „Alle raus!“ alle drei durch neue Leute ersetzen. Er MUST NOT jemanden drannehmen. Die Abgänge SHALL verschieden sein: davonhüpfen, nach oben aus dem Bild schießen, umfallen und wegkriechen oder mit Flügeln aufsteigen. Dabei MUST NOT das Bild flackern. Hinausgeschickte Spaßfiguren SHALL später wiederkommen.
 
 #### Scenario: Durchtauschen
 - **WHEN** „Alle raus!“ angetippt wird
@@ -60,6 +60,14 @@ Im Wartezimmer MUST ein kleiner Knopf „Alle raus!“ alle drei durch neue Leut
 #### Scenario: Schon gewählt
 - **WHEN** gerade jemand gewählt wurde
 - **THEN** bewirkt der Knopf nichts mehr
+
+#### Scenario: Kein Flackern
+- **WHEN** alle draußen sind und neue Leute kommen
+- **THEN** sind die Stühle durchgehend zu sehen, und niemand erscheint kurz unfertig auf seinem Platz
+
+#### Scenario: Weniger wackeln
+- **WHEN** „Weniger wackeln“ an ist
+- **THEN** wechseln die Leute ohne Abgang
 
 ### Requirement: Plätze bleiben gespeichert
 Wer wartet, MUST je Beruf auf dem Gerät gespeichert sein, ohne Namen der Kinder. Unlesbare oder veraltete Daten MUST NOT stören, dann kommen neue Leute. Ohne Speicher SHALL es bis zum Neuladen gelten. Übungen in „Alle Puzzles“ MUST NOT die Plätze ändern.

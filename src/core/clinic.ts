@@ -52,12 +52,14 @@ export interface Move {
   reach?: number;
   /** Pulling in any direction counts, `amount` is the length of the way. */
   free?: boolean;
-  /** When guessing or seeking, the look of the case is the answer. */
+  /** When guessing or seeking, the look of the case is the answer; when holding or rubbing, only that place counts. */
   look?: boolean;
   /** Everybody can see where it is, so staying beside it is a miss. */
   strict?: boolean;
   /** Pulling takes at least `amount` seconds, and what was let go stays where it is. */
   slow?: boolean;
+  /** What was pressed out does not come back when somebody lets go too early. */
+  keeps?: boolean;
 }
 /** Fingers may miss a place in the overview by this much. */
 export const ZONE_SLACK = 34;
@@ -244,6 +246,8 @@ export class Clinic {
   /** Seconds beside something everybody can see, and when the last hint was heard. */
   private astray = 0;
   private soughtAt = -9;
+  /** Seconds of pressing since the finger came down. */
+  private pressed = 0;
   /** The place a tapping tool is on, and since when. */
   private over = -1;
   private tapped = -1;
@@ -328,7 +332,8 @@ export class Clinic {
   }
 
   moveOf(c: ReadonlyCase): Move | null {
-    return c.solved ? null : this.plan.ailments[c.id]!.moves[c.step] ?? null;
+    const move = c.solved ? null : this.plan.ailments[c.id]!.moves[c.step] ?? null;
+    return move?.look && (move.way === 'hold' || move.way === 'rub') ? { ...move, at: [move.at[c.variant % move.at.length]!] } : move;
   }
 
   /** The case that is being looked at. */
@@ -549,7 +554,7 @@ export class Clinic {
     const c = this.current;
     const move = c && this.moveOf(c);
     if (!c || !move) return;
-    if (move.way === 'press' || move.way === 'seek') c.value = 0;
+    if ((move.way === 'press' && !move.keeps) || move.way === 'seek') c.value = 0;
     if (move.way === 'pull' && !move.slow) c.parts = c.parts.map((p) => (p < 1 ? 0 : p));
   }
 
@@ -681,6 +686,7 @@ export class Clinic {
       }
       case 'pull': case 'fit': case 'press':
         this.held = this.placeAt(c, move, x, y);
+        this.pressed = 0;
         if (move.slow && this.held >= 0) c.value = c.parts[this.held]!;
         if (this.held >= 0) touched(move.way === 'fit' ? c.pieces[this.held]! : move.at[this.held]!);
         return;
@@ -792,7 +798,8 @@ export class Clinic {
     if (!c || !move || this.held < 0) return;
     if (move.way === 'press') {
       if (c.value >= GREEN_FROM) this.grow(c, move, this.held, 1);
-      else this.emit({ type: 'slipped', id: c.id });
+      // A short tap was not meant to press anything.
+      else if (this.pressed > 0.25) this.emit({ type: 'slipped', id: c.id });
     } else if (move.way === 'dial') {
       if (Math.abs(c.value - c.target) <= DIAL_EXACT) this.grow(c, move, 0, 1);
       else this.emit({ type: 'slipped', id: c.id });
@@ -882,6 +889,7 @@ export class Clinic {
       if (c.parts[this.held]! >= 0.97) this.grow(c, move, this.held, 1);
     } else if (move?.way === 'press' && this.held >= 0) {
       tool.working = true;
+      this.pressed += STEP;
       c.value += STEP / move.amount;
       if (c.value < 1) return;
       const spot = move.at[this.held]!;

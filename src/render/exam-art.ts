@@ -46,11 +46,11 @@ export function drawBlood(g: Graphics, c: ReadonlyCase, m: Moment, skin: number)
     const blue = mix(skin, 0x3a6bff, found ? 0.6 : feel * 0.45);
     const beat = 1 + Math.sin(m.time * 7) * 0.08;
     if (found) inkStroke(g, [[-150, y + 34], [vein.x - 74, (vein.y + y) / 2 + 6], [vein.x, vein.y], [vein.x + 78, vein.y - 16], [250, y - 34]], 25, blue, 0.4);
-    inkShape(g, ellipse(vein.x, vein.y, 40 * feel * beat, 21 * feel * beat, 24), { fill: blue, line: found ? 6 : 0 });
+    inkShape(g, ellipse(vein.x, vein.y, (found ? 40 : 58) * feel * beat, (found ? 21 : 34) * feel * beat, 24), { fill: blue, line: found ? 6 : 0 });
     if (found) for (const s of [-1, 1]) g.circle(vein.x + s * 12, vein.y - 4, 5).fill(INK);
   }
   if (strapped > 0) drawBandage(g, -210, y - loose * 230, 110 + loose * 60, 262 * (1 - loose * 0.5), strapped, false, 0x9b7be8);
-  if (during(c, 2)) for (let i = 0; i < 9; i++) if (c.parts[0]! > i / 9) g.circle(50 + Math.cos(i * 2.2) * 96, y + Math.sin(i * 2.2) * 58, 16).fill({ color: 0xffffff, alpha: 0.75 });
+  if (during(c, 2)) for (let i = 0; i < 9; i++) if (c.parts[0]! > i / 9) g.circle(vein.x + Math.cos(i * 2.2) * 66, vein.y + Math.sin(i * 2.2) * 46, 16).fill({ color: 0xffffff, alpha: 0.75 });
   if ((c.step === 4 || c.step === 5) && !c.solved) {
     // A thin tube leads from the arm into a syringe that lies on the table.
     const s = share(c, 4);
@@ -82,6 +82,9 @@ export function pressureOf(c: ReadonlyCase): number {
   const [first, second] = [c.parts[0] === 1, c.parts[1] === 1];
   return second ? 0 : first ? 118 - Math.min(1, c.value) * 58 : 180 - Math.min(1, c.value) * 82;
 }
+/** Between the first and the second moment the heart can be heard. */
+export const knocksIn = (c: ReadonlyCase): boolean => c.id === 'pressure' && during(c, 2) && ((c.parts[0]! < 1 && c.value >= GREEN_FROM) || (c.parts[0] === 1 && c.value < GREEN_FROM));
+
 export function drawPressure(g: Graphics, front: Graphics, c: ReadonlyCase, m: Moment, skin: number): void {
   const y = 420;
   const wrapped = c.solved ? 0 : share(c, 0);
@@ -113,8 +116,7 @@ export function drawPressure(g: Graphics, front: Graphics, c: ReadonlyCase, m: M
     const squeeze = during(c, 1) ? m.jelly * 0.25 : 0;
     inkShape(front, at(smooth([[-66, -46], [10, -62], [74, -30], [78, 28], [16, 60], [-62, 44], [-84, 0]], true, 6).map(([a, b]): Pt => [a * (1 + squeeze * 0.4), b * (1 - squeeze)]), BULB.x, BULB.y), { fill: 0xff8a1f, line: 9, shade: true, lit: 0.86 });
     // Between the two moments it knocks, for ears and eyes.
-    const knocking = during(c, 2) && ((c.parts[0]! < 1 && c.value >= GREEN_FROM) || (c.parts[0] === 1 && c.value < GREEN_FROM));
-    if (knocking) { const k = 0.62 + Math.max(0, Math.sin(m.time * 11)) * 0.22; heart(front, 70, y - 20, k); for (const s of [-1, 1]) inkStroke(front, [[70 + s * 86, y - 70], [70 + s * 106, y - 20], [70 + s * 86, y + 30]], 11, 0xffd21f, 0.3); }
+    if (knocksIn(c)) { const k = 0.62 + Math.max(0, Math.sin(m.time * 11)) * 0.22; heart(front, 70, y - 20, k); for (const s of [-1, 1]) inkStroke(front, [[70 + s * 86, y - 70], [70 + s * 106, y - 20], [70 + s * 86, y + 30]], 11, 0xffd21f, 0.3); }
   }
   if (c.solved) { heart(g, 0, y - 6, 0.9 + Math.sin(m.time * 7) * 0.08); number(g, 118, -70, 650, 19, 0xffffff); inkStroke(g, [[8, 690], [22, 650], [36, 610]], 10, 0xffffff, 0); number(g, 72, 96, 650, 19, 0xffffff); sparkles(g, 0, y, m.time, 230); }
 }
@@ -200,7 +202,7 @@ export function drawEcg(g: Graphics, front: Graphics, c: ReadonlyCase, m: Moment
     if (far < 1) pad(i, p.x + Math.sign(p.x) * 120 * far, p.y - 90 * far, c.step === 1);
   });
   if (during(c, 1) || c.solved) {
-    inkShape(front, wonkyBox(-330, 566, 660, 246, 26, 3), { fill: 0x3b2f63, line: 10, shade: true, lit: 0.95 });
+    inkShape(front, wonkyBox(-330, 562, 660, 250, 26, 3), { fill: 0x3b2f63, line: 10, shade: true, lit: 0.95 });
     inkShape(front, wonkyBox(-306, 586, 612, 206, 14, 1), { fill: 0x0f2a26, line: 5 });
     for (let i = 1; i < 10; i++) front.rect(-306 + i * 61, 588, 2, 202).fill({ color: 0x3fdc8a, alpha: 0.2 });
     const n = c.solved ? HEARTLINE.length : c.parts.filter((p) => p === 1).length;
@@ -243,7 +245,12 @@ export function drawOxygen(g: Graphics, front: Graphics, c: ReadonlyCase, m: Mom
   // How much air there is in the lungs, and what the little box says
   inkShape(front, wonkyBox(-330, 90, 190, 150, 22, 3), { fill: 0x3b2f63, line: 9, shade: true, lit: 0.95 });
   number(front, 94 + breaths * 2 + (breaths === 2 ? 1 : 0), -235, 165, 22, 0x6dffb0);
-  if (during(c, 1)) for (const s of [-1, 1]) inkShape(front, smooth([[s * 10, 640], [s * 40, 612 - air * 20], [s * (84 + air * 40), 660], [s * (92 + air * 50), 740 + air * 20], [s * 50, 762 + air * 18], [s * 14, 724]], true, 6), { fill: mix(0xff9ac4, 0xff5f8a, air), line: 8, shade: true, lit: 0.88 });
+  if (during(c, 1)) {
+    // Another screen looks into the chest.
+    inkShape(front, wonkyBox(-338, 258, 206, 224, 22, 3), { fill: 0x3b2f63, line: 9, shade: true, lit: 0.95 });
+    inkStroke(front, [[-235, 282], [-235, 304], [-235, 332]], 15, 0xffc9d8, 0);
+    for (const s of [-1, 1]) inkShape(front, at(smooth([[s * 8, -34], [s * 28, -58 - air * 12], [s * (62 + air * 14), -20], [s * (68 + air * 18), 50 + air * 12], [s * 36, 68 + air * 12], [s * 11, 38]], true, 6), -235, 376), { fill: mix(0xff9ac4, 0xff5f8a, air), line: 7, shade: true, lit: 0.88 });
+  }
   if (c.solved) { drawPlaster(g, c.picked[2] ?? 0, 0, 330, 0.8); sparkles(g, 0, 330, m.time, 200); }
 }
 

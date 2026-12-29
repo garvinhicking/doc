@@ -67,7 +67,42 @@ describe('medicine', () => {
   });
 });
 
+describe('blood pressure', () => {
+  const pumped = (): Clinic => {
+    const clinic = begin(1, ['pressure']);
+    while (!clinic.current || clinic.current.step < 2) follow(clinic, clinic.next()!);
+    clinic.drainEvents();
+    return clinic;
+  };
+  it('one more pump is no mistake, and air that is out stays out', () => {
+    const clinic = pumped();
+    const bulb = AILMENTS.pressure.moves[2]!.at[0]!;
+    stroke(clinic, [bulb]);
+    expect(clinic.drainEvents().some((e) => e.type === 'slipped')).toBe(false);
+    touch(clinic, bulb);
+    wait(clinic, 0.8);
+    touch(clinic, bulb, false);
+    expect(clinic.drainEvents().filter((e) => e.type === 'slipped')).toHaveLength(1);
+    const { value } = clinic.current!;
+    expect(value).toBeGreaterThan(0.25);
+    touch(clinic, bulb);
+    wait(clinic, 0.9);
+    touch(clinic, bulb, false);
+    expect(clinic.current!.parts).toEqual([1, 0]);
+  });
+});
+
 describe('taking blood', () => {
+  it('spray and swab go where the vein is', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const clinic = begin(seed, ['blood']);
+      while (!clinic.state.cases[0]!.solved) {
+        const hint = clinic.next()!;
+        if (hint.kind === 'move' && [2, 3, 6].includes(clinic.current!.step)) expect(hint.at).toEqual(VEINS[clinic.current!.variant]);
+        follow(clinic, hint);
+      }
+    }
+  });
   /** Ready for a step, with the right tool. */
   const at = (step: number, seed = 1): Clinic => {
     const clinic = begin(seed, ['blood']);

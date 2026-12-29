@@ -12,8 +12,8 @@
 
 ## 3. Abschluss
 
-- [ ] 3.1 README ergänzt; alle Tests grün
-- [ ] 3.2 Review-Runde durch Sonnet in review.md, Befunde umgesetzt
+- [x] 3.1 README ergänzt; alle Tests grün
+- [x] 3.2 Review-Runde durch Sonnet in review.md, Befunde umgesetzt
 
 ## Workflow follow-up
 

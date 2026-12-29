@@ -35,10 +35,10 @@ export const BULB: Point = p(170, 690);
 /** Where something can be in the belly. */
 export const FINDS: readonly Point[] = [p(-170, 360), p(130, 330), p(-90, 560), p(170, 540)];
 /** Red, yellow, green and black, on the sides where they belong: red is the right arm of the patient. */
-export const PADS: readonly Point[] = [p(-150, 330), p(150, 330), p(150, 540), p(-150, 540)];
+export const PADS: readonly Point[] = [p(-150, 330), p(150, 330), p(150, 490), p(-150, 490)];
 export const HEARTLINE: readonly Point[] = [p(-280, 710), p(-190, 710), p(-140, 676), p(-90, 710), p(-46, 736), p(-6, 590), p(40, 790), p(86, 710), p(140, 670), p(200, 710), p(280, 710)];
 /** What has to stay outside the big ring, and where it is put. */
-export const METAL: readonly Point[] = [p(-150, 590), p(0, 430), p(150, 590)];
+export const METAL: readonly Point[] = [p(-56, 742), p(0, 430), p(150, 590)];
 export const BOXES: readonly Point[] = [p(-290, 690), p(290, 560), p(290, 700)];
 
 /** Pulls straight away from the skin, a little to the side the thing leans to. */
@@ -89,12 +89,12 @@ export const AILMENTS: Record<InjuryId, Plan['ailments'][string]> = {
     zone: 'elbow', variants: 4, moves: [
       { tool: 'strap', way: 'turn', at: [p(-210, 420)], amount: 2, reach: 230 },
       { tool: null, way: 'seek', at: VEINS, amount: 0.8, reach: 46, look: true },
-      wipe('spray', [p(50, 420)], 380, 150),
+      { ...wipe('spray', VEINS, 380, 120), look: true },
       { tool: 'syringe', way: 'seek', at: VEINS, amount: 0.6, reach: 36, look: true, strict: true },
       { tool: null, way: 'pull', at: [p(60, 690)], to: [p(250, 690)], amount: 3, reach: 90, slow: true },
       // The strap comes off before the needle does.
       { tool: null, way: 'pull', at: [p(-210, 340)], to: [p(-210, 110)], amount: 1, reach: 120 },
-      { tool: 'sponge', way: 'hold', at: [p(50, 420)], amount: 1.6, reach: 140 },
+      { tool: 'sponge', way: 'hold', at: VEINS, amount: 1.6, reach: 100, look: true },
       motif,
     ],
   },
@@ -132,7 +132,7 @@ export const AILMENTS: Record<InjuryId, Plan['ailments'][string]> = {
       { tool: 'cuff', way: 'turn', at: [p(-150, 420)], amount: 2, reach: 240 },
       { tool: null, way: 'tap', at: [BULB], amount: 7, reach: 95 },
       // Once when the knocking begins, once when it ends.
-      { tool: null, way: 'press', at: [BULB, BULB], amount: 2.6, reach: 95 },
+      { tool: null, way: 'press', at: [BULB, BULB], amount: 2.6, reach: 95, keeps: true },
       { tool: null, way: 'pull', at: [p(-150, 330)], to: [p(-150, 110)], amount: 1, reach: 120 },
     ],
   },

@@ -12,9 +12,9 @@
 
 ## 3. Abschluss
 
-- [ ] 3.1 Browsertest mit echten Berührungen auf Tablet und Handy
-- [ ] 3.2 README ergänzt; alle Tests grün
-- [ ] 3.3 Review-Runde durch Sonnet in review.md, Befunde umgesetzt
+- [x] 3.1 Browsertest mit echten Berührungen auf Tablet und Handy
+- [x] 3.2 README ergänzt; alle Tests grün
+- [x] 3.3 Review-Runde durch Sonnet in review.md, Befunde umgesetzt
 
 ## Workflow follow-up
 

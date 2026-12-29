@@ -1536,6 +1536,13 @@ async function hospital(width, height, players) {
       const at = await page.evaluate(() => { const r = window.debug.layout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
       return page.touchscreen.tap(at.x, at.y);
     }
+    if (doctor === 'salon') {
+      // By the real button after the party.
+      await page.evaluate(() => { const { salon } = window.debug; const s = salon.state; if (s.announcing) { s.announcing = false; } salon.dispatch({ type: 'finish' }); salon.dispatch({ type: 'finish' }); });
+      await page.waitForTimeout(2600);
+      const at = await page.evaluate(() => { const r = window.debug.salonLayout().next; return window.debug.toClient(r.x + r.w / 2, r.y + r.h / 2); });
+      return page.touchscreen.tap(at.x, at.y);
+    }
     await page.evaluate(() => window.debug.endVisit());
   };
   for (let visit = 0; visit < 3; visit++) {

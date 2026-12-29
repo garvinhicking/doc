@@ -4,7 +4,7 @@ import { BONE, HEART, type InjuryId, LIPS, NEEDLES, PHONE_KEYS, SHARDS } from '.
 import { partBox } from '../core/salon-head';
 import { drawBody, shirtOf } from './body-art';
 import { at, birds, cactusFace, drawBandage, drawMotif, drawPalm, drawPlaster, limb, sparkles, turned } from './clinic-draw';
-import { drawBlood, drawCt, drawEcg, drawFind, drawOxygen, drawPressure, drawSonar, pointing, slideOf } from './exam-art';
+import { drawBlood, drawCt, drawEcg, drawFind, drawOxygen, drawPressure, drawSonar, knocksIn, pointing, slideOf } from './exam-art';
 import { type ClinicArt, type Moment, tiledRoom } from './clinic-scene';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, shadeOf, smooth, starPoly, wonkyBox } from './ink';
 import { TRAUMA_SOUNDS, TRAUMA_TOOL_NAMES, createTraumaTool } from './trauma-tools';
@@ -28,7 +28,7 @@ const STEPS: Record<InjuryId, readonly string[]> = {
     'Kreise um den Arm: Stauband anlegen!', 'Taste mit dem Finger: Wo wölbt sich die Ader? Da kurz bleiben!', 'Sauber machen: Spray in Kreisen verreiben!', 'Ziel genau auf die blaue Ader und halt still. Kleiner Pieks!',
     'Zieh den Kolben auf, schön langsam!', 'Voll! Erst das Stauband abziehen.', 'Nadel raus! Drück den Tupfer drauf.', 'Tapfer! Welches Pflaster soll drauf?',
   ],
-  pressure: ['Kreise um den Arm: Manschette anlegen!', 'Pump die Manschette auf!', 'Halten lässt Luft ab. Lass los, wenn es klopft, dann, wenn es still ist!', 'Ratsch! Zieh die Manschette ab.'],
+  pressure: ['Kreise um den Arm: Manschette anlegen!', 'Pump die Manschette auf!', 'Halt den Ball: Luft raus! Loslassen, sobald es klopft.', 'Ratsch! Zieh die Manschette ab.'],
   sonar: ['Brrr, kalt! Verreib das Gel auf dem Bauch.', 'Fahr mit dem Schallkopf über den Bauch. Wo wird das Bild klar?', 'Was war da auf dem Bildschirm?', 'Wisch das Gel wieder ab!'],
   ecg: ['Kleb jeden Punkt auf seine Farbe!', 'Das Herz malt eine Linie. Fahr sie mit dem Finger nach!', 'Plopp! Zieh alle Punkte wieder ab.'],
   oxygen: ['Steck das Krokodil auf den Finger! Es beißt nicht.', 'Zwei Mal tief einatmen: halten und im grünen Feld loslassen!', 'Welches Pflaster möchte der Finger?'],
@@ -440,9 +440,10 @@ export const TRAUMA_ART: ClinicArt = {
         if (event.id === 'cpr' && event.way === 'tap') return '„Hallo! Hörst du mich?“';
         if (event.id === 'splinter' && event.way === 'tap') fx.burst('star', 4, event.at.x, event.at.y, { speed: 300, life: 0.5 });
         return null;
-      case 'missed': return event.id === 'blood' ? '„Hihi, daneben!“ Ziel auf die blaue Ader.' : null;
+      case 'missed': return event.id === 'blood' ? '„Hihi, daneben!“ Ziel auf die blaue Ader.' : event.id === 'sonar' ? '„Hihi, nein!“ Schau noch mal auf den Bildschirm.' : null;
+      case 'slipped': return event.id !== 'pressure' ? null : m.state.cases.find((e) => e.id === 'pressure')!.parts[0] === 1 ? 'Es klopft noch! Halt weiter, bis es still ist.' : 'Noch still. Halt weiter, bis es klopft!';
       case 'partDone':
-        if (event.id === 'pressure' && event.way === 'press') return event.index ? 'Still! Das ist die zweite Zahl.' : 'Es klopft! Das ist die erste Zahl. Jetzt weiter ablassen!';
+        if (event.id === 'pressure' && event.way === 'press') return event.index ? 'Still! Das ist die zweite Zahl.' : 'Es klopft! Das ist die erste Zahl.';
         if (event.id === 'ecg' && event.way === 'pull') fx.burst('star', 5, event.at.x, event.at.y, { speed: 320, life: 0.5 });
         if (event.id === 'bump' && event.tool === 'torch') return 'Pupille wird klein. Sehr gut!'; return null;
       case 'stepDone':
@@ -456,5 +457,7 @@ export const TRAUMA_ART: ClinicArt = {
       default: return null;
     }
   },
+  part: (c) => (c.id === 'pressure' && c.step === 2 && c.parts[0] === 1 ? 'Weiter halten! Loslassen, sobald es still ist.' : null),
+  knocks: knocksIn,
   quiet: (c, move: Move) => c.id === 'cpr' && move.way === 'sequence',
 };

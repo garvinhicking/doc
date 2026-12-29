@@ -84,7 +84,9 @@ export class WaitingScene {
   private readonly signs = new Container();
   private readonly fx = new Fx();
   private readonly title = label('', 84, 'Bangers', 0xffd21f);
-  private seats: { guest: WaitingGuest; antic: Antic; x: number; back: Graphics; body: Container; front: Graphics; bubble: Container; symptom: Graphics; sneezed: number; arrives: boolean; rear: Container; fore: Container; cushion: Graphics; wings: Graphics; halo: Graphics; exit: Exit; started: boolean }[] = [];
+  private seats: { guest: WaitingGuest; antic: Antic; x: number; back: Graphics; body: Container; front: Graphics; bubble: Container; symptom: Graphics; sneezed: number; arrives: boolean; rear: Container; fore: Container; cushion: Graphics; wings: Graphics; halo: Graphics; exit: Exit; started: boolean; frames: Container[] }[] = [];
+  /** Backs of the chairs, people behind the seats, seats, people in front of them, bubbles. */
+  private readonly layers = Array.from({ length: 5 }, () => new Container());
   /** Only while testing: these ways out, chair by chair. */
   exits: readonly Exit[] | null = null;
   /** Size of everybody; five have to share the room. */
@@ -96,6 +98,7 @@ export class WaitingScene {
 
   constructor(private width: number, private compact: boolean) {
     this.title.style.stroke = { color: INK, width: 18, join: 'round' };
+    this.people.addChild(...this.layers);
     this.view.addChild(this.room, this.signs, this.people, this.title, this.out, this.fx.view);
     this.resize(width, compact);
   }
@@ -125,7 +128,7 @@ export class WaitingScene {
     this.seats = guests.map((guest, i) => {
       const antic = known[i] ?? antics.shift()!;
       this.antics.set(guest.puppet.who, antic);
-      const seat = { guest, antic, x: 0, back: new Graphics(), body: new Container(), front: new Graphics(), bubble: new Container(), symptom: new Graphics(), sneezed: 0, arrives: strangers && !known[i], rear: new Container(), fore: new Container(), cushion: new Graphics(), wings: new Graphics(), halo: new Graphics(), exit: 'hop' as Exit, started: false };
+      const seat = { guest, antic, x: 0, back: new Graphics(), body: new Container(), front: new Graphics(), bubble: new Container(), symptom: new Graphics(), sneezed: 0, arrives: strangers && !known[i], rear: new Container(), fore: new Container(), cushion: new Graphics(), wings: new Graphics(), halo: new Graphics(), exit: 'hop' as Exit, started: false, frames: [] as Container[] };
       guest.puppet.view.scale.set(SCALE);
       const cover = new Graphics().rect(-300, -600, 600, NECK + 600).fill(0xffffff);
       const { look } = guest.puppet;
@@ -141,12 +144,11 @@ export class WaitingScene {
       inkShape(paper, wonkyBox(-w / 2, -h / 2, w, h, 24, 4), { fill: 0xffffff, line: 7 });
       paper.poly([-15, h / 2 - 12, 21, h / 2 - 12, 8, h / 2 + 8]).fill(0xffffff);
       seat.bubble.addChild(paper, words);
-      const group = new Container();
       // The person is in two layers, behind and in front of the seat of the chair.
       seat.rear.addChild(seat.wings, seat.body);
       seat.fore.addChild(seat.front, seat.halo);
-      group.addChild(seat.back, seat.rear, seat.cushion, seat.fore, seat.bubble);
-      this.people.addChild(group);
+      // All chairs share their layers, so that whoever leaves passes in front of all of them.
+      seat.frames = [seat.back, seat.rear, seat.cushion, seat.fore, seat.bubble].map((part, k) => { const frame = new Container(); frame.addChild(part); this.layers[k]!.addChild(frame); return frame; });
       if (guest.sign) this.signs.addChild(this.signOf(guest.sign));
       return seat;
     });
@@ -155,7 +157,7 @@ export class WaitingScene {
 
   close(): void {
     this.seats = [];
-    for (const c of [...this.people.removeChildren(), ...this.signs.removeChildren()]) c.destroy({ children: true });
+    for (const c of [...this.layers.flatMap((l) => l.removeChildren()), ...this.signs.removeChildren()]) c.destroy({ children: true });
   }
 
   private signOf({ name, picture }: NonNullable<WaitingGuest['sign']>): Container {
@@ -189,7 +191,7 @@ export class WaitingScene {
     const signed = this.signs.children.length > 0;
     this.size = signed ? Math.min(0.86, gap / 352) : 1;
     this.signs.children.forEach((c, i) => { c.position.set((i - (n - 1) / 2) * gap, 924); c.scale.set(Math.min(1.1, (gap - 12) / c.width * c.scale.x)); });
-    this.seats.forEach((seat, i) => { seat.x = (i - (this.seats.length - 1) / 2) * gap; seat.body.parent!.x = seat.x; });
+    this.seats.forEach((seat, i) => { seat.x = (i - (this.seats.length - 1) / 2) * gap; for (const f of seat.frames) f.x = seat.x; });
     this.drawRoom();
   }
 
@@ -255,6 +257,10 @@ export class WaitingScene {
     const { time } = this;
     this.out.alpha = this.picked >= 0 || this.leftAt >= 0 ? 0.45 : 1;
     this.title.rotation = calm ? 0 : Math.sin(time * 1.6) * 0.012;
+    // Nobody sits any more, so everybody is in front of the seats as well.
+    const [, rear, cushions] = this.layers;
+    const passing = this.leftAt >= 0;
+    if ((this.people.getChildIndex(rear!) > this.people.getChildIndex(cushions!)) !== passing) this.people.swapChildren(rear!, cushions!);
     this.seats.forEach((seat, i) => this.drawSeat(seat, i, time, dt, calm));
     this.fx.update(dt);
   }
@@ -262,9 +268,10 @@ export class WaitingScene {
   private drawSeat(seat: (typeof this.seats)[number], i: number, time: number, dt: number, calm: boolean): void {
     const { guest, back, front, body, bubble } = seat;
     const t0 = time + i * 1.7;
-    const group = back.parent!;
-    group.position.set(seat.x, this.size === 1 ? 0 : RAISED - FEET * this.size);
-    group.scale.set(this.size);
+    for (const frame of seat.frames) {
+      frame.position.set(seat.x, this.size === 1 ? 0 : RAISED - FEET * this.size);
+      frame.scale.set(this.size);
+    }
     // To the door on their side, or in through it.
     const side = seat.x < -1 || (seat.x < 1 && i % 2) ? -1 : 1;
     const gone = this.leftAt >= 0 && !calm ? Math.max(0, (time - this.leftAt - i * STAGGER) / LEAVE_SECONDS) : 0;
