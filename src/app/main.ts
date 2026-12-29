@@ -35,6 +35,7 @@ import { setupBookPage } from './book-page';
 import { guisePicture, problemPicture } from '../render/book-art';
 import { SURPRISE_IDS, type SurpriseId, germAt } from '../core/surprises';
 import { Quality } from './quality';
+import { drawSeed, setupLogo } from './logo';
 import { type Place, type Profession, setupProfessions } from './professions';
 import type { Mode, ModeHost } from './mode';
 import { PuzzleBook } from './puzzle-book';
@@ -83,7 +84,9 @@ const MODES: Record<Exclude<Profession, 'dentist'>, (host: ModeHost) => Mode> = 
 /** What the children want to be today. */
 let profession: Profession = 'dentist';
 let where: Place = 'hospital';
-const choosePlace = setupProfessions((at, chosen) => { where = at; profession = chosen; });
+/** Another look with every start. */
+const dress = setupLogo(document.querySelector('#title h1')!, Number(new URLSearchParams(location.search).get('seed')) || drawSeed());
+const choosePlace = setupProfessions(dress, (at, chosen) => { where = at; profession = chosen; });
 
 /** Where the start page goes on after leaving a visit; without storage it starts afresh. */
 const RETURN_KEY = 'wackelzahn.return';

@@ -118,7 +118,7 @@ async function treatment() {
   const drill = layout.slots.find((s) => s.tool === 'drill').rect;
   await drag(mid(drill), [x, y]);
   // Under the loupe the finger goes from one brown spot to the next.
-  for (let k = 0; k < 200; k++) {
+  for (const from = Date.now(); Date.now() - from < 20000;) {
     const [p, next] = await page.evaluate((i) => { const a = window.debug.fineAim(); const p = a && window.debug.camera.toScreen(a); return [window.debug.game.state.teeth[i].progress, p && window.debug.toClient(...window.debug.fingerFor(p.x, p.y))]; }, tooth);
     if (p > 0.2) break;
     if (next) await touch('touchMove', next);
@@ -909,7 +909,7 @@ async function salon(name, width, height) {
   const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, '', async (p) => {
     await p.setViewportSize({ width, height });
     await p.click('[data-profession=salon]');
-    check((await p.textContent('#title h1')).includes('Wackelschopf'), `${name}: title does not follow the profession`);
+    check((await p.textContent('#slogan')).includes('Wackelschopf'), `${name}: title does not follow the profession`);
     await p.click('#mascot');
     check((await p.textContent('#gag')) === 'Schnipp!', `${name}: wrong mascot`);
     for (const id of ['#mascot', '#start', '#pair', '#profession']) {
@@ -1017,6 +1017,31 @@ async function sizes(profession) {
   await page.waitForFunction(() => window.debug.race.state.phase === 'party', null, { timeout: 5000 });
   await page.waitForTimeout(300);
   await shake('party');
+}
+
+/** The name of the game: always the same, never dressed the same. */
+async function gameName() {
+  const plain = await (await browser.newContext({ viewport: { width: 1180, height: 820 } })).newPage();
+  await plain.goto(url.split('?')[0]);
+  await plain.waitForSelector('html[data-ready=true]', { timeout: 20000 });
+  await plain.click('[data-place=specialist]');
+  // The name stays, what it wears changes with every start and belongs to the doctor.
+  const looks = () => plain.evaluate(() => ({ name: document.querySelector('#title h1 .spoken').textContent, tab: document.title, things: [...document.querySelectorAll('#title h1 .motif')].map((e) => e.dataset.motif + e.parentElement.getAttribute('transform').split(' ')[0]).sort().join() }));
+  await plain.click('button[data-profession=optics]');
+  check(await plain.locator('#title h1 [data-motif=optics]').count() === 1, 'gameName: no glasses for the eye workshop');
+  await plain.evaluate(() => localStorage.setItem('wackelzahn.book', JSON.stringify({ guises: { cat: 1 }, problems: {}, stars: {} })));
+  let last = '';
+  for (let i = 0; i < 4; i++) {
+    await plain.reload();
+    await plain.waitForSelector('html[data-ready=true]', { timeout: 20000 });
+    const now = await looks();
+    check(now.name === 'Doktor Sloppy' && now.tab === 'Doktor Sloppy', `gameName: called ${now.name}, ${now.tab}`);
+    check(now.things && now.things !== last, `gameName: wears the same as last time, ${now.things}`);
+    last = now.things;
+  }
+  await plain.click('[data-place=specialist]');
+  await plain.click('button[data-profession=dentist]');
+  check((await plain.textContent('#open-book')).includes('1'), 'gameName: the book is empty after the new name');
 }
 
 /** Every profession on the title page of every kind of screen: nothing is cut off, everything is big enough to touch. */
@@ -2165,6 +2190,7 @@ const tests = [
   () => sizes('race'),
   () => sizes('trauma'),
   () => titles(),
+  () => gameName(),
   () => clinic('trauma', 'trauma', 1180, 820, '&seed=5'),
   () => clinic('neuro', 'neuro', 1180, 820, '&seed=5', 'eeg,reflex', recall),
   () => clinic('neuroPhone', 'neuro', 844, 390, '&seed=6', 'rope,feel', recall),

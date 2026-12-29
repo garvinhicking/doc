@@ -1,4 +1,4 @@
-# Dr. Wackelzahn
+# Doktor Sloppy
 
 Ein verrücktes Praxis- und Salonspiel für Kinder von 7 bis 12 Jahren: Auf dem Startbild wählt ihr „Krankenhaus“ oder „Facharzt“. Im Krankenhaus warten fünf Leute auf fünf verschiedene Ärzte, manche auch auf den Frisör. Wen ihr hereinholt, der bestimmt, was ihr als Nächstes seid. Beim Facharzt klappt die Leiste auf, und ihr bleibt bei einem Beruf: Zahnarzt, Frisör, Bauchdoktor, Unfallchirurg, HNO, Hautarzt, Schönheitschirurg, Neurologe oder in der Augen-Werkstatt. Es läuft im Browser, am besten auf einem Tablet im Querformat.
 
