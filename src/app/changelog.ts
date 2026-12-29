@@ -1,6 +1,7 @@
 /** What is new, told roughly, the newest first. `build` is the first one that has it. */
 export interface Release { build: number; date: string; title: string; points: readonly string[] }
 export const CHANGELOG: readonly Release[] = [
+  { build: 120, date: '29.12.2026', title: 'Direkter und klarer', points: ['„Ass Zero“ bei „Sehr leicht“: Das Licht folgt dem Finger direkt, halb so lange Strecke', '„Ass Zero“: Polypen kommen ohne Ruckeln näher, Darmwand ohne Bildfehler', 'Zahnarzt bei „Sehr leicht“: Der ganze Zahn hat einen leuchtenden Umriss'] },
   { build: 119, date: '29.12.2026', title: 'Mehr Abwechslung', points: ['Zuletzt Gespieltes kommt erst später wieder, Neues zuerst, auch nach dem Neuladen', 'Neues Bild auf dem Home-Bildschirm'] },
   { build: 118, date: '29.12.2026', title: 'Goldgrab und Wellenreiter', points: ['HNO: mit dem Finger-Bagger in der Nase nach Gold graben, mit Jubel und Safe', 'HNO: Wellenreiter findet den Ton im Ohr', 'Behoben: Striche, die von Ringen quer durchs Bild schossen'] },
   { build: 117, date: '29.12.2026', title: 'Filter und Zappler', points: ['Blutlabor: Filter-Station (Dialyse) und Zappel-Angeln', 'Unfallchirurg: Ader-Ultraschall', 'Neurologe: Rückenwasser-Test', 'Allergietest mit Mini-Pikser'] },

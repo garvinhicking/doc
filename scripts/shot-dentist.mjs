@@ -1,4 +1,4 @@
-// Dev helper: [SIZE=1180x820] node scripts/shot-dentist.mjs <outDir> [name...] – glowing gum, list, drops, whirlpool and waiting room.
+// Dev helper: [SIZE=1180x820] node scripts/shot-dentist.mjs <outDir> [name...] – glowing tooth, list, drops, whirlpool and waiting room.
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 const [out, ...only] = process.argv.slice(2);

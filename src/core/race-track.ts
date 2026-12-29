@@ -51,8 +51,12 @@ export interface TrackPlan {
   /** Obstacles per piece at the start and at the end. */
   density: readonly [number, number];
   bend: number;
+  /** A short way has few bends, so their sides are dealt out evenly. */
+  allSides?: boolean;
 }
 export const PLANS = {
+  /** Half the way of `easy`. */
+  simple: { pieces: 125, density: [0.32, 0.48], bend: 0.8, allSides: true },
   easy: { pieces: 250, density: [0.32, 0.48], bend: 0.8 },
   tricky: { pieces: 310, density: [0.44, 0.64], bend: 1 },
 } as const satisfies Record<string, TrackPlan>;
@@ -62,9 +66,11 @@ export function createTrack(rng: Rng, plan: TrackPlan): Track {
   const pieces: Piece[] = [];
   // Bends swell and fade; between them the tunnel winds a little.
   const bends: { from: number; long: number; x: number; y: number }[] = [];
+  let sides: number[] = [];
   for (let at = 6; at < count - RUN_OUT; ) {
     const long = rng.int(7, 14);
-    const angle = rng.range(0, Math.PI * 2);
+    if (plan.allSides && !sides.length) sides = rng.shuffle([0, 1, 2, 3]);
+    const angle = plan.allSides ? (sides.pop()! + rng.range(-0.5, 0.5)) * (Math.PI / 2) : rng.range(0, Math.PI * 2);
     const hard = rng.range(0.45, 1) * plan.bend;
     bends.push({ from: at, long, x: Math.cos(angle) * hard, y: Math.sin(angle) * hard * 0.8 });
     at += long + rng.int(1, 6);

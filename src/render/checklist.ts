@@ -92,7 +92,7 @@ export class Checklist {
     for (const c of this.now) c.scale.set(1.08 + pulse * 0.12);
     const g = this.marker.clear();
     const current = list.find((e) => e.current && e.tooth !== null);
-    // One sign is enough where the gum glows.
+    // One sign is enough where the tooth itself glows.
     if (!current || current.tooth === glowingTooth(state)) return;
     const [x, y] = tooth(current.tooth!);
     const r = (current.tooth! < TOOTH_COUNT ? 52 : 92) + pulse * 8;

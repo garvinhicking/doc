@@ -12,6 +12,7 @@ export function steerAlongLine(race: Race): void {
   const goal = aheadOf(race, 0.32);
   const piece = track.pieces[Math.min(track.pieces.length - 1, Math.floor((run.z + 2) / PIECE))]!;
   const pull = (at: number, v: number, to: number, bend: number): number => (to - at) * 5 - v * 0.7 + bend * 0.74 * pace + to * 0.48;
+  if (level === 'simple') return race.dispatch({ type: 'aim', to: goal });
   race.dispatch({ type: 'steer', x: pull(run.x, run.vx, goal.x, piece.bendX), y: pull(run.y, run.vy, goal.y, piece.bendY) });
 }
 export function drive(race: Race, each: (race: Race) => void, seconds = 400): void {

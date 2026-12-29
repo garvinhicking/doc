@@ -106,7 +106,7 @@ Die Liste SHALL beim Arbeiten offen bleiben und mitlaufen, bis sie oder der Zäh
 - **THEN** ist die Liste so lange nicht zu sehen
 
 ### Requirement: Zahn aus der Liste wählen
-Bei „Sehr leicht“ MUST Antippen einer Zeile, die noch nicht geheilt ist, deren Zahn zum aktiven machen. Hilfe, bereitliegendes Gerät und leuchtendes Zahnfleisch MUST sich danach richten. Schon Geleistetes an anderen Zähnen MUST erhalten bleiben. Der Abschluss mit allen Zähnen MUST NOT wählbar sein, solange etwas anderes offen ist.
+Bei „Sehr leicht“ MUST Antippen einer Zeile, die noch nicht geheilt ist, deren Zahn zum aktiven machen. Hilfe, bereitliegendes Gerät und leuchtender Zahnumriss MUST sich danach richten. Schon Geleistetes an anderen Zähnen MUST erhalten bleiben. Der Abschluss mit allen Zähnen MUST NOT wählbar sein, solange etwas anderes offen ist.
 
 #### Scenario: Anderen Zahn wählen
 - **WHEN** bei „Sehr leicht“ die Zeile eines anderen kranken Zahns angetippt wird

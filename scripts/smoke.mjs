@@ -2133,6 +2133,7 @@ async function belly(name, width, height, seed, aimed = false) {
 
 /** "Ass Zero" with real touches: steer, gas with a second finger, snare, options with less shaking, finish, new track. */
 async function race(name, width, height) {
+  const simple = levelOf(name) === 'simple';
   const page = await open(name, () => { Element.prototype.requestFullscreen = undefined; }, '', async (p) => {
     await p.setViewportSize({ width, height });
     await p.click('#open-options');
@@ -2146,6 +2147,7 @@ async function race(name, width, height) {
       const box = await p.locator(id).boundingBox();
       check(box.y >= -4 && box.y + box.height <= height + 4 && box.x >= -4 && box.x + box.width <= width + 4, `${name}: ${id} is cut off`);
     }
+    if (simple) await p.click('[data-level=simple]');
     await p.click('#start');
   });
   const cdp = await page.context().newCDPSession(page);
@@ -2160,11 +2162,12 @@ async function race(name, width, height) {
   const [a, b, gas] = [{ ...(await client(-40, 420)), id: 1 }, { ...(await client(120, 420)), id: 1 }, { ...(await mid('gas')), id: 2 }];
   await touch('touchStart', a);
   await touch('touchMove', b);
-  await until('(s) => s.steer.x > 0.8 && s.run.x > 0.4');
+  // The light goes exactly as far as the finger.
+  await until(simple ? '(s) => s.level === "simple" && Math.abs(s.run.x * window.debug.raceReach() - 160) < 6' : '(s) => s.steer.x > 0.8 && s.run.x > 0.4');
   await touch('touchStart', b, gas);
-  await until('(s) => s.gas && s.steer.x > 0.8');
+  await until(simple ? '(s) => s.gas && s.aim.x > 0.5' : '(s) => s.gas && s.steer.x > 0.8');
   await touch('touchEnd');
-  await until('(s) => !s.gas && s.steer.x === 0');
+  await until('(s) => !s.gas && s.steer.x === 0 && s.aim === null');
   await touch('touchStart', { ...(await mid('snare')), id: 1 });
   await touch('touchEnd');
   await until('(s) => s.run.snareAt > 0');
@@ -2238,6 +2241,7 @@ const tests = [
   () => salonPair(),
   () => race('race', 1180, 820),
   () => race('racePhone', 844, 390),
+  () => race('simpleRace', 1180, 820),
   () => racePair(),
   () => sizes('salon'),
   () => sizes('race'),

@@ -49,6 +49,26 @@ function pose(problem: ProblemId | null, step: number, progress: number, healed:
   }
 }
 
+/** The shape of a whole tooth around its middle, in a box of twice `x` by twice `y`; `f` is 1 for upper ones. */
+export function toothShape(shape: Look['teeth'], index: number, x: number, y: number, f: number): { poly: Pt[]; slim: number; shift: number; long: number; fang: boolean } {
+  const upper = f > 0;
+  const lean = ((index * 37) % 7) - 3;
+  const column = index % 8;
+  const front = column === 3 || column === 4;
+  const slim = shape === 'gappy' ? (front ? 0.64 : 0.82) : shape === 'crooked' ? 0.86 : shape === 'hare' ? (front && upper ? 1.08 : 0.8) : 1;
+  // Gap teeth move away from the centre, always inside their own box.
+  const shift = shape === 'gappy' && front ? (column === 3 ? -1 : 1) * x * 0.34 : 0;
+  const fang = shape === 'fangs' && (column === 1 || column === 6);
+  const outer = fang || shape === 'dino' ? 0.36 : shape === 'pointy' ? 0.5 : shape === 'square' ? 1 : 0.93;
+  const tip = fang || shape === 'dino' ? 0.05 : shape === 'pointy' ? 0.04 : shape === 'square' ? 0.8 : 0.4;
+  const long = shape === 'hare' ? (front && upper ? 2.3 : 0.62) : fang ? (upper ? 1.75 : 1.25) : shape === 'dino' ? 1.2 + ((index * 31) % 4) * 0.12 : shape === 'bunny' ? (front && upper ? 1.3 : 0.74) : shape === 'crooked' ? 0.82 + ((index * 31) % 5) * 0.07 : 1;
+  const poly = smooth([
+    [-x * 0.8, -y * f], [0, -y * 1.04 * f], [x * 0.8, -y * f], [x, -y * 0.2 * f], [x * outer, y * 0.78 * f],
+    [x * tip, (y + lean * 0.5) * f], [-x * tip, (y - lean * 0.5) * f], [-x * outer, y * 0.8 * f], [-x, -y * 0.2 * f],
+  ].map(([a, b]): Pt => [a! * slim + shift, b! * f > 0 ? b! * long : b!]), true, shape === 'square' ? 3 : 5);
+  return { poly, slim, shift, long, fang };
+}
+
 /** One tooth with everything that can be wrong with it. */
 export class ToothView {
   /** Gum pocket below the tooth; parent of all layers. */
@@ -107,6 +127,20 @@ export class ToothView {
       this.draw(box.width, box.height, box.upper, step, progress, problem, healed, healed || party, at.body);
     }
     this.animateCritter(problem, step, progress, healed, working, time);
+  }
+
+  /** The line around the whole tooth, `width` by `height`; where one is missing, around its place. */
+  outline(width: number, height: number, upper: boolean): Pt[] {
+    return toothShape(this.shape, this.index, width / 2 - 2, height / 2, upper ? 1 : -1).poly;
+  }
+
+  /** Lets something in front of the lips move along with the tooth. */
+  carry(thing: Container): void {
+    const { view, turned } = this;
+    const gone = !turned.visible;
+    thing.position.set(view.x, view.y + (gone ? 0 : turned.y));
+    thing.rotation = gone ? 0 : turned.rotation;
+    thing.scale.set(gone ? 1 : turned.scale.x);
   }
 
   private animateCritter(problem: ProblemId | null, step: number, progress: number, healed: boolean, working: boolean, time: number): void {
@@ -170,21 +204,8 @@ export class ToothView {
   }
 
   private drawBody(g: Graphics, x: number, y: number, f: number, upper: boolean, step: number, sick: ProblemId | 'gold' | null, shiny: boolean): void {
-    const lean = ((this.index * 37) % 7) - 3;
-    const column = this.index % 8;
-    const front = column === 3 || column === 4;
     const { shape } = this;
-    const slim = shape === 'gappy' ? (front ? 0.64 : 0.82) : shape === 'crooked' ? 0.86 : shape === 'hare' ? (front && upper ? 1.08 : 0.8) : 1;
-    // Gap teeth move away from the centre, always inside their own box.
-    const shift = shape === 'gappy' && front ? (column === 3 ? -1 : 1) * x * 0.34 : 0;
-    const fang = shape === 'fangs' && (column === 1 || column === 6);
-    const outer = fang || shape === 'dino' ? 0.36 : shape === 'pointy' ? 0.5 : shape === 'square' ? 1 : 0.93;
-    const tip = fang || shape === 'dino' ? 0.05 : shape === 'pointy' ? 0.04 : shape === 'square' ? 0.8 : 0.4;
-    const long = shape === 'hare' ? (front && upper ? 2.3 : 0.62) : fang ? (upper ? 1.75 : 1.25) : shape === 'dino' ? 1.2 + ((this.index * 31) % 4) * 0.12 : shape === 'bunny' ? (front && upper ? 1.3 : 0.74) : shape === 'crooked' ? 0.82 + ((this.index * 31) % 5) * 0.07 : 1;
-    const body = smooth([
-      [-x * 0.8, -y * f], [0, -y * 1.04 * f], [x * 0.8, -y * f], [x, -y * 0.2 * f], [x * outer, y * 0.78 * f],
-      [x * tip, (y + lean * 0.5) * f], [-x * tip, (y - lean * 0.5) * f], [-x * outer, y * 0.8 * f], [-x, -y * 0.2 * f],
-    ].map(([a, b]): Pt => [a! * slim + shift, b! * f > 0 ? b! * long : b!]), true, shape === 'square' ? 3 : 5);
+    const { poly: body, slim, shift, long, fang } = toothShape(shape, this.index, x, y, f);
     // Discoloured all over, whatever shape the teeth have; a healed one is a bit brighter already.
     const stain = Math.max(0, this.enamel.strength * (1 - this.clean) - 0.3) * (shiny ? 0.45 : 0.9);
     let [fill, shade] = [mix(ENAMEL, mix(this.enamel.neck, 0xf2c94c, 0.6), stain), mix(ENAMEL_SHADE, 0xb98f4a, stain)];

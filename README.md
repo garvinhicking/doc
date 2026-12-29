@@ -26,7 +26,7 @@ Der Ordner `dist/` lässt sich auf jeden Webserver kopieren.
 2. Alle drei Lampen einschalten und auf den Mund ziehen, dann das Lätzchen umhängen.
 3. „Aaah machen!“ antippen, Werkzeug vom Tablett nehmen und den kranken Zahn behandeln.
 4. Steckt etwas im Mund, zieh es heraus. Mit den Pfeilen durch die vier Tabletts blättern, Keimlupe, Schlürfi, Spülbrause und Trockner liegen immer bereit. Bei heiklen Handgriffen öffnet sich die große Lupe. Das Fragezeichen zeigt den nächsten Schritt.
-   Bei „Sehr leicht“ leuchtet das Zahnfleisch an dem Zahn, der dran ist. Wollt ihr einen anderen, tippt oben links auf den Zahnzähler und dann auf seine Zeile.
+   Bei „Sehr leicht“ leuchtet der Umriss des Zahns, der dran ist. Wollt ihr einen anderen, tippt oben links auf den Zahnzähler und dann auf seine Zeile.
 5. Sind alle Zähne gesund, gibt es ein Fest und ein Foto für die Praxis-Wand. Tippt es an, um die Patientenakte zu sehen.
 6. „Feierabend“ an der Praxis-Wand beendet die Runde. Danach sind die Fotos weg, ebenso beim Neuladen der Seite. Wer an der Wand „Fotos behalten?“ antippt, findet sie später im Album auf dem Startbild. Das Album liegt nur auf dem Gerät und enthält keine Namen der Kinder. Manche Browser löschen gespeicherte Daten, wenn eine Seite lange nicht geöffnet wird, dann ist auch das Album leer.
 
@@ -44,6 +44,7 @@ Der Ordner `dist/` lässt sich auf jeden Webserver kopieren.
    Beim Atemtest gibt es zwei Schluck Testsaft, dann pustet ihr einen Ballon auf.
 2. Ist der Bauch wieder froh, wird die Kamera vorbereitet: Backen auseinander, Gleitgel, Licht an.
 3. Im Rennen folgt die Kamera dem ziehenden Finger. Gas, Bremse und die Schlinge „Schnipp!“ liegen rechts. Polypen lassen sich kurz vorher abknipsen oder umfahren. Rote Bete ist rutschig, Klümpchen kleben auf der Linse, Pupswolken geben Schub.
+   Bei „Sehr leicht“ folgt das Licht dem Finger ganz direkt, und die Strecke ist halb so lang.
 4. Mit Tastatur: Pfeile lenken, Leertaste schnippt, G gibt Gas, B bremst.
 5. Zu zweit fahrt ihr nacheinander dieselbe Strecke, die erste Fahrt ist als Geist zu sehen.
 

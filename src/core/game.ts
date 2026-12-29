@@ -459,7 +459,7 @@ export function nextStep(state: ReadonlyGameState): NextStep {
   return trayStep(state, tool, i) ?? { type: 'tooth', tooth: i, tool };
 }
 
-/** The tooth whose gum glows: with `simple` the one that comes next, as long as nothing else has to be done first. */
+/** The tooth whose outline glows: with `simple` the one that comes next, as long as nothing else has to be done first. */
 export function glowingTooth(state: ReadonlyGameState): number | null {
   if (state.level !== 'simple' || state.closeup !== null) return null;
   const step = nextStep(state);

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BLINK_SECONDS, CRUISE, Race, type RaceEvent, type RaceState, ghostAt, progress } from '../../src/core/race';
+import { AIM_FAR, BLINK_SECONDS, CRUISE, Race, type RaceEvent, type RaceLevel, type RaceState, ghostAt, progress } from '../../src/core/race';
 import { BALL, type Obstacle, PIECE, PLANS, SECTIONS, createTrack } from '../../src/core/race-track';
 import { Rng } from '../../src/core/rng';
 import { drive, steerAlongLine } from '../support/race-play';
 
 const seeds = Array.from({ length: 60 }, (_, i) => i + 1);
-const LEVELS = ['easy', 'tricky'] as const;
-const begin = (seed = 1, level: 'easy' | 'tricky' = 'easy', players?: string[]): Race => {
+const LEVELS = ['simple', 'easy', 'tricky'] as const;
+const begin = (seed = 1, level: RaceLevel = 'easy', players?: string[]): Race => {
   const race = new Race(seed);
   race.dispatch({ type: 'start', level, ...(players && { players }) });
   return race;
@@ -14,8 +14,8 @@ const begin = (seed = 1, level: 'easy' | 'tricky' = 'easy', players?: string[]):
 const open = (race: Race): RaceState => race.state as RaceState;
 const wait = (race: Race, seconds: number): void => { for (let i = 0; i < seconds * 120; i++) race.tick(); };
 /** Straight and empty, on the way, so that one thing can be tried. */
-const lab = (...obstacles: Omit<Obstacle, 'variant'>[]): Race => {
-  const race = begin();
+const labOf = (level: RaceLevel, ...obstacles: Omit<Obstacle, 'variant'>[]): Race => {
+  const race = begin(1, level);
   const s = open(race);
   s.track.pieces.forEach((p) => { p.bendX = p.bendY = 0; });
   s.track.obstacles = obstacles.map((o) => ({ ...o, variant: 0 }));
@@ -23,6 +23,7 @@ const lab = (...obstacles: Omit<Obstacle, 'variant'>[]): Race => {
   race.drainEvents();
   return race;
 };
+const lab = (...obstacles: Omit<Obstacle, 'variant'>[]): Race => labOf('easy', ...obstacles);
 const types = (events: RaceEvent[]): string[] => events.map((e) => e.type);
 
 describe.each(LEVELS)('track (%s)', (level) => {
@@ -51,15 +52,15 @@ describe.each(LEVELS)('track (%s)', (level) => {
       }
     }
   });
-  it('can be driven without a crash and takes about two minutes', () => {
+  it('can be driven without a crash and takes about two minutes, one with `simple`', () => {
     for (const seed of seeds.slice(0, 30)) {
       const race = begin(seed, level);
       drive(race, steerAlongLine);
       const [result] = race.state.results;
       expect(result!.crashes, `seed ${seed}`).toBe(0);
       expect(result!.stars).toBe(3);
-      expect(result!.seconds).toBeGreaterThan(100);
-      expect(result!.seconds).toBeLessThan(140);
+      expect(result!.seconds).toBeGreaterThan(level === 'simple' ? 50 : 100);
+      expect(result!.seconds).toBeLessThan(level === 'simple' ? 70 : 140);
     }
   });
   it('asks for steering: whoever does nothing crashes, and still arrives with a star', () => {
@@ -67,7 +68,7 @@ describe.each(LEVELS)('track (%s)', (level) => {
       const race = begin(seed, level);
       drive(race, () => undefined);
       expect(race.state.phase).toBe('party');
-      expect(race.state.results[0]!.crashes).toBeGreaterThan(3);
+      expect(race.state.results[0]!.crashes).toBeGreaterThan(level === 'simple' ? 0 : 3);
       expect(race.state.results[0]!.stars).toBeGreaterThanOrEqual(1);
     }
   });
@@ -184,6 +185,50 @@ describe('driving', () => {
     wait(race, 2);
     race.dispatch({ type: 'snare' });
     expect(types(race.drainEvents())).toEqual(['snapped']);
+  });
+});
+
+describe('the easiest level', () => {
+  const simple = (...obstacles: Omit<Obstacle, 'variant'>[]): Race => labOf('simple', ...obstacles);
+  const off = (race: Race, x: number, y: number): number => Math.hypot(race.state.run.x - x, race.state.run.y - y);
+  it('is half as long as the next one', () => expect(PLANS.simple.pieces * 2).toBe(PLANS.easy.pieces));
+  it('follows the finger at once and stays there, much faster than the others', () => {
+    const race = simple();
+    race.dispatch({ type: 'aim', to: { x: 0.6, y: -0.4 } });
+    wait(race, 0.25);
+    expect(off(race, 0.6, -0.4)).toBeLessThan(0.03);
+    wait(race, 3);
+    expect(off(race, 0.6, -0.4)).toBeLessThan(0.001);
+    const slow = lab();
+    slow.dispatch({ type: 'steer', x: 1, y: 0 });
+    wait(slow, 0.25);
+    expect(slow.state.run.x).toBeLessThan(0.2);
+  });
+  it('stays in a hard bend and never touches the wall while the finger is down', () => {
+    const race = simple();
+    open(race).track.pieces.forEach((p) => { p.bendX = 1; });
+    race.dispatch({ type: 'aim', to: { x: -3, y: 0 } });
+    wait(race, 4);
+    expect(off(race, -AIM_FAR, 0)).toBeLessThan(0.001);
+    expect(race.state.run.crashes).toBe(0);
+  });
+  it('drifts back when let go, without being flung away', () => {
+    const race = simple();
+    race.dispatch({ type: 'aim', to: { x: 0.8, y: 0 } });
+    wait(race, 0.03);
+    race.dispatch({ type: 'aim', to: null });
+    let far = 0;
+    for (let i = 0; i < 480; i++) { race.tick(); far = Math.max(far, race.state.run.x); }
+    expect(far).toBeLessThan(0.75);
+    expect(off(race, 0, 0)).toBeLessThan(0.08);
+  });
+  it('knows aiming only here, and no nonsense', () => {
+    const easy = lab();
+    easy.dispatch({ type: 'aim', to: { x: 0.5, y: 0 } });
+    expect(easy.state.aim).toBeNull();
+    const race = simple();
+    race.dispatch({ type: 'aim', to: { x: NaN, y: 0 } });
+    expect(race.state.aim).toBeNull();
   });
 });
 

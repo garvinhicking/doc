@@ -55,7 +55,7 @@ Während des Spiels MUST in den Optionen ein Knopf ins Hauptmenü führen. Weil 
 - **THEN** ist der Knopf nicht zu sehen
 
 ### Requirement: Hilfe einschalten
-Die Optionen MUST einen Schalter „Hilfe“ haben, der ab Werk aus ist. Ist er an, SHALL in jedem Beruf ständig zu sehen sein, was das Fragezeichen zeigt. Bei Rätseln und freier Auswahl MUST NOT die Lösung verraten werden, sie kommt nur auf „?“. Ist er aus, MUST Hilfe nur nach dem Antippen von „?“ erscheinen, nie nach Ablauf einer Zeit. In Rennen und Minispielen gilt weiter nur das Fragezeichen. Das leuchtende Zahnfleisch bei „Sehr leicht“ MUST unabhängig vom Schalter zu sehen sein.
+Die Optionen MUST einen Schalter „Hilfe“ haben, der ab Werk aus ist. Ist er an, SHALL in jedem Beruf ständig zu sehen sein, was das Fragezeichen zeigt. Bei Rätseln und freier Auswahl MUST NOT die Lösung verraten werden, sie kommt nur auf „?“. Ist er aus, MUST Hilfe nur nach dem Antippen von „?“ erscheinen, nie nach Ablauf einer Zeit. In Rennen und Minispielen gilt weiter nur das Fragezeichen. Der leuchtende Zahnumriss bei „Sehr leicht“ MUST unabhängig vom Schalter zu sehen sein.
 
 #### Scenario: Ausgeschaltet
 - **WHEN** der Schalter aus ist und lange nichts geschieht
@@ -71,7 +71,7 @@ Die Optionen MUST einen Schalter „Hilfe“ haben, der ab Werk aus ist. Ist er 
 
 #### Scenario: Sehr leicht ohne Hilfe
 - **WHEN** der Schalter aus ist und bei „Sehr leicht“ ein Zahn dran ist
-- **THEN** leuchtet dessen Zahnfleisch, ohne dass „?“ angetippt wurde
+- **THEN** leuchtet dessen Umriss, ohne dass „?“ angetippt wurde
 
 ### Requirement: Finger und Spitze treffen
 Wo ein Werkzeug eine bestimmte Stelle treffen muss, MUST sowohl die Spitze als auch der Finger als Treffer zählen (Ausnahmen: Suchen mit dem Stethoskop, Großflächiges beim Frisör), in jeder Einstellung des Handversatzes und auch unter der Lupe. Trifft die Spitze, MUST sie Vorrang haben. Der Finger MUST nur an Stellen zählen, die das Werkzeug gerade braucht. Was gegriffen wurde, MUST bis zum Loslassen demselben Punkt folgen.
