@@ -1,9 +1,9 @@
 import type { Container } from 'pixi.js';
-import { Race, type RaceEvent } from '../core/race';
+import { Race, type RaceEvent, type RaceLevel } from '../core/race';
 import type { Head } from '../core/salon-head';
 import type { RaceLayout } from '../render/race-layout';
 import { RaceScene } from '../render/race-scene';
-import type { Mode, ModeHost } from './mode';
+import type { Mode, ModeHost, Settings } from './mode';
 import { attachRaceInput } from './race-input';
 
 const COUNT_IN = 1.8;
@@ -16,6 +16,9 @@ export class RaceMode implements Mode {
   /** Seconds until it goes on after the options were open. */
   private rest = 0;
   private paused = false;
+  private rules: 'easy' | 'tricky' = 'easy';
+  /** The easiest level: short way, direct steering. */
+  private lean = false;
 
   constructor(private readonly host: ModeHost, visit: { active(): boolean; onAgain(): void }) {
     this.race = new Race(host.seed);
@@ -24,11 +27,12 @@ export class RaceMode implements Mode {
       race: this.race, signal: host.signal,
       ...visit,
       layout: () => this.scene.layout,
+      reach: () => this.scene.reach,
       onHelp: () => { host.sound.pop(); this.scene.help(); },
       onNote: host.onNote,
       onQuit: () => {
         host.sound.nope();
-        if (this.scene.confirmQuit()) location.reload();
+        if (this.scene.confirmQuit()) host.goHome();
       },
       toScene: host.toScene,
     });
@@ -41,7 +45,7 @@ export class RaceMode implements Mode {
   get background(): number { return this.scene.background; }
   get players(): readonly string[] { return this.race.state.players; }
   get calling(): boolean { return this.race.state.phase === 'call'; }
-  get debug(): object { return { race: this.race, raceLayout: () => this.scene.layout }; }
+  get debug(): object { return { race: this.race, raceLayout: () => this.scene.layout, raceReach: () => this.scene.reach }; }
 
   /** The clock in the note is not read out every second. */
   get spoken(): string {
@@ -50,9 +54,14 @@ export class RaceMode implements Mode {
     return / · \d/.test(this.hint) ? '' : this.hint;
   }
 
-  setLevel(level: 'easy' | 'tricky'): void { this.race.dispatch({ type: 'level', level }); }
+  private get level(): RaceLevel { return this.lean && this.rules === 'easy' ? 'simple' : this.rules; }
+  setLevel(level: 'easy' | 'tricky'): void {
+    this.rules = level;
+    this.race.dispatch({ type: 'level', level: this.level });
+  }
   start(level: 'easy' | 'tricky', players?: readonly string[]): void {
-    this.race.dispatch({ type: 'start', level, ...(players && { players }) });
+    this.rules = level;
+    this.race.dispatch({ type: 'start', level: this.level, ...(players && { players }) });
   }
 
   /** Another track with another patient. */
@@ -70,7 +79,9 @@ export class RaceMode implements Mode {
 
   /** On the track only the question mark helps. */
   help(): void {}
-  apply({ readable, calm }: { readable: boolean; calm: boolean }): void {
+  apply({ readable, calm, lean }: Settings): void {
+    this.lean = lean;
+    this.race.dispatch({ type: 'level', level: this.level });
     this.scene.readable = readable;
     this.scene.calm = calm;
   }
@@ -96,6 +107,7 @@ export class RaceMode implements Mode {
     const { phase, gas, run, time, since } = race.state;
     sound.tool(!paused && phase === 'drive' && (gas || run.time < run.boostUntil) ? 'motor' : null, run.time < run.boostUntil ? 1 : 0.4);
     sound.play(phase === 'drive' ? 'race' : phase === 'party' && time > since + 2.4 ? 'dance' : null);
+    scene.still = this.rest > 0;
     if (!paused) scene.update(race.state, dt);
   }
 

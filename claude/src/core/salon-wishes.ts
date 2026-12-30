@@ -4,6 +4,7 @@ import {
   facing, hang, inShape, lockAt, lockPoint, partBox, spotPoint, tuftPoint,
 } from './salon-head';
 import { MIN_CONTRAST, colorDistance } from './look';
+import type { Past } from './recent';
 import type { Rng } from './rng';
 
 export type Wish =
@@ -23,6 +24,28 @@ export type Wish =
   | { type: 'blush'; color: number }
   | { type: 'lipstick'; color: number }
   | { type: 'jewel'; spot: Spot; kind: 'ring' | 'stud'; style: number };
+
+/** Whether something a device has kept is a wish that can be fulfilled. */
+export function isWish(value: unknown): value is Wish {
+  if (typeof value !== 'object' || value === null) return false;
+  const wish = value as Record<string, unknown>;
+  const below = (v: unknown, n: number): boolean => Number.isInteger(v) && (v as number) >= 0 && (v as number) < n;
+  const some = below(wish.count, 9) && wish.count !== 0;
+  switch (wish.type) {
+    case 'wash': case 'short': case 'undercut': case 'bald': case 'mascara': case 'liner': return true;
+    case 'dye': return below(wish.color, DYES.length);
+    case 'streaks': return below(wish.color, DYES.length) && some;
+    case 'hairdo': return ['curl', 'braid', 'dread', 'knot'].includes(wish.hairdo as string) && some;
+    case 'rollers': return some;
+    case 'pins': return below(wish.pin, PINS.length) && some;
+    case 'beard': return wish.shape === null || BEARD_SHAPES.includes(wish.shape as BeardShape);
+    case 'shadow': return below(wish.color, SHADOWS.length);
+    case 'blush': return below(wish.color, BLUSHES.length);
+    case 'lipstick': return below(wish.color, LIPS.length);
+    case 'jewel': return SPOTS.includes(wish.spot as Spot) && (wish.kind === 'ring' || wish.kind === 'stud') && below(wish.style, CHOICES[wish.kind] ?? STUDS.length);
+    default: return false;
+  }
+}
 
 /** Locks that count for colours; stubble does not show them. */
 const HAIR = 0.1;
@@ -184,10 +207,14 @@ export function taskFor(wish: Wish, head: Head, view: View, stencil: BeardShape 
   }
 }
 
+/** What counts as the same wish when it comes back; colours and places do not matter. */
+export const wishId = (wish: Wish): string => (wish.type === 'hairdo' ? wish.hairdo : wish.type);
+
 /** Wishes that fit together, in the order in which they are best done. */
-export function createWishes(rng: Rng, head: Head, count: number): Wish[] {
+export function createWishes(rng: Rng, head: Head, count: number, past?: Past): Wish[] {
+  const pick = (all: readonly Wish[]): Wish => past?.pick(rng, all, wishId) ?? rng.pick(all);
   const other = (colors: readonly number[], not: number): number => rng.pick(colors.map((_, i) => i).filter((i) => colorDistance(colors[i]!, not) >= MIN_CONTRAST));
-  const cut = rng.pick<Wish>([
+  const cut = pick([
     { type: 'short' }, { type: 'undercut' }, ...(rng.chance(0.4) ? [{ type: 'bald' } as const] : []),
     { type: 'hairdo', hairdo: 'curl', count: 5 }, { type: 'rollers', count: 4 }, { type: 'hairdo', hairdo: 'braid', count: 4 }, { type: 'hairdo', hairdo: 'dread', count: 5 }, { type: 'hairdo', hairdo: 'knot', count: 3 },
   ]);
@@ -197,12 +224,13 @@ export function createWishes(rng: Rng, head: Head, count: number): Wish[] {
   ];
   const kind = rng.pick(['ring', 'stud'] as const);
   const jewel: Wish = { type: 'jewel', spot: rng.pick(SPOTS), kind, style: rng.int(0, (CHOICES[kind] ?? STUDS.length) - 1) };
-  const extras = rng.shuffle<Wish>([
+  const others: Wish[] = [
     ...(cut.type === 'bald' ? [] : [color, { type: 'pins', pin: rng.int(0, PINS.length - 1), count: 3 } as const]),
     ...(head.beard.some((t) => t.length > 0.1) ? [{ type: 'beard', shape: rng.chance(0.25) ? null : rng.pick(BEARD_SHAPES) } as const] : []),
     ...(head.locks.some((l) => l.dirt > 0) && cut.type !== 'bald' ? [{ type: 'wash' } as const] : []),
-    rng.pick(face), jewel,
-  ]);
+    pick(face), jewel,
+  ];
+  const extras = past?.order(rng, others, wishId) ?? rng.shuffle(others);
   const order: Wish['type'][] = ['wash', 'short', 'undercut', 'bald', 'dye', 'streaks', 'hairdo', 'rollers', 'pins', 'beard', 'shadow', 'liner', 'mascara', 'blush', 'lipstick', 'jewel'];
   return [cut, ...extras.slice(0, count - 1)].sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
 }

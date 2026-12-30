@@ -1,8 +1,8 @@
 import { Container, Graphics } from 'pixi.js';
-import { type ListEntry, type ReadonlyGameState, treatmentList } from '../core/game';
+import { type ListEntry, type ReadonlyGameState, glowingTooth, treatmentList } from '../core/game';
 import { LIPS, MOUTH, TONGUE, TOOTH_COUNT } from '../core/geometry';
 import { label } from './controls';
-import { INK, type Pt, ellipse, flat, inkShape, inkStroke, smooth, wonkyBox } from './ink';
+import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, smooth, starPoly, wonkyBox } from './ink';
 import { type Layout, type Rect, contains } from './layout';
 import { ToolArt } from './tools';
 
@@ -36,17 +36,44 @@ export class Checklist {
   private patient = -1;
   private readonly marker = new Graphics();
   private readonly paper = new Container();
+  /** Sparkles round the line that was chosen. */
+  private readonly sparks = new Graphics();
+  private rows: { tooth: number | null; rect: Rect; current: boolean }[] = [];
+  /** The sparkles keep still. */
+  calm = false;
   private now: Container[] = [];
   private unfold = 0;
 
   constructor(private readonly names: Readonly<Record<string, string>>) {
-    this.view.addChild(this.marker, this.paper);
+    this.view.addChild(this.marker, this.paper, this.sparks);
     // Above all panels, below the marks of the help.
     this.view.zIndex = 4;
   }
 
   /** A finger came down on it. */
   at(x: number, y: number): boolean { return this.view.visible && contains(this.rect, x, y); }
+
+  /** The line under a finger, or null beside them; there are no gaps between lines. */
+  rowAt(x: number, y: number): { readonly tooth: number | null } | null { return this.view.visible ? this.rows.find(({ rect: r }) => x >= r.x && x <= r.x + r.w && y >= r.y - 4 && y < r.y + r.h + 4) ?? null : null; }
+  /** Middle of every line, for the browser test. */
+  get places(): { tooth: number | null; x: number; y: number }[] { return this.rows.map(({ tooth, rect: r }) => ({ tooth, x: r.x + r.w / 2, y: r.y + r.h / 2 })); }
+
+  private drawSparks(time: number, shown: boolean): void {
+    const g = this.sparks.clear();
+    const row = shown && this.unfold === 1 ? this.rows.find((r) => r.current) : undefined;
+    if (!row) return;
+    const { x, y, w, h } = row.rect;
+    const beat = this.calm ? 0.7 : 0.5 + 0.5 * Math.sin(time * 5);
+    for (const [width, color] of [[14, INK], [8, mix(0xffb000, 0xfff27a, beat)]] as const) g.roundRect(x - 2, y - 2, w + 4, h + 4, 17).stroke({ color, width });
+    // Little stars wander along the rim and twinkle.
+    const round = 2 * (w + h);
+    for (let i = 0; i < 9; i++) {
+      let at = (((i / 9) + (this.calm ? 0 : time * 0.035)) % 1) * round;
+      const [px, py] = at < w ? [x + at, y] : (at -= w) < h ? [x + w, y + at] : (at -= h) < w ? [x + w - at, y + h] : [x, y + h - (at - w)];
+      const r = this.calm ? 11 : 5 + 11 * Math.abs(Math.sin(time * 3.1 + i * 2.3));
+      g.poly(flat(starPoly(px, py, 4, r, r * 0.3, this.calm ? 0 : time * 0.8 + i))).fill(0xffffff).stroke({ color: INK, width: 3 });
+    }
+  }
 
   /** `tooth` tells where a spot of the mouth is on the screen. */
   update(state: ReadonlyGameState, layout: Layout, time: number, dt: number, tooth: (spot: number) => Pt): void {
@@ -55,16 +82,18 @@ export class Checklist {
     // It waits while the big loupe is open.
     this.view.visible = this.open && layout.lit && state.closeup === null && state.mirror === null;
     this.unfold = this.view.visible ? Math.min(1, this.unfold + dt * 6) : 0;
-    if (!this.view.visible) return;
+    if (!this.view.visible) return this.drawSparks(time, false);
     const list = treatmentList(state);
     const key = `${JSON.stringify(list)}|${layout.width}|${layout.compact}`;
     if (key !== this.key) { this.key = key; this.build(list, layout); }
+    this.drawSparks(time, state.level === 'simple');
     const pulse = 0.5 + 0.5 * Math.sin(time * 7);
     this.paper.scale.set(1, 1 - (1 - this.unfold) ** 3);
     for (const c of this.now) c.scale.set(1.08 + pulse * 0.12);
     const g = this.marker.clear();
     const current = list.find((e) => e.current && e.tooth !== null);
-    if (!current) return;
+    // One sign is enough where the tooth itself glows.
+    if (!current || current.tooth === glowingTooth(state)) return;
     const [x, y] = tooth(current.tooth!);
     const r = (current.tooth! < TOOTH_COUNT ? 52 : 92) + pulse * 8;
     for (const [width, color] of [[17, INK], [8, 0xffd21f]] as const) g.poly(flat(ellipse(x, y, r, r, 30))).stroke({ color, width });
@@ -92,6 +121,7 @@ export class Checklist {
     const g = new Graphics();
     inkShape(g, wonkyBox(x, y, w, h, 26, 4), { fill: 0xffffff, line: 8 });
     this.paper.addChild(g);
+    this.rows = list.map(({ tooth, current }, i) => ({ tooth, current, rect: { x: x + 11, y: y + 15 + i * row, w: w - 22, h: row - 8 } }));
     list.forEach((entry, i) => {
       const cy = y + 11 + (i + 0.5) * row;
       inkShape(g, wonkyBox(x + 11, cy - row / 2 + 4, w - 22, row - 8, 15, 2), { fill: entry.healed ? 0xd6f5cf : entry.current ? 0xffe066 : 0xe6ecff, line: entry.current ? 6 : 3 });

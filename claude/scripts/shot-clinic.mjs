@@ -26,12 +26,13 @@ async function shoot(id, n) {
     if (hint.kind === 'enter') { clinic.dispatch({ type: 'enter', zone: hint.zone }); return 0; }
     const { move } = hint;
     const c = clinic.current;
+    if (!move.tool) clinic.dispatch({ type: 'returnTool' });
     if (move.tool && clinic.state.tool.active !== move.tool) clinic.dispatch({ type: 'takeTool', tool: move.tool });
     const at = clinic.next().at;
     if (stop) {
       c.parts.forEach((_, i) => { if (i < c.parts.length / 2 && c.parts.length > 1) c.parts[i] = 1; else if (['turn', 'beat', 'rub', 'hold'].includes(move.way)) c.parts[i] = 0.5; });
       if (move.way === 'fit') c.pieces.forEach((p, i) => { if (c.parts[i] === 1) Object.assign(p, move.to[i]); });
-      if (move.way !== 'choose') clinic.dispatch({ type: 'pointer', ...clinic.next().at, down: true });
+      if (move.way !== 'choose' && move.way !== 'guess') clinic.dispatch({ type: 'pointer', ...clinic.next().at, down: true });
       if (move.way === 'press') c.value = 0.4;
       if (move.way === 'choose') clinic.dispatch({ type: 'pointer', x: 0, y: 60, down: false });
     } else { clinic.dispatch({ type: 'pointer', ...at, down: false }); c.parts.fill(1); c.parts[c.parts.length - 1] = 0.999; if (move.way === 'choose') { c.parts[0] = 0; clinic.dispatch({ type: 'pointer', ...move.at[1], down: true }); clinic.dispatch({ type: 'pointer', ...move.at[1], down: false }); } else { c.parts.fill(1); c.step++; if (c.step >= clinic.plan.ailments[c.id].moves.length) { c.step--; c.parts = [0]; c.parts[0] = 1; c.solved = true; } else clinic.begin(c); } }

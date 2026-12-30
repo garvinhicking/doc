@@ -11,6 +11,8 @@ export type RaceCommand =
   | { type: 'beginTurn' }
   /** Direction and strength of the finger, both from -1 to 1. */
   | { type: 'steer'; x: number; y: number }
+  /** Where the finger wants the light to be, only with `simple`; null when it lets go. */
+  | { type: 'aim'; to: { x: number; y: number } | null }
   | { type: 'pedal'; pedal: 'gas' | 'brake'; down: boolean }
   | { type: 'snare' }
   | { type: 'again' };
@@ -71,6 +73,7 @@ export interface RaceState {
   track: Track;
   run: Run;
   steer: { x: number; y: number };
+  aim: { x: number; y: number } | null;
   gas: boolean;
   brake: boolean;
   results: Result[];
@@ -83,7 +86,7 @@ export type ReadonlyRaceState = DeepReadonly<RaceState>;
 const CALL_SECONDS = 0.8;
 export const COUNT_SECONDS = 3;
 /** Units per second in the middle of the pedals. */
-export const CRUISE: Record<RaceLevel, number> = { easy: 20.5, tricky: 25.5 };
+export const CRUISE: Record<RaceLevel, number> = { simple: 20.5, easy: 20.5, tricky: 25.5 };
 const GAS = 1.24;
 const BRAKE = 0.68;
 const BOOST = 1.35;
@@ -96,6 +99,11 @@ const SPRING = 2.6;
 const DAMPING = 3.4;
 const OUTWARDS = 4;
 const WALL = 1 - BALL * 0.6;
+/** With `simple` the light goes where the finger wants it: this share of the way per second, never quite to the wall. */
+const FOLLOW = 22;
+export const AIM_FAR = WALL - 0.04;
+/** What is left of the swing when the finger lets go. */
+const LET_GO = 0.5;
 export const BLINK_SECONDS = 1.6;
 const SLIP_SECONDS = 1.4;
 const SMEAR_SECONDS = 2.6;
@@ -124,7 +132,7 @@ export class Race {
     const track = createTrack(new Rng(holder), PLANS.easy);
     this.data = {
       rngState: holder.rngState, time: 0, phase: 'title', level: 'easy', players: [], player: 0, since: 0, round: 1, track, run: newRun(),
-      steer: { x: 0, y: 0 }, gas: false, brake: false, results: [], ghost: [],
+      steer: { x: 0, y: 0 }, aim: null, gas: false, brake: false, results: [], ghost: [],
     };
     this.rng = new Rng(this.data);
   }
@@ -169,6 +177,20 @@ export class Race {
         s.steer = { x: command.x / strength, y: command.y / strength };
         return;
       }
+      case 'aim': {
+        if (s.level !== 'simple') return;
+        if (!command.to) {
+          const swing = Math.hypot(s.run.vx, s.run.vy);
+          if (s.aim && swing > LET_GO) { s.run.vx *= LET_GO / swing; s.run.vy *= LET_GO / swing; }
+          s.aim = null;
+          return;
+        }
+        const { x, y } = command.to;
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        const far = Math.max(1, Math.hypot(x, y) / AIM_FAR);
+        s.aim = { x: x / far, y: y / far };
+        return;
+      }
       case 'pedal':
         s[command.pedal] = command.down;
         return;
@@ -201,6 +223,7 @@ export class Race {
   private lineUp(): void {
     this.counted = COUNT_SECONDS + 1;
     this.data.steer = { x: 0, y: 0 };
+    this.data.aim = null;
     this.data.gas = this.data.brake = false;
     this.enter('ready');
   }
@@ -252,8 +275,14 @@ export class Race {
     // On beetroot juice the wheels turn, but little happens.
     const grip = run.time < run.slipUntil ? 0.28 : 1;
     const axis = (steer: number, bend: number, at: number, v: number): number => steer * STEERING * grip - bend * OUTWARDS * pace - at * SPRING * (grip < 1 ? 0.3 : 1) - v * DAMPING * (grip < 1 ? 0.35 : 1);
-    run.vx += axis(s.steer.x, bendX, run.x, run.vx) * STEP;
-    run.vy += axis(s.steer.y, bendY, run.y, run.vy) * STEP;
+    if (s.aim) {
+      const follow = FOLLOW * grip;
+      run.vx = (s.aim.x - run.x) * follow;
+      run.vy = (s.aim.y - run.y) * follow;
+    } else {
+      run.vx += axis(s.steer.x, bendX, run.x, run.vx) * STEP;
+      run.vy += axis(s.steer.y, bendY, run.y, run.vy) * STEP;
+    }
     run.x += run.vx * STEP;
     run.y += run.vy * STEP;
     const far = Math.hypot(run.x, run.y);

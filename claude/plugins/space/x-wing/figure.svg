@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a03-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a03-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a03-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a03-xw-hull" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f3efe6"/>
+      <stop offset="65%" stop-color="#d2ccbf"/>
+      <stop offset="100%" stop-color="#9e988c"/>
+    </linearGradient>
+    <linearGradient id="a03-xw-shadow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#b4aea1"/>
+      <stop offset="100%" stop-color="#767168"/>
+    </linearGradient>
+    <linearGradient id="a03-xw-cockpit" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#647c99"/>
+      <stop offset="55%" stop-color="#2c394d"/>
+      <stop offset="100%" stop-color="#19202d"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a03-motion {
+  transform-origin: 256px 256px;
+  animation: a03-motion 3.0s ease-in-out infinite;
+}
+
+@keyframes a03-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(0deg); }
+  28%      { transform: translate(-4.0px, -7.5px) rotate(-2.2deg); }
+  55%      { transform: translate(2.0px, 3.8px) rotate(1.5deg); }
+  80%      { transform: translate(4.0px, 6.0px) rotate(2.2deg); }
+}
+
+@keyframes a03-eng { 0%, 100% { opacity: 1; } 35% { opacity: 0.65; } 70% { opacity: 0.92; } 85% { opacity: 0.55; } }
+[fill="#ff749c"] { animation: a03-eng 0.42s linear infinite; }
+  ]]></style>
+  <g class="a03-motion">
+  <g transform="translate(263.61, 228.82) scale(-1.0872, 1.0872)" filter="url(#a03-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(-4, 8)">
+      <!-- HINTERER OBERER FLÜGEL (Far upper wing, nach rechts-oben) -->
+      <polygon points="-22,-42 52,-158 92,-142 18,-24" fill="url(#a03-xw-shadow)" stroke-width="3"/>
+      <polygon points="44,-146 80,-132 72,-120 36,-134" fill="#c9453b" stroke-width="1.8"/>
+      <!-- Laserkanone far upper -->
+      <line x1="68" y1="-150" x2="188" y2="-102" stroke-width="5" stroke="#17141d"/>
+      <line x1="68" y1="-150" x2="188" y2="-102" stroke-width="2.4" stroke="#cfc9bc"/>
+      <polygon points="184,-108 202,-96 180,-98" fill="#c9453b" stroke-width="1.8"/>
+
+      <!-- HINTERER UNTERER FLÜGEL (Far lower wing, nach rechts-unten) -->
+      <polygon points="-14,14 68,94 34,116 -44,28" fill="url(#a03-xw-shadow)" stroke-width="3"/>
+      <polygon points="-14,14 68,94 34,116 -44,28" fill="url(#a03-hatch)" stroke="none"/>
+      <!-- Laserkanone far lower -->
+      <line x1="50" y1="104" x2="168" y2="148" stroke-width="5" stroke="#17141d"/>
+      <line x1="50" y1="104" x2="168" y2="148" stroke-width="2.4" stroke="#b4aea1"/>
+      <polygon points="164,142 182,154 160,152" fill="#c9453b" stroke-width="1.8"/>
+
+      <!-- HINTERE TRIEBWERKE (Far engines) -->
+      <ellipse cx="-68" cy="-48" rx="18" ry="12" transform="rotate(20 -68 -48)" fill="#525a66" stroke-width="2.4"/>
+      <ellipse cx="-78" cy="-52" rx="10" ry="7" fill="#ff749c" stroke="#17141d" stroke-width="1.8"/>
+
+      <!-- HAUPTRUMPF (langer konischer Rumpf nach vorne-rechts) -->
+      <!-- Rumpf-Unterseite -->
+      <polygon points="-98,-26 196,84 186,98 -104,-6" fill="url(#a03-xw-shadow)" stroke-width="3"/>
+      <polygon points="-98,-26 196,84 186,98 -104,-6" fill="url(#a03-hatch)" stroke="none"/>
+      <!-- Rumpf-Oberseite -->
+      <polygon points="-92,-56 198,66 196,84 -98,-26" fill="url(#a03-xw-hull)" stroke-width="3.2"/>
+      <!-- Rumpf-Nase Kappe -->
+      <polygon points="166,53 206,76 192,90 156,74" fill="#8b877f" stroke-width="2.8"/>
+      <!-- Rote Staffel-Streifen am Rumpf -->
+      <polygon points="28,-4 128,38 122,48 22,6" fill="#c9453b" stroke-width="1.8"/>
+      <line x1="88" y1="22" x2="78" y2="38" stroke-width="1.8"/>
+      <line x1="138" y1="42" x2="128" y2="58" stroke-width="1.8"/>
+
+      <!-- R2-D2 ASTROMECH-KUPPEL hinter dem Cockpit -->
+      <g transform="translate(-44, -44) rotate(22)">
+        <path d="M -13,4 A 13,13 0 0,1 13,4 Z" fill="#eef2f6" stroke-width="2.4"/>
+        <rect x="-7" y="-8" width="14" height="5" rx="1" fill="#2f66b0" stroke-width="1.4"/>
+        <circle cx="0" cy="-5.5" r="2.2" fill="#17141d" stroke="none"/>
+      </g>
+
+      <!-- COCKPIT-HAUBE -->
+      <polygon points="-28,-48 48,-18 68,8 -10,-22" fill="url(#a03-xw-cockpit)" stroke-width="2.8"/>
+      <line x1="18" y1="-30" x2="34" y2="-4" stroke="#d2ccbf" stroke-width="2.6"/>
+      <line x1="48" y1="-18" x2="68" y2="8" stroke="#17141d" stroke-width="2.6"/>
+      <!-- Glanzlinie auf Cockpit -->
+      <line x1="-10" y1="-35" x2="20" y2="-23" stroke="#9fd5ff" stroke-width="2.5" opacity="0.8"/>
+
+      <!-- VORDERE TRIEBWERKE (Near engines) -->
+      <!-- Oberes nahes Triebwerk -->
+      <path d="M -118,-72 L -54,-48 L -46,-26 L -110,-50 Z" fill="#7d838c" stroke-width="2.8"/>
+      <ellipse cx="-114" cy="-61" rx="9" ry="13" transform="rotate(20 -114 -61)" fill="#ff749c" stroke-width="2.2"/>
+      <ellipse cx="-50" cy="-37" rx="8" ry="12" transform="rotate(20 -50 -37)" fill="#3b424d" stroke-width="2.2"/>
+      <!-- Unteres nahes Triebwerk -->
+      <path d="M -124,-18 L -62,6 L -54,28 L -116,4 Z" fill="#6b717a" stroke-width="2.8"/>
+      <ellipse cx="-120" cy="-7" rx="9" ry="13" transform="rotate(20 -120 -7)" fill="#ff749c" stroke-width="2.2"/>
+      <ellipse cx="-58" cy="17" rx="8" ry="12" transform="rotate(20 -58 17)" fill="#3b424d" stroke-width="2.2"/>
+
+      <!-- VORDERER OBERER FLÜGEL (Near upper wing, ragt nach links-oben) -->
+      <polygon points="-58,-44 -174,-142 -130,-160 -22,-32" fill="url(#a03-xw-hull)" stroke-width="3.2"/>
+      <!-- Rote Red-5 Streifen -->
+      <polygon points="-152,-126 -116,-142 -106,-130 -140,-114" fill="#c9453b" stroke-width="1.8"/>
+      <polygon points="-102,-88 -74,-100 -64,-88 -92,-76" fill="#c9453b" stroke-width="1.6"/>
+      <line x1="-130" y1="-108" x2="-98" y2="-122" stroke-width="1.8"/>
+      <!-- Laserkanone near upper -->
+      <line x1="-166" y1="-152" x2="-24" y2="-92" stroke-width="6" stroke="#17141d"/>
+      <line x1="-166" y1="-152" x2="-24" y2="-92" stroke-width="2.8" stroke="#e8e3d8"/>
+      <polygon points="-28,-100 -8,-84 -32,-87" fill="#c9453b" stroke-width="2"/>
+
+      <!-- VORDERER UNTERER FLÜGEL (Near lower wing, ragt nach links-unten) -->
+      <polygon points="-64,20 -182,118 -138,144 -26,32" fill="url(#a03-xw-hull)" stroke-width="3.2"/>
+      <polygon points="-64,20 -182,118 -138,144 -26,32" fill="url(#a03-hatch)" stroke="none"/>
+      <polygon points="-156,98 -120,118 -110,108 -144,88" fill="#c9453b" stroke-width="1.8"/>
+      <!-- Laserkanone near lower -->
+      <line x1="-172" y1="132" x2="-32" y2="188" stroke-width="6" stroke="#17141d"/>
+      <line x1="-172" y1="132" x2="-32" y2="188" stroke-width="2.8" stroke="#e8e3d8"/>
+      <polygon points="-36,180 -16,196 -40,192" fill="#c9453b" stroke-width="2"/>
+    </g>
+    
+  </g>
+  </g>
+</svg>

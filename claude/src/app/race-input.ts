@@ -1,4 +1,4 @@
-import type { Race } from '../core/race';
+import { AIM_FAR, type Race } from '../core/race';
 import { contains } from '../render/layout';
 import type { RaceLayout } from '../render/race-layout';
 
@@ -8,6 +8,8 @@ export interface RaceInputHost {
   /** Something else may have the screen. */
   active(): boolean;
   layout(): RaceLayout;
+  /** Scene units a finger goes for one unit across with `simple`. */
+  reach(): number;
   onHelp(): void;
   onNote(): boolean;
   onQuit(): void;
@@ -22,7 +24,8 @@ const KEYS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], Ar
 /** One finger steers from wherever it lands, others hold the pedals. Keys: arrows, G, B and space. */
 export function attachRaceInput(target: HTMLElement, host: RaceInputHost): void {
   const { race, signal } = host;
-  let wheel: { id: number; x: number; y: number } | null = null;
+  /** `from` is where the light was when the finger came down. */
+  let wheel: { id: number; x: number; y: number; from: { x: number; y: number } } | null = null;
   const pedals = new Map<number, 'gas' | 'brake'>();
   const held = new Set<string>();
   const steerByKeys = (): void => {
@@ -36,6 +39,7 @@ export function attachRaceInput(target: HTMLElement, host: RaceInputHost): void 
     if (pedal && ![...pedals.values()].includes(pedal)) race.dispatch({ type: 'pedal', pedal, down: false });
     if (wheel?.id === id) {
       wheel = null;
+      race.dispatch({ type: 'aim', to: null });
       race.dispatch({ type: 'steer', x: 0, y: 0 });
     }
   };
@@ -59,12 +63,30 @@ export function attachRaceInput(target: HTMLElement, host: RaceInputHost): void 
     if (pedal) {
       pedals.set(e.pointerId, pedal);
       race.dispatch({ type: 'pedal', pedal, down: true });
-    } else if (!wheel) wheel = { id: e.pointerId, x, y };
+    } else if (!wheel) {
+      const { run } = race.state;
+      wheel = { id: e.pointerId, x, y, from: { x: run.x, y: run.y } };
+      race.dispatch({ type: 'aim', to: wheel.from });
+    }
   });
   target.addEventListener('pointermove', (e) => {
     if (wheel?.id !== e.pointerId) return;
     const { x, y } = host.toScene(e.clientX, e.clientY);
     let [dx, dy] = [(x - wheel.x) / FULL_LOCK, (y - wheel.y) / FULL_LOCK];
+    if (race.state.level === 'simple') {
+      const { aim, run } = race.state;
+      // Another run has begun since the finger came down.
+      if (!aim) Object.assign(wheel, { x, y, from: { x: run.x, y: run.y } });
+      const reach = host.reach();
+      const to = { x: wheel.from.x + (x - wheel.x) / reach, y: wheel.from.y + (y - wheel.y) / reach };
+      const over = Math.hypot(to.x, to.y) / AIM_FAR;
+      if (over > 1) {
+        // At the wall the finger takes its start along, so turning back works at once.
+        wheel.x += (to.x - to.x / over) * reach;
+        wheel.y += (to.y - to.y / over) * reach;
+      }
+      return race.dispatch({ type: 'aim', to });
+    }
     const far = Math.hypot(dx, dy);
     if (far > 1) {
       // The middle follows, so turning back works at once.

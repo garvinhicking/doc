@@ -1,0 +1,66 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Blut abnehmen
+Beim Blutabnehmen MUST zuerst gestaut, die Ader ertastet und die Stelle gesäubert werden. Danach MUST die Nadel genau die Ader treffen und der Kolben langsam aufgezogen werden. Das Stauband MUST gelöst sein, bevor die Nadel herauskommt, dann SHALL ein Tupfer drücken. Danebenzielen MUST NOT wehtun oder etwas zurücknehmen.
+
+#### Scenario: Ader ertasten
+- **WHEN** der Finger der Ader näher kommt
+- **THEN** wölbt sie sich stärker vor, bis sie nach kurzem Verweilen sichtbar bleibt
+
+#### Scenario: Daneben
+- **WHEN** die Nadel eine Weile neben der Ader ist
+- **THEN** kichert der Patient, und es geht weiter wie zuvor
+
+#### Scenario: Zu hastig gezogen
+- **WHEN** der Kolben sehr schnell gezogen wird
+- **THEN** folgt er nur langsam
+
+#### Scenario: Losgelassen
+- **WHEN** der Kolben mittendrin losgelassen wird
+- **THEN** bleibt er stehen, und es geht dort weiter
+
+### Requirement: Blutdruck messen
+Die Manschette MUST umgelegt und aufgepumpt werden. Beim Ablassen MUST zweimal im richtigen Moment losgelassen werden: wenn das Klopfen beginnt und wenn es aufhört. Das Klopfen MUST auch ohne Ton zu sehen sein.
+
+#### Scenario: Klopfen beginnt
+- **WHEN** im grünen Bereich losgelassen wird
+- **THEN** ist der erste Wert gemessen
+
+### Requirement: Ultraschall
+Nach dem Gel MUST der Schallkopf eine verborgene Stelle finden. Das Bild SHALL klarer werden, je näher er ist. Danach MUST erkannt werden, was zu sehen war.
+
+#### Scenario: Gefunden
+- **WHEN** der Schallkopf kurz auf der richtigen Stelle bleibt
+- **THEN** ist auf dem Bildschirm deutlich zu sehen, was im Bauch ist
+
+### Requirement: EKG
+Vier farbige Klebepunkte MUST an ihre Plätze, dann MUST der Herzlinie gefolgt werden. Am Ende MUST die Punkte wieder ab.
+
+#### Scenario: Punkte sitzen
+- **WHEN** der vierte Punkt klebt
+- **THEN** erscheint die Herzlinie
+
+### Requirement: Sauerstoff messen
+Der Clip MUST an den Finger, dann MUST zweimal tief durchgeatmet werden. Der Finger SHALL dabei rot leuchten.
+
+#### Scenario: Durchgeatmet
+- **WHEN** zweimal im grünen Bereich ausgeatmet wurde
+- **THEN** steigt die Anzeige auf 99
+
+### Requirement: CT
+Vor dem CT MUST alles aus Metall abgelegt werden. Dann MUST der Patient in den Ring fahren und still halten. Zuletzt MUST das Bild scharf gestellt werden.
+
+#### Scenario: Scharf gestellt
+- **WHEN** der Regler an der richtigen Stelle losgelassen wird
+- **THEN** ist zu sehen, was im Kopf los ist
+
+## MODIFIED Requirements
+
+### Requirement: Unfälle
+Jeder Patient MUST einen lustigen Unfallhergang nennen. Es SHALL mindestens diese Verletzungen geben: Knochenbruch, Schnittwunde, Kaktusstacheln, Verbrennung, Muskelriss, Beule, ausgekugelte Schulter, Finger in der Flasche. Dazu SHALL es Blutabnehmen, Reflexprüfung, Blutdruck, Ultraschall, EKG, Sauerstoffmessung und CT geben. Darstellungen MUST NOT Blut oder offene Wunden zeigen.
+
+#### Scenario: Neuer Patient
+- **WHEN** ein Patient hereinkommt
+- **THEN** erzählt er, was passiert ist, und die verletzten Stellen sind zu sehen

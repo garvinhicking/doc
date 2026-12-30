@@ -1,6 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import { type Look, isAnimal } from '../core/look';
-import type { ReadonlyGameState } from '../core/game';
+import { type ReadonlyGameState, glowingTooth } from '../core/game';
 import { LIPS, TONGUE, TOOTH_COUNT, mouthShape, toothBox } from '../core/geometry';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, outline, smooth, starPoly } from './ink';
 import type { Enamel } from './enamel';
@@ -39,6 +39,12 @@ export class MouthView {
   private readonly cavity = new Graphics();
   private readonly gumsLower = new Graphics();
   private readonly gumsUpper = new Graphics();
+  /** The glowing line around the tooth that comes next. It lies in front of beard, lip and saliva, which would hide parts of it. */
+  readonly glow = new Container();
+  private readonly halo = new Graphics();
+  private readonly rim = new Graphics();
+  private readonly light = new Graphics();
+  private glowKey = '';
   private readonly tongue = new Graphics();
   private readonly tongueFront = new Graphics();
   private readonly pool = new Graphics();
@@ -62,6 +68,7 @@ export class MouthView {
     const upper = this.teeth.slice(0, 8).map((t) => t.view);
     this.inside.addChild(this.cavity, this.tongue, this.gumsLower, ...lower, this.pool, this.gumsUpper, ...upper);
     this.inside.mask = this.mask;
+    this.glow.addChild(this.halo, this.rim, this.light);
     this.view.addChild(this.lips, this.inside, this.mask, this.line, this.sore, this.tongueFront, this.drool);
   }
 
@@ -91,6 +98,7 @@ export class MouthView {
       this.drawTongue(open, p.tongueOut, time, state.teeth[TONGUE]!);
       this.drawPool(open, p.saliva, time);
     }
+    this.drawGlow(visible ? glowingTooth(state) : null, open, time);
     this.updateLips(state.teeth[LIPS]!, open, smile, p.mood);
     this.tongueFront.visible = visible && p.tongueOut > 0.05;
     this.drawDrool(open, p.drooling, time);
@@ -131,6 +139,31 @@ export class MouthView {
     };
     gum(this.gumsUpper, true);
     gum(this.gumsLower, false);
+  }
+
+  /** Once a second it gets brighter, and it never goes out. */
+  private drawGlow(tooth: number | null, open: number, time: number): void {
+    this.glow.visible = tooth !== null;
+    if (tooth === null) return;
+    const view = this.teeth[tooth]!;
+    const { width, height, upper } = toothBox(tooth, open);
+    const key = `${tooth}|${width.toFixed(1)}|${height.toFixed(1)}`;
+    if (key !== this.glowKey) {
+      this.glowKey = key;
+      const shape = view.outline(width, height, upper);
+      const line = (g: Graphics, out: number, color: number, wide: number, alpha = 1): void => { g.poly(flat(outline(shape, out, true))).stroke({ color, width: wide, alpha, join: 'round' }); };
+      this.halo.clear();
+      // Only outwards, so the tooth keeps its colour.
+      for (const [wide, alpha] of [[34, 0.18], [26, 0.26], [18, 0.4]] as const) line(this.halo, wide / 2, 0xfff04a, wide, alpha);
+      // Ink on both sides keeps it apart from white teeth and pale skin.
+      line(this.rim.clear(), 7, INK, 15);
+      line(this.rim, 7, 0xff9d1f, 9);
+      line(this.light.clear(), 7, 0xfff86b, 9);
+    }
+    view.carry(this.glow);
+    const pulse = 0.5 + 0.5 * Math.sin(time * Math.PI * 2);
+    this.light.alpha = pulse;
+    this.halo.alpha = 0.4 + pulse * 0.6;
   }
 
   /** The closed mouth for every mood. */

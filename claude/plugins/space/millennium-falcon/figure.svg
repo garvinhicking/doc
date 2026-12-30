@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a14-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a14-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a14-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a14-mf-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e8e2d5"/>
+      <stop offset="60%" stop-color="#c2bbb0"/>
+      <stop offset="100%" stop-color="#8c867c"/>
+    </linearGradient>
+    <linearGradient id="a14-mf-side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#969086"/>
+      <stop offset="100%" stop-color="#5c5750"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a14-motion {
+  transform-origin: 256px 256px;
+  animation: a14-motion 3.0s ease-in-out infinite;
+}
+
+@keyframes a14-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(0deg); }
+  28%      { transform: translate(-4.0px, -7.5px) rotate(-2.2deg); }
+  55%      { transform: translate(2.0px, 3.8px) rotate(1.5deg); }
+  80%      { transform: translate(4.0px, 6.0px) rotate(2.2deg); }
+}
+
+@keyframes a14-drive { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+[fill="#6be2ff"] { animation: a14-drive 0.75s ease-in-out infinite; }
+  ]]></style>
+  <g class="a14-motion">
+  <g transform="translate(263.46, 240.02) scale(-1.0653, 1.0653)" filter="url(#a14-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, 6) rotate(14)">
+      <!-- UNTERSEITE / RUMPF-DICKE -->
+      <ellipse cx="-24" cy="14" rx="164" ry="118" fill="url(#a14-mf-side)" stroke-width="3.4"/>
+      <ellipse cx="-24" cy="14" rx="164" ry="118" fill="url(#a14-hatch)" stroke="none"/>
+
+      <!-- LEUCHTENDER BLAUER HECK-ANTRIEB (hinten links) -->
+      <path d="M -182,-22 A 164,118 0 0,0 -132,102 L -116,90 A 144,102 0 0,1 -162,-18 Z" fill="#6be2ff" stroke-width="2.4"/>
+
+      <!-- HAUPT-UNTERTASSEN-SCHEIBE -->
+      <ellipse cx="-24" cy="0" rx="164" ry="116" fill="url(#a14-mf-top)" stroke-width="3.4"/>
+
+      <!-- VORDERE ZWILLINGS-MANDIBELN (zeigen nach vorne-rechts!) -->
+      <!-- Hintere/Obere Mandibel -->
+      <polygon points="48,-84 202,-44 196,-14 78,-26" fill="url(#a14-mf-top)" stroke-width="3.2"/>
+      <polygon points="78,-26 196,-14 196,-2 78,-14" fill="url(#a14-mf-side)" stroke-width="2.4"/>
+      <!-- Vordere/Untere Mandibel -->
+      <polygon points="74,8 202,8 192,42 36,78" fill="url(#a14-mf-top)" stroke-width="3.2"/>
+      <polygon points="36,78 192,42 192,56 36,92" fill="url(#a14-mf-side)" stroke-width="2.8"/>
+      <polygon points="36,78 192,42 192,56 36,92" fill="url(#a14-hatch)" stroke="none"/>
+      <!-- Dunkler Spalt zwischen den Mandibeln -->
+      <polygon points="74,-22 146,-14 146,8 74,8" fill="#3a3d42" stroke-width="2.2"/>
+
+      <!-- VERSETZTES SEITEN-COCKPIT (rechts-unten / Steuerbord) -->
+      <polygon points="12,68 78,108 112,96 52,58" fill="url(#a14-mf-top)" stroke-width="3"/>
+      <path d="M 78,108 L 128,118 C 142,118 144,98 130,92 L 106,86 Z" fill="#c2bbb0" stroke-width="3"/>
+      <ellipse cx="130" cy="105" rx="10" ry="12" transform="rotate(14 130 105)" fill="#2d3b4d" stroke-width="2.2"/>
+      <line x1="126" y1="98" x2="136" y2="108" stroke="#9fd5ff" stroke-width="2"/>
+
+      <!-- RUMPFDETAILS: PLATTEN, ROTE AKZENTE, KÜHLUNGSLÜFTER -->
+      <g stroke="#17141d" stroke-width="1.6" opacity="0.8">
+        <line x1="-158" y1="-26" x2="72" y2="-26"/>
+        <line x1="-158" y1="26" x2="72" y2="26"/>
+        <line x1="-24" y1="-114" x2="-24" y2="114"/>
+        <line x1="-102" y1="-88" x2="54" y2="88"/>
+      </g>
+      <!-- Dunkelrote & graue Wartungsklappen -->
+      <polygon points="-86,-76 -42,-84 -36,-56 -80,-48" fill="#a85648" stroke-width="1.8"/>
+      <polygon points="62,-56 122,-42 114,-24 56,-36" fill="#a85648" stroke-width="1.8"/>
+      <polygon points="56,36 120,24 114,44 50,56" fill="#8c867c" stroke-width="1.8"/>
+      <!-- 6 runde Kühllüfter hinten -->
+      <g fill="#454a52" stroke-width="2">
+        <ellipse cx="-118" cy="-42" rx="13" ry="9"/><ellipse cx="-88" cy="-58" rx="13" ry="9"/>
+        <ellipse cx="-126" cy="2" rx="13" ry="9"/><ellipse cx="-112" cy="46" rx="13" ry="9"/>
+        <ellipse cx="-78" cy="64" rx="13" ry="9"/>
+      </g>
+
+      <!-- ZENTRALER GESCHÜTZTURM -->
+      <ellipse cx="-14" cy="0" rx="34" ry="24" fill="#d9d3c7" stroke-width="2.8"/>
+      <ellipse cx="-14" cy="-3" rx="18" ry="12" fill="#3a4554" stroke-width="2.2"/>
+      <line x1="-14" y1="-14" x2="-14" y2="8" stroke="#c2bbb0" stroke-width="2"/>
+      <line x1="-30" y1="-3" x2="2" y2="-3" stroke="#c2bbb0" stroke-width="2"/>
+
+      <!-- RUNDE RADARSCHÜSSEL OBEN LINKS-VORNE -->
+      <g transform="translate(24, -56)">
+        <line x1="0" y1="0" x2="8" y2="-24" stroke-width="4"/>
+        <ellipse cx="14" cy="-30" rx="22" ry="13" transform="rotate(-24 14 -30)" fill="#e8e2d5" stroke-width="2.6"/>
+        <circle cx="16" cy="-32" r="4" fill="#5c5750" stroke-width="1.6"/>
+      </g>
+    </g>
+    
+  </g>
+  </g>
+</svg>

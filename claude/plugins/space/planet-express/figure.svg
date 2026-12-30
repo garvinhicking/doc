@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a11-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a11-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a11-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a11-pe-mint" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a8ebd0"/>
+      <stop offset="55%" stop-color="#75cba8"/>
+      <stop offset="100%" stop-color="#489677"/>
+    </linearGradient>
+    <linearGradient id="a11-pe-dark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5db390"/>
+      <stop offset="100%" stop-color="#326e56"/>
+    </linearGradient>
+    <linearGradient id="a11-pe-glass" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff4a8"/>
+      <stop offset="65%" stop-color="#e8c858"/>
+      <stop offset="100%" stop-color="#b58d24"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a11-motion {
+  transform-origin: 256px 256px;
+  animation: a11-motion 2.8s ease-in-out infinite;
+}
+
+@keyframes a11-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-1.4deg); }
+  22%      { transform: translate(-3.5px, -7.0px) rotate(2.4deg); }
+  52%      { transform: translate(2.4px, 4.2px) rotate(-2.4deg); }
+  78%      { transform: translate(-1.8px, -3.1px) rotate(1.2deg); }
+}
+
+@keyframes a11-eng { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.38; } }
+[fill="#6be2ff"] { animation: a11-eng 0.65s ease-in-out infinite; }
+  ]]></style>
+  <g class="a11-motion">
+  <g transform="translate(257.12, 259.37) scale(-1.1217, 1.1217)" filter="url(#a11-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(4, 12) rotate(12)">
+      <!-- HINTERE SEITENFLOSSE (Far right wing) -->
+      <path d="M -52,-36 C -16,-112 32,-128 74,-114 C 54,-82 32,-54 4,-26 Z" fill="url(#a11-pe-dark)" stroke-width="3"/>
+      <ellipse cx="64" cy="-112" rx="18" ry="8" transform="rotate(-14 64 -112)" fill="#4c5661" stroke-width="2.4"/>
+
+      <!-- HINTERE DÜSE (Dunkle-Materie-Triebwerk links) -->
+      <path d="M -182,-26 C -196,-4 -194,22 -176,38 L -138,32 L -144,-24 Z" fill="#525c66" stroke-width="3.2"/>
+      <ellipse cx="-180" cy="6" rx="12" ry="30" fill="#232830" stroke-width="2.6"/>
+      <ellipse cx="-180" cy="6" rx="6" ry="16" fill="#6be2ff" stroke="none" opacity="0.8"/>
+
+      <!-- GROSSE RÜCKENFLOSSE (Shark-fin) -->
+      <path d="M -154,-22 C -144,-104 -102,-142 -42,-148 C -66,-98 -54,-56 -16,-44 Z" fill="url(#a11-pe-mint)" stroke-width="3.2"/>
+      <path d="M -144,-34 C -130,-90 -96,-122 -58,-132" fill="none" stroke="#d94238" stroke-width="8"/>
+      <path d="M -144,-34 C -130,-90 -96,-122 -58,-132" fill="none" stroke="#17141d" stroke-width="1.8"/>
+
+      <!-- KNUBBELIGER AERODYNAMISCHER HAUPTRUMPF -->
+      <path d="M -154,-24 C -98,-64 46,-74 148,-30 C 194,-10 206,16 176,38 C 122,74 -64,74 -154,32 Z" fill="url(#a11-pe-mint)" stroke-width="3.6"/>
+      <!-- Schatten-Unterbau + Schraffur -->
+      <path d="M -150,18 C -60,52 114,50 184,18 C 188,26 184,34 176,38 C 122,74 -64,74 -154,32 Z" fill="url(#a11-pe-dark)" stroke="none"/>
+      <path d="M -150,18 C -60,52 114,50 184,18 C 188,26 184,34 176,38 C 122,74 -64,74 -154,32 Z" fill="url(#a11-hatch)" stroke="none"/>
+
+      <!-- IKONISCHER ROTER RENNSTREIFEN -->
+      <path d="M -154,-2 C -62,18 76,20 182,8 L 176,24 C 72,36 -66,34 -154,14 Z" fill="#d94238" stroke-width="2.4"/>
+
+      <!-- RUNDES GELB LEUCHTENDES COCKPIT-FENSTER -->
+      <path d="M 68,-46 C 122,-46 168,-26 182,0 C 154,12 106,12 68,0 C 56,-14 56,-34 68,-46 Z" fill="url(#a11-pe-glass)" stroke-width="3"/>
+      <!-- Cockpit-Streben -->
+      <path d="M 116,-40 L 122,8 M 150,-28 L 154,6" stroke="#17141d" stroke-width="2.6"/>
+      <path d="M 80,-34 Q 108,-36 134,-26" fill="none" stroke="#ffffff" stroke-width="3.5" opacity="0.75"/>
+
+      <!-- BULLAUGEN AN DER SEITE -->
+      <circle cx="-18" cy="-8" r="10" fill="#ffef99" stroke-width="2.4"/>
+      <circle cx="14" cy="-8" r="10" fill="#ffef99" stroke-width="2.4"/>
+
+      <!-- ROTER LASER-GESCHÜTZTURM OBEN AUF DEM DACH -->
+      <g transform="translate(30, -64)">
+        <ellipse cx="0" cy="8" rx="22" ry="12" fill="#d94238" stroke-width="2.6"/>
+        <path d="M -14,6 A 14,14 0 0,1 14,6 Z" fill="#f05a50" stroke-width="2.4"/>
+        <line x1="12" y1="-2" x2="46" y2="-10" stroke="#17141d" stroke-width="5.5"/>
+        <line x1="12" y1="-2" x2="46" y2="-10" stroke="#cfd6de" stroke-width="2.5"/>
+      </g>
+
+      <!-- VORDERE SEITENFLOSSE (Near left wing, geschwungen nach vorne-unten) -->
+      <path d="M -118,22 C -144,74 -116,122 -52,134 C -46,96 -42,58 -24,34 Z" fill="url(#a11-pe-mint)" stroke-width="3.4"/>
+      <path d="M -118,22 C -144,74 -116,122 -52,134 C -68,94 -76,56 -64,28 Z" fill="url(#a11-hatch)" stroke="none"/>
+      <!-- Dunkle Landefuß-Kapsel an Flügelspitze -->
+      <ellipse cx="-68" cy="128" rx="26" ry="11" transform="rotate(14 -68 128)" fill="#525c66" stroke-width="2.8"/>
+      <ellipse cx="-48" cy="132" rx="7" ry="6" fill="#d94238" stroke-width="2"/>
+    </g>
+    
+  </g>
+  </g>
+</svg>

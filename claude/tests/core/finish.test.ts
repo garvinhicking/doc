@@ -34,8 +34,8 @@ describe('the last step of a visit', () => {
     const d = new Driver(3, ['broken']).ready();
     const i = d.s.teeth.findIndex((t) => t.problem);
     // The last step is a plain one here, so the finger simply rests until it is done.
-    Object.assign(d.s.teeth[i]!, { problem: 'gums', step: 1 });
-    d.do({ type: 'takeTool', tool: 'mouthwash' });
+    Object.assign(d.s.teeth[i]!, { problem: 'plaque', step: 2 });
+    d.do({ type: 'takeTool', tool: 'shower' });
     const p = toScenePoint(d.tooth(i), d.s.patient.head);
     d.wait(12, () => d.game.dispatch({ type: 'pointer', ...p, down: true }));
     expect(d.has('finishing')).toBe(true);

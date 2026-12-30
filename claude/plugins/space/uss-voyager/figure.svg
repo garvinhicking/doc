@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a09-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a09-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a09-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a09-voy-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e3eaf2"/>
+      <stop offset="58%" stop-color="#b9c6d4"/>
+      <stop offset="100%" stop-color="#8796a6"/>
+    </linearGradient>
+    <linearGradient id="a09-voy-side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9aa8b8"/>
+      <stop offset="100%" stop-color="#5d6a78"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a09-motion {
+  transform-origin: 256px 256px;
+  animation: a09-motion 4.6s ease-in-out infinite;
+}
+
+@keyframes a09-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-0.5deg); }
+  30%      { transform: translate(-3.0px, -5.5px) rotate(1.2deg); }
+  65%      { transform: translate(3.0px, 4.7px) rotate(-1.2deg); }
+}
+
+@keyframes a09-warp { 0%, 100% { opacity: 1; } 50% { opacity: 0.52; } }
+[stroke="#6be2ff"], [fill="#7ee6ff"] { animation: a09-warp 1.9s ease-in-out infinite; }
+  ]]></style>
+  <g class="a09-motion">
+  <g transform="translate(244.95, 264.04) scale(-1.0047, 1.0047)" filter="url(#a09-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, 8) rotate(12)">
+      <!-- HINTERER KLAPP-PYLON & WARPGONDEL (Starboard / far) -->
+      <polygon points="-132,-26 -112,-76 -90,-72 -106,-22" fill="url(#a09-voy-side)" stroke-width="2.8"/>
+      <path d="M -204,-68 L -78,-92 C -68,-92 -66,-82 -74,-78 L -198,-52 Z" fill="url(#a09-voy-side)" stroke-width="3"/>
+      <polygon points="-86,-90 -68,-88 -72,-78 -88,-78" fill="#e0463c" stroke-width="2"/>
+      <line x1="-188" y1="-62" x2="-92" y2="-81" stroke="#6be2ff" stroke-width="4.2"/>
+
+      <!-- NAHTLOSER LÖFFELFÖRMIGER RUMPF (Unterkante) -->
+      <path d="M -178,-8 L -58,-18 C 36,-46 154,-28 206,12 L 206,24 C 154,66 36,68 -64,34 L -178,16 Z" fill="url(#a09-voy-side)" stroke-width="3.2"/>
+      <path d="M -178,-8 L -58,-18 C 36,-46 154,-28 206,12 L 206,24 C 154,66 36,68 -64,34 L -178,16 Z" fill="url(#a09-hatch)" stroke="none"/>
+
+      <!-- KOMPAKTER BLAUER DEFLEKTOR UNTER DER NASE -->
+      <ellipse cx="146" cy="36" rx="18" ry="8" transform="rotate(-14 146 36)" fill="#2d74b8" stroke-width="2.4"/>
+      <ellipse cx="147" cy="36" rx="10" ry="4.5" transform="rotate(-14 147 36)" fill="#7ee6ff" stroke-width="1.2"/>
+
+      <!-- OBERSEITE: IKONISCHE SPITZE TROPFEN-UNTERTASSE + HECK -->
+      <path d="M -178,-8 L -64,-24 C 18,-62 146,-46 206,12 C 148,54 22,54 -64,22 L -178,6 Z" fill="url(#a09-voy-top)" stroke-width="3.4"/>
+      <!-- Phaser-Streifen & Rumpf-Konturen -->
+      <path d="M 16,-36 C 88,-42 154,-20 188,12 C 150,40 84,42 12,26" fill="none" stroke="#758494" stroke-width="3"/>
+      <path d="M -166,-4 L -56,-14 L 44,-14 L 44,14 L -56,12 L -166,2 Z" fill="#ced8e3" stroke-width="2"/>
+      <!-- Erhöhte Brücke & Sensor-Dom -->
+      <ellipse cx="52" cy="-6" rx="34" ry="16" fill="#eef4fa" stroke-width="2.4"/>
+      <ellipse cx="56" cy="-8" rx="16" ry="7" fill="#b9c6d4" stroke-width="2"/>
+      <!-- Warme Fenster -->
+      <path d="M 18,32 Q 108,42 178,16" fill="none" stroke="#ffcf56" stroke-width="2.4" stroke-dasharray="3 7"/>
+      <text x="0" y="0" transform="translate(114, 12) rotate(-4) scale(-1, 1)" font-family="sans-serif" font-size="10" font-weight="900" fill="#2c3540" stroke="none" text-anchor="middle">NCC-74656</text>
+
+      <!-- VORDERER KLAPP-PYLON (schräg nach vorne-unten/oben hochgeklappt) -->
+      <polygon points="-136,12 -106,16 -124,62 -152,58" fill="url(#a09-voy-top)" stroke-width="2.8"/>
+
+      <!-- VORDERE WARPGONDEL (Port / near) -->
+      <path d="M -212,60 L -78,34 C -64,34 -62,48 -72,54 L -206,80 Z" fill="url(#a09-voy-top)" stroke-width="3.2"/>
+      <path d="M -206,72 L -72,46 L -72,54 L -206,80 Z" fill="url(#a09-hatch)" stroke="none"/>
+      <polygon points="-86,36 -66,38 -70,52 -88,50" fill="#e0463c" stroke-width="2.2"/>
+      <line x1="-194" y1="68" x2="-92" y2="47" stroke="#6be2ff" stroke-width="5"/>
+    </g>
+    
+  </g>
+  </g>
+</svg>

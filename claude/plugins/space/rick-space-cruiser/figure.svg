@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a20-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a20-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a20-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a20-rm-hull" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c4cdd6"/>
+      <stop offset="58%" stop-color="#919ca8"/>
+      <stop offset="100%" stop-color="#5d6670"/>
+    </linearGradient>
+    <linearGradient id="a20-rm-can" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#b4bec9"/>
+      <stop offset="100%" stop-color="#69727d"/>
+    </linearGradient>
+    <linearGradient id="a20-rm-dome" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e3f7ff"/>
+      <stop offset="55%" stop-color="#9cd8f0"/>
+      <stop offset="100%" stop-color="#5b9ab5"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a20-motion {
+  transform-origin: 256px 256px;
+  animation: a20-motion 2.5s ease-in-out infinite;
+}
+
+@keyframes a20-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-1.7deg); }
+  22%      { transform: translate(-4.5px, -8.0px) rotate(2.8deg); }
+  52%      { transform: translate(3.1px, 4.8px) rotate(-2.8deg); }
+  78%      { transform: translate(-2.2px, -3.6px) rotate(1.4deg); }
+}
+
+@keyframes a20-flame {
+  0%, 100% { transform: translateX(0px); opacity: 1; }
+  35%      { transform: translateX(-6px); opacity: 0.72; }
+  70%      { transform: translateX(-2px); opacity: 0.94; }
+}
+@keyframes a20-portal { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+[fill="#ff9d2e"], [fill="#fff4b8"] { animation: a20-flame 0.26s ease-in-out infinite; }
+[fill="#78ff4d"] { animation: a20-portal 1.5s ease-in-out infinite; }
+  ]]></style>
+  <g class="a20-motion">
+  <g transform="translate(236.54, 253.95) scale(-1.0242, 1.0242)" filter="url(#a20-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(8, 12) rotate(8)">
+      <!-- HINTERE MÜLLTONNEN-TRIEBWERKSGONDEL (rechts-oben hinten) -->
+      <g transform="translate(-88, -86) rotate(-14)">
+        <path d="M -38,-14 L -88,-24 L -62,-4 L -94,10 L -56,16 L -34,14 Z" fill="#ff9d2e" stroke-width="2.4"/>
+        <rect x="-38" y="-22" width="68" height="44" rx="5" fill="url(#a20-rm-can)" stroke-width="3"/>
+        <line x1="-22" y1="-22" x2="-22" y2="22" stroke-width="2"/>
+        <line x1="-4" y1="-22" x2="-4" y2="22" stroke-width="2"/>
+        <line x1="14" y1="-22" x2="14" y2="22" stroke-width="2"/>
+        <ellipse cx="-38" cy="0" rx="7" ry="22" fill="#3a414a" stroke-width="2.2"/>
+      </g>
+
+      <!-- UNTERBAU DER SCHROTT-UNTERTASSE -->
+      <ellipse cx="14" cy="24" rx="164" ry="74" fill="#636c75" stroke-width="3.4"/>
+      <ellipse cx="14" cy="24" rx="164" ry="74" fill="url(#a20-hatch)" stroke="none"/>
+
+      <!-- HAUPTKÖRPER (zusammengezimmerte graue Untertasse) -->
+      <ellipse cx="14" cy="6" rx="168" ry="76" fill="url(#a20-rm-hull)" stroke-width="3.6"/>
+      <!-- Zickzack-Flicken & Nieten -->
+      <polygon points="86,-36 138,-20 124,10 74,-6" fill="#7d8794" stroke-width="2.2"/>
+      <polygon points="-96,26 -42,46 -56,64 -108,44" fill="#adb7c2" stroke-width="2.2"/>
+      <!-- Grünes Portal-Fluid-Röhrchen an der Seite -->
+      <rect x="64" y="42" width="46" height="12" rx="6" transform="rotate(-14 64 42)" fill="#78ff4d" stroke-width="2.2"/>
+
+      <!-- GROSSE RUNDE GLASKUPPEL -->
+      <path d="M -88,-6 C -88,-126 116,-126 116,-6 A 102,42 0 0,1 -88,-6 Z" fill="url(#a20-rm-dome)" stroke-width="3.6"/>
+      <!-- Armaturenbrett & Lenkrad drinnen! -->
+      <path d="M -68,-6 Q 14,22 96,-6" fill="none" stroke="#454d57" stroke-width="8"/>
+      <ellipse cx="48" cy="-16" rx="16" ry="11" transform="rotate(-14 48 -16)" fill="none" stroke="#22272e" stroke-width="4"/>
+      <circle cx="10" cy="-12" r="5" fill="#d94238" stroke-width="1.6"/>
+      <circle cx="-12" cy="-10" r="5" fill="#78ff4d" stroke-width="1.6"/>
+      <!-- Comic-Glanz auf der Kuppel -->
+      <path d="M -54,-52 C -32,-92 34,-98 68,-74" fill="none" stroke="#ffffff" stroke-width="6" opacity="0.72"/>
+
+      <!-- ZWEI SCHIEFE AUFGEKLEBTE SCHEINWERFER VORNE RECHTS -->
+      <g transform="translate(154, 18)">
+        <ellipse cx="0" cy="-12" rx="14" ry="18" transform="rotate(14)" fill="#757f8a" stroke-width="2.6"/>
+        <ellipse cx="5" cy="-12" rx="9" ry="13" transform="rotate(14)" fill="#fff29e" stroke-width="2"/>
+        <ellipse cx="-16" cy="24" rx="15" ry="19" transform="rotate(14)" fill="#757f8a" stroke-width="2.6"/>
+        <ellipse cx="-11" cy="24" rx="10" ry="14" transform="rotate(14)" fill="#fff29e" stroke-width="2"/>
+      </g>
+
+      <!-- VORDERE VERZINKTE MÜLLTONNEN-TRIEBWERKSGONDEL (links-unten vorne!) -->
+      <g transform="translate(-118, 62) rotate(12)">
+        <!-- Flamme -->
+        <path d="M -42,-16 L -102,-24 L -70,-2 L -108,14 L -64,20 L -82,36 L -38,22 Z" fill="#ff9d2e" stroke-width="2.6"/>
+        <path d="M -40,-6 L -74,-4 L -56,8 L -78,16 L -40,14 Z" fill="#fff4b8" stroke="none"/>
+        <!-- Mülltonne -->
+        <rect x="-42" y="-26" width="84" height="54" rx="6" fill="url(#a20-rm-can)" stroke-width="3.2"/>
+        <rect x="-42" y="2" width="84" height="26" rx="4" fill="url(#a20-hatch)" stroke="none"/>
+        <!-- Wellblech-Rillen -->
+        <line x1="-22" y1="-26" x2="-22" y2="28" stroke-width="2.2"/>
+        <line x1="0" y1="-26" x2="0" y2="28" stroke-width="2.2"/>
+        <line x1="22" y1="-26" x2="22" y2="28" stroke-width="2.2"/>
+        <!-- Offene Düse hinten -->
+        <ellipse cx="-42" cy="1" rx="8" ry="27" fill="#2e343d" stroke-width="2.6"/>
+        <!-- Befestigungs-Klammer -->
+        <polygon points="10,-28 32,-44 48,-36 28,-22" fill="#525c66" stroke-width="2.4"/>
+      </g>
+    </g>
+    
+  </g>
+  </g>
+</svg>

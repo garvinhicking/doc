@@ -1,15 +1,17 @@
 import type { Look } from './look';
+import type { Past } from './recent';
 import { Rng } from './rng';
 import { type Head, createHead } from './salon-head';
+import { Seats, copyOf, isHead, isListOf, readSeats } from './seats';
 import { STEADY_SECONDS, STEP } from './stepper';
 
 /** The practice for tummy troubles. Coordinates are those of the scene, the belly is round `BELLY`. */
 export const BELLY = { x: 0, y: 560, rx: 330, ry: 262 } as const;
 /** Where food goes in. */
 export const MOUTH = { x: 0, y: 236 } as const;
-export const BELLY_TOOLS = ['stethoscope', 'xray', 'massage', 'meter', 'rod', 'foam', 'plum', 'tea', 'bottle'] as const;
+export const BELLY_TOOLS = ['stethoscope', 'xray', 'massage', 'meter', 'rod', 'foam', 'plum', 'tea', 'bottle', 'juice', 'balloon'] as const;
 export type BellyTool = (typeof BELLY_TOOLS)[number];
-export const TROUBLES = ['bloat', 'swallowed', 'heartburn', 'blocked', 'rumble'] as const;
+export const TROUBLES = ['bloat', 'swallowed', 'heartburn', 'blocked', 'rumble', 'breath'] as const;
 export type TroubleId = (typeof TROUBLES)[number];
 export const ITEMS = ['duck', 'key', 'spoon', 'marble', 'robot'] as const;
 
@@ -32,6 +34,8 @@ export const CURES: Record<TroubleId, { at: Point; steps: readonly TroubleStep[]
   heartburn: { at: STOMACH, steps: [{ tool: 'stethoscope', way: 'hold', amount: 2 }, { tool: 'foam', way: 'spots', amount: 0.45 }] },
   blocked: { at: { x: 160, y: 650 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 2 }, { tool: 'plum', way: 'feed', amount: 3 }, { tool: 'massage', way: 'circle', amount: 2 }] },
   rumble: { at: { x: -30, y: 680 }, steps: [{ tool: 'stethoscope', way: 'hold', amount: 2 }, { tool: 'tea', way: 'feed', amount: 1 }, { tool: 'bottle', way: 'hold', amount: 2.4 }] },
+  // Nothing to be heard: a sip, and then what is breathed out tells it.
+  breath: { at: MOUTH, steps: [{ tool: 'juice', way: 'feed', amount: 2 }, { tool: 'balloon', way: 'hold', amount: 2.2 }] },
 };
 /** The wind comes out below. */
 export const EXIT: Point = { x: 0, y: 790 };
@@ -66,6 +70,8 @@ export type BellyCommand =
   | { type: 'help'; steady?: boolean }
   /** Three people for the waiting room; the choice comes with the next patient. */
   | { type: 'invite' }
+  | { type: 'everybodyOut' }
+  | { type: 'seat'; seats: unknown }
   | { type: 'nextPatient'; guest?: number };
 
 export type BellyEvent =
@@ -156,6 +162,9 @@ export function placeOf(t: DeepReadonly<Trouble>): Point {
   return at;
 }
 
+export interface BellyGuest { head: Head; ids: TroubleId[] }
+const readGuest = ({ head, ids }: Record<string, unknown>): BellyGuest | null => (isHead(head) && isListOf(TROUBLES, ids) ? { head, ids: ids as TroubleId[] } : null);
+
 export class Belly {
   private readonly data: BellyState;
   private readonly rng: Rng;
@@ -173,9 +182,17 @@ export class Belly {
   private finger: Point | null = null;
   private byFinger = false;
   private readonly wanted: readonly TroubleId[] | undefined;
+  private readonly past: Past | undefined;
+  private readonly seats = new Seats<BellyGuest>();
+  /** Complaints of somebody who was sent here. */
+  private first: readonly TroubleId[] | undefined;
 
-  constructor(seed: number, options: { troubles?: readonly TroubleId[]; alone?: boolean } = {}) {
+  private readonly ready: boolean;
+
+  constructor(seed: number, options: { troubles?: readonly TroubleId[]; alone?: boolean; past?: Past; /** Nothing hurts: it begins with getting ready for the race. */ ready?: boolean } = {}) {
+    this.ready = options.ready ?? false;
     this.wanted = options.troubles;
+    this.past = options.past;
     const holder = { rngState: seed >>> 0 };
     const head = createHead(new Rng(holder));
     this.data = {
@@ -199,6 +216,38 @@ export class Belly {
     this.events.push(event);
   }
 
+  /** The waiting room, to be kept on the device. */
+  get waiting(): unknown { return this.seats.list; }
+
+  private fillSeats(): void {
+    const s = this.data;
+    s.guests = this.seats.fill((others) => this.createGuest(others));
+  }
+
+  private createGuest(others: readonly BellyGuest[]): BellyGuest {
+    const s = this.data;
+    const ids = this.complaints(s.troubles.map((t) => t.id), s.patient + 1, others);
+    // Everybody has another main complaint.
+    const fresh = TROUBLES.find((id) => !others.some((g) => g.ids[0] === id) && !ids.includes(id));
+    if (fresh && others.some((g) => g.ids[0] === ids[0])) ids[0] = fresh;
+    return { head: createHead(this.rng, (others.at(-1) ?? s).head.look as Look), ids };
+  }
+
+  /** Somebody for the hospital's waiting room. */
+  newcomer(level: BellyState['level']): BellyGuest {
+    this.data.level = level;
+    return this.createGuest([]);
+  }
+
+  /** Before the start: this one is the first patient. Returns whether they can be treated here. */
+  admit(card: unknown): boolean {
+    const [guest] = readSeats([copyOf(card)], readGuest);
+    if (this.data.phase !== 'title' || !guest) return false;
+    this.data.head = guest.head;
+    this.first = guest.ids;
+    return true;
+  }
+
   private enter(phase: BellyState['phase']): void {
     this.data.phase = phase;
     this.data.since = this.data.time;
@@ -210,26 +259,29 @@ export class Belly {
       case 'start':
         if (s.phase !== 'title') return;
         s.level = command.level;
-        return this.welcome([]);
+        this.welcome([], this.ready ? [] : this.first);
+        if (this.ready) this.enter('prep');
+        return;
       case 'level': s.level = command.level; return;
       case 'nextPatient': {
         if (s.phase !== 'done') return;
         s.patient++;
         const before = s.troubles.map((t) => t.id);
         const guest = s.guests[command.guest ?? -1];
+        if (guest) this.seats.take(guest);
         s.guests = [];
         s.head = guest?.head ?? createHead(this.rng, s.head.look as Look);
         return this.welcome(before, guest?.ids);
       }
       case 'invite':
         if (s.phase !== 'done' || s.guests.length) return;
-        for (let previous = s.head.look as Look; s.guests.length < 3; previous = s.guests.at(-1)!.head.look) {
-          const ids = this.complaints(s.troubles.map((t) => t.id), s.patient + 1);
-          // Everybody has another main complaint.
-          const fresh = TROUBLES.find((id) => !s.guests.some((g) => g.ids[0] === id) && !ids.includes(id));
-          if (fresh && s.guests.some((g) => g.ids[0] === ids[0])) ids[0] = fresh;
-          s.guests.push({ head: createHead(this.rng, previous), ids });
-        }
+        return this.fillSeats();
+      case 'everybodyOut':
+        if (!s.guests.length) return;
+        this.seats.clear();
+        return this.fillSeats();
+      case 'seat':
+        this.seats.put(readSeats(command.seats, readGuest));
         return;
       case 'takeTool':
         if (s.phase !== 'treat' || !BELLY_TOOLS.includes(command.tool) || s.tool.active === command.tool) return;
@@ -250,9 +302,9 @@ export class Belly {
     }
   }
 
-  private complaints(before: readonly TroubleId[], patient: number): TroubleId[] {
+  private complaints(before: readonly TroubleId[], patient: number, others: readonly BellyGuest[] = []): TroubleId[] {
     const count = this.data.level === 'easy' ? Math.min(2, patient) : this.rng.int(2, 3);
-    let ids = [...(this.wanted ?? this.rng.shuffle(TROUBLES).slice(0, count))];
+    let ids = [...(this.wanted ?? (this.past?.behind(others.flatMap((g) => g.ids), before, others.map((g) => g.ids[0]!)).order(this.rng, TROUBLES) ?? this.rng.shuffle(TROUBLES)).slice(0, count))];
     // Not the same complaints twice in a row.
     if (!this.wanted && ids.length === before.length && ids.every((id) => before.includes(id))) ids = [TROUBLES.find((id) => !before.includes(id))!, ...ids.slice(1)];
     return ids;
@@ -447,7 +499,8 @@ export class Belly {
   private listen(x: number, y: number): void {
     const s = this.data;
     if (!onBelly(x, y, 1.05)) return;
-    const all = s.troubles.filter((t) => !t.solved).map((t) => ({ t, near: Math.max(0, 1 - Math.hypot(CURES[t.id].at.x - x, CURES[t.id].at.y - y) / EARSHOT) }));
+    // Breath is not to be heard in the belly.
+    const all = s.troubles.filter((t) => !t.solved && t.id !== 'breath').map((t) => ({ t, near: Math.max(0, 1 - Math.hypot(CURES[t.id].at.x - x, CURES[t.id].at.y - y) / EARSHOT) }));
     // What has been found already keeps quiet as long as there is something new.
     const fresh = all.filter(({ t }) => t.step === 0);
     // Two in the same place: the one that can be found by listening.

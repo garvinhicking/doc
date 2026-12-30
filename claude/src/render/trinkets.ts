@@ -60,7 +60,7 @@ export class FallingTrinkets {
       }
     } else if (what === 'earring') this.add((g) => drawEarring(g, look.earrings, [0, -26], 1), x, y, x < 0 ? 90 : -90, -340);
     else this.add((g) => {
-      for (const [color, width] of [[INK, 18], [GOLD, 8]] as const) g.moveTo(16, -12).arc(0, 0, 20, -0.7, Math.PI + 0.7).stroke({ color, width, cap: 'round' });
+      for (const [color, width] of [[INK, 18], [GOLD, 8]] as const) g.beginPath().arc(0, 0, 20, -0.7, Math.PI + 0.7).stroke({ color, width, cap: 'round' });
     }, x, y, 110, -380);
   }
 

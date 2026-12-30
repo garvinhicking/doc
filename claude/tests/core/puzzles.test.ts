@@ -1,3 +1,4 @@
+import { LAB_GAMES } from '../../src/core/lab';
 import { describe, expect, it } from 'vitest';
 import { Belly, TROUBLES } from '../../src/core/belly';
 import { Clinic } from '../../src/core/clinic';
@@ -6,6 +7,7 @@ import { type Exercise, Game } from '../../src/core/game';
 import { GREETING_IDS, SETUPS } from '../../src/core/greetings';
 import { isChild } from '../../src/core/look';
 import { BEAUTY_GAMES, CLINIC_PLANS, PUZZLES, PUZZLE_PROFESSIONS, markOf } from '../../src/core/puzzles';
+import { RIDES } from '../../src/core/ride';
 import { Salon } from '../../src/core/salon';
 import type { Head } from '../../src/core/salon-head';
 import { OBSTACLES } from '../../src/core/obstacles';
@@ -81,8 +83,8 @@ describe('all puzzles', () => {
     for (const id of SURPRISE_IDS) expect(ids).toContain(`dentist/surprise-${id}`);
     for (const id of TROUBLES) expect(ids).toContain(`race/${id}`);
     for (const [name, plan] of Object.entries(CLINIC_PLANS)) for (const id of Object.keys(plan.ailments)) expect(ids).toContain(`${name}/${id}`);
-    for (const who of ['race/race', 'ent/finale', 'skin/finale', 'optics/finale', 'beauty/finale']) expect(ids).toContain(who);
-    expect(of('finale').flatMap(([, { game }]) => game ?? [])).toEqual([...BEAUTY_GAMES]);
+    for (const who of ['race/race', 'race/prep', 'ent/finale', 'skin/finale', 'optics/finale', 'beauty/finale', 'neuro/finale']) expect(ids).toContain(who);
+    expect(of('finale').flatMap(([, { game }]) => game ?? [])).toEqual(['prep', ...RIDES, ...LAB_GAMES, ...BEAUTY_GAMES]);
     // Whatever customers of the hair salon ask for.
     const known = new Set(of('wish').map(([, { wish }]) => keyOf(wish)));
     for (let seed = 1; seed <= 400; seed++) { const salon = new Salon(seed); salon.dispatch({ type: 'start', level: 'tricky' }); for (const { wish } of salon.state.wishes) expect(known).toContain(keyOf(wish as Wish)); }

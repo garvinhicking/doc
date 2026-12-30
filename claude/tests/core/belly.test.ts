@@ -13,7 +13,8 @@ const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
 
 describe('troubles', () => {
   it.each(TROUBLES)('%s sits in the belly and is cured step by step', (id) => {
-    expect(onBelly(CURES[id].at.x, CURES[id].at.y, 0.9)).toBe(true);
+    // Only breath is measured at the mouth.
+    expect(onBelly(CURES[id].at.x, CURES[id].at.y, 0.9)).toBe(id !== 'breath');
     const belly = begin([id]);
     cureAll(belly);
     const events = belly.drainEvents();
@@ -217,5 +218,15 @@ describe('visit', () => {
     belly.dispatch({ type: 'takeTool', tool: 'drill' as never });
     belly.dispatch({ type: 'pointer', x: NaN, y: 0, down: true });
     expect(JSON.stringify(belly.state)).toBe(before);
+  });
+  it('can begin with getting ready for the race when nothing hurts', () => {
+    for (const level of ['easy', 'tricky'] as const) {
+      const b = new Belly(5, { ready: true });
+      b.dispatch({ type: 'start', level });
+      expect([b.state.phase, b.state.troubles.length, b.state.prep.step]).toEqual(['prep', 0, 0]);
+      b.drainEvents();
+      prepareAll(b);
+      expect(b.drainEvents().map((e) => (e.type === 'prepared' ? e.step : e.type))).toEqual(['cheeks', 'gel', 'light', 'raceReady']);
+    }
   });
 });

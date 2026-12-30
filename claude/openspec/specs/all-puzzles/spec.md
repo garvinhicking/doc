@@ -14,7 +14,7 @@ Das Hauptmenü MUST unten rechts ein kleines Sternsymbol haben, das den Modus �
 - **THEN** erscheint ein Puzzle, das sofort gespielt werden kann
 
 ### Requirement: Alle Aufgaben
-Kein Minispiel und keine Aktion mit eigenem Ziel MUST in dieser Übersicht fehlen: Zahnprobleme, jedes Minispiel unter der Lupe, Hindernisse im Mund, Lampen, Lätzchen, Zahnspiegel, Begrüßungen, Überraschungen, Frisörwünsche, Bauchbeschwerden, alle Fälle der übrigen Berufe, das Rennen und die Schlussspiele. Jedes Puzzle MUST für sich allein lösbar sein und nur diese Aufgabe stellen.
+Kein Minispiel und keine Aktion mit eigenem Ziel MUST in dieser Übersicht fehlen: Zahnprobleme, jedes Minispiel unter der Lupe, Hindernisse im Mund, Lampen, Lätzchen, Zahnspiegel, Begrüßungen, Überraschungen, Frisörwünsche, Bauchbeschwerden, alle Fälle der übrigen Berufe, das Rennen, die Rettungsfahrten und die Schlussspiele. Jedes Puzzle MUST für sich allein lösbar sein und nur diese Aufgabe stellen.
 
 #### Scenario: Neue Aufgabe
 - **WHEN** ein Beruf eine Aufgabe dazubekommt
@@ -27,6 +27,10 @@ Kein Minispiel und keine Aktion mit eigenem Ziel MUST in dieser Übersicht fehle
 #### Scenario: Überraschung endet von allein
 - **WHEN** die Keime in der Übung entkommen
 - **THEN** kommen sie wieder, bis sie gefangen sind
+
+#### Scenario: Rettungsfahrt missglückt
+- **WHEN** der Patient in der Übung zum Engel wird
+- **THEN** gilt das Puzzle nicht als gelöst, und die Fahrt kann neu beginnen
 
 ### Requirement: Leiste
 Unter dem Spiel MUST eine Leiste Beruf und Name des Puzzles zeigen und dabei nichts vom Spiel verdecken. Das Spiel MUST wie beim jeweiligen Beruf aussehen und sich so bedienen lassen. Pfeile unten links und unten rechts MUST zum vorigen und nächsten Puzzle wechseln, am Ende geht es vorn weiter.
@@ -63,3 +67,40 @@ Gelöste Puzzles MUST auf dem Gerät gespeichert bleiben. Ein Häkchen MUST NOT 
 #### Scenario: Neue Bilder
 - **WHEN** eine neue Fassung nur Aussehen, Texte oder Orte ändert
 - **THEN** bleiben alle Häkchen
+
+### Requirement: Link
+Eine Adresse mit `?puzzle=` und der festen Kennung MUST dieses Puzzle ohne Umweg öffnen. Eine unbekannte Kennung MUST zum Startbild führen. „Hauptmenü“ MUST auch von dort zum Startbild führen.
+
+#### Scenario: Ass Zero verlinkt
+- **WHEN** die Adresse mit `?puzzle=race/race` geöffnet wird
+- **THEN** beginnt „Ass Zero“, und die Leiste zeigt seinen Namen
+
+#### Scenario: Unbekannte Kennung
+- **WHEN** es die Kennung nicht gibt
+- **THEN** erscheint das Startbild
+
+#### Scenario: Weiterblättern nach einem Link
+- **WHEN** nach dem Öffnen über einen Link weitergeblättert und neu geladen wird
+- **THEN** erscheint das zuletzt gezeigte Puzzle, und die Adresse passt dazu
+
+### Requirement: Ass Zero mit Vorbereitung
+Neben dem reinen Rennen MUST es einen Eintrag geben, der ohne Bauchbeschwerden mit dem Auseinanderziehen der Backen beginnt. Danach MUST Gleitgel, Licht und das Rennen folgen. Als gelöst gilt er erst nach dem Rennen.
+
+#### Scenario: Öffnen
+- **WHEN** `?puzzle=race/prep` geöffnet wird
+- **THEN** ist das Auseinanderziehen der Backen der erste Schritt
+
+#### Scenario: Vorbereitet
+- **WHEN** das Licht an ist
+- **THEN** beginnt „Ass Zero“ mit demselben Patienten
+
+### Requirement: Links zum Teilen
+Am Ende der Liste MUST ein aufklappbarer Abschnitt die Adresse des Startbilds und jedes Puzzles zeigen, jeweils mit einem Knopf zum Teilen. Er MUST das Teilen-Menü des Geräts öffnen oder, wenn es keines gibt, den Link kopieren und das anzeigen. Die Adressen MUST NOT andere Zusätze der eigenen Adresse enthalten.
+
+#### Scenario: Ohne Teilen-Menü
+- **WHEN** „Teilen“ angetippt wird und das Gerät kein Teilen-Menü hat
+- **THEN** ist der Link kopiert, und der Knopf sagt „Kopiert!“
+
+#### Scenario: Abgebrochen
+- **WHEN** das Teilen-Menü geschlossen wird, ohne zu teilen
+- **THEN** wird nichts kopiert

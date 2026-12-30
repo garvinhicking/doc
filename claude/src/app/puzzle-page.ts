@@ -1,10 +1,13 @@
 import { PUZZLE_PROFESSIONS, type Puzzle, type PuzzleProfession } from '../core/puzzles';
 import { DOCTOR_NAMES, puzzleName } from '../render/puzzle-names';
 import type { PuzzleBook } from './puzzle-book';
+import { linkTo, share } from './share';
 
 export interface PuzzleHost {
   /** Puts this puzzle on the screen, in place of whatever is there. */
   show(puzzle: Puzzle): void;
+  /** Told every time one is done, also when it was solved before. */
+  played(puzzle: Puzzle): void;
   sound: { swish(): void; fanfare(): void };
 }
 export interface PuzzlePage {
@@ -13,6 +16,8 @@ export interface PuzzlePage {
   /** The list lies above the game. */
   readonly open: boolean;
   next(): void;
+  /** Opens the one with this id, as in a link; returns whether there is one. */
+  start(id: string): boolean;
   /** Told for every frame whether the current puzzle is done. */
   solved(done: boolean): void;
 }
@@ -74,6 +79,38 @@ export function setupPuzzlePage(book: PuzzleBook, host: PuzzleHost): PuzzlePage 
       });
       box.append(heading, group);
     }
+    const links = document.createElement('details');
+    links.className = 'links';
+    links.innerHTML = '<summary>Links zum Teilen</summary><p class="said" role="status"></p><ul></ul>';
+    links.addEventListener('toggle', () => { const all = links.querySelector('ul')!; if (links.open && !all.childElementCount) buildLinks(all); });
+    box.append(links);
+  };
+
+  /** At the end of the list: the address of every puzzle, to open or to send to somebody. Built when it is unfolded. */
+  const buildLinks = (box: HTMLElement): void => {
+    const add = (name: string, id?: string): void => {
+      const url = linkTo(location.href, id);
+      const row = document.createElement('li');
+      const link = Object.assign(document.createElement('a'), { href: url });
+      link.append(Object.assign(document.createElement('b'), { textContent: name }), Object.assign(document.createElement('small'), { textContent: id ? `?puzzle=${id}` : 'Startbild' }));
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Teilen' });
+      button.setAttribute('aria-label', `${name} teilen`);
+      button.addEventListener('click', () => {
+        void share(`Doktor Sloppy: ${name}`, url).then((how) => {
+          if (how === 'failed') { window.prompt('Link zum Kopieren:', url); return; }
+          if (how !== 'copied') return;
+          // The label of the button hides its text from whoever has the page read out.
+          const said = box.parentElement!.querySelector('.said')!;
+          button.textContent = 'Kopiert!';
+          said.textContent = `Link zu ${name} kopiert`;
+          setTimeout(() => { button.textContent = 'Teilen'; said.textContent = ''; }, 1600);
+        });
+      });
+      row.append(link, button);
+      box.append(row);
+    };
+    add('Doktor Sloppy');
+    for (const puzzle of puzzles) add(`${DOCTOR_NAMES[puzzle.profession]}: ${puzzleName(puzzle)}`, puzzle.id);
   };
 
   tick.innerHTML = TICK;
@@ -91,10 +128,16 @@ export function setupPuzzlePage(book: PuzzleBook, host: PuzzleHost): PuzzlePage 
     get current() { return puzzles[at] ?? null; },
     get open() { return !list.hidden; },
     next: () => go(at + 1),
+    start: (id) => {
+      const index = puzzles.findIndex((p) => p.id === id);
+      if (index >= 0) go(index);
+      return index >= 0;
+    },
     solved: (done) => {
       const puzzle = puzzles[at];
       if (!puzzle || !done || bar.classList.contains('fresh')) return;
       bar.classList.add('fresh');
+      host.played(puzzle);
       if (book.solve(puzzle)) host.sound.fanfare();
       refresh();
     },

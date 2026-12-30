@@ -13,6 +13,7 @@ const DONE: Record<ProblemId, readonly [one: string, many: string]> = {
   dryLips: ['Lippen eingecremt', '× Lippen eingecremt'], chappedLips: ['Lippen gerettet', '× Lippen gerettet'], carrot: ['1 ganze Möhre befreit', 'Möhren befreit'],
   fishbone: ['1 Fischgräte gezogen', 'Fischgräten gezogen'], icicle: ['1 Eiszapfen getaut', 'Eiszapfen getaut'], goldTooth: ['Holz raus, Gold rein', '× Holz raus, Gold rein'],
   dull: ['Alle Zähne geputzt', '× alle Zähne geputzt'], yellow: ['Alle Zähne gebleicht', '× alle Zähne gebleicht'],
+  bite: ['1 Biss eingestellt', '× Biss eingestellt'],
   brokenFang: ['1 Eckzahn repariert', 'Eckzähne repariert'],
 };
 

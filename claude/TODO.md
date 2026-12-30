@@ -9,6 +9,15 @@ Reihenfolge der Berufe. Vorschläge liegen in `openspec/changes/`.
 5. Hautarzt mit „Plopp-Parade“: fertig
 6. Augen-Werkstatt mit „Brillen-Alarm“: fertig
 7. Schönheitschirurg mit „Falten-Flucht“, „Körperpumpe“ und vier Knautsch-Minispielen: fertig
+8. Neurologe mit „Gedankenblitz“: fertig
+9. Kinderarzt mit dem großen Kinder-Check, nur in der Klinik: fertig
+
+## Iterationen aus der Recherche vom 29.12.2026: alle fertig
+
+1. Neurologe mit EEG, Reflexen, Seiltanz-Test, Fühltest, Sprachtest, Grimassen und Gedankenblitz
+2. Blutlabor beim Unfallchirurgen: zählen, färben, Blutgruppe („Klumpen-Party“), Formen fotografieren, Gerinnungsnetz, Fett-Taxis, Blutsenkung, Blutzucker, Teststreifen
+3. Übrige Untersuchungen: Lunge abhören, Lungentest, Fieber, Hörtest mit Knopf, Trommelfell-Test, Geschmackstest, Rachenabstrich, 3D-Sehtest, Gesichtsfeld, Allergietest, Fußabdruck, Haarlupe, Bissprobe
+4. Großer Kinder-Check in der Klinik, MRT, Atemtest
 
 ## Später
 

@@ -11,13 +11,13 @@ const MUSIC_VOICED = 0.12;
 /** Music steps back while a tool runs. */
 const MUSIC_DUCKED = 0.12;
 
-/** All sounds are synthesised, no samples. */
 interface Loop {
   gain: GainNode;
   tune: (load: number) => void;
   stop: () => void;
 }
 
+/** All sounds are synthesised, except for the recorded voices, see clips.ts. */
 export class Sound {
   private ctx: BaseAudioContext | null = null;
   private music!: GainNode;
@@ -32,6 +32,10 @@ export class Sound {
   private voiced = false;
   private noise!: AudioBuffer;
   private readonly loops = new Map<LoopTool, Loop>();
+  /** The recorded voice: the latest wish, what is playing, and when it is over (`Infinity` while it loads). */
+  private clipTurn = 0;
+  private clipNode: AudioBufferSourceNode | null = null;
+  private clipUntil = 0;
 
   /** Must be called from a user gesture. Tests pass an offline context. */
   unlock(offline?: BaseAudioContext): void {
@@ -52,8 +56,55 @@ export class Sound {
     if (this.mode === 'off') this.sleep();
   }
 
+  /** Whether the browser lets anything be heard yet. */
+  get audible(): boolean { return this.ctx?.state === 'running'; }
+
+  /** A recorded voice is on. */
+  get talking(): boolean { return this.audible && this.mode !== 'off' && this.ctx!.currentTime < this.clipUntil; }
+
+  /** Plays a recording after `delay` seconds. Before the first touch it waits until sound is allowed. */
+  async clip(url: string, delay = 0): Promise<void> {
+    const { ctx } = this;
+    if (!ctx || this.mode === 'off') return;
+    const turn = ++this.clipTurn;
+    const from = ctx.currentTime + delay;
+    this.clipNode?.stop();
+    this.clipNode = null;
+    this.clipUntil = Infinity;
+    try {
+      const answer = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
+      const buffer = await ctx.decodeAudioData(await answer.arrayBuffer());
+      if (turn !== this.clipTurn) return;
+      // Recordings differ in loudness; quiet ones are lifted.
+      let peak = 0.03;
+      for (const v of buffer.getChannelData(0)) peak = Math.max(peak, Math.abs(v));
+      const level = ctx.createGain();
+      level.gain.value = 1.5 / peak;
+      const node = ctx.createBufferSource();
+      node.buffer = buffer;
+      node.connect(level).connect(this.out);
+      const start = Math.max(from, ctx.currentTime);
+      node.start(start);
+      this.clipNode = node;
+      this.clipUntil = start + buffer.duration;
+    } catch (error) {
+      console.warn('Clip:', error);
+      if (turn === this.clipTurn) this.clipUntil = 0;
+    }
+  }
+
+  /** Nothing is made up for later. */
+  private dropClip(): void {
+    this.clipTurn++;
+    this.clipNode?.stop();
+    this.clipNode = null;
+    this.clipUntil = 0;
+  }
+
   /** Music steps back while somebody speaks. */
-  duckForVoice(speaking: boolean): void {
+  duckForVoice(reading: boolean): void {
+    const speaking = reading || this.talking;
     if (this.voiced === speaking) return;
     this.voiced = speaking;
     if (this.ctx && this.mode === 'all') this.music.gain.setTargetAtTime(speaking ? MUSIC_VOICED : MUSIC_LEVEL, this.ctx.currentTime, speaking ? 0.08 : 0.4);
@@ -61,6 +112,7 @@ export class Sound {
 
   setMode(mode: SoundMode): void {
     this.mode = mode;
+    if (mode === 'off') this.dropClip();
     if (this.ctx) this.out.gain.setTargetAtTime(mode === 'off' ? 0 : 0.5, this.ctx.currentTime, 0.02);
     this.sleep();
   }
@@ -356,6 +408,8 @@ export class Sound {
   fart(): void { [0, 0.09, 0.17, 0.27, 0.4].forEach((t, i) => this.note(150 - i * 14, 78 - i * 5, 0.13 + i * 0.02, 'sawtooth', 0.34, t)); this.rumble(300, 0.5, 0.6, 0); }
   snip(): void { this.rumble(5200, 0.05, 0.6, 0); this.note(2600, 1500, 0.05, 'triangle', 0.3); this.rumble(6400, 0.05, 0.5, 0.07); this.note(1900, 2900, 0.04, 'triangle', 0.2, 0.07); }
   put(): void { this.note(520, 180, 0.11, 'triangle', 0.75); this.note(2100, 1900, 0.18, 'sine', 0.16, 0.02); }
+  /** A soft tone for the ear: 0 low to 1 high, 0 quiet to 1 loud. Never as loud as anything else. */
+  hum(pitch: number, loud: number): void { const f = 240 * 2 ** (pitch * 2); this.note(f, f, 0.24, 'sine', 0.07 + loud * 0.13); }
   /** Closer is higher. */
   ping(near: number): void { this.note(620 + near * 900, 620 + near * 900, 0.07, 'sine', 0.3); }
   hot(): void { this.rumble(4200, 0.6, 0.6, 0); this.note(900, 240, 0.4, 'sawtooth', 0.12); }
@@ -365,6 +419,15 @@ export class Sound {
   step(): void { [784, 1047].forEach((f, i) => this.note(f, f, 0.16, 'triangle', 0.35, i * 0.08)); }
   sneeze(pitch: number): void { this.voice([pitch * 1.3, pitch * 1.9, pitch * 0.8], [Sound.A, Sound.I, Sound.O], 0.1, 0.9); this.rumble(2400, 0.5, 1, 0.12); this.rumble(700, 0.7, 0.9, 0.16); }
   /** A skin that is tuned well */
+  /** Somebody knocks on a big barrel. */
+  tock(): void { this.note(300, 210, 0.07, 'square', 0.22); this.rumble(900, 0.05, 0.6, 0); }
+  /** Something soft and sticky gives way. */
+  squish(): void { this.rumble(520, 0.1, 0.7, 0); this.note(210, 95, 0.12, 'sine', 0.4); this.note(520, 260, 0.06, 'triangle', 0.14, 0.05); }
+  /** Everybody shouts hurray and claps. */
+  cheer(): void {
+    for (const p of [210, 300, 420]) this.voice([p, p * 1.5, p * 1.45, p * 1.05, p * 1.6, p * 1.5], [Sound.O, Sound.A, Sound.A, Sound.O, Sound.A, Sound.A], 0.19, 0.3);
+    for (let i = 0; i < 14; i++) this.rumble(1500 + (i % 4) * 420, 0.05, 0.7, 0.1 + i * 0.11);
+  }
   drum(): void { this.note(196, 98, 0.3, 'sine', 0.8); this.note(392, 330, 0.12, 'triangle', 0.25); }
   /** Cow, cat, owl and frog. */
   animal(which: number): void {
@@ -392,6 +455,11 @@ export class Sound {
   twang(): void { [620, 880, 540, 760, 480].forEach((f, i) => this.note(f, f * 0.7, 0.11, 'sawtooth', 0.22 - i * 0.03, i * 0.07)); this.rumble(2600, 0.06, 0.8, 0); }
   /** A strip that comes off in one go. */
   rip(): void { for (let i = 0; i < 7; i++) this.rumble(2200 + i * 520, 0.05, 0.75, i * 0.028); this.note(420, 1700, 0.2, 'sawtooth', 0.1); }
+  bell(): void { for (const t of [0, 0.16, 0.32, 0.48]) this.note(1760, 1740, 0.3, 'sine', 0.22, t); }
+  croak(): void { for (const t of [0, 0.3]) for (let i = 0; i < 6; i++) this.note(170 + i * 14, 120, 0.035, 'sawtooth', 0.22, t + i * 0.034); }
+  /** A cat on the piano */
+  tinkle(): void { [523, 587, 659, 494, 784, 740, 1047].forEach((f, i) => this.note(f, f, 0.2, 'triangle', 0.32, i * 0.085)); }
+  cuckoo(): void { for (const t of [0, 0.75]) { this.note(784, 780, 0.22, 'sine', 0.4, t); this.note(622, 618, 0.34, 'sine', 0.4, t + 0.28); } }
   healed(): void { [784, 988, 1175, 1568].forEach((f, i) => this.note(f, f * 1.005, 0.3, 'triangle', 0.32, i * 0.075)); }
 
   party(): void {

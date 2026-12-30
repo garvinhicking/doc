@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a15-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a15-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a15-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a15-td-front" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2e65b8"/>
+      <stop offset="65%" stop-color="#1d4685"/>
+      <stop offset="100%" stop-color="#122d59"/>
+    </linearGradient>
+    <linearGradient id="a15-td-side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1a3d75"/>
+      <stop offset="100%" stop-color="#0d2142"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a15-motion {
+  transform-origin: 256px 256px;
+  animation: a15-motion 4.4s ease-in-out infinite;
+}
+
+@keyframes a15-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-2.8deg); opacity: 1; }
+  25%      { transform: translate(-2.5px, -7.5px) rotate(2.0deg); opacity: 0.90; }
+  50%      { transform: translate(1.5px, 3.0px) rotate(2.8deg); opacity: 0.84; }
+  75%      { transform: translate(2.5px, -3.8px) rotate(-1.7deg); opacity: 0.95; }
+}
+
+@keyframes a15-lamp { 0%, 100% { opacity: 1; } 50% { opacity: 0.22; } }
+[fill="#fff3a8"] { animation: a15-lamp 1.6s ease-in-out infinite; }
+[stroke="#ffe785"] { animation: a15-lamp 1.6s ease-in-out infinite; }
+  ]]></style>
+  <g class="a15-motion">
+  <g transform="translate(261.07, 269.19) scale(-1.0144, 1.0144)" filter="url(#a15-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, 8) rotate(-8)">
+      <!-- SOCKEL (Stepped plinth) -->
+      <polygon points="-122,126 12,174 126,126 -8,84" fill="#183a6e" stroke-width="3.2"/>
+      <polygon points="-122,126 12,174 12,192 -122,144" fill="#1d4685" stroke-width="3.2"/>
+      <polygon points="12,174 126,126 126,144 12,192" fill="#102952" stroke-width="3.2"/>
+
+      <!-- HAUPTKÖRPER FRONT-LINKS (mit Doppeltüren) -->
+      <polygon points="-108,-118 10,-78 10,164 -108,122" fill="url(#a15-td-front)" stroke-width="3.4"/>
+      <!-- Mittellinie der Doppeltür -->
+      <line x1="-49" y1="-98" x2="-49" y2="143" stroke-width="2.6"/>
+
+      <!-- RECHTE SEITENWAND (im Schatten) -->
+      <polygon points="10,-78 112,-118 112,122 10,164" fill="url(#a15-td-side)" stroke-width="3.4"/>
+      <polygon points="10,-78 112,-118 112,122 10,164" fill="url(#a15-hatch)" stroke="none"/>
+      <line x1="61" y1="-98" x2="61" y2="143" stroke-width="2.4"/>
+
+      <!-- LEUCHTENDE FENSTER (Front-Links) -->
+      <polygon points="-92,-88 -58,-76 -58,-28 -92,-40" fill="#ffe785" stroke-width="2.4"/>
+      <polygon points="-40,-70 -6,-58 -6,-10 -40,-22" fill="#ffe785" stroke-width="2.4"/>
+      <!-- Sprossen Front-Fenster -->
+      <g stroke="#ffffff" stroke-width="2">
+        <line x1="-75" y1="-82" x2="-75" y2="-34"/><line x1="-92" y1="-64" x2="-58" y2="-52"/>
+        <line x1="-23" y1="-64" x2="-23" y2="-16"/><line x1="-40" y1="-46" x2="-6" y2="-34"/>
+      </g>
+
+      <!-- LEUCHTENDE FENSTER (Rechte Seite) -->
+      <polygon points="24,-58 54,-70 54,-22 24,-10" fill="#f0cf65" stroke-width="2.4"/>
+      <polygon points="68,-76 98,-88 98,-40 68,-28" fill="#f0cf65" stroke-width="2.4"/>
+      <g stroke="#d8e3f2" stroke-width="1.8">
+        <line x1="39" y1="-64" x2="39" y2="-16"/><line x1="24" y1="-34" x2="54" y2="-46"/>
+        <line x1="83" y1="-82" x2="83" y2="-34"/><line x1="68" y1="-52" x2="98" y2="-64"/>
+      </g>
+
+      <!-- WEISSES "PULL TO OPEN" SCHILD + TÜR-PANEELE -->
+      <polygon points="-90,-18 -60,-8 -60,26 -90,16" fill="#f5f3ea" stroke-width="2"/>
+      <line x1="-84" y1="-4" x2="-66" y2="2" stroke="#17141d" stroke-width="1.6"/>
+      <line x1="-84" y1="5" x2="-66" y2="11" stroke="#17141d" stroke-width="1.6"/>
+      <!-- Eingelassene Tür-Kassetten -->
+      <polygon points="-38,0 -8,10 -8,44 -38,34" fill="#173a70" stroke-width="2"/>
+      <polygon points="-90,34 -60,44 -60,78 -90,68" fill="#173a70" stroke-width="2"/>
+      <polygon points="-38,52 -8,62 -8,96 -38,86" fill="#173a70" stroke-width="2"/>
+      <polygon points="24,10 54,-2 54,32 24,44" fill="#112b54" stroke-width="2"/>
+      <polygon points="68,-8 98,-20 98,14 68,26" fill="#112b54" stroke-width="2"/>
+      <polygon points="24,62 54,50 54,84 24,96" fill="#112b54" stroke-width="2"/>
+      <polygon points="68,44 98,32 98,66 68,78" fill="#112b54" stroke-width="2"/>
+      <!-- Silberner Türgriff -->
+      <circle cx="-41" cy="18" r="3.5" fill="#d9e2ec" stroke-width="1.5"/>
+
+      <!-- POLICE BOX SCHILDKASTEN OBEN -->
+      <polygon points="-116,-142 12,-98 12,-72 -116,-116" fill="#142d59" stroke-width="3.2"/>
+      <polygon points="12,-98 120,-142 120,-116 12,-72" fill="#0d1e3d" stroke-width="3.2"/>
+      <text x="0" y="5" transform="translate(-52, -107) skewY(19) scale(-1, 1)" font-family="sans-serif" font-size="13.5" font-weight="900" fill="#ffffff" stroke="none" text-anchor="middle" letter-spacing="1.2">POLICE BOX</text>
+      <text x="0" y="5" transform="translate(66, -107) skewY(-22) scale(-1, 1)" font-family="sans-serif" font-size="12.5" font-weight="900" fill="#d8e3f2" stroke="none" text-anchor="middle" letter-spacing="1">POLICE BOX</text>
+
+      <!-- STUFENDACH & LEUCHTLATERNE -->
+      <polygon points="-116,-142 4,-182 120,-142 12,-98" fill="#2c60b0" stroke-width="3.2"/>
+      <polygon points="-86,-148 4,-176 92,-148 10,-116" fill="#1e498c" stroke-width="2.6"/>
+      <!-- Laterne oben -->
+      <rect x="-12" y="-204" width="24" height="32" rx="3" fill="#fff3a8" stroke-width="2.8"/>
+      <line x1="-4" y1="-204" x2="-4" y2="-172" stroke-width="1.8"/>
+      <line x1="4" y1="-204" x2="4" y2="-172" stroke-width="1.8"/>
+      <polygon points="-18,-204 0,-218 18,-204" fill="#1d4685" stroke-width="2.6"/>
+      <!-- Comic-Leuchtstrahlen um die Laterne -->
+      <g stroke="#ffe785" stroke-width="2.4">
+        <line x1="0" y1="-230" x2="0" y2="-222"/>
+        <line x1="-28" y1="-202" x2="-20" y2="-198"/>
+        <line x1="28" y1="-202" x2="20" y2="-198"/>
+        <line x1="-22" y1="-220" x2="-16" y2="-214"/>
+        <line x1="22" y1="-220" x2="16" y2="-214"/>
+      </g>
+    </g>
+    
+  </g>
+  </g>
+</svg>

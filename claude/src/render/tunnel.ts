@@ -1,7 +1,6 @@
 import { type Container, Graphics } from 'pixi.js';
-import type { ReadonlyRaceState } from '../core/race';
-import { pieceAt } from '../core/race';
-import { type Section, TUBE } from '../core/race-track';
+import { type ReadonlyRaceState, pieceAt } from '../core/race';
+import { PIECE, type Section, TUBE } from '../core/race-track';
 import { INK, mix } from './ink';
 
 /** Bigger is a longer lens. */
@@ -10,8 +9,7 @@ const FOCUS = 520;
 export const BEHIND = 13;
 const NEAREST = 2.2;
 const BAND = 4;
-/** Bands of the wall; far away two are drawn as one. */
-const CLOSE = 20;
+/** Bands of the wall. */
 const BANDS = 46;
 const SIDES = 24;
 /** How strongly bends show. */
@@ -19,6 +17,8 @@ const BEND = 0.0105;
 /** Middle of the tunnel on the screen. */
 export const MIDDLE = 450;
 export const SIGHT = BANDS * BAND;
+/** So far the light moves on the screen for one unit across, if the eye follows it by this share. */
+export const reachOf = (lead: number): number => ((TUBE * FOCUS) / BEHIND) * (1 - lead);
 
 const DEEP = 0x2b0b33;
 const WALLS: Record<Section, { wall: number; alt: number; fold: number; spot: number }> = {
@@ -39,6 +39,9 @@ function wide(section: Section, z: number, angle: number): number {
 }
 const foldEvery: Record<Section, number> = { colon: 6, gut: 3, stomach: 9, gullet: 12 };
 
+/** Above 0 if the three points go round like the sides of a ring. */
+const turn = (a: readonly [number, number], b: readonly [number, number], c: readonly [number, number]): number => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+
 export interface Projection {
   x: number;
   y: number;
@@ -53,6 +56,7 @@ export class Tunnel {
   private readonly wall = new Graphics();
   /** Where the middle of the tunnel is, `BAND` units apart, seen from the eye. */
   private readonly middles: { z: number; x: number; y: number }[] = [];
+  private track: ReadonlyRaceState['track'] | null = null;
   private eye = { x: 0, y: 0, z: 0 };
 
   constructor(parent: Container) {
@@ -65,38 +69,38 @@ export class Tunnel {
     this.eye = { x: eyeX * TUBE, y: eyeY * TUBE, z: eyeZ };
     const first = Math.floor((eyeZ + NEAREST) / BAND);
     this.middles.length = 0;
-    let [x, y, dx, dy] = [0, 0, 0, 0];
-    for (let k = 0; k <= BANDS + 1; k++) {
-      const z = (first + k) * BAND;
-      this.middles.push({ z, x, y });
-      // Up to the ball everything is straight, so what one steers is what one sees.
-      if (z < eyeZ + BEHIND) continue;
-      const { bendX, bendY } = pieceAt(track, z);
-      dx += bendX * BEND * BAND;
-      dy += bendY * BEND * BAND;
-      x += dx * BAND;
-      y += dy * BAND;
-    }
+    this.track = track;
+    for (let k = 0; k <= BANDS; k++) this.middles.push({ z: (first + k) * BAND, ...this.middleAt((first + k) * BAND) });
     const g = this.wall.clear();
     // Far away it is dark.
-    const end = this.ring(BANDS, 1);
+    const end = this.ring(BANDS, 1, track);
     g.poly(end.flat()).fill(DEEP);
-    const cuts: number[] = [];
-    for (let k = 0; k < BANDS; k += k < CLOSE || (first + k) % 2 ? 1 : 2) cuts.push(k);
-    cuts.push(BANDS);
-    for (let c = cuts.length - 2; c >= 0; c--) {
-      const [k, next] = [cuts[c]!, cuts[c + 1]!];
+    for (let k = BANDS - 1; k >= 0; k--) {
       const near = this.middles[k]!;
-      if (this.middles[next]!.z <= -4 || near.z >= track.length) continue;
+      if (this.middles[k + 1]!.z <= -4 || near.z >= track.length) continue;
       const { section } = pieceAt(track, near.z + 1);
       const { wall, alt, fold, spot } = WALLS[section];
       const every = foldEvery[section];
       const index = first + k;
-      const folded = Array.from({ length: next - k }, (_, i) => index + i).some((i) => ((i % every) + every) % every === 0);
-      const dim = (color: number): number => mix(color, DEEP, Math.min(1, (k / BANDS) ** 0.62 * 1.04));
-      const outer = this.ring(k, 1.004, section);
-      const inner = this.ring(next, 0.985, section);
+      const folded = ((index % every) + every) % every === 0;
+      // By distance and not by number, or the colours would jump with every new band.
+      const dark = Math.min(1, (Math.max(0, near.z - eyeZ) / (SIGHT - BAND * 2)) ** 0.62 * 1.04);
+      const dim = (color: number): number => mix(color, DEEP, dark);
+      const outer = this.ring(k, 1.004, track);
+      const inner = this.ring(k + 1, 0.985, track);
+      // In a bend the far ring sticks out of the near one. As one shape that would be filled wrongly.
+      const crossed = outer.map((a, i) => {
+        const [b, c, d] = [outer[(i + 1) % SIDES]!, inner[(i + 1) % SIDES]!, inner[i]!];
+        return turn(a, b, c) <= 0 || turn(a, c, d) <= 0;
+      });
       const patch = (from: number, to: number, color: number): void => {
+        if (crossed.slice(from, to).includes(true)) {
+          for (let i = from; i < to; i++) {
+            const [a, b, c, d] = [outer[i]!, outer[(i + 1) % SIDES]!, inner[(i + 1) % SIDES]!, inner[i]!];
+            for (const [p, q, r] of [[a, b, c], [a, c, d]] as const) if (Math.abs(turn(p, q, r)) > 0.01) g.poly([...p, ...q, ...r]).fill(color);
+          }
+          return;
+        }
         const points: number[] = [];
         for (let i = from; i <= to; i++) points.push(...outer[i % SIDES]!);
         for (let i = to; i >= from; i--) points.push(...inner[i % SIDES]!);
@@ -119,12 +123,14 @@ export class Tunnel {
     }
   }
 
-  private ring(k: number, more: number, section: Section = 'colon'): [number, number][] {
+  private ring(k: number, more: number, track: ReadonlyRaceState['track']): [number, number][] {
     const m = this.middles[k]!;
     const zoom = FOCUS / Math.max(NEAREST * 0.6, m.z - this.eye.z);
+    // Where two sections meet both have the same ring, so there is no gap.
+    const [before, after] = [pieceAt(track, m.z - 1).section, pieceAt(track, m.z + 1).section];
     return Array.from({ length: SIDES }, (_, i) => {
       const angle = (i / SIDES) * Math.PI * 2;
-      const r = wide(section, m.z, angle) * TUBE * more;
+      const r = ((wide(before, m.z, angle) + wide(after, m.z, angle)) / 2) * TUBE * more;
       return [(m.x + Math.cos(angle) * r - this.eye.x) * zoom, MIDDLE + (m.y + Math.sin(angle) * r - this.eye.y) * zoom];
     });
   }
@@ -138,12 +144,20 @@ export class Tunnel {
     return { x: (at.x + x * TUBE - this.eye.x) * zoom, y: MIDDLE + (at.y + y * TUBE - this.eye.y) * zoom, scale: TUBE * zoom, depth };
   }
 
+  /** How far the bends have moved the tunnel aside. Up to the ball everything is straight, so what one steers is what one sees. */
   private middleAt(z: number): { x: number; y: number } {
-    const first = this.middles[0]!;
-    const at = Math.min(this.middles.length - 1.001, Math.max(0, (z - first.z) / BAND));
-    const [a, b] = [this.middles[Math.floor(at)]!, this.middles[Math.floor(at) + 1]!];
-    const t = at % 1;
-    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    const from = this.eye.z + BEHIND;
+    let [x, y] = [0, 0];
+    // Every piece adds its share exactly, so nothing jumps however the eye moves.
+    for (let a = from; a < z && this.track; ) {
+      const b = Math.min(z, (Math.floor(a / PIECE + 1e-9) + 1) * PIECE);
+      const { bendX, bendY } = pieceAt(this.track, (a + b) / 2);
+      const share = (((z - a) ** 2 - (z - b) ** 2) / 2) * BEND;
+      x += bendX * share;
+      y += bendY * share;
+      a = b;
+    }
+    return { x, y };
   }
 
   /** Whether the wall of a bend hides this point. */

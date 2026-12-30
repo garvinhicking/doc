@@ -125,7 +125,7 @@ export class ToolArt implements Art {
       case 'xray':
         for (let i = 0; i < 3 && working; i++) {
           const r = 20 + ((time * 90 + i * 26) % 78);
-          g.moveTo(-r * 0.7, -14 - r * 0.7).arc(0, -14, r, -Math.PI * 0.75, -Math.PI * 0.25).stroke({ color: 0x7dffb0, width: 8 });
+          g.beginPath().arc(0, -14, r, -Math.PI * 0.75, -Math.PI * 0.25).stroke({ color: 0x7dffb0, width: 8 });
         }
         break;
       case 'loupe':

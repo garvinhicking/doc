@@ -2,23 +2,28 @@ import { BEAUTY } from './beauty';
 import { CURES, TROUBLES } from './belly';
 import type { Plan } from './clinic';
 import { PROBLEMS, type ProblemId } from './content';
+import { CHECKUP } from './checkup';
 import { ENT } from './ent';
 import { GREETING_IDS, type GreetingId, SETUPS, type Setup } from './greetings';
 import type { GameKind } from './minigame';
 import type { Thing } from './minigame-moves';
+import { NEURO } from './neuro';
 import { OBSTACLES, type ObstacleId } from './obstacles';
 import { OPTICS } from './optics';
 import type { Wish } from './salon-wishes';
 import { SKIN } from './skin';
 import { SURPRISE_IDS, type SurpriseId } from './surprises';
+import { LAB_GAMES, type LabGame } from './lab';
+import { RIDES, type RideKind } from './ride';
 import { TRAUMA } from './trauma';
 
 /** Every single task of every profession, to be leafed through one by one. */
-export const PUZZLE_PROFESSIONS = ['dentist', 'salon', 'race', 'trauma', 'ent', 'skin', 'optics', 'beauty'] as const;
+export const PUZZLE_PROFESSIONS = ['dentist', 'salon', 'race', 'trauma', 'ent', 'skin', 'optics', 'beauty', 'neuro', 'checkup'] as const;
 export type PuzzleProfession = (typeof PUZZLE_PROFESSIONS)[number];
 
 /** The little games that take turns after a visit to the beauty surgeon; the first one always opens. */
 export const BEAUTY_GAMES = ['wrinkles', 'pump', 'lips', 'belt', 'cut', 'rubber'] as const;
+export type FinaleGame = BeautyGame | LabGame | RideKind | 'prep';
 export type BeautyGame = (typeof BEAUTY_GAMES)[number];
 
 export type PuzzleTask =
@@ -33,7 +38,7 @@ export type PuzzleTask =
   /** A complaint of the clinics or the tummy practice. */
   | { kind: 'case'; case: string }
   /** The race or the little game after a visit; `game` if a profession has several. */
-  | { kind: 'finale'; game?: BeautyGame };
+  | { kind: 'finale'; game?: FinaleGame };
 
 export interface Puzzle {
   /** Never changes, ticks are stored under it. */
@@ -60,7 +65,7 @@ const WISHES: Readonly<Record<string, Wish>> = {
   shadow: { type: 'shadow', color: 0 }, liner: { type: 'liner' }, mascara: { type: 'mascara' }, blush: { type: 'blush', color: 0 }, lipstick: { type: 'lipstick', color: 0 },
   ring: { type: 'jewel', spot: 'nose', kind: 'ring', style: 0 }, stud: { type: 'jewel', spot: 'earLeft', kind: 'stud', style: 1 },
 };
-export const CLINIC_PLANS = { trauma: TRAUMA, ent: ENT, skin: SKIN, optics: OPTICS, beauty: BEAUTY } as const satisfies Record<string, Plan>;
+export const CLINIC_PLANS = { trauma: TRAUMA, ent: ENT, skin: SKIN, optics: OPTICS, beauty: BEAUTY, neuro: NEURO, checkup: CHECKUP } as const satisfies Record<string, Plan>;
 
 /** Short and always the same for the same rules. */
 export function markOf(rules: unknown): string {
@@ -89,11 +94,15 @@ export const PUZZLES: readonly Puzzle[] = [
   ...Object.entries(WISHES).map(([name, wish]) => puzzle('salon', name, { kind: 'wish', wish }, wish)),
   ...TROUBLES.map((id) => puzzle('race', id, { kind: 'case', case: id }, CURES[id].steps.map((s) => [s.tool, s.way]))),
   puzzle('race', 'race', { kind: 'finale' }, null),
+  // The same race, but it begins with getting ready.
+  puzzle('race', 'prep', { kind: 'finale', game: 'prep' }, null),
   ...Object.entries(CLINIC_PLANS as Record<keyof typeof CLINIC_PLANS, Plan>).flatMap(([name, plan]) => {
     const profession = name as keyof typeof CLINIC_PLANS;
     const cases = Object.entries(plan.ailments).map(([id, { moves }]) => puzzle(profession, id, { kind: 'case', case: id }, moves.map((m) => [m.tool, m.way, m.at.length, m.free ?? false, m.look ?? false])));
-    // The emergency room has its emergency instead of a little game.
     if (profession === 'beauty') return [...cases, ...BEAUTY_GAMES.map((game) => puzzle(profession, game === 'wrinkles' ? 'finale' : game, { kind: 'finale', game }, null))];
-    return profession === 'trauma' ? cases : [...cases, puzzle(profession, 'finale', { kind: 'finale' }, null)];
+    // A round through the stations ends with a full book of stamps.
+    if (profession === 'checkup') return cases;
+    if (profession === 'trauma') return [...cases, ...RIDES.map((game) => puzzle(profession, `ride-${game}`, { kind: 'finale', game }, null)), ...LAB_GAMES.map((game) => puzzle(profession, `lab-${game}`, { kind: 'finale', game }, null))];
+    return [...cases, puzzle(profession, 'finale', { kind: 'finale' }, null)];
   }),
 ];

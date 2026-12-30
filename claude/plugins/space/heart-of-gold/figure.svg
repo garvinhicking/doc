@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a23-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a23-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a23-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a23-hg-pearl" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#ebe8df"/>
+      <stop offset="100%" stop-color="#bdb8ab"/>
+    </linearGradient>
+    <linearGradient id="a23-hg-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff4a8"/>
+      <stop offset="48%" stop-color="#f2bf38"/>
+      <stop offset="100%" stop-color="#b57a14"/>
+    </linearGradient>
+    <radialGradient id="a23-hg-core" cx="45%" cy="40%" r="55%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="40%" stop-color="#ffe47a"/>
+      <stop offset="80%" stop-color="#f0a824"/>
+      <stop offset="100%" stop-color="#a8620c"/>
+    </radialGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a23-motion {
+  transform-origin: 256px 256px;
+  animation: a23-motion 4.6s ease-in-out infinite;
+}
+
+@keyframes a23-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-0.5deg); }
+  30%      { transform: translate(-3.0px, -5.5px) rotate(1.2deg); }
+  65%      { transform: translate(3.0px, 4.7px) rotate(-1.2deg); }
+}
+
+@keyframes a23-imp { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+[fill="#fff9c4"], [fill="#a8e8ff"], [stroke="#6be2ff"] { animation: a23-imp 1.5s ease-in-out infinite; }
+  ]]></style>
+  <g class="a23-motion">
+  <g transform="translate(258.14, 260.28) scale(1.0707)" filter="url(#a23-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, 10) rotate(-10)">
+      <!-- HINTERE SCHWEBE-FINNE / RETRO-FUTURISTISCHER HECKRING -->
+      <path d="M 68,-54 C 134,-94 186,-88 198,-52 C 204,-32 164,-10 112,-6 Z" fill="url(#a23-hg-pearl)" stroke-width="3.2"/>
+      <path d="M 96,-48 C 142,-72 178,-68 184,-46" fill="none" stroke="url(#a23-hg-gold)" stroke-width="6"/>
+
+      <!-- UNTERBAU / CHROME-KIEL -->
+      <path d="M -198,28 C -156,74 16,84 148,54 C 186,44 202,22 194,-2 L -198,12 Z" fill="#a8a499" stroke-width="3.4"/>
+      <path d="M -198,28 C -156,74 16,84 148,54 C 186,44 202,22 194,-2 L -198,12 Z" fill="url(#a23-hatch)" stroke="none"/>
+
+      <!-- GLATTER SCHNEEWEISSER HAUPTRUMPF ("Sleek Running Shoe") -->
+      <path d="M -204,16 C -196,-34 -116,-68 -24,-74 C 66,-80 144,-54 196,-8 C 204,12 184,38 136,48 C 14,72 -156,64 -204,16 Z" fill="url(#a23-hg-pearl)" stroke-width="3.6"/>
+
+      <!-- GOLDEN-CHAMPAIGN ZIERBAND & CYAN-IMPROBABILITÄTS-LINIE -->
+      <path d="M -194,16 C -106,46 66,46 184,6 L 178,20 C 60,58 -108,58 -190,28 Z" fill="url(#a23-hg-gold)" stroke-width="2.2"/>
+      <path d="M -154,14 Q 14,34 156,4" fill="none" stroke="#6be2ff" stroke-width="3.4" stroke-dasharray="14 8"/>
+
+      <!-- PANORAMA-BRÜCKENFENSTER VORNE LINKS -->
+      <path d="M -178,-6 C -144,-34 -88,-46 -34,-44 C -44,-18 -84,-4 -144,2 Z" fill="#2c4461" stroke-width="2.8"/>
+      <path d="M -156,-14 Q -114,-32 -66,-34" fill="none" stroke="#a6e2ff" stroke-width="3.2" opacity="0.8"/>
+
+      <!-- UNENDLICHER UNWAHRSCHEINLICHKEITS-ANTRIEB (Goldene Kuppel!) -->
+      <g transform="translate(26, -54)">
+        <ellipse cx="0" cy="14" rx="54" ry="22" fill="url(#a23-hg-gold)" stroke-width="2.8"/>
+        <path d="M -42,10 C -42,-48 42,-48 42,10 A 42,16 0 0,1 -42,10 Z" fill="url(#a23-hg-core)" stroke-width="3"/>
+        <ellipse cx="0" cy="-12" rx="34" ry="11" transform="rotate(-16 0 -12)" fill="none" stroke="#ffffff" stroke-width="2.4"/>
+        <ellipse cx="0" cy="-12" rx="22" ry="7" transform="rotate(18 0 -12)" fill="none" stroke="#6be2ff" stroke-width="2"/>
+        <path d="M 38,-40 L 40,-31 L 49,-29 L 40,-27 L 38,-18 L 36,-27 L 27,-29 L 36,-31 Z" fill="#fff9c4" stroke="#17141d" stroke-width="1.2"/>
+        <path d="M -44,-28 L -42,-21 L -35,-19 L -42,-17 L -44,-10 L -46,-17 L -53,-19 L -46,-21 Z" fill="#a8e8ff" stroke="#17141d" stroke-width="1.2"/>
+      </g>
+
+      <!-- VORDERE GESCHWUNGENE SCHWEBE-KAPSEL -->
+      <path d="M -32,36 C 18,38 78,28 118,12 L 106,46 C 64,62 12,68 -36,56 Z" fill="#f5f2e9" stroke-width="2.6"/>
+
+      <!-- "42" AUF DEM RUMPF -->
+      <text x="122" y="-10" transform="rotate(-14 122 -10)" font-family="sans-serif" font-size="22" font-weight="900" fill="#c98916" stroke="#17141d" stroke-width="1.2" text-anchor="middle">42</text>
+    </g>
+    
+  </g>
+  </g>
+</svg>

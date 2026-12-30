@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 170">
+  <!-- Boden ist die Unterkante, Blick nach links. Von hinten nach vorn gezeichnet. -->
+  <!-- Kugel: erst die Schattenfarbe mit Kontur, darauf die hellere Fläche -->
+  <circle cx="96" cy="94" r="71" fill="#cda87f" stroke="#1d1033" stroke-width="8"/>
+  <circle cx="90" cy="88" r="61" fill="#ffe9a0"/>
+  <!-- Krater -->
+  <ellipse cx="130" cy="62" rx="13" ry="10" fill="#e0b860" stroke="#1d1033" stroke-width="3"/>
+  <ellipse cx="136" cy="110" rx="18" ry="14" fill="#e0b860" stroke="#1d1033" stroke-width="3"/>
+  <ellipse cx="98" cy="146" rx="12" ry="9" fill="#e0b860" stroke="#1d1033" stroke-width="3"/>
+  <!-- Müde Augen, absichtlich verschieden groß -->
+  <circle cx="60" cy="88" r="17" fill="#ffffff" stroke="#1d1033" stroke-width="5"/>
+  <circle cx="92" cy="84" r="12" fill="#ffffff" stroke="#1d1033" stroke-width="5"/>
+  <circle cx="54" cy="93" r="5" fill="#1d1033"/>
+  <circle cx="89" cy="89" r="5" fill="#1d1033"/>
+  <path d="M41 80 L79 82 L77 74 L45 71 Z" fill="#1d1033"/>
+  <path d="M77 78 L107 76 L104 68 L80 70 Z" fill="#1d1033"/>
+  <!-- Gähnender Mund -->
+  <ellipse cx="74" cy="124" rx="10" ry="13" fill="#1d1033"/>
+  <!-- Schlafmütze -->
+  <path d="M36 50 Q70 14 124 18 Q164 24 184 56 Q150 40 118 44 Q76 46 36 50 Z" fill="#3a6bff" stroke="#1d1033" stroke-width="6"/>
+  <circle cx="184" cy="60" r="11" fill="#ffffff" stroke="#1d1033" stroke-width="5"/>
+</svg>

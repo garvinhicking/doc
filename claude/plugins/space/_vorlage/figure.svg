@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120">
+  <!-- Körper: Schattenfarbe mit Kontur, darauf die hellere Fläche -->
+  <path d="M10 60 Q40 15 110 20 Q175 25 190 60 Q175 95 110 100 Q40 105 10 60 Z" fill="#3f9450" stroke="#1d1033" stroke-width="7"/>
+  <path d="M16 57 Q44 20 108 24 Q166 28 180 56 Q164 84 106 88 Q46 92 16 57 Z" fill="#5fc04a"/>
+  <!-- Augen, absichtlich verschieden groß, Blick nach links -->
+  <circle cx="50" cy="50" r="14" fill="#ffffff" stroke="#1d1033" stroke-width="4"/>
+  <circle cx="78" cy="46" r="10" fill="#ffffff" stroke="#1d1033" stroke-width="4"/>
+  <circle cx="45" cy="51" r="5" fill="#1d1033"/>
+  <circle cx="75" cy="48" r="5" fill="#1d1033"/>
+  <!-- Mund und Noppen -->
+  <path d="M42 72 Q58 80 78 68 Q70 86 56 84 Z" fill="#1d1033"/>
+  <circle cx="118" cy="46" r="5" fill="#3f9450"/>
+  <circle cx="146" cy="62" r="5" fill="#3f9450"/>
+  <circle cx="116" cy="74" r="5" fill="#3f9450"/>
+</svg>

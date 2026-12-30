@@ -106,7 +106,7 @@ export class PatientView {
     lean(behind);
     lean(this.upper);
     this.hairWidth = look.shape.topWidth * SKULLS[look.shape.silhouette].hair;
-    this.head.addChild(behind, this.skull, this.cheeks, this.lather, this.mouth.view, this.beard, this.obstacle.view, this.upper, this.drips);
+    this.head.addChild(behind, this.skull, this.cheeks, this.lather, this.mouth.view, this.beard, this.mouth.glow, this.obstacle.view, this.upper, this.drips);
     this.head.pivot.set(NECK.x, NECK.y);
     // Children are narrower below the head, too.
     if (isChild(look.kind)) body.scale.x = 0.76;
@@ -424,7 +424,7 @@ export class PatientView {
     if (ringed) {
       // Open ring through one nostril.
       const [x, y] = [33 * big, 415 + 46 * big];
-      for (const [color, width] of [[INK, 14], [0xffd21f, 6]] as const) g.moveTo(x + Math.cos(-0.7) * 16, y + Math.sin(-0.7) * 16).arc(x, y, 16, -0.7, Math.PI + 0.7).stroke({ color, width, cap: 'round' });
+      for (const [color, width] of [[INK, 14], [0xffd21f, 6]] as const) g.beginPath().arc(x, y, 16, -0.7, Math.PI + 0.7).stroke({ color, width, cap: 'round' });
     }
   }
 

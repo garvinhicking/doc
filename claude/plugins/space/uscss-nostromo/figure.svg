@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a35-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a35-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a35-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a35-nos-hull" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c9ccc0"/>
+      <stop offset="55%" stop-color="#929689"/>
+      <stop offset="100%" stop-color="#5d6156"/>
+    </linearGradient>
+    <linearGradient id="a35-nos-dark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#767a6e"/>
+      <stop offset="100%" stop-color="#42453e"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a35-motion {
+  transform-origin: 256px 256px;
+  animation: a35-motion 6.8s ease-in-out infinite;
+}
+
+@keyframes a35-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-0.2deg); }
+  30%      { transform: translate(-2.0px, -3.5px) rotate(0.6deg); }
+  65%      { transform: translate(2.0px, 3.0px) rotate(-0.6deg); }
+}
+
+@keyframes a35-tug { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+[fill="#ffae33"], [fill="#6be2ff"] { animation: a35-tug 1.5s ease-in-out infinite; }
+  ]]></style>
+  <g class="a35-motion">
+  <g transform="translate(253.94, 258.06) scale(1.0291)" filter="url(#a35-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(0, 6) rotate(-10)">
+      <!-- HINTERE TRIEBWERKSGONDEL -->
+      <polygon points="36,-98 158,-108 176,-66 56,-54" fill="url(#a35-nos-dark)" stroke-width="3.2"/>
+      <ellipse cx="168" cy="-86" rx="12" ry="20" fill="#232830" stroke-width="2.6"/>
+      <ellipse cx="170" cy="-86" rx="6" ry="12" fill="#6be2ff" stroke="none"/>
+
+      <!-- HINTERER RECHTER BUG-AUSLEGER -->
+      <polygon points="-174,-52 -66,-68 -48,-36 -156,-20" fill="url(#a35-nos-dark)" stroke-width="3"/>
+      <polygon points="-174,-52 -156,-20 -156,-8 -174,-40" fill="#3a3d36" stroke-width="2.4"/>
+      <line x1="-166" y1="-34" x2="-122" y2="-40" stroke="#ffcf56" stroke-width="2.5" stroke-dasharray="4 4"/>
+
+      <!-- ZENTRALER INDUSTRIE-SCHLEPPER-RUMPF -->
+      <polygon points="-98,42 126,28 148,66 -74,78" fill="url(#a35-nos-dark)" stroke-width="3.4"/>
+      <polygon points="-98,42 126,28 148,66 -74,78" fill="url(#a35-hatch)" stroke="none"/>
+      <polygon points="-112,-46 118,-56 144,24 -94,40" fill="url(#a35-nos-hull)" stroke-width="3.6"/>
+      <polygon points="108,-36 196,-42 204,22 120,30" fill="#707569" stroke-width="3.4"/>
+      <ellipse cx="198" cy="-10" rx="14" ry="30" fill="#232830" stroke-width="2.8"/>
+      <ellipse cx="200" cy="-10" rx="8" ry="20" fill="#ffae33" stroke="none"/>
+      <ellipse cx="201" cy="-10" rx="4" ry="11" fill="#fff5b8" stroke="none"/>
+
+      <!-- BRÜCKEN-AUFBAU & SENSOR-TÜRME -->
+      <polygon points="-78,-62 24,-68 42,-28 -64,-22" fill="#d8dbd0" stroke-width="3"/>
+      <polygon points="-64,-22 42,-28 42,-12 -64,-6" fill="#767a6e" stroke-width="2.4"/>
+      <polygon points="-74,-52 -62,-24 -52,-26 -64,-54" fill="#ffcf56" stroke-width="2"/>
+      <line x1="-22" y1="-64" x2="-26" y2="-106" stroke-width="2.8"/>
+      <line x1="-4" y1="-64" x2="-4" y2="-92" stroke-width="2.4"/>
+      <rect x="48" y="-56" width="44" height="16" rx="2" fill="#5d6156" stroke-width="2.2"/>
+      <polygon points="-36,6 48,0 52,14 -32,20" fill="#d99a26" stroke-width="1.8"/>
+      <line x1="-20" y1="6" x2="-12" y2="18" stroke="#17141d" stroke-width="2.6"/>
+      <line x1="2" y1="4" x2="10" y2="16" stroke="#17141d" stroke-width="2.6"/>
+      <line x1="24" y1="2" x2="32" y2="14" stroke="#17141d" stroke-width="2.6"/>
+
+      <!-- VORDERER LINKER BUG-AUSLEGER -->
+      <polygon points="-208,16 -92,-6 -74,26 -192,48" fill="url(#a35-nos-hull)" stroke-width="3.4"/>
+      <polygon points="-192,48 -74,26 -74,48 -192,70" fill="url(#a35-nos-dark)" stroke-width="3.2"/>
+      <polygon points="-192,48 -74,26 -74,48 -192,70" fill="url(#a35-hatch)" stroke="none"/>
+      <polygon points="-208,16 -192,48 -192,70 -208,38" fill="#4f544b" stroke-width="3"/>
+      <circle cx="-199" cy="40" r="4.5" fill="#ffe680" stroke-width="1.5"/>
+      <line x1="-174" y1="54" x2="-96" y2="38" stroke="#ffcf56" stroke-width="2.4" stroke-dasharray="3 7"/>
+
+      <!-- VORDERE MASSIVE TRIEBWERKSGONDEL -->
+      <polygon points="18,48 162,32 184,78 40,94" fill="url(#a35-nos-hull)" stroke-width="3.6"/>
+      <polygon points="40,94 184,78 184,112 40,128" fill="url(#a35-nos-dark)" stroke-width="3.4"/>
+      <polygon points="40,94 184,78 184,112 40,128" fill="url(#a35-hatch)" stroke="none"/>
+      <polygon points="18,48 40,94 40,128 18,82" fill="#4f544b" stroke-width="3.2"/>
+      <g stroke="#17141d" stroke-width="2">
+        <line x1="64" y1="42" x2="82" y2="88"/>
+        <line x1="96" y1="38" x2="114" y2="84"/>
+        <line x1="128" y1="35" x2="146" y2="81"/>
+      </g>
+      <ellipse cx="182" cy="95" rx="12" ry="20" fill="#232830" stroke-width="2.8"/>
+      <ellipse cx="184" cy="95" rx="6" ry="12" fill="#6be2ff" stroke="none"/>
+    </g>
+    
+  </g>
+  </g>
+</svg>

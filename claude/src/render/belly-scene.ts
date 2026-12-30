@@ -14,27 +14,29 @@ import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, progressRing, sh
 import { SalonHeadView } from './salon-head';
 import { type Press, HandView, TRAY_COLORS } from './tools';
 
-export const TROUBLE_NAMES: Record<TroubleId, string> = { bloat: 'Blähbauch', swallowed: 'Etwas verschluckt', heartburn: 'Sodbrennen', blocked: 'Verstopfung', rumble: 'Bauchgrummeln' };
+export const TROUBLE_NAMES: Record<TroubleId, string> = { bloat: 'Blähbauch', swallowed: 'Etwas verschluckt', heartburn: 'Sodbrennen', blocked: 'Verstopfung', rumble: 'Bauchgrummeln', breath: 'Atemtest' };
 export const COMPLAINTS: Record<TroubleId, string> = {
-  bloat: '„Mein Bauch ist ein Ballon!“', swallowed: '„Ups. Runtergeschluckt statt gespielt!“', heartburn: '„In mir wohnt ein Drache!“', blocked: '„Das Klo hat mich vergessen.“', rumble: '„Da drin knurrt ein Bär!“',
+  bloat: '„Mein Bauch ist ein Ballon!“', swallowed: '„Ups. Runtergeschluckt statt gespielt!“', heartburn: '„In mir wohnt ein Drache!“', blocked: '„Das Klo hat mich vergessen.“', rumble: '„Da drin knurrt ein Bär!“', breath: '„Milch macht mir ein Blubberbad!“',
 };
 const FOUND: Record<TroubleId, string> = {
-  bloat: 'Blubb! Lauter Luft im Darm.', swallowed: 'Da ist ja was! Das gehört nicht in den Magen.', heartburn: 'Zisch! Die Magensäure spuckt Feuer.', blocked: 'Knarz! Da steckt etwas fest.', rumble: 'Grrr! Da hat jemand schlechte Laune.',
+  bloat: 'Blubb! Lauter Luft im Darm.', swallowed: 'Da ist ja was! Das gehört nicht in den Magen.', heartburn: 'Zisch! Die Magensäure spuckt Feuer.', blocked: 'Knarz! Da steckt etwas fest.', rumble: 'Grrr! Da hat jemand schlechte Laune.', breath: 'Schluck! Und jetzt pusten.',
 };
 const FACTS: Record<TroubleId, string> = {
   bloat: 'Geschafft! Jeder Mensch pupst etwa 10 bis 20 Mal am Tag.', swallowed: 'Gerettet! Batterie oder Magnet verschluckt? Sofort ins Krankenhaus!', heartburn: 'Gelöscht! Magensäure hilft beim Verdauen, solange sie unten bleibt.',
   blocked: 'Plumps! Trinken, Obst und Bewegung halten den Darm in Schwung.', rumble: 'Ruhe im Bauch! Beim Knurren wandern Luft und Saft durch den Darm.',
+  breath: 'Prall gefüllt! In der Atemluft kann man messen, wie der Bauch Zucker verdaut.',
 };
 export const CURE_TEXT: Record<BellyTool, string> = {
   stethoscope: 'Horch den Bauch ab! Wo sind die Wellen am wildesten?', xray: 'Röntgen: Halt das Gerät über den Magen!', massage: 'Reib im Uhrzeigersinn um den Nabel!', meter: 'Pupsometer unten hinhalten!', rod: 'Angeln: Haken ansetzen und bis zum Mund ziehen!',
   foam: 'Lösch jede Flamme im Magen!', plum: 'Drei Pflaumen in den Mund! Die flutschen.', tea: 'Ein Schluck Kamillentee in den Mund!', bottle: 'Wärmflasche ruhig auflegen!',
+  juice: 'Zwei Schluck Testsaft in den Mund!', balloon: 'Halt den Ballon an den Mund: tief pusten!',
 };
 const FUNNY = ['„Hihi, das kitzelt!“', '„Was wird das denn?“', '„Das ist mein Bauch, kein Spielplatz!“', '„Huch, ist das kalt!“'] as const;
 const PREP_TEXT = { cheeks: 'Vorhang auf! Zieh die Po-Backen auseinander.', gel: 'Gleitgel drauf, dann flutscht es. Halt gedrückt!', light: 'Kameralicht an! Tipp auf die Kamera.' } as const;
 const COLUMN_TITLE = 'Mir geht es so …';
 const HEAD_SIZE = 0.42;
 /** What is to be heard, for eyes. */
-const SOUND_WORDS: Record<TroubleId, string> = { bloat: 'Blubb!', swallowed: 'Klonk!', heartburn: 'Zisch!', blocked: 'Knarz!', rumble: 'Grrrr!' };
+const SOUND_WORDS: Record<TroubleId, string> = { bloat: 'Blubb!', swallowed: 'Klonk!', heartburn: 'Zisch!', blocked: 'Knarz!', rumble: 'Grrrr!', breath: 'Fffft!' };
 
 /** The tummy practice on the screen. */
 export class BellyScene {
@@ -131,7 +133,7 @@ export class BellyScene {
   handle(event: BellyEvent, state: ReadonlyBellyState): void {
     const { x, y } = state.tool;
     switch (event.type) {
-      case 'patientArrived': this.say(COMPLAINTS[state.troubles[0]!.id], 3.4); break;
+      case 'patientArrived': if (state.troubles[0]) this.say(COMPLAINTS[state.troubles[0].id], 3.4); break;
       case 'toolTaken': this.say(`${BELLY_TOOL_NAMES[event.tool]}!`, 1.2); break;
       case 'heard': {
         const t = state.troubles.find((entry) => entry.id === event.trouble);
@@ -321,7 +323,9 @@ export class BellyScene {
     for (const t of known) {
       const { x, y } = CURES[t.id].at;
       const step = stepOf(t);
-      if (t.id === 'heartburn') t.spots.forEach((left, i) => { if (left > 0) { const p = fireAt(i); drawFire(g, p.x, p.y, left, time + i); } });
+      // The juice fizzes in the belly and wants up.
+      if (t.id === 'breath') for (let i = 0; i < 7; i++) { const up = (time * 0.35 + i / 7) % 1; const r = 13 + (i % 3) * 7; inkShape(g, ellipse(60 + Math.sin(i * 2.3 + up * 5) * 80, 640 - up * 330, r, r, 18), { fill: 0xffc27a, line: 5, shade: true, lit: 0.8 }); }
+      else if (t.id === 'heartburn') t.spots.forEach((left, i) => { if (left > 0) { const p = fireAt(i); drawFire(g, p.x, p.y, left, time + i); } });
       else if (t.id === 'swallowed') {
         const up = step?.way === 'lift' ? t.progress : 0;
         const [ix, iy] = [x + (MOUTH.x - x) * up, y + 20 + (MOUTH.y - y) * up];
@@ -464,7 +468,7 @@ export class BellyScene {
     if (!next) return 'Auf geht es!';
     if (state.level === 'tricky' && state.time >= state.helpUntil) {
       const t = state.troubles[next.trouble]!;
-      return t.step > 0 ? `${TROUBLE_NAMES[t.id]}. Was hilft da?` : 'Was ist da los? Untersuch den Bauch!';
+      return t.step > 0 ? `${TROUBLE_NAMES[t.id]}. Was hilft da?` : t.id === 'breath' ? 'Bauchweh nach Milch? Da ist nichts zu hören. Da hilft ein Atemtest!' : 'Was ist da los? Untersuch den Bauch!';
     }
     return CURE_TEXT[next.step.tool];
   }

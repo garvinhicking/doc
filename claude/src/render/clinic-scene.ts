@@ -3,7 +3,7 @@ import { LAID_SCALE, laidTray } from './layout';
 import { FINGER, NoteSign, SECRET, type Sign, toolSign } from './note-sign';
 import { Container, Graphics } from 'pixi.js';
 import type { LoopTool } from '../audio/tool-sounds';
-import { BEAT, type Clinic, type ClinicEvent, GREEN_FROM, type Move, type Point, type ReadonlyCase, type ReadonlyClinicState } from '../core/clinic';
+import { BEAT, type Clinic, type ClinicEvent, GREEN_FROM, handleOf, type Move, type Point, type ReadonlyCase, type ReadonlyClinicState } from '../core/clinic';
 import { Salon, type SalonMood } from '../core/salon';
 import type { Head } from '../core/salon-head';
 import { type ClinicLayout, createClinicLayout, toolSlots } from './clinic-layout';
@@ -38,6 +38,8 @@ export interface HeadPlace {
   y: number;
   scale: number;
   tilt?: number;
+  /** The picture brings its own body. */
+  headOnly?: boolean;
 }
 
 /** Everything a profession brings along: words and pictures. */
@@ -57,6 +59,10 @@ export interface ClinicArt {
   complaint(c: ReadonlyCase): string;
   /** What to do in each step. */
   steps(id: string): readonly string[];
+  /** Instead of the text of the step once a part of it is done. */
+  part?(c: ReadonlyCase, state: ReadonlyClinicState): string | null;
+  /** Something knocks, for the ears. */
+  knocks?(c: ReadonlyCase): boolean;
   /** What to go by when guessing. */
   clue?(c: ReadonlyCase): string | null;
   /** Something true, once it is healed. */
@@ -82,6 +88,8 @@ export interface ClinicArt {
   tile(g: Graphics, c: ReadonlyCase, index: number, x: number, y: number, m: Moment): void;
   /** Extra stars, drops and words. */
   react(event: ClinicEvent, fx: Fx, m: Moment): string | null;
+  /** Guessing on the picture itself: small rings instead of tiles. */
+  bare?(c: ReadonlyCase): boolean;
   /** Steps that show their own marks instead of the common ones. */
   quiet?(c: ReadonlyCase, move: Move): boolean;
   /** Steps like `drum:0` whose picture does not show how far they are; they get a ring that fills up. */
@@ -382,7 +390,7 @@ export class ClinicScene {
     const c = this.clinic.current;
     if (!c || c.solved) return this.fact || 'Geschafft!';
     if (this.secret(state, c, m.move)) return this.art.trickyHint;
-    return this.art.clue?.(c) ?? this.art.steps(c.id)[c.step] ?? '';
+    return this.art.clue?.(c) ?? (this.art.part?.(c, state) ?? this.art.steps(c.id)[c.step]!) ?? '';
   }
 
   update(dt: number): void {
@@ -407,6 +415,7 @@ export class ClinicScene {
     this.headSlot.visible = place !== null;
     this.head!.warp = this.art.warp?.(state) ?? null;
     if (place) {
+      this.head!.headOnly = place.headOnly ?? false;
       this.head!.view.scale.set(place.scale);
       this.head!.view.rotation = place.tilt ?? 0;
       this.head!.view.position.set(place.x, place.y);
@@ -498,6 +507,7 @@ export class ClinicScene {
     switch (move.way) {
       case 'choose': case 'guess':
         move.at.forEach((p, i) => {
+          if (this.art.bare?.(c)) return void g.circle(p.x, p.y, 40 + pulse * 4).stroke({ color: 0xffffff, width: 6, alpha: 0.75 });
           const lift = Math.sin(time * 3 + i) * 4;
           inkShape(g, wonkyBox(p.x - 68, p.y - 68 + lift, 136, 136, 24, 3), { fill: [0xfff3b0, 0xd6f7ff, 0xffd9ec, 0xe2ffd0][i % 4]!, line: 7, shade: true, lit: 0.95 });
           this.art.tile(g, c, i, p.x, p.y + lift, m);
@@ -532,6 +542,22 @@ export class ClinicScene {
         for (const s of [-1, 1]) inkStroke(g, [[k[0] + s * 10, k[1] - 12], [k[0] + s * 24, k[1]], [k[0] + s * 10, k[1] + 12]], 8, INK, 0.6);
         return;
       }
+      case 'balance': case 'surf': case 'dig': return;
+      case 'seek': {
+        if (!held) return;
+        if (move.strict) {
+          const p = move.at[c.answers[0]!]!;
+          for (const [width, color] of [[11, INK], [5, 0xffd21f]] as const) g.circle(p.x, p.y, 40 + pulse * 6).stroke({ color, width });
+          if (c.parts[0]! > 0) progressRing(g, p.x, p.y, 58, c.parts[0]!);
+          return;
+        }
+        // Warmer and warmer: rings round the tip that get faster and closer.
+        const { x, y, down } = state.tool;
+        if (!down) { const p = move.at.reduce((a, b) => ({ x: a.x + b.x / move.at.length, y: a.y + b.y / move.at.length }), { x: 0, y: 0 }); g.circle(p.x, p.y, 120 + pulse * 40).stroke({ color: 0xffffff, width: 7, alpha: 0.7 }); return; }
+        for (let i = 0; i < 3; i++) { const t = (time * (0.6 + c.value * 2) + i / 3) % 1; const r = 44 + t * (120 - c.value * 60); g.circle(x, y, r).stroke({ color: INK, width: 12 + c.value * 6, alpha: (1 - t) * 0.8 }).circle(x, y, r).stroke({ color: c.value > 0.75 ? 0x3fdc5a : c.value > 0.4 ? 0xffd21f : 0xffffff, width: 5 + c.value * 6, alpha: 1 - t }); }
+        if (c.parts[0]! > 0) progressRing(g, x, y, 70, c.parts[0]!);
+        return;
+      }
       default: break;
     }
     if (this.art.rings.includes(`${c.id}:${c.step}`)) c.parts.forEach((part, i) => { if (part < 1) progressRing(g, move.at[i]!.x, move.at[i]!.y, RING, part); });
@@ -557,7 +583,7 @@ export class ClinicScene {
     }
     c.parts.forEach((part, i) => {
       if (part >= 1) return;
-      const p = move.at[i]!;
+      const p = move.slow ? handleOf(c, move, i) : move.at[i]!;
       if (move.way === 'pull') {
         const q = move.to![i]!;
         const len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
@@ -586,7 +612,7 @@ export class ClinicScene {
     if (!next) return;
     const spots: [Pt, number][] = [[[next.at.x, next.at.y], next.kind === 'enter' ? this.clinic.plan.zones[next.zone]!.r : 58]];
     // Where there is a choice every picture is right, and a riddle is only given away on request.
-    if (next.kind === 'move' && (next.move.way === 'choose' || (next.move.way === 'guess' && !state.asked))) spots.splice(0, 1, ...next.move.at.map((p): [Pt, number] => [[p.x, p.y], 58]));
+    if (next.kind === 'move' && (next.move.way === 'choose' || ((next.move.way === 'guess' || (next.move.way === 'seek' && !next.move.strict)) && !state.asked))) spots.splice(0, 1, ...next.move.at.map((p): [Pt, number] => [[p.x, p.y], 58]));
     if (next.kind === 'move' && next.move.tool && state.tool.active !== next.move.tool) { const slot = this.slots.find((e) => e.tool === next.move.tool); if (slot) spots.push([centre(slot.rect), 62]); }
     for (const [[x, y], r] of spots) {
       const size = r + pulse * 14;

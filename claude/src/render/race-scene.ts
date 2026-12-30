@@ -12,7 +12,7 @@ import type { Rect } from './layout';
 import { PartyView } from './party';
 import { type RaceLayout, createRaceLayout } from './race-layout';
 import { PARADE, SalonHeadView } from './salon-head';
-import { BEHIND, MIDDLE, Tunnel } from './tunnel';
+import { BEHIND, MIDDLE, Tunnel, reachOf } from './tunnel';
 
 export const SECTION_NAMES: Record<Section, string> = { colon: 'Dickdarm', gut: 'Dünndarm', stomach: 'Magen', gullet: 'Speiseröhre' };
 const SECTION_TEXT: Record<Section, string> = {
@@ -43,6 +43,8 @@ const POLYP_COLORS = [0xff5f8a, 0xb14dff, 0xff7a1a, 0x2fbf9b, 0xe8174f, 0x5a7bff
 
 /** Something in the tunnel, drawn for a half width of 100 around the origin. */
 class ObstacleArt {
+  /** Comes out from behind a bend little by little; below 0 it was never shown. */
+  seen = -1;
   readonly view = new Container();
   private readonly turning = new Graphics();
   private readonly body = new Graphics();
@@ -111,6 +113,10 @@ export class RaceScene {
   private shake = 0;
   private track: unknown = null;
   private eye = { x: 0, y: 0 };
+  /** The place on the way that is shown. The rules count in fixed steps, so frames get unequal shares; this runs evenly. */
+  private z = 0;
+  /** The rules wait while the race counts in again after the options. */
+  still = false;
   private note: { text: string; until: number } = { text: '', until: 0 };
   private patient!: SalonHeadView;
   private patientHead!: Head;
@@ -152,6 +158,11 @@ export class RaceScene {
     this.patient = new SalonHeadView(this.patientHead, true);
     this.buildHud();
   }
+
+  /** How far the eye follows the light. */
+  private get lead(): number { return this.calm ? 0.34 : 0.56; }
+  /** How far a finger goes for one unit across when the light keeps up with it. */
+  get reach(): number { return reachOf(this.lead); }
 
   get hint(): string {
     return this.captionText.text;
@@ -454,13 +465,18 @@ export class RaceScene {
       for (const art of this.arts.values()) art.view.destroy({ children: true });
       this.arts.clear();
     }
-    const lead = this.calm ? 0.34 : 0.56;
-    const ease = 1 - Math.exp(-dt * 9);
+    const { lead } = this;
+    // Lagging behind a light that follows the finger at once would make it swing back.
+    const ease = state.level === 'simple' ? 1 : 1 - Math.exp(-dt * 9);
     this.eye.x += (run.x * lead - this.eye.x) * ease;
     this.eye.y += (run.y * lead - this.eye.y) * ease;
     // Before the start the eye comes closer to the rim.
     const wait = state.phase === 'ready' ? Math.max(0, 1 - (state.time - state.since) / 2.6) : state.phase === 'call' || state.phase === 'title' ? 1 : 0;
-    const eyeZ = run.z - BEHIND - 58 * wait * wait;
+    const driving = state.phase === 'drive' && !this.still;
+    if (driving) this.z += run.speed * dt;
+    const behind = run.z - this.z;
+    this.z = Math.abs(behind) > 2 || !driving ? run.z : this.z + behind * (1 - Math.exp(-dt * 6));
+    const eyeZ = this.z - BEHIND - 58 * wait * wait;
     this.shake *= Math.exp(-dt * 5);
     const rock = this.calm ? 0 : this.shake;
     this.world.position.set(Math.sin(time * 71) * 16 * rock, MIDDLE + Math.cos(time * 83) * 13 * rock);
@@ -469,7 +485,7 @@ export class RaceScene {
     this.world.rotation += ((this.calm ? 0 : -bendX * 0.07) - this.world.rotation) * (1 - Math.exp(-dt * 3));
     this.world.visible = !party;
     this.tunnel.update(state, eyeZ, this.eye.x, this.eye.y);
-    this.drawThings(state);
+    this.drawThings(state, dt);
     this.drawBallAt(state, dt);
     this.drawLens(state);
 
@@ -518,7 +534,7 @@ export class RaceScene {
     }
   }
 
-  private drawThings(state: ReadonlyRaceState): void {
+  private drawThings(state: ReadonlyRaceState, dt: number): void {
     const { track, run } = state;
     const place = (thing: Container, z: number, x: number, y: number, size: number): boolean => {
       const p = this.tunnel.project(z, x, y);
@@ -540,6 +556,10 @@ export class RaceScene {
         this.arts.set(i, art);
       }
       if (!place(art.view, o.z, o.x, o.y, o.size)) continue;
+      const free = art.view.visible ? 1 : 0;
+      art.seen = art.seen < 0 ? free : Math.max(0, Math.min(1, art.seen + (free ? dt : -dt) * 6));
+      art.view.visible = art.seen > 0;
+      art.view.alpha *= art.seen;
       if (art.view.parent !== this.things) this.things.addChild(art.view);
       art.view.zIndex = -o.z;
       art.view.rotation = o.kind === 'polyp' ? Math.sin(this.time * 4 + i) * 0.09 : 0;
@@ -559,28 +579,29 @@ export class RaceScene {
 
   private drawBallAt(state: ReadonlyRaceState, dt: number): void {
     const { run } = state;
-    const p = this.tunnel.project(run.z, run.x, run.y);
+    const p = this.tunnel.project(this.z, run.x, run.y);
     const { time } = this;
     this.ball.visible = this.hose.visible = p !== null && state.phase !== 'call';
     this.lasso.clear();
     if (!p) return;
     this.ball.position.set(p.x, p.y);
     this.ball.scale.set(Math.max(0.35, (p.scale * 0.135) / 50));
+    const swing = Math.max(-1.6, Math.min(1.6, run.vx));
     const slipping = run.time < run.slipUntil;
-    this.ball.rotation += ((slipping ? Math.sin(time * 16) * 0.7 : run.vx * 0.22) - this.ball.rotation) * (1 - Math.exp(-dt * 12));
+    this.ball.rotation += ((slipping ? Math.sin(time * 16) * 0.7 : swing * 0.22) - this.ball.rotation) * (1 - Math.exp(-dt * 12));
     // Three gentle blinks in a row, never a flicker.
     const blinking = run.time < run.blinkUntil;
     this.ball.alpha = blinking ? 0.62 + 0.38 * Math.cos((run.blinkUntil - run.time) * Math.PI * 2 * 1.9) : 1;
     const h = this.hose.clear();
     const [x0, y0] = [p.x, p.y + 30 * this.ball.scale.y];
-    const bend: Pt[] = [[x0, y0], [x0 * 0.9 - run.vx * 24, y0 + (1040 - y0) * 0.45], [x0 * 0.5, 1060]];
+    const bend: Pt[] = [[x0, y0], [x0 * 0.9 - swing * 24, y0 + (1040 - y0) * 0.45], [x0 * 0.5, 1060]];
     inkStroke(h, bend, 66 * this.ball.scale.x, INK, 0.55);
     inkStroke(h, bend, 46 * this.ball.scale.x, 0x4b3b7a, 0.55);
     // The snare shoots forward and comes back.
     const t = (run.time - run.snareAt) / 0.42;
     if (t >= 0 && t < 1) {
       const reach = Math.sin(t * Math.PI);
-      const far = this.tunnel.project(run.z + 24 * reach + 0.5, run.x, run.y) ?? p;
+      const far = this.tunnel.project(this.z + 24 * reach + 0.5, run.x, run.y) ?? p;
       const g = this.lasso;
       inkStroke(g, [[p.x, p.y], [(p.x + far.x) / 2 + 14, (p.y + far.y) / 2], [far.x, far.y]], 15, INK, 0.8);
       const r = Math.max(18, far.scale * 0.3) * (0.5 + reach * 0.5);

@@ -9,7 +9,7 @@ export type ProblemId =
   | 'cavity' | 'plaque' | 'rotten' | 'broken' | 'missing' | 'stuck' | 'wobbly' | 'gums' | 'tartar' | 'root' | 'crooked' | 'blueberry'
   | 'microbes' | 'coatedTongue' | 'dryLips' | 'chappedLips' | 'carrot' | 'fishbone' | 'icicle' | 'goldTooth' | 'brokenFang'
   /** All teeth at once, at the end of every visit: a little discoloured or a lot. */
-  | 'dull' | 'yellow';
+  | 'dull' | 'yellow' | 'bite';
 export type Order = 'aah' | 'tongueIn' | 'tongueOut' | 'swallow' | 'mouthClose' | 'eyesClose' | 'calm';
 
 export interface ToolSpec {
@@ -68,10 +68,10 @@ export function trayDirection(from: number, to: number): 1 | -1 {
 }
 
 /** Steps that are done under the loupe: take something off, cover something, or one of the special jobs. */
-export type FineKind = 'drill' | 'fill' | 'scrub' | 'rinse' | 'dry' | 'cover' | 'hunt' | 'scan' | 'steady';
+export type FineKind = 'drill' | 'fill' | 'scrub' | 'rinse' | 'cover' | 'hunt' | 'scan' | 'steady';
 /** What lies on the magnified place, and with it which place that is. */
 export type Stuff =
-  | 'hole' | 'dust' | 'drops' | 'paste' | 'foam' | 'tartar' | 'carrot' | 'germs' | 'none'
+  | 'hole' | 'dust' | 'paste' | 'foam' | 'tartar' | 'carrot' | 'germs' | 'none'
   /** The rim of the gum, a broken tooth, the empty place of a tooth, the gap between two teeth. */
   | 'gumline' | 'stump' | 'socket' | 'crumbs'
   | 'fur' | 'suds' | 'flakes' | 'balm';
@@ -91,7 +91,7 @@ const step = (tool: ToolId, seconds: number): TreatmentStep => ({ tool, seconds 
 const fine = (tool: ToolId, seconds: number, kind: FineKind, stuff: Stuff = 'none'): TreatmentStep => ({ tool, seconds, fine: kind, stuff });
 const play = (tool: ToolId, seconds: number, game: GameKind, thing?: Thing): TreatmentStep => ({ tool, seconds, game, ...(thing && { thing }) });
 const RINSE = step('shower', 7);
-const WASH = step('mouthwash', 7);
+const WASH = play('mouthwash', 10, 'swirl');
 const PASTE = fine('toothpaste', 10, 'cover', 'paste');
 const BRUSH = fine('brush', 17, 'scrub', 'foam');
 const BALM = fine('lipBalm', 11, 'cover', 'balm');
@@ -99,10 +99,10 @@ const BALM = fine('lipBalm', 11, 'cover', 'balm');
 const CROWN = step('crown', 5);
 
 export const PROBLEMS: Record<ProblemId, readonly TreatmentStep[]> = {
-  cavity: [fine('drill', 16, 'drill', 'hole'), fine('shower', 7, 'rinse', 'dust'), fine('dryer', 7, 'dry', 'drops'), fine('filling', 16, 'fill', 'hole')],
+  cavity: [fine('drill', 16, 'drill', 'hole'), fine('shower', 7, 'rinse', 'dust'), play('dryer', 10, 'blow', 'hole'), fine('filling', 16, 'fill', 'hole')],
   plaque: [PASTE, BRUSH, RINSE],
   rotten: [fine('syringe', 10, 'steady'), play('pliers', 15, 'extract', 'rotten'), WASH, play('spareTooth', 12, 'screw', 'tooth')],
-  broken: [step('dryer', 7), fine('glue', 8, 'cover', 'stump'), play('crown', 12, 'shade')],
+  broken: [play('dryer', 9, 'blow', 'stump'), fine('glue', 8, 'cover', 'stump'), play('crown', 12, 'shade')],
   missing: [step('glue', 7), play('bridge', 25, 'build')],
   stuck: [play('pick', 12, 'pull', 'food'), fine('floss', 11, 'scrub', 'crumbs')],
   wobbly: [play('floss', 20, 'noose'), WASH],
@@ -121,6 +121,7 @@ export const PROBLEMS: Record<ProblemId, readonly TreatmentStep[]> = {
   brokenFang: [RINSE, fine('glue', 8, 'cover', 'stump'), play('spareTooth', 12, 'screw', 'fang')],
   dull: [play('brush', 20, 'polish')],
   yellow: [play('whitener', 25, 'bleach')],
+  bite: [play('drill', 12, 'bite')],
   chappedLips: [fine('brush', 12, 'scrub', 'flakes'), BALM],
 };
 

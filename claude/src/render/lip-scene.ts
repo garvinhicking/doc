@@ -84,7 +84,7 @@ export class LipScene extends FinaleFrame {
       const plate = new Graphics();
       inkShape(plate, wonkyBox(r.x, r.y, r.w, r.h, 34, 5), { fill: name === 'pump' ? 0xff3d8b : 0x19d3b0, line: 10, shade: true, lit: 0.95 });
       if (name === 'pump') { inkShape(plate, wonkyBox(cx - 26, cy - 40, 52, 92, 12, 2), { fill: 0xffd21f, line: 7, shade: true, lit: 0.9 }); inkShape(plate, wonkyBox(cx - 72, cy + 44, 144, 30, 10, 2), { fill: 0x4b3b7a, line: 6 }); }
-      else { inkShape(plate, wonkyBox(cx - 58, cy - 40, 116, 84, 14, 2), { fill: 0xffd21f, line: 7, shade: true, lit: 0.92 }); plate.moveTo(cx - 34, cy - 42).arc(cx, cy - 42, 34, Math.PI, 0).stroke({ color: INK, width: 17 }); plate.circle(cx, cy, 13).fill(INK); }
+      else { inkShape(plate, wonkyBox(cx - 58, cy - 40, 116, 84, 14, 2), { fill: 0xffd21f, line: 7, shade: true, lit: 0.92 }); plate.beginPath().arc(cx, cy - 42, 34, Math.PI, 0).stroke({ color: INK, width: 17 }); plate.circle(cx, cy, 13).fill(INK); }
       const text = label(LIPS.buttons[name], 60, 'Bangers', 0xffffff);
       text.style.stroke = { color: INK, width: 12, join: 'round' };
       text.scale.set(Math.min(1, (r.w - 30) / text.width));

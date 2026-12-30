@@ -6,6 +6,7 @@ import type { ProblemId } from '../../src/core/content';
 import { PROBLEMS } from '../../src/core/content';
 import { fineAim } from '../../src/core/game';
 import { Hunt, LOOK_SECONDS } from '../../src/core/hunt';
+import { NEURO } from '../../src/core/neuro';
 import { OPTICS } from '../../src/core/optics';
 import { Salon, type SalonState } from '../../src/core/salon';
 import { LOCK_REACH, SPOTS, hang, lockAt, lockPoint, partBox, spotPoint } from '../../src/core/salon-head';
@@ -26,7 +27,7 @@ const p = (x: number, y: number): { x: number; y: number } => ({ x, y });
 const seeds = [1, 2, 3, 4, 5, 6];
 
 describe('clinics', () => {
-  const cases = Object.entries({ TRAUMA, ENT, SKIN, OPTICS } as Record<string, Plan>).flatMap(([name, plan]) => Object.keys(plan.ailments).map((id) => [name, id, plan] as const));
+  const cases = Object.entries({ TRAUMA, ENT, SKIN, OPTICS, NEURO } as Record<string, Plan>).flatMap(([name, plan]) => Object.keys(plan.ailments).map((id) => [name, id, plan] as const));
   it.each(cases)('%s: %s is solved with the finger alone', (_, id, plan) => {
     const clinic = fingerOnly(new Clinic(plan, 5, { ailments: [id] }));
     clinic.dispatch({ type: 'start', level: 'tricky' });

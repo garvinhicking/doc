@@ -23,6 +23,8 @@ export interface ClinicInputHost {
 export function attachClinicInput(target: HTMLElement, host: ClinicInputHost): void {
   const { clinic, trigger } = host;
   let finger: { id: number; touch: boolean; x: number; y: number } | null = null;
+  /** Lies still while a later one steers, and goes on when that is gone. */
+  let resting: { id: number; touch: boolean; x: number; y: number } | null = null;
   const point = (x: number, y: number, touch: boolean, down: boolean): void => {
     // The finger itself does the work without a tool, or if the step needs none.
     const c = clinic.current;
@@ -66,7 +68,15 @@ export function attachClinicInput(target: HTMLElement, host: ClinicInputHost): v
     if (slot) {
       clinic.dispatch(s.tool.active === slot.tool ? { type: 'returnTool' } : { type: 'takeTool', tool: slot.tool });
       if (finger || clinic.state.tool.active === null) return;
-    } else if (finger) return;
+    } else if (finger) {
+      // Where every place counts a resting thumb must not steer: the latest finger does.
+      const way = clinic.current && clinic.moveOf(clinic.current)?.way;
+      if (way !== 'surf' && way !== 'dig' && way !== 'balance') return;
+      // What hangs at a finger stays there.
+      if (way === 'dig' && clinic.current!.target >= 0) return;
+      point(finger.x, finger.y, finger.touch, false);
+      resting = finger;
+    }
     finger = { id: e.pointerId, touch, x, y };
     target.setPointerCapture(e.pointerId);
     host.onRest(false);
@@ -90,8 +100,15 @@ export function attachClinicInput(target: HTMLElement, host: ClinicInputHost): v
     }
   });
   for (const type of ['pointerup', 'pointercancel'] as const) target.addEventListener(type, (e) => {
+    if (e.pointerId === resting?.id) resting = null;
     if (e.pointerId !== finger?.id) return;
     const { touch } = finger;
+    if (resting) {
+      point(finger.x, finger.y, touch, false);
+      finger = resting;
+      resting = null;
+      return point(finger.x, finger.y, finger.touch, true);
+    }
     finger = null;
     host.onRest(touch);
     leave();

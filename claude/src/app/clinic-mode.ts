@@ -1,7 +1,7 @@
 import type { Container } from 'pixi.js';
 import { Clinic, type ClinicEvent, type Plan, type ReadonlyCase } from '../core/clinic';
 import type { Head } from '../core/salon-head';
-import { headPuppet } from '../render/waiting-scene';
+import { type WaitingGuest, headPuppet } from '../render/waiting-scene';
 import type { ClinicLayout } from '../render/clinic-layout';
 import { type ClinicArt, ClinicScene } from '../render/clinic-scene';
 import { attachClinicInput } from './clinic-input';
@@ -15,10 +15,14 @@ export const NEXT_PUZZLE = 'Nächstes Puzzle!';
 export class ClinicMode implements Mode {
   protected readonly clinic: Clinic;
   protected readonly scene: ClinicScene;
+  /** When something knocked last. */
+  private knockedAt = -9;
 
   constructor(protected readonly host: ModeHost, plan: Plan, protected readonly art: ClinicArt) {
     if (host.practice) this.art = art = { ...art, nextLabel: NEXT_PUZZLE };
-    this.clinic = new Clinic(plan, host.seed, host.wanted && { ailments: host.wanted });
+    this.clinic = new Clinic(plan, host.seed, { past: host.past, ...(host.wanted && { ailments: host.wanted }) });
+    if (host.hospital) this.clinic.admit(host.hospital.guest);
+    if (host.seats) this.clinic.dispatch({ type: 'seat', seats: host.seats.kept });
     this.scene = new ClinicScene(this.clinic, art, host.width, host.compact);
     this.scene.trigger = host.trigger;
     attachClinicInput(host.canvas, {
@@ -32,10 +36,14 @@ export class ClinicMode implements Mode {
   /** Off to the waiting room. */
   protected invite(): void {
     const { clinic, art } = this;
+    if (this.host.hospital) return this.host.hospital.leave();
     clinic.dispatch({ type: 'invite' });
     const { guests, players, player } = clinic.state;
     if (!guests.length) return clinic.dispatch({ type: 'nextPatient' });
-    this.host.wait(guests.map(({ head, ids }) => ({ puppet: headPuppet(head as Head, art.waiting?.(head, ids)), says: art.complaint({ id: ids[0]! } as ReadonlyCase), cactus: ids.includes('cactus') })), players[1 - player], (guest) => clinic.dispatch({ type: 'nextPatient', guest }));
+    const { seats } = this.host;
+    seats?.keep(clinic.waiting);
+    const people = (): WaitingGuest[] => clinic.state.guests.map(({ head, ids }) => ({ puppet: headPuppet(head as Head, art.waiting?.(head, ids)), says: art.complaint({ id: ids[0]! } as ReadonlyCase), cactus: ids.includes('cactus') }));
+    this.host.wait(people(), players[1 - player], (guest) => { clinic.dispatch({ type: 'nextPatient', guest }); seats?.keep(clinic.waiting); }, () => { clinic.dispatch({ type: 'everybodyOut' }); seats?.keep(clinic.waiting); return people(); });
   }
   /** Fingers belong to the clinic. */
   protected get active(): boolean { return true; }
@@ -72,17 +80,25 @@ export class ClinicMode implements Mode {
     for (const event of clinic.drainEvents()) {
       scene.handle(event);
       this.play(event);
+      if (event.type === 'solved') this.host.past.played(event.id);
     }
     const { state } = clinic;
     const { active, down, working } = state.tool;
     sound.tool(!paused && state.phase === 'near' && down && active ? this.art.sounds[active] ?? null : null, working ? 1 : 0);
     // The heart wants a tune with 110 beats a minute.
-    const beating = clinic.current ? clinic.moveOf(clinic.current)?.way === 'beat' : false;
-    sound.play(state.phase === 'call' || state.phase === 'alarm' ? null : beating ? 'pulse' : state.phase === 'dance' ? 'dance' : state.phase !== 'party' ? 'sneak' : state.time - state.since > 0.8 ? 'dance' : null);
+    const rhythm = clinic.current ? clinic.moveOf(clinic.current)?.way === 'beat' : false;
+    const beating = rhythm && this.throbs(clinic.current!.id);
+    sound.play(state.phase === 'call' || state.phase === 'alarm' || (rhythm && !beating) || (clinic.current && this.hushes(clinic.current)) ? null : beating ? 'pulse' : state.phase === 'dance' ? 'dance' : state.phase !== 'party' ? 'sneak' : state.time - state.since > 0.8 ? 'dance' : null);
+    const { current } = clinic;
+    if (!paused && current && this.art.knocks?.(current) && state.time - this.knockedAt > 0.57) { this.knockedAt = state.time; sound.heart(false); }
     scene.pulse = beating ? sound.phase() : null;
     if (!paused) scene.update(dt);
   }
 
+  /** Whether something in time is a heart; other things bring their own sound. */
+  protected throbs(_id: string): boolean { return true; }
+  /** Whether something wants to be heard without music. */
+  protected hushes(_c: ReadonlyCase): boolean { return false; }
   protected get pitch(): number { return VOICES[this.clinic.state.head.look.kind]; }
 
   protected play(event: ClinicEvent): void {
@@ -97,6 +113,7 @@ export class ClinicMode implements Mode {
       case 'toolReturned': return sound.put();
       case 'partDone': return event.way === 'pull' ? sound.plop() : event.way === 'fit' ? sound.snap() : event.way === 'trace' ? sound.click(true) : event.way === 'press' ? sound.splat() : undefined;
       case 'touched': return event.way === 'sequence' ? sound.key(event.at.x) : event.way === 'tap' ? sound.boing() : sound.squeak();
+      case 'sought': return sound.ping(event.near);
       case 'slipped': return sound.boing();
       case 'missed': return this.art.gentle?.includes(event.id) ? sound.pop() : sound.nope();
       case 'revived': return sound.fanfare();

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Belly, nextCure } from '../../src/core/belly';
 import { Clinic } from '../../src/core/clinic';
-import { isSecret, neededTool, nextStep, toolNow } from '../../src/core/game';
-import { type Side, hookSpot, toScenePoint } from '../../src/core/geometry';
+import { glowingTooth, isSecret, neededTool, nextStep, toolNow } from '../../src/core/game';
+import { TOOTH_COUNT, type Side, hookSpot, toScenePoint } from '../../src/core/geometry';
 import { laidOut, rulesOf } from '../../src/core/level';
 import { Race } from '../../src/core/race';
 import { Salon } from '../../src/core/salon';
@@ -145,5 +145,53 @@ describe('sucker in the corner of the mouth', () => {
     const drill = new Driver(4, ['cavity']).ready().do({ type: 'takeTool', tool: 'drill' });
     drill.do({ type: 'pointer', ...toScenePoint(hookSpot(1, 1), drill.s.patient.head), down: false }, { type: 'letGo' });
     expect([drill.s.hook, drill.s.tool.active]).toEqual([null, 'drill']);
+  });
+});
+
+describe('glowing gum with the simplest level', () => {
+  const open = (seed: number, problems?: ConstructorParameters<typeof Driver>[1]): Driver => simple(seed, problems).do({ type: 'order', order: 'aah' }).wait(0.6);
+  it.each(seeds)('is at the tooth of the next step until that is healed, then moves on (seed %i)', (seed) => {
+    const d = open(seed, ['stuck', 'plaque', 'gums']);
+    const met: number[] = [];
+    for (let i = 0; i < 30 && d.s.teeth.some((t, k) => k < TOOTH_COUNT && t.problem && !t.healed); i++) {
+      const tooth = glowingTooth(d.s);
+      const step = nextStep(d.s);
+      if (tooth === null) { if (step.type === 'order') d.do({ type: 'order', order: step.order }).wait(0.6); continue; }
+      expect('tooth' in step && step.tooth).toBe(tooth);
+      if (met.at(-1) !== tooth) met.push(tooth);
+      d.work(neededTool(d.s.teeth[tooth]!)!, tooth).do({ type: 'returnTool' }).wait(0.1);
+    }
+    expect(met).toHaveLength(3);
+    expect(new Set(met).size).toBe(3);
+  });
+  it('shows without help and stops at once with another level', () => {
+    const d = open(1, ['cavity', 'gums']);
+    expect(d.s.hint.until).toBeLessThanOrEqual(d.s.time);
+    expect(glowingTooth(d.s)).not.toBeNull();
+    for (const level of ['easy', 'tricky'] as const) expect(glowingTooth(d.do({ type: 'level', level }).s)).toBeNull();
+  });
+  it('waits while something else comes first', () => {
+    const d = simple(1, ['cavity']);
+    expect(glowingTooth(d.s)).toBeNull();
+    d.do({ type: 'order', order: 'aah' }).wait(0.6);
+    expect(glowingTooth(d.s)).not.toBeNull();
+    d.do({ type: 'toggleLamp', lamp: 0 });
+    expect(glowingTooth(d.s)).toBeNull();
+    const blocked = new Driver(1, ['cavity'], 'duck').lights().do({ type: 'level', level: 'simple' });
+    expect([nextStep(blocked.s).type, glowingTooth(blocked.s)]).toEqual(['obstacle', null]);
+  });
+  it.each([['coatedTongue', 'tongueOut'], ['dryLips', 'aah']] as const)('has nothing to say about %s', (problem, order) => {
+    const d = simple(1, [problem]).do({ type: 'order', order }).wait(0.8);
+    expect(nextStep(d.s)).toMatchObject({ type: 'tooth' });
+    expect(glowingTooth(d.s)).toBeNull();
+  });
+  it('is hidden by loupe and mirror', () => {
+    const d = open(1, ['cavity']);
+    d.look('open');
+    expect([d.s.mirror !== null, glowingTooth(d.s)]).toEqual([true, null]);
+    d.look(null).do({ type: 'returnTool' });
+    const tooth = glowingTooth(d.s)!;
+    d.hold('drill', () => d.tooth(tooth), 0.5);
+    expect([d.s.closeup, glowingTooth(d.s)]).toEqual([tooth, null]);
   });
 });

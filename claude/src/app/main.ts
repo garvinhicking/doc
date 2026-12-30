@@ -11,14 +11,19 @@ import { Trigger, TriggerButton } from './trigger';
 import { Application, Container, type Texture } from 'pixi.js';
 import { Sound } from '../audio/sound';
 import { Speaker } from '../audio/speaker';
+import { END_CLIPS, HELLO_CLIPS } from '../audio/clips';
+import { another } from './another';
+import { dropFruit } from './fruit';
 import { TOOL_SOUNDS } from '../audio/tool-sounds';
-import { fineAim, Game, type GameEvent, type Guest, eyeAreas, atGlass, openGame, toolNow } from '../core/game';
+import { type Card, type Doctor, Hospital } from '../core/hospital';
+import { cleanNames } from '../core/round';
+import { fineAim, Game, type GameEvent, type Guest, eyeAreas, atGlass, isChoosable, openGame, toolNow } from '../core/game';
 import { PROBLEMS, type ProblemId } from '../core/content';
 import { hookSpot, spotBox, toScenePoint, toothBox } from '../core/geometry';
 import { GUISES, type GuiseId } from '../core/guises';
 import { OBSTACLES, type ObstacleId } from '../core/obstacles';
 import { FixedStepper } from '../core/stepper';
-import { COMPLAINTS, OBSTACLE_TEXT, Scene } from '../render/scene';
+import { Scene } from '../render/scene';
 import type { Rect } from '../render/layout';
 import { type Insets, fitViewport, toScene, freeSide } from '../render/viewport';
 import { attachInput } from './input';
@@ -33,7 +38,8 @@ import { setupBookPage } from './book-page';
 import { guisePicture, problemPicture } from '../render/book-art';
 import { SURPRISE_IDS, type SurpriseId, germAt } from '../core/surprises';
 import { Quality } from './quality';
-import { type Profession, setupProfessions } from './professions';
+import { drawSeed, setupLogo } from './logo';
+import { type Place, type Profession, setupProfessions } from './professions';
 import type { Mode, ModeHost } from './mode';
 import { PuzzleBook } from './puzzle-book';
 import { type PuzzlePage, setupPuzzlePage } from './puzzle-page';
@@ -41,15 +47,21 @@ import type { Puzzle } from '../core/puzzles';
 import { createHead } from '../core/salon-head';
 import { Rng } from '../core/rng';
 import { RaceMode } from './race-mode';
+import { dentistSays } from './dentist-says';
+import { hospitalGuest, loadSigns } from './hospital-guests';
+import { loadRecent } from './recent-book';
+import { WaitingList } from './waiting-list';
 import { WaitingRoom } from './waiting-room';
-import { patientPuppet } from '../render/waiting-scene';
-import { ClinicMode } from './clinic-mode';
+import { type WaitingGuest, patientPuppet } from '../render/waiting-scene';
 import { EntMode } from './ent-mode';
 import { SkinMode } from './skin-mode';
 import { BeautyMode } from './beauty-mode';
+import { setupChangelog } from './changelog';
+import { setupOffline } from './offline';
+import { NeuroMode } from './neuro-mode';
 import { OpticsMode } from './optics-mode';
-import { TRAUMA } from '../core/trauma';
-import { TRAUMA_ART } from '../render/trauma-art';
+import { CheckupMode } from './checkup-mode';
+import { TraumaMode } from './trauma-mode';
 import { GastroMode } from './gastro-mode';
 import { SalonMode } from './salon-mode';
 
@@ -64,30 +76,44 @@ const menu = document.getElementById('menu') as HTMLElement;
 const names = document.getElementById('names') as HTMLFormElement;
 
 /** Everybody but the dentist. */
-const MODES: Record<Exclude<Profession, 'dentist'>, (host: ModeHost) => Mode> = {
+const MODES: Record<Exclude<Doctor, 'dentist'>, (host: ModeHost) => Mode> = {
   salon: (host) => new SalonMode(host),
   race: (host) => new GastroMode(host),
   ent: (host) => new EntMode(host),
   skin: (host) => new SkinMode(host),
   optics: (host) => new OpticsMode(host),
+  neuro: (host) => new NeuroMode(host),
   beauty: (host) => new BeautyMode(host),
-  trauma: (host) => new ClinicMode(host, TRAUMA, TRAUMA_ART),
+  trauma: (host) => new TraumaMode(host),
+  checkup: (host) => new CheckupMode(host),
 };
 
 /** What the children want to be today. */
 let profession: Profession = 'dentist';
-setupProfessions((chosen) => { profession = chosen; });
+let where: Place = 'hospital';
+/** Another look with every start. */
+const dress = setupLogo(document.querySelector('#title h1')!, Number(new URLSearchParams(location.search).get('seed')) || drawSeed());
+const choosePlace = setupProfessions(dress, (at, chosen) => { where = at; profession = chosen; });
 
 /** Where the start page goes on after leaving a visit; without storage it starts afresh. */
 const RETURN_KEY = 'wackelzahn.return';
-function remembered(): { profession?: string } {
+function remembered(): { profession?: string; place?: string } {
   try {
     const found = sessionStorage.getItem(RETURN_KEY);
     sessionStorage.removeItem(RETURN_KEY);
-    return (JSON.parse(found ?? '{}') as { profession?: string } | null) ?? {};
+    return (JSON.parse(found ?? '{}') as { profession?: string; place?: string } | null) ?? {};
   } catch {
     return {};
   }
+}
+
+/** Back to the start page, with the same choice as before. */
+function goHome(): void {
+  try { sessionStorage.setItem(RETURN_KEY, JSON.stringify({ profession, place: where })); } catch { /* the start page begins afresh */ }
+  // A link to a single puzzle would lead straight back into it.
+  const address = new URL(location.href);
+  if (address.searchParams.has('puzzle')) { address.searchParams.delete('puzzle'); history.replaceState(null, '', address); }
+  location.reload();
 }
 
 function requestFullscreen(): void {
@@ -163,6 +189,12 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'mirrorClosed': return sound.pop();
     case 'mirrorRefused': return sound.nope();
     case 'gameNote':
+      // Drops burst, germs squeak, and in the end everything goes into the basin.
+      if (event.game === 'blow' && event.note === 'hooked') return sound.plop();
+      if (event.game === 'blow' && event.note === 'turned') return sound.pop();
+      if (event.game === 'swirl' && event.note === 'hooked') return sound.squeak();
+      if (event.game === 'swirl' && event.note === 'snapped') { sound.hiss(); return sound.splat(); }
+      if (event.game === 'swirl' && event.note === 'bounced') return sound.splat();
       switch (event.note) {
         case 'taken': return sound.pop();
         case 'hooked': return sound.click(true);
@@ -188,13 +220,22 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'toolKnocked': return event.tool === 'pliers' || event.tool === 'pick' ? sound.pop() : sound.plop();
     case 'stepDone': return event.tool === 'drill' ? sound.germ() : sound.step();
     case 'toothHealed': return sound.healed();
-    case 'partyStarted': return sound.party();
+    case 'partyStarted':
+      sound.party();
+      // The voice comes after the flourish.
+      return void sound.clip(another('end', END_CLIPS, () => sessionStorage), 1.7);
     case 'trayTurned': return sound.swish();
     case 'helpShown': return sound.pop();
     case 'examined': return event.tooth === null ? sound.clink() : sound.pop();
     case 'diagnosed': return sound.stars(3);
     default: return undefined;
   }
+}
+
+/** What can be heard all the time in a little game. */
+function airOrWater(state: Game['state']): 'dryer' | 'mouthwash' | null {
+  const g = openGame(state);
+  return g?.kind === 'blow' && g.carry ? 'dryer' : g?.kind === 'swirl' && g.carry && Math.abs(g.spin) > 1 ? 'mouthwash' : null;
 }
 
 /** Keeps the screen on; not every device can or wants to. */
@@ -228,7 +269,8 @@ async function boot(): Promise<void> {
   const obstacle = wish.get('obstacle');
   const guise = wish.get('guise');
   const surprise = wish.get('surprise');
-  const game = new Game(seed, { ...(surprise && SURPRISE_IDS.includes(surprise as SurpriseId) && { surprise: surprise as SurpriseId }), ...(guise && guise in GUISES && { guise: guise as GuiseId }), ...(problems && { problems }), ...(obstacle && obstacle in OBSTACLES && { obstacle: obstacle as ObstacleId }) });
+  const recent = loadRecent(() => localStorage);
+  const game = new Game(seed, { past: recent.of('dentist'), ...(surprise && SURPRISE_IDS.includes(surprise as SurpriseId) && { surprise: surprise as SurpriseId }), ...(guise && guise in GUISES && { guise: guise as GuiseId }), ...(problems && { problems }), ...(obstacle && obstacle in OBSTACLES && { obstacle: obstacle as ObstacleId }) });
   const stepper = new FixedStepper();
   const sound = new Sound();
 
@@ -256,6 +298,10 @@ async function boot(): Promise<void> {
   /** Another profession than the dentist, once it has begun. */
   let mode: Mode | null = null;
   let waiting: WaitingRoom | null = null;
+  /** Working in the hospital: who plays, whose turn it is, and how often each doctor was needed. */
+  let shift: { readonly players: string[] | undefined; turn: number; readonly visits: Partial<Record<Doctor, number>> } | null = null;
+  /** A visit is over; the picture that is being made is finished before everything changes. */
+  let goBack = false;
   const layout = (): void => {
     viewport = fitViewport(app.screen.width, app.screen.height, insets);
     root.position.set(viewport.offsetX + (viewport.width / 2) * viewport.scale, viewport.offsetY);
@@ -357,6 +403,7 @@ async function boot(): Promise<void> {
     if (tone !== 'all') speaker.stop();
     trigger.on = options.trigger;
     scene.lean = options.level === 'simple';
+    scene.checklist.calm = options.calm;
     showLevel();
     const rules = rulesOf(options.level);
     game.dispatch({ type: 'level', level: options.level });
@@ -381,12 +428,11 @@ async function boot(): Promise<void> {
       if (on) requestFullscreen();
       else if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     },
-    get losing() { return !mode && scene.gallery.losing; },
+    get losing() { return (!mode || shift !== null) && scene.gallery.losing; },
     leave: () => {
       const lossAccepted = scene.gallery.losing;
-      try { sessionStorage.setItem(RETURN_KEY, JSON.stringify({ profession })); } catch { /* the start page begins afresh */ }
       // Photos on their way into the album arrive first; if one fails, the button asks again.
-      void saving.then(() => { if (mode || lossAccepted || scene.gallery.keeping !== 'broken') location.reload(); else optionsPage?.again(); });
+      void saving.then(() => { if ((mode && !shift) || lossAccepted || scene.gallery.keeping !== 'broken') goHome(); else optionsPage?.again(); });
     },
   });
   const aim = (fingerY: number): Aim => aimFor(options.handOffset, viewport.scale, game.state.closeup !== null, fingerY);
@@ -422,6 +468,13 @@ async function boot(): Promise<void> {
     },
     onList: () => { scene.toggleChecklist(); sound.pop(); },
     isOnList: (x, y) => scene.checklist.at(x, y),
+    onListTap: (x, y) => {
+      const row = game.state.level === 'simple' ? scene.checklist.rowAt(x, y) : null;
+      if (!row) { scene.toggleChecklist(); return sound.pop(); }
+      if (row.tooth === null || !isChoosable(game.state, row.tooth)) return sound.nope();
+      game.dispatch({ type: 'choose', tooth: row.tooth });
+      sound.clink();
+    },
     get shownGrip() { return scene.shownGrip; },
     set shownGrip(panel) { scene.shownGrip = panel; },
     onSwitch: (lamp, drag) => scene.pullSwitch(lamp, drag),
@@ -454,7 +507,7 @@ async function boot(): Promise<void> {
       if (!scene.gallery.finish(game.state, scene.layout)) return;
       const lossAccepted = scene.gallery.keeping === 'broken';
       // Photos on their way into the album arrive first; if one fails, the wall warns again.
-      void saving.then(() => { if (lossAccepted || scene.gallery.keeping !== 'broken') location.reload(); });
+      void saving.then(() => { if (lossAccepted || scene.gallery.keeping !== 'broken') goHome(); });
     },
     onWallTap: (x, y) => {
       const used = scene.gallery.tap(x, y, viewport.width);
@@ -474,14 +527,18 @@ async function boot(): Promise<void> {
     backdrop = -1;
     placeButtons();
   } }, viewport.width, viewport.scale < 0.55);
-  const wait: ModeHost['wait'] = (guests, player, done) => lobby.enter(guests, player ? `${player}, wen holst du rein?` : 'Wer kommt als Nächstes dran?', done);
+  const wait: ModeHost['wait'] = (guests, player, done, others) => lobby.enter(guests, player ? `${player}, wen holst du rein?` : 'Wer kommt als Nächstes dran?', done, others);
+  const waitingList = new WaitingList(() => localStorage);
+  game.dispatch({ type: 'seat', seats: waitingList.load('dentist') });
+  const keepDentist = (): void => waitingList.save('dentist', game.waiting);
   const inviteToDentist = (): void => {
+    if (shift) { goBack = true; return; }
     game.dispatch({ type: 'invite' });
     const { guests, players, player } = game.state;
-    if (guests.length) wait(guests.map((guest) => {
-      const problem = guest.teeth.find((t) => t.problem)!.problem!;
-      return { puppet: patientPuppet(guest as Guest, game.state), says: guest.obstacle ? OBSTACLE_TEXT[guest.obstacle.id].mumble : COMPLAINTS[problem] };
-    }), players[1 - player], (guest) => game.dispatch({ type: 'nextPatient', guest }));
+    if (!guests.length) return;
+    keepDentist();
+    const people = (): WaitingGuest[] => game.state.guests.map((guest) => ({ puppet: patientPuppet(guest as Guest, game.state), says: dentistSays(guest) }));
+    wait(people(), players[1 - player], (guest) => { game.dispatch({ type: 'nextPatient', guest }); keepDentist(); }, () => { game.dispatch({ type: 'everybodyOut' }); keepDentist(); return people(); });
   };
 
   for (const button of levels) button.addEventListener('click', () => {
@@ -490,9 +547,10 @@ async function boot(): Promise<void> {
     saveOptions(() => localStorage, options);
   });
   const last = remembered();
-  document.querySelector<HTMLButtonElement>(`#profession button[data-profession="${CSS.escape(last.profession ?? '')}"]`)?.click();
+  // Tests go straight to one doctor unless they ask for the hospital.
+  choosePlace((last.place ?? params.get('place') ?? (params.has('debug') ? 'specialist' : 'hospital')) === 'specialist' ? 'specialist' : 'hospital', last.profession);
   /** The practice closes, its place on the screen belongs to the other profession. */
-  const open = (create: (host: ModeHost) => Mode, players?: string[], extra: Pick<ModeHost, 'wanted' | 'practice'> = {}): void => {
+  const open = (who: string, create: (host: ModeHost) => Mode, players?: string[], extra: Pick<ModeHost, 'wanted' | 'practice' | 'seats' | 'hospital'> & { seed?: number } = {}): void => {
     close();
     root.removeChildren();
     // Every visit has a glass pane of its own, so nothing of the one before reacts to fingers.
@@ -500,7 +558,7 @@ async function boot(): Promise<void> {
     stage.append(pane);
     room = new AbortController();
     const wanted = wish.get('cases')?.split(',');
-    mode = create({ ...(wanted && { wanted }), ...extra, canvas: pane, signal: room.signal, width: viewport.width, compact: viewport.scale < 0.55, seed: extra.practice ? crypto.getRandomValues(new Uint32Array(1))[0]! : seed, sound, aim, trigger, wait, onNote: readNote, toScene: place, snap: snap(0.6) });
+    mode = create({ past: recent.of(who), ...(wanted && { wanted }), ...(wish.has('ride') && { rides: wish.get('ride') !== '0' }), ...extra, canvas: pane, signal: room.signal, width: viewport.width, compact: viewport.scale < 0.55, seed: extra.seed ?? (extra.practice ? crypto.getRandomValues(new Uint32Array(1))[0]! : seed), sound, aim, trigger, wait, onNote: readNote, toScene: place, snap: snap(0.6), goHome });
     root.addChild(mode.view);
     settle();
     mode.start(playing, players);
@@ -532,6 +590,9 @@ async function boot(): Promise<void> {
   const show = (puzzle: Puzzle): void => {
     if (!title.hidden) wake();
     const { profession: who, task } = puzzle;
+    // Whoever came by a link keeps an address that fits what is on the screen.
+    const address = new URL(location.href);
+    if (address.searchParams.has('puzzle')) { address.search = address.search.replace(/([?&]puzzle=)[^&]*/, `$1${puzzle.id}`); history.replaceState(null, '', address); }
     fit();
     if (who === 'dentist') {
       close();
@@ -543,15 +604,19 @@ async function boot(): Promise<void> {
     }
     const practice = { finale: task.kind === 'finale', ...(task.kind === 'finale' && task.game && { game: task.game }), next: () => puzzles.next() };
     const wanted = task.kind === 'case' ? { wanted: [task.case] } : {};
-    open((host) => {
+    open(who, (host) => {
       if (task.kind === 'wish') return new SalonMode(host, task.wish);
-      if (who !== 'race' || !practice.finale) return MODES[who](host);
+      if (who !== 'race' || !practice.finale || practice.game === 'prep') return MODES[who](host);
       const race = new RaceMode(host, { active: () => true, onAgain: practice.next });
       race.seat(createHead(new Rng({ rngState: host.seed })));
       return race;
     }, undefined, { ...wanted, practice });
   };
-  const puzzles: PuzzlePage = setupPuzzlePage(new PuzzleBook(() => localStorage), { show, sound });
+  const puzzles: PuzzlePage = setupPuzzlePage(new PuzzleBook(() => localStorage), {
+    show, sound,
+    // Single steps never heal a tooth, so it is noted here what they belong to.
+    played: ({ task }) => { if (task.kind === 'game') recent.of('dentist').played(task.problem); },
+  });
   const puzzleDone = (): boolean => {
     return mode ? mode.solved : game.state.partyAt < Infinity;
   };
@@ -560,9 +625,50 @@ async function boot(): Promise<void> {
     sound.unlock();
     speaker.unlock();
   };
+  // --- hospital ---
+  const hospital = new Hospital(seed, recent);
+  hospital.seat(waitingList.load('hospital'));
+  const signs = await loadSigns();
+  /** The big waiting room, from which every visit goes to another doctor and comes back. */
+  const receive = (): void => {
+    close();
+    root.removeChildren();
+    root.addChild(scene.view);
+    begun();
+    const { players, turn } = shift!;
+    const keep = (): void => waitingList.save('hospital', hospital.waiting);
+    const people = (): WaitingGuest[] => hospital.cards.map((card) => hospitalGuest(card, signs));
+    hospital.fill(playing);
+    keep();
+    wait(people(), players?.[turn % 2], (choice) => {
+      const card = hospital.cards[choice]!;
+      hospital.call(card);
+      keep();
+      visit(card);
+    }, () => { hospital.everybodyOut(playing); keep(); return people(); });
+  };
+  const visit = ({ doctor, guest }: Card): void => {
+    const { players, visits, turn } = shift!;
+    shift!.turn++;
+    const before = visits[doctor] ?? 0;
+    visits[doctor] = before + 1;
+    if (doctor === 'dentist') {
+      game.admit(guest, options.level, players, turn % 2);
+      layout();
+      return begun();
+    }
+    // Whose turn it is comes first there.
+    const order = players && turn % 2 ? [players[1]!, players[0]!] : players;
+    open(doctor, MODES[doctor], order, { seed: seed + shift!.turn * 7919, hospital: { guest, visits: before, order: seed, leave: () => { goBack = true; } } });
+  };
+
   const start = (players?: string[]): void => {
     wake();
-    if (profession !== 'dentist') return open(MODES[profession], players);
+    if (where === 'hospital') {
+      shift = { players: players && cleanNames(players), turn: 0, visits: {} };
+      return receive();
+    }
+    if (profession !== 'dentist') return open(profession, MODES[profession], players, wish.has('cases') ? {} : { seats: { kept: waitingList.load(profession), keep: (seats) => waitingList.save(profession, seats) } });
     game.dispatch({ type: 'start', level: options.level, ...(players && { players }) });
   };
   startButton.addEventListener('click', () => start());
@@ -596,7 +702,8 @@ async function boot(): Promise<void> {
     const p = place(e.clientX, e.clientY);
     hitHelp(help, p.x, p.y);
   }, { capture: true });
-  document.addEventListener('contextmenu', (e) => e.preventDefault());
+  // A long press belongs to the game, except on the links that are there to be copied.
+  document.addEventListener('contextmenu', (e) => { if (!(e.target as Element).closest?.('#puzzles .links a')) e.preventDefault(); });
   document.addEventListener('visibilitychange', () => {
     sound.suspend(document.hidden);
     if (document.hidden) speaker.stop();
@@ -609,10 +716,12 @@ async function boot(): Promise<void> {
   const frame = (t: { elapsedMS: number }): void => {
     const steps = stepper.advance(t.elapsedMS / 1000);
     updateSprings(Math.min(t.elapsedMS / 1000, 0.05));
+    speaker.waits = sound.talking;
     const paused = Boolean(optionsPage?.open) || puzzles.open;
     const { tool: held, phase, announcing, wallOpen } = game.state;
     const tool = paused || lobby.open || portrait.matches || !title.hidden ? null : mode ? mode.tool ?? null : phase === 'treat' && !announcing && !wallOpen && !atGlass(game.state) ? held.active : null;
     triggerButton.update(tool === null ? null : { tool, bench: !mode ? 'dentist' : mode instanceof SalonMode ? 'salon' : 'clinic', layout: (mode?.layout ?? scene.layout) as Surroundings, screen: viewport });
+    if (goBack) { goBack = false; receive(); }
     if (puzzles.current) puzzles.solved(puzzleDone());
     if (lobby.open) {
       const still = paused || portrait.matches;
@@ -639,6 +748,7 @@ async function boot(): Promise<void> {
     if (options.help && !paused && game.state.phase !== 'title') game.dispatch({ type: 'help', steady: true });
     for (let i = steps; i > 0; i--) if (!paused) game.tick();
     for (const event of game.drainEvents()) {
+      if (event.type === 'toothHealed') { const healed = game.state.teeth[event.tooth]?.problem; if (healed) recent.of('dentist').played(healed); }
       if (event.type === 'gameStarted') {
         title.hidden = true;
         stayAwake();
@@ -651,6 +761,8 @@ async function boot(): Promise<void> {
         if (fresh.guise || fresh.problems.length) scene.discover(fresh.guise, fresh.problems, event.photo.stars, game.state);
       }
       if (event.type === 'photoTaken' && !puzzles.current && scene.gallery.keeping === 'on') keepPhotos();
+      // Two voices at once cannot be understood.
+      if (event.type === 'partyStarted') speaker.stop();
       playSound(sound, game, event);
     }
     const { state } = game;
@@ -675,6 +787,7 @@ async function boot(): Promise<void> {
     // Tools fall silent while the options are open.
     if (paused) sound.tool(null, 0);
     else if (!state.tool.down && slurping) sound.tool('suction', 1);
+    else if (airOrWater(state)) sound.tool(airOrWater(state), 1);
     else sound.tool(state.tool.down ? state.tool.active : null, state.tool.working || state.tool.target ? 1 : 0);
     // The dance follows the flourish of the party.
     sound.play(state.phase === 'title' || state.announcing ? null : state.phase !== 'party' ? 'sneak' : state.time > state.partyAt + 2.4 ? 'dance' : null);
@@ -700,9 +813,11 @@ async function boot(): Promise<void> {
     return [x - aim(low).x, low];
   };
   // Read-only access for the browser smoke test.
-  const basics = { skip, biteSpot, gameHint: () => { const g = openGame(game.state); return g && gameHint(g); }, boxAt, shownGrip: () => scene.shownGrip, listOpen: () => scene.checklist.open, game, toolNow, hook: (state: Game['state'], side: 1 | -1) => toScenePoint(hookSpot(side, state.patient.mouthOpen), state.patient.head), germAt, spotBox, aim, fingerFor, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null) };
+  const basics = { skip, biteSpot, gameHint: () => { const g = openGame(game.state); return g && gameHint(g); }, boxAt, shownGrip: () => scene.shownGrip, listOpen: () => scene.checklist.open, listRows: () => scene.checklist.places, game, toolNow, hook: (state: Game['state'], side: 1 | -1) => toScenePoint(hookSpot(side, state.patient.mouthOpen), state.patient.head), germAt, spotBox, aim, fingerFor, camera: scene.camera, fineAim: () => fineAim(game.state), Sound, TOOL_SOUNDS, toothBox, problems: PROBLEMS, eyeAreas, toClient: (x: number, y: number) => ({ x: viewport.offsetX + (x + viewport.width / 2) * viewport.scale, y: viewport.offsetY + y * viewport.scale }), layout: () => scene.layout, puzzles: () => puzzles.current, waiting: () => (lobby.open ? lobby.scene.places : null), everybodyOut: () => lobby.scene.layout.out, hospital, question: () => lobby.scene.hint, lobby: lobby.scene, shownLook: () => scene.shownLook, endVisit: () => { if (shift) goBack = true; } };
   if (params.has('debug')) Object.assign(window, { debug: basics });
   document.getElementById('build')!.textContent = __BUILD__;
+  setupChangelog();
+  setupOffline();
   startButton.textContent = '1 Spieler';
   startButton.disabled = false;
   pairButton.hidden = false;
@@ -710,6 +825,31 @@ async function boot(): Promise<void> {
   document.getElementById('question')!.hidden = false;
   document.getElementById('level')!.hidden = false;
   document.getElementById('profession')!.hidden = false;
+  document.getElementById('place')!.hidden = false;
+  /** Nobody has touched anything yet, and browsers only allow sound and full screen after that. */
+  const onFirstTouch = (then: () => void): void => {
+    const first = new AbortController();
+    for (const type of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(type, () => {
+      // Not everything counts for the browser, Escape for example.
+      if (navigator.userActivation?.isActive === false) return;
+      first.abort();
+      then();
+    }, { signal: first.signal, capture: true });
+  };
+  const linked = params.get('puzzle');
+  if (linked && puzzles.start(linked)) onFirstTouch(wake);
+  else {
+    dropFruit(title);
+    // Some browsers allow sound at once, for example on the way back from a game. Otherwise the voice waits.
+    sound.unlock();
+    sound.suspend(document.hidden);
+    void sound.clip(another('hello', HELLO_CLIPS, () => sessionStorage));
+    onFirstTouch(() => {
+      if (sound.audible) return;
+      sound.unlock();
+      if (!title.hidden) dropFruit(title);
+    });
+  }
   document.documentElement.dataset.ready = 'true';
 }
 
@@ -719,6 +859,3 @@ boot().catch((error: unknown) => {
   startButton.disabled = false;
   startButton.addEventListener('click', () => location.reload());
 });
-
-// Starts without internet after the first visit. Only possible on https and localhost.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch((error: unknown) => console.warn('Offline:', error));

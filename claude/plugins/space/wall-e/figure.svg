@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a29-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a29-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a29-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a29-we-yellow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f7c844"/>
+      <stop offset="60%" stop-color="#d69a24"/>
+      <stop offset="100%" stop-color="#9e6b12"/>
+    </linearGradient>
+    <linearGradient id="a29-we-side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c48a1e"/>
+      <stop offset="100%" stop-color="#80540c"/>
+    </linearGradient>
+    <linearGradient id="a29-we-eye" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#dfe6ee"/>
+      <stop offset="65%" stop-color="#9ca6b2"/>
+      <stop offset="100%" stop-color="#5e6773"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a29-motion {
+  transform-origin: 256px 256px;
+  animation: a29-motion 3.4s ease-in-out infinite;
+}
+
+@keyframes a29-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-0.6deg); }
+  30%      { transform: translate(-2.5px, -5.5px) rotate(1.6deg); }
+  65%      { transform: translate(2.5px, 4.7px) rotate(-1.6deg); }
+}
+
+@keyframes a29-solar { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+g[fill="#ffe24a"] > *:nth-child(4) { animation: a29-solar 1.4s ease-in-out infinite; }
+  ]]></style>
+  <g class="a29-motion">
+  <g transform="translate(278.96, 249.25) scale(1.3503)" filter="url(#a29-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(8, 12)">
+      <!-- HINTERE RAUPENKETTE -->
+      <path d="M -112,118 L -66,46 L -18,128 Z" fill="#323842" stroke-width="3.2"/>
+
+      <!-- WÜRFEL-KÖRPER -->
+      <polygon points="-74,-52 24,-78 112,-36 14,-8" fill="#f7d35e" stroke-width="3.4"/>
+      <polygon points="14,-8 112,-36 112,86 14,118" fill="url(#a29-we-side)" stroke-width="3.4"/>
+      <polygon points="14,-8 112,-36 112,86 14,118" fill="url(#a29-hatch)" stroke="none"/>
+      <polygon points="56,36 96,24 102,62 62,74" fill="#7a4618" opacity="0.55" stroke="none"/>
+
+      <!-- FRONTSEITE -->
+      <polygon points="-74,-52 14,-8 14,118 -74,74" fill="url(#a29-we-yellow)" stroke-width="3.4"/>
+      <!-- Solar-Ladeanzeige -->
+      <polygon points="-64,-36 4,-2 4,24 -64,-10" fill="#2b313a" stroke-width="2.4"/>
+      <g fill="#ffe24a" stroke="none">
+        <polygon points="-56,-22 -46,-17 -46,-6 -56,-11"/>
+        <polygon points="-42,-15 -32,-10 -32,1 -42,-4"/>
+        <polygon points="-28,-8 -18,-3 -18,8 -28,3"/>
+        <polygon points="-14,-1 -4,4 -4,15 -14,10"/>
+      </g>
+      <!-- WALL·E Brust-Band -->
+      <polygon points="-74,34 14,78 14,102 -74,58" fill="#f2efe6" stroke-width="2.2"/>
+      <text x="0" y="4" transform="translate(-32, 68) skewY(26)" font-family="sans-serif" font-size="12.5" font-weight="900" fill="#17141d" stroke="none" text-anchor="middle">WALL·E</text>
+
+      <!-- VORDERE DREIECKIGE RAUPENKETTE -->
+      <path d="M 14,142 C 2,142 -4,126 4,112 L 48,46 C 58,34 76,38 82,52 L 118,122 C 124,136 114,150 98,150 Z" fill="#3a414a" stroke-width="3.6"/>
+      <circle cx="62" cy="64" r="16" fill="#7c8794" stroke-width="2.6"/>
+      <circle cx="24" cy="126" r="16" fill="#7c8794" stroke-width="2.6"/>
+      <circle cx="96" cy="132" r="16" fill="#7c8794" stroke-width="2.6"/>
+      <circle cx="60" cy="130" r="11" fill="#525a66" stroke-width="2"/>
+
+      <!-- MECH-ARM + STIEFEL MIT GRÜNEM PFLÄNZCHEN -->
+      <path d="M -52,24 L -116,44 L -122,26 L -58,6 Z" fill="#8d97a3" stroke-width="2.8"/>
+      <path d="M 24,42 L -68,62 L -74,44 L 18,24 Z" fill="#a2aeb9" stroke-width="3"/>
+      <g transform="translate(-128, 34)">
+        <path d="M -26,28 C -44,28 -46,8 -26,4 L -16,2 L -14,-22 L 18,-22 L 16,28 Z" fill="#7d5636" stroke-width="3"/>
+        <ellipse cx="2" cy="-22" rx="16" ry="5" fill="#47301c" stroke-width="2"/>
+        <path d="M 2,-22 Q 0,-42 4,-54" fill="none" stroke="#3aa832" stroke-width="3.6"/>
+        <path d="M 3,-44 C -18,-56 -22,-36 -2,-38 Z" fill="#63d442" stroke-width="2"/>
+        <path d="M 4,-50 C 24,-64 28,-42 6,-44 Z" fill="#7be856" stroke-width="2"/>
+      </g>
+
+      <!-- HALS + FERNGLAS-AUGEN -->
+      <path d="M 16,-48 L -4,-108 L 16,-112 L 36,-52 Z" fill="#8d97a3" stroke-width="3"/>
+      <g transform="translate(-44, -128) rotate(-14)">
+        <path d="M -24,-22 C -32,6 -22,26 4,24 L 38,16 L 34,-26 Z" fill="url(#a29-we-eye)" stroke-width="3.2"/>
+        <ellipse cx="-20" cy="2" rx="15" ry="22" fill="#232a36" stroke-width="2.8"/>
+        <ellipse cx="-22" cy="0" rx="9" ry="13" fill="#466282" stroke-width="1.8"/>
+        <circle cx="-25" cy="-6" r="4" fill="#ffffff" stroke="none"/>
+      </g>
+      <g transform="translate(8, -114) rotate(12)">
+        <path d="M -26,-24 C -36,6 -24,28 4,26 L 44,18 L 38,-28 Z" fill="url(#a29-we-eye)" stroke-width="3.4"/>
+        <ellipse cx="-22" cy="2" rx="17" ry="24" fill="#232a36" stroke-width="3"/>
+        <ellipse cx="-24" cy="0" rx="10" ry="15" fill="#466282" stroke-width="1.8"/>
+        <circle cx="-27" cy="-6" r="4.5" fill="#ffffff" stroke="none"/>
+      </g>
+    </g>
+    
+  </g>
+  </g>
+</svg>

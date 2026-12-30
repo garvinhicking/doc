@@ -1,6 +1,7 @@
 import { BEAUTY } from '../core/beauty';
 import type { ClinicEvent } from '../core/clinic';
-import { finaleAfter } from '../core/finales';
+import { gameId, nextGame } from '../core/recent';
+import { Rng } from '../core/rng';
 import { BEAUTY_GAMES, type BeautyGame } from '../core/puzzles';
 import { BEAUTY_ART, warpOf, wearAll } from '../render/beauty-art';
 import { type Game, createGames } from './beauty-games';
@@ -26,7 +27,8 @@ export class BeautyMode extends FinaleMode {
 
   protected get finale(): Finale { return this.games[this.game]; }
   protected override get finales(): readonly Finale[] { return Object.values(this.games); }
-  protected override choose(visit: number): void { this.game = (this.host.practice?.game as BeautyGame | undefined) ?? BEAUTY_GAMES[finaleAfter(visit, BEAUTY_GAMES.length, this.host.seed)]!; }
+  protected override get gameId(): string { return gameId(this.game); }
+  protected override choose(): void { this.game = (this.host.practice?.game as BeautyGame | undefined) ?? nextGame(this.host.past, Rng.fromSeed(this.host.seed + this.clinic.state.patient), BEAUTY_GAMES); }
 
   override get debug(): object { return { ...super.debug, beautyGame: () => this.games[this.game].core, gameName: () => this.game }; }
 

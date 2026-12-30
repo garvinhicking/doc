@@ -114,7 +114,7 @@ export class ObstacleView {
           const r = 14 + t * 26 + (i % 3) * 9;
           const [bx, by] = [x + 190 + Math.sin(time * 1.6 + i * 1.9) * 34, y + 40 - t * 330];
           g.circle(bx, by, r).fill({ color: [0x9be7ff, 0xffc4ec, 0xd6ffb0][i % 3]!, alpha: 0.8 }).stroke({ color: INK, width: 4 });
-          g.moveTo(bx + Math.cos(0.2) * r * 0.7, by + Math.sin(0.2) * r * 0.7).arc(bx, by, r * 0.7, 0.2, 1.3).stroke({ color: 0xffffff, width: 4, cap: 'round' });
+          g.beginPath().arc(bx, by, r * 0.7, 0.2, 1.3).stroke({ color: 0xffffff, width: 4, cap: 'round' });
           g.ellipse(bx - r * 0.35, by - r * 0.35, r * 0.25, r * 0.16).fill(0xffffff);
         }
         break;

@@ -25,7 +25,7 @@ const TOOTH: Pt[] = Array.from({ length: 56 }, (_, i): Pt => {
 /** Colours vary a little from cell to cell. */
 const PALETTES: Record<Stuff | 'fill' | 'seal' | 'plaque' | 'berry', readonly [number, number, number]> = {
   hole: [0x6b3f1d, 0x7d4a20, 0x5a3318], fill: [0x7fe3d4, 0x8eeadd, 0x72d8c8], seal: [0xc7a6ff, 0xd4baff, 0xb892fa],
-  dust: [0xe6d3a8, 0xd2b682, 0xf2e6c6], drops: [0x5cc8ff, 0x86dcff, 0x3fb4f2], paste: [0x9ff3e4, 0xffffff, 0x7fe6d6], foam: [0xffffff, 0xeaf6ff, 0xd9f0ff],
+  dust: [0xe6d3a8, 0xd2b682, 0xf2e6c6], paste: [0x9ff3e4, 0xffffff, 0x7fe6d6], foam: [0xffffff, 0xeaf6ff, 0xd9f0ff],
   plaque: [0xd6dc2c, 0xe4e85a, 0xc2c91f], berry: [0x5a34b8, 0x6d47cc, 0x4a2a9c], tartar: [0xb59a5a, 0xcdb878, 0x9c8248], carrot: [0xff8a1f, 0xffa64a, 0xe87412], germs: [0xa9e05a, 0xbdea78, 0x97d048],
   gumline: [0xb9a254, 0xcfbb70, 0x9c8a40], stump: [0x9fd8ff, 0xb8e4ff, 0x86caf5], socket: [0x9fd8ff, 0xb8e4ff, 0x86caf5], crumbs: [0x4fae2b, 0xffb03a, 0xff5b5b],
   fur: [0xb9d66a, 0xd9e8a0, 0x9cc04a], suds: [0xffffff, 0xe2f4ff, 0xcdeaff], flakes: [0xfbe3d2, 0xf3d3bd, 0xffeee2], balm: [0xff9ac4, 0xffb3d3, 0xff86b8], none: [0xffffff, 0xffffff, 0xffffff],
@@ -61,8 +61,6 @@ export class LoupeView {
   private readonly dot = new GraphicsContext().poly(flat(ellipse(0, 0, 17, 17, 9))).fill(0xffffff);
   /** Loose skin with a rolled up corner. */
   private readonly flake = new GraphicsContext().poly([-19, -7, -9, -15, 3, -11, 15, -14, 20, -2, 11, 4, 15, 13, 2, 10, -7, 16, -12, 6, -20, 4]).fill(0xffffff);
-  /** A drop that hangs. */
-  private readonly drop = new GraphicsContext().poly(flat(smooth([[0, -21], [11, 0], [13, 10], [0, 19], [-13, 10], [-11, 0]], true, 4))).fill(0xffffff);
   private cells: { index: number; ink: Graphics; fill: Graphics; size: number }[] = [];
   private key = '';
   private shown = 0;
@@ -77,7 +75,7 @@ export class LoupeView {
     // Handle to the upper right, out of the way of the hand.
     inkShape(g, smooth([[222, -262], [262, -222], [420, -372], [398, -432], [352, -410]], true, 5), { fill: 0xff3d8b, line: 10, shade: true, lit: 0.86 });
     g.circle(0, 0, R + 12).stroke({ color: INK, width: 42 }).circle(0, 0, R + 12).stroke({ color: 0xffc21a, width: 24 });
-    g.moveTo(Math.cos(-2.6) * (R + 16), Math.sin(-2.6) * (R + 16)).arc(0, 0, R + 16, -2.6, -1.7).stroke({ color: 0xffffff, width: 8, cap: 'round' });
+    g.beginPath().arc(0, 0, R + 16, -2.6, -1.7).stroke({ color: 0xffffff, width: 8, cap: 'round' });
     for (let i = 0; i < 8; i++) {
       const a = i * 0.785 + 0.4;
       g.circle(Math.cos(a) * (R + 12), Math.sin(a) * (R + 12), 6).fill(INK);
@@ -190,7 +188,7 @@ export class LoupeView {
     const palette = PALETTES[kind === 'fill' ? 'fill' : kind === 'cover' && stuff === 'hole' ? 'seal' : stuff];
     // Below the foam it still has the colour of what is wrong.
     const stain = stuff === 'foam' ? (problem === 'blueberry' ? PALETTES.berry : problem === 'plaque' ? PALETTES.plaque : problem === 'tartar' ? PALETTES.tartar : null) : null;
-    const form = stuff === 'flakes' ? this.flake : stuff === 'drops' ? this.drop : this.dot;
+    const form = stuff === 'flakes' ? this.flake : this.dot;
     this.cells = [];
     const holed = stuff === 'hole';
     // What was drilled before is still there while it is rinsed.
@@ -210,8 +208,8 @@ export class LoupeView {
         stamp(this.holeInk, INK, 1.4);
         stamp(this.hole, kind === 'drill' ? 0xffd9b0 : index % 3 ? 0x7a2a4a : 0x6a2241, 1.05);
       }
-      // Big drops and flakes stand apart, everything else closes to a surface.
-      if ((form === this.drop && index % 3) || (form === this.flake && index % 2)) continue;
+      // Flakes stand apart, everything else closes to a surface.
+      if (form === this.flake && index % 2) continue;
       const tint = stain && (index * 13) % 5 < 3 ? stain[index % 3]! : palette[(index * 7) % 3]!;
       this.cells.push({ index, ink: stamp(this.dirtInk, kind === 'hunt' ? 0x4e8f1a : form === this.flake ? 0xa8506a : INK, 0, form), fill: stamp(this.dirt, tint, 0, form), size: -1 });
     }
@@ -372,7 +370,7 @@ export class LoupeView {
       const p = steadyAt(fine);
       const inside = tool.down && Math.hypot(x - p.x, y - p.y) < reach;
       g.circle(p.x, p.y, reach).fill({ color: inside ? 0x5cf06a : 0xffffff, alpha: 0.45 }).circle(p.x, p.y, reach).stroke({ color: INK, width: 10 }).circle(p.x, p.y, reach).stroke({ color: inside ? 0x5cf06a : 0xffd21f, width: 5 });
-      g.moveTo(p.x, p.y - reach - 14).arc(p.x, p.y, reach + 14, -Math.PI / 2, -Math.PI / 2 + Math.max(0.01, fine.progress) * Math.PI * 2).stroke({ color: 0xc27bff, width: 12 });
+      g.beginPath().arc(p.x, p.y, reach + 14, -Math.PI / 2, -Math.PI / 2 + Math.max(0.01, fine.progress) * Math.PI * 2).stroke({ color: 0xc27bff, width: 12 });
       // The numb patch grows.
       g.poly(flat(starPoly(p.x, p.y, 9, 12 + fine.progress * 20, 8 + fine.progress * 14, time))).fill({ color: 0xc27bff, alpha: 0.8 });
     }
@@ -398,9 +396,8 @@ export class LoupeView {
     // Heat climbs along the left rim.
     const from = Math.PI * 1.22;
     const span = Math.PI * 0.44;
-    const [sx, sy] = [Math.cos(from - span) * (R + 12), Math.sin(from - span) * (R + 12)];
-    e.moveTo(sx, sy).arc(0, 0, R + 12, from - span, from).stroke({ color: INK, width: 26, cap: 'round' });
-    if (fine.heat > 0.01) e.moveTo(sx, sy).arc(0, 0, R + 12, from - span, from - span + span * fine.heat).stroke({ color: mix(0xffd21f, 0xff2a1a, fine.heat), width: 15, cap: 'round' });
+    e.beginPath().arc(0, 0, R + 12, from - span, from).stroke({ color: INK, width: 26, cap: 'round' });
+    if (fine.heat > 0.01) e.beginPath().arc(0, 0, R + 12, from - span, from - span + span * fine.heat).stroke({ color: mix(0xffd21f, 0xff2a1a, fine.heat), width: 15, cap: 'round' });
     const [hx, hy] = [Math.cos(from) * (R + 12), Math.sin(from) * (R + 12)];
     inkShape(e, smooth([[0, -34], [18, -6], [22, 14], [0, 28], [-22, 14], [-12, 0], [-10, -14]].map(([p, q]): Pt => [hx + p!, hy + q!]), true, 5), { fill: fine.hot && Math.sin(time * 18) > 0 ? 0xffffff : 0xff6a1f, line: 6 });
   }
@@ -430,7 +427,7 @@ export class LoupeView {
         const t = (time * (1 + fine.near * 3) + i / 2) % 1;
         g.circle(x, y, 40 + t * 70).stroke({ color: mix(0xff3d3d, 0x7dffb0, wave), width: 7 * (1 - t), alpha: 1 - t });
       }
-      if (fine.held > 0) g.moveTo(x, y - 58).arc(x, y, 58, -Math.PI / 2, -Math.PI / 2 + fine.held * Math.PI * 2).stroke({ color: 0xffd21f, width: 13 });
+      if (fine.held > 0) g.beginPath().arc(x, y, 58, -Math.PI / 2, -Math.PI / 2 + fine.held * Math.PI * 2).stroke({ color: 0xffd21f, width: 13 });
     }
   }
 }

@@ -291,7 +291,7 @@ export class GameView {
     if (!hint.to) {
       // Round and round: tap to turn.
       const { x, y } = hint.at;
-      g.moveTo(x + Math.cos(time * 3) * 66, y + Math.sin(time * 3) * 66).arc(x, y, 66, time * 3, time * 3 + 2.2).stroke({ color: 0xff3d8b, width: 9, cap: 'round' });
+      g.beginPath().arc(x, y, 66, time * 3, time * 3 + 2.2).stroke({ color: 0xff3d8b, width: 9, cap: 'round' });
       return;
     }
     ring(hint.to, 38);

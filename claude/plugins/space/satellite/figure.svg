@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 160">
+  <!-- Träger, liegt hinter allem -->
+  <rect x="50" y="84" width="130" height="10" fill="#8a8fae" stroke="#1d1033" stroke-width="4"/>
+  <!-- Sonnensegel, leicht schief -->
+  <path d="M10 62 L76 56 L78 122 L12 116 Z" fill="#3a6bff" stroke="#1d1033" stroke-width="6"/>
+  <path d="M154 58 L220 64 L216 118 L152 120 Z" fill="#3a6bff" stroke="#1d1033" stroke-width="6"/>
+  <path d="M42 62 L46 62 L47 116 L43 116 Z M14 87 L74 86 L74 90 L14 91 Z" fill="#bfd8ff"/>
+  <path d="M185 64 L189 64 L187 115 L183 115 Z M157 87 L215 88 L215 92 L157 91 Z" fill="#bfd8ff"/>
+  <!-- Schüssel -->
+  <path d="M112 54 L126 28 L132 31 L120 56 Z" fill="#1d1033"/>
+  <path d="M96 14 Q128 36 162 12 Q154 42 130 42 Q104 42 96 14 Z" fill="#ffffff" stroke="#1d1033" stroke-width="6"/>
+  <!-- Kasten: Schattenfarbe mit Kontur, darauf die hellere Fläche -->
+  <path d="M86 52 L146 48 L150 128 L84 126 Z" fill="#cd9b3f" stroke="#1d1033" stroke-width="7"/>
+  <path d="M86 52 L141 49 L143 119 L85 118 Z" fill="#ffd21f"/>
+  <!-- Augen -->
+  <circle cx="101" cy="78" r="14" fill="#ffffff" stroke="#1d1033" stroke-width="4"/>
+  <circle cx="127" cy="74" r="10" fill="#ffffff" stroke="#1d1033" stroke-width="4"/>
+  <circle cx="96" cy="79" r="5" fill="#1d1033"/>
+  <circle cx="125" cy="77" r="5" fill="#1d1033"/>
+  <!-- Grinsen mit einem Zahn -->
+  <path d="M94 98 Q112 108 132 95 Q126 115 111 114 Q99 112 94 98 Z" fill="#1d1033"/>
+  <path d="M105 102 L114 102 L113 109 L106 109 Z" fill="#ffffff"/>
+</svg>

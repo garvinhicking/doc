@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="a07-comic-ink" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="a07-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#18141f" stroke-width="1.2" opacity="0.32"/>
+    </pattern>
+    <pattern id="a07-hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="1.1" opacity="0.22"/>
+    </pattern>
+    
+    <linearGradient id="a07-sb-cream" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f7f0dc"/>
+      <stop offset="65%" stop-color="#e3d5b5"/>
+      <stop offset="100%" stop-color="#bda984"/>
+    </linearGradient>
+    <linearGradient id="a07-sb-side" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d8c8a5"/>
+      <stop offset="100%" stop-color="#a18e6b"/>
+    </linearGradient>
+    <linearGradient id="a07-sb-flame" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ff5a26"/>
+      <stop offset="55%" stop-color="#ffb830"/>
+      <stop offset="100%" stop-color="#fff4b8"/>
+    </linearGradient>
+    
+  </defs>
+  <style><![CDATA[
+.a07-motion {
+  transform-origin: 256px 256px;
+  animation: a07-motion 2.8s ease-in-out infinite;
+}
+
+@keyframes a07-motion {
+  0%, 100% { transform: translate(0px, 0px) rotate(-1.4deg); }
+  22%      { transform: translate(-3.5px, -7.0px) rotate(2.4deg); }
+  52%      { transform: translate(2.4px, 4.2px) rotate(-2.4deg); }
+  78%      { transform: translate(-1.8px, -3.1px) rotate(1.2deg); }
+}
+
+@keyframes a07-flame {
+  0%, 100% { transform: translateX(0px); opacity: 1; }
+  30%      { transform: translateX(-6px); opacity: 0.78; }
+  60%      { transform: translateX(-2px); opacity: 0.96; }
+  85%      { transform: translateX(-8px); opacity: 0.70; }
+}
+.a07-flame { animation: a07-flame 0.28s ease-in-out infinite; }
+  ]]></style>
+  <g class="a07-motion">
+  <g transform="translate(232.91, 253.90) scale(-1.0495, 1.0495)" filter="url(#a07-comic-ink)" stroke="#17141d" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(8, 12)">
+      <!-- HINTERER STUMMELFLÜGEL (ragt hinten rechts aus dem Dach/Seite) -->
+      <polygon points="10,-62 114,-138 144,-120 56,-44" fill="#c2b08d" stroke-width="3"/>
+      <polygon points="48,-90 118,-132 128,-126 62,-80" fill="#c95628" stroke-width="1.8"/>
+
+      <!-- HINTERE RAKETENTRIEBWERKE (links hinten am Heck) -->
+      <g transform="translate(-142, -26)">
+        <!-- Comic-Raketenflamme -->
+        <g class="a07-flame"><path d="M -8,-18 L -78,-38 L -46,-10 L -88,4 L -46,16 L -70,34 L -6,22 Z" fill="url(#a07-sb-flame)" stroke-width="2.6"/>
+        <path d="M -8,-6 L -44,-12 L -28,2 L -50,12 L -8,10 Z" fill="#fff6c4" stroke="none"/></g>
+        <!-- Obere & untere Düse -->
+        <polygon points="-14,-30 28,-18 28,6 -14,-6" fill="#7c8591" stroke-width="2.8"/>
+        <polygon points="-14,0 28,12 28,36 -14,24" fill="#5c6570" stroke-width="2.8"/>
+        <ellipse cx="-14" cy="-18" rx="6" ry="12" fill="#2d343d" stroke-width="2.2"/>
+        <ellipse cx="-14" cy="12" rx="6" ry="12" fill="#2d343d" stroke-width="2.2"/>
+      </g>
+
+      <!-- DACH (Top face) -->
+      <polygon points="-142,-82 -56,-124 150,-66 66,-24" fill="#f7f1df" stroke-width="3.2"/>
+      <!-- Klimaanlage auf dem Dach -->
+      <polygon points="-66,-96 -24,-114 22,-100 -20,-82" fill="#ffffff" stroke-width="2.4"/>
+      <polygon points="-66,-96 -20,-82 -20,-70 -66,-84" fill="#cfc1a1" stroke-width="2.4"/>
+      <polygon points="-20,-82 22,-100 22,-88 -20,-70" fill="#a89876" stroke-width="2.4"/>
+      <!-- TV-Antenne hinten -->
+      <line x1="-108" y1="-88" x2="-114" y2="-136" stroke-width="2.6"/>
+      <line x1="-132" y1="-132" x2="-96" y2="-140" stroke-width="2.4"/>
+
+      <!-- LINKE SEITENWAND (große Breitseite zu uns!) -->
+      <polygon points="-142,-82 66,-24 84,30 84,78 -142,14" fill="url(#a07-sb-cream)" stroke-width="3.2"/>
+
+      <!-- IKONISCHE 80er WINNEBAGO-STREIFEN (Braun / Orange / Senfgelb) -->
+      <polygon points="-142,-28 74,34 78,46 -142,-16" fill="#6e4226" stroke-width="1.8"/>
+      <polygon points="-142,-16 78,46 81,56 -142,-6" fill="#d96226" stroke-width="1.8"/>
+      <polygon points="-142,-6 81,56 83,64 -142,2" fill="#e8b238" stroke-width="1.8"/>
+
+      <!-- SEITENFENSTER & WOHNMOBIL-TÜR -->
+      <polygon points="-118,-56 -64,-40 -64,-12 -118,-28" fill="#3a4c63" stroke-width="2.4"/>
+      <polygon points="-50,-36 4,-20 4,8 -50,-8" fill="#3a4c63" stroke-width="2.4"/>
+      <polygon points="18,-16 54,-6 62,20 18,8" fill="#3a4c63" stroke-width="2.4"/>
+      <!-- Glanzstriche auf Fenstern -->
+      <line x1="-106" y1="-48" x2="-94" y2="-26" stroke="#9fd5ff" stroke-width="2.2" opacity="0.7"/>
+      <line x1="-38" y1="-28" x2="-26" y2="-6" stroke="#9fd5ff" stroke-width="2.2" opacity="0.7"/>
+      <!-- Türkontur -->
+      <line x1="12" y1="-20" x2="12" y2="56" stroke-width="2"/>
+      <line x1="48" y1="-10" x2="48" y2="66" stroke-width="2"/>
+
+      <!-- EAGLE 5 Schriftzug auf der Seite -->
+      <text x="0" y="0" transform="translate(-22, 41) rotate(16) scale(-1, 1)" font-family="sans-serif" font-size="11.5" font-weight="900" fill="#fff7dc" stroke="#17141d" stroke-width="0.6" text-anchor="middle" letter-spacing="1.2">EAGLE 5</text>
+
+      <!-- REIFEN / RADKÄSTEN UNTEN -->
+      <ellipse cx="-82" cy="36" rx="20" ry="22" fill="#292d33" stroke-width="3"/>
+      <ellipse cx="-82" cy="36" rx="9" ry="10" fill="#c2cad4" stroke-width="2"/>
+      <ellipse cx="42" cy="70" rx="20" ry="22" fill="#292d33" stroke-width="3"/>
+      <ellipse cx="42" cy="70" rx="9" ry="10" fill="#c2cad4" stroke-width="2"/>
+
+      <!-- FRONT / SCHNAUZE (nach rechts-vorne schauend!) -->
+      <!-- Schräge Windschutzscheibe -->
+      <polygon points="66,-24 150,-66 168,-14 84,30" fill="#32465e" stroke-width="3"/>
+      <line x1="112" y1="-46" x2="126" y2="8" stroke="#17141d" stroke-width="2.8"/>
+      <line x1="82" y1="-14" x2="100" y2="12" stroke="#9fd5ff" stroke-width="3" opacity="0.7"/>
+      <!-- Frontmaske unter Scheibe -->
+      <polygon points="84,30 168,-14 168,34 84,78" fill="url(#a07-sb-side)" stroke-width="3.2"/>
+      <polygon points="84,30 168,-14 168,34 84,78" fill="url(#a07-hatch)" stroke="none"/>
+      <!-- Kühlergrill & Scheinwerfer -->
+      <polygon points="104,34 154,8 154,28 104,54" fill="#3a414a" stroke-width="2.2"/>
+      <line x1="104" y1="42" x2="154" y2="16" stroke="#c2cad4" stroke-width="2"/>
+      <circle cx="94" cy="52" r="7" fill="#ffe680" stroke-width="2"/>
+      <circle cx="160" cy="18" r="6" fill="#ffe680" stroke-width="2"/>
+      <!-- Chrom-Stoßstange -->
+      <polygon points="80,74 172,26 172,38 80,86" fill="#cfd6de" stroke-width="2.6"/>
+
+      <!-- VORDERER STUMMELFLÜGEL (ragt links-unten aus der Seitenwand!) -->
+      <polygon points="-44,20 -132,110 -86,122 14,34" fill="url(#a07-sb-cream)" stroke-width="3.2"/>
+      <polygon points="-44,20 -132,110 -86,122 14,34" fill="url(#a07-hatch)" stroke="none"/>
+      <polygon points="-76,54 -116,96 -96,102 -54,60" fill="#d96226" stroke-width="1.8"/>
+    </g>
+    
+  </g>
+  </g>
+</svg>

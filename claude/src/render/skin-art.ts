@@ -1,18 +1,22 @@
 import type { Graphics } from 'pixi.js';
 import type { ReadonlyCase } from '../core/clinic';
-import { CALENDAR, FRECKLES, MUSHROOMS, PATCHES, PIMPLES, PORES, type SkinId, WARTS } from '../core/skin';
+import { DROPS, CALENDAR, FRECKLES, MUSHROOMS, PATCHES, PIMPLES, PORES, type SkinId, WARTS } from '../core/skin';
 import { drawBody, paintMark, paintedSkin, shirtOf } from './body-art';
 import { MOTIF_COLORS, at, drawBandage, drawMotif, drawPalm, drawPlaster, limb, sparkles, turned } from './clinic-draw';
+import { FINDS_TINTS, drawAllergen, drawAllergy, drawHairlens } from './checks-art';
+import { drawFind } from './exam-art';
 import { type ClinicArt, type Moment, tiledRoom } from './clinic-scene';
 import { INK, type Pt, ellipse, flat, inkShape, inkStroke, mix, shadeOf, smooth, starPoly, wonkyBox } from './ink';
 import { SKIN_SOUNDS, SKIN_TOOL_NAMES, createSkinTool } from './skin-tools';
 
 const NAMES: Record<SkinId, string> = {
   pimple: 'Pickel-Parade', blackhead: 'Mitesser', wart: 'Warzen am Fuß', tan: 'Streifenbräune', paint: 'Will bemalt werden', eczema: 'Neurodermitis', tick: 'Zecke!', sun: 'Sonnenschutz', mosquito: 'Mückenstiche', mole: 'Muttermale ansehen', callus: 'Dicke Hornhaut', fungus: 'Pilzgarten am Fuß', tattoo: 'Altes Tattoo',
+  allergy: 'Allergietest', hairlens: 'Lupe ins Haar',
 };
 const COMPLAINTS: Record<SkinId, string> = {
   pimple: '„Die drei wohnen seit Montag bei mir.“', blackhead: '„Meine Nase hat Punkte wie ein Käse.“', wart: '„Unter meinem Fuß wächst Blumenkohl!“', tan: '„Ich bin ein Zebra geworden.“', paint: '„Heute will ich wild aussehen!“', eczema: '„Es juckt! Es juckt! Es juckt!“', tick: '„Da hat sich jemand festgebissen!“',
   sun: '„Ich will an den Strand!“', mosquito: '„Ich bin ein Büfett auf zwei Beinen.“', mole: '„Zähl mal meine Punkte!“', callus: '„Mit den Füßen kann ich Nüsse knacken.“', fungus: '„Es müffelt. Und es wächst.“', tattoo: '„Das war mal ein Delfin. Glaub ich.“',
+  allergy: '„Hatschi! Immer wenn die Katze kommt. Oder der Kuchen?“', hairlens: '„Seit heute früh pikst etwas in meiner Frisur!“',
 };
 const STEPS: Record<SkinId, readonly string[]> = {
   pimple: ['Mach die Pickel reif! Halt das warme Tuch auf jeden.', 'Drücken und halten! Ist der Pfeil im Grünen, lass los: Plopp!', 'Sauber machen: Tonic auf jede Stelle reiben!'],
@@ -28,11 +32,14 @@ const STEPS: Record<SkinId, readonly string[]> = {
   callus: ['Erst einweichen! Halt den Fuß ins Fußbad.', 'Hobel die Hornhaut mit der Feile weg!', 'Eincremen, dann bleibt es weich!'],
   fungus: ['Ernte die Pilze zwischen den Zehen!', 'Puder dazwischen, Pilze mögen es nicht trocken!', 'Frische Socke an!'],
   tattoo: ['Schutzbrille auf, vorher kein Laser!', 'Radier das alte Tattoo mit dem Laser weg!', 'Welches neue Klebe-Tattoo soll drauf?'],
+  allergy: ['Setz auf jede Stelle einen Tropfen!', 'Tipp mit dem Mini-Pikser durch jeden Tropfen!', 'Halt die Eieruhr und warte: Juckt etwas?', 'Eine Stelle ist dick geworden! Welches Bild gehört dazu?', 'Kühl die juckende Stelle mit dem Tuch!'],
+  hairlens: ['Fahr mit der Lupe durchs Haar!', 'Huch! Was steckt denn da?', 'Kämm es heraus!'],
 };
 const FACTS: Record<SkinId, string> = {
   pimple: 'Plopp und weg! Zu Hause bitte nicht drücken, sonst entzündet es sich.', blackhead: 'Spaghetti satt! Mitesser sind Hauttalg, kein Dreck. Zu Hause lieber nicht drücken.', wart: 'Von allein abgefallen! Warzen nie abreißen. Im Schwimmbad helfen Badelatschen.', tan: 'Ausgeglichen! Bräuner ist nur Farbe und schützt nicht. Schatten, Hut und Creme bleiben Pflicht.',
   paint: 'Raaar! Körperfarbe geht mit Wasser und Seife wieder ab.', eczema: 'Viel besser! Neurodermitis ist nicht ansteckend, und niemand ist schuld daran.', tick: 'Raus! Ohne Öl und Kleber. Wird die Stelle später rot und größer: zum Arzt.', sun: 'Strandfertig! Mittags in den Schatten und alle zwei Stunden nachcremen.',
   mosquito: 'Ruhe im Büfett! Kühlen hilft gegen Jucken, Kratzen macht es schlimmer.', mole: 'Gut geschaut! Verändert sich ein Muttermal, zeig es einer Ärztin.', callus: 'Zart wie ein Pfirsich! Hornhaut schützt den Fuß, wo Schuhe drücken.', fungus: 'Alles trocken! Fußpilz mag es feucht, darum zwischen den Zehen abtrocknen.', tattoo: 'Weg damit! Echte Tattoos gehen nur langsam und mit viel Laser ab.',
+  allergy: 'Aha! Bei einer Allergie wehrt sich der Körper gegen Harmloses. Testen darf nur die Praxis!', hairlens: 'Raus damit! Haare wachsen ungefähr einen Zentimeter im Monat.',
 };
 const FUNNY = ['„Hihi, das kitzelt auf der Haut!“', '„Willst du mich polieren?“', '„Gänsehaut! Überall Gänsehaut!“', '„Das steht aber nicht im Lehrbuch.“', '„Meine Haut sagt: Hä?“'] as const;
 const SPECIAL: Record<string, string> = { 'spray:tick': 'Kein Öl, kein Kleber, kein Spray, solange sie drin ist! Erst raus mit ihr.', 'cream:tick': 'Nicht eincremen! Erst muss die Zecke raus, mit der Karte.', 'file:eczema': 'Nicht rubbeln! Das macht das Jucken schlimmer.', 'laser:pimple': '„Mit Laser auf Pickel? Übertreib nicht!“', 'freezer:paint': '„Ich wollte Tiger, nicht Eisbär!“' };
@@ -295,7 +302,7 @@ function drawBellyCase(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): v
   bigBelly(g, m, skin);
   const odd = c.variant;
   if (c.step < 2 && !c.solved) ([[-210, 330], [-70, 260], [80, 330], [210, 260]] as const).forEach(([x, y], i) => { drawMole(g, i === odd, x, y, 0.85, i, time); if (c.step === 1 || c.parts[i] === 1) g.circle(x, y, 62).stroke({ color: 0xffd21f, width: 8 }); });
-  else { drawMole(g, true, 0, 400, 2.1, 0, time); const ring = total(c, 2); if (ring > 0) g.moveTo(0, 245).arc(0, 400, 155, -Math.PI / 2, -Math.PI / 2 + ring * Math.PI * 2 - 0.001).stroke({ color: 0x9b59f0, width: 17 }); }
+  else { drawMole(g, true, 0, 400, 2.1, 0, time); const ring = total(c, 2); if (ring > 0) g.beginPath().arc(0, 400, 155, -Math.PI / 2, -Math.PI / 2 + ring * Math.PI * 2 - 0.001).stroke({ color: 0x9b59f0, width: 17 }); }
   if (c.solved) sparkles(g, 0, 420, time, 280);
 }
 function drawMole(g: Graphics, odd: boolean, x: number, y: number, k: number, i: number, time: number): void {
@@ -372,7 +379,7 @@ function drawTick(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void {
     face(g, x, y - 6 * k, 1 * k, far > 0 ? 'scared' : 'cross', time);
   }
   const ring = c.step === 3 || c.solved ? total(c, 3) : 0;
-  if (ring > 0) g.moveTo(40, 330).arc(40, 420, 90, -Math.PI / 2, -Math.PI / 2 + ring * Math.PI * 2 - 0.001).stroke({ color: 0x9b59f0, width: 14 });
+  if (ring > 0) g.beginPath().arc(40, 420, 90, -Math.PI / 2, -Math.PI / 2 + ring * Math.PI * 2 - 0.001).stroke({ color: 0x9b59f0, width: 14 });
   if (c.solved) sparkles(g, 0, 410, time, 240);
 }
 
@@ -397,6 +404,9 @@ function drawBites(g: Graphics, c: ReadonlyCase, m: Moment, skin: number): void 
     face(g, x, y - 5, 0.6, 'glad');
   }
 }
+
+/** By place on the arm. */
+const PRICKS = ['Pieks! Hallo, Katze.', 'Pieks! Kitzelt nur.', 'Pieks! Hatschi, Staub.', 'Pieks! Ganz schön tapfer.'] as const;
 
 export const SKIN_ART: ClinicArt = {
   shelf: 'Hautarztpraxis', listTitle: 'Haut-Sachen', cheers: ['Haut nah dran!', 'Glatt gelaufen!', 'Porentief klasse!', 'Zart wie Butter!'], nextLabel: 'Auf zur Plopp-Parade!',
@@ -426,6 +436,8 @@ export const SKIN_ART: ClinicArt = {
   near: (back, front, c, m) => {
     const { skin } = m.state.head.look;
     switch (c.id as SkinId) {
+      case 'allergy': return drawAllergy(back, c, m, skin);
+      case 'hairlens': return drawHairlens(back, front, c, m, skin, m.state.head.look.hairColor);
       case 'pimple': return drawPimples(back, c, m, skin);
       case 'blackhead': return drawBlackheads(back, c, m, skin);
       case 'wart': case 'callus': case 'fungus': return drawFootCase(back, c, m, skin);
@@ -440,6 +452,8 @@ export const SKIN_ART: ClinicArt = {
   },
   tile: (g, c, i, x, y, m) => {
     if (c.id === 'paint') { g.poly(flat(ellipse(x, y, 50, 48, 28))).fill(paintedSkin(m.state.head.look.skin, i)).stroke({ color: INK, width: 6 }); for (let k = 0; k < 4; k++) paintMark(g, i, x + (k % 2 ? 19 : -19), y + (k > 1 ? 18 : -18), 0.62, k); return; }
+    if (c.id === 'allergy') return drawAllergen(g, i, x, y, 0.95);
+    if (c.id === 'hairlens') return drawFind(g, i, x, y, 0.95, FINDS_TINTS[i]!);
     if (c.id === 'mole') return drawMole(g, i === c.variant, x, y, 1.05, i, m.time);
     if (c.id === 'mosquito') return drawPlaster(g, i, x, y, 0.62);
     g.circle(x, y, 46).fill(MOTIF_COLORS[i % 4]!).stroke({ color: INK, width: 5 });
@@ -455,8 +469,8 @@ export const SKIN_ART: ClinicArt = {
         if (event.way === 'press') { fx.burst('foam', 16, event.at.x, event.at.y - 40, { angle: -Math.PI / 2, spread: 0.9, speed: 720, life: 0.8, tint: 0xfff3a0 }); return 'PLOPP!'; }
         if (event.id === 'blackhead' && event.way === 'pull') return ['Schlüüürf!', 'Wie lang ist der denn?', 'Spaghetti-Alarm!', 'Noch ein Löffel Soße?'][event.index % 4]!;
         return null;
-      case 'touched': if (event.id === 'wart' && event.way === 'tap') { fx.burst('dust', 10, event.at.x, event.at.y, { speed: 320, life: 0.7, tint: 0xffffff }); return 'Ratsch! Plumps, eine fällt ab.'; } return null;
-      case 'missed': return 'Der ist rund und einfarbig, alles gut. Welcher ist zackig?';
+      case 'touched': if (event.id === 'allergy' && event.tool === 'pricker') return PRICKS[DROPS.findIndex((p) => p.x === event.at.x)] ?? null; if (event.id === 'wart' && event.way === 'tap') { fx.burst('dust', 10, event.at.x, event.at.y, { speed: 320, life: 0.7, tint: 0xffffff }); return 'Ratsch! Plumps, eine fällt ab.'; } return null;
+      case 'missed': return event.id === 'allergy' ? 'Schau noch mal: Welche Stelle ist dick?' : event.id === 'hairlens' ? 'Nein, schau genau hin!' : 'Der ist rund und einfarbig, alles gut. Welcher ist zackig?';
       case 'picked': return event.id === 'paint' ? ['Tiger! Raaar!', 'Galaxie! Bitte anschnallen!', 'Dino! Vorsicht, Schwanz!', 'Blumen! Achtung, Bienen!'][event.index]! : null;
       case 'stepDone': if (event.id === 'fungus' && event.step === 1) fx.burst('puff', 24, 0, 440, { speed: 420, gravity: -60, life: 1 }); return null;
       default: return null;

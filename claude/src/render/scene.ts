@@ -53,6 +53,7 @@ const ORDER_CAPTIONS: Record<Order, string> = {
 };
 
 export const PROBLEM_NAMES: Record<ProblemId, string> = {
+  bite: 'Der Biss klemmt',
   cavity: 'Ein Loch mit Untermieter', plaque: 'Klebriger Belag', rotten: 'Der Zahn ist faul', broken: 'Zahn abgebrochen', missing: 'Hier fehlt ein Zahn',
   stuck: 'Da klemmt Essen', wobbly: 'Ein Wackelzahn', gums: 'Entzündetes Zahnfleisch', tartar: 'Steinharter Zahnstein', root: 'Aua, die Wurzel',
   crooked: 'Ein schräger Zahn', blueberry: 'Blaubeerflecken', microbes: 'Der Zahn kribbelt', coatedTongue: 'Pelzige Zunge', dryLips: 'Staubtrockene Lippen', carrot: 'Eine ganze Möhre klemmt fest', fishbone: 'Da steckt eine Fischgräte', icicle: 'Eiszapfen am Zahn',
@@ -76,6 +77,7 @@ export const OBSTACLE_TEXT: Record<ObstacleId, { hint: string; mumble: string; g
 
 /** What the patient feels or a child sees, without giving the tool away. */
 export const COMPLAINTS: Record<ProblemId, string> = {
+  bite: '„Beim Zubeißen macht es immer klack!“',
   cavity: '„Au, da zieht es bei Süßem!“', plaque: '„Der fühlt sich ganz klebrig an.“', rotten: '„Der tut nur noch weh und müffelt!“', broken: '„Knacks! Ich hab auf einen Stein gebissen.“',
   missing: '„Da pfeift der Wind durch!“', stuck: '„Da hängt noch was vom Mittagessen.“', wobbly: '„Der wackelt, wenn ich puste!“', gums: '„Rundherum ist es rot und brennt!“',
   tartar: '„Der ist rau wie ein Felsen.“', root: '„Autsch! Ganz tief drin pocht es.“', crooked: '„Der steht den anderen im Weg.“', blueberry: '„Ich hab nur EINE Blaubeere gegessen. Oder hundert.“', microbes: '„Es kribbelt! Siehst du da was?“',
@@ -100,7 +102,7 @@ const NEEDED_FOR: Partial<Record<ProblemId, Partial<Record<ToolId, string>>>> = 
 const TECHNIQUE_TEXT = { hold: 'dranhalten.', rub: 'hin und her reiben!', tug: 'dranhalten und ruckeln!', tap: 'mehrmals festklopfen!', steady: 'ganz ruhig halten.' } as const;
 const FINE_TEXT: Record<FineKind, string> = {
   drill: 'Alles Braune wegbohren! Mach Pausen, sonst wird er heiß.', fill: 'Fülle das ganze Loch. Nicht kleckern!', scrub: 'Erwischst du jede Stelle? Auch am Rand!',
-  rinse: 'Spül alles weg!', dry: 'Puste jeden Tropfen weg!', cover: 'Alles eindecken, auch an den Rändern!',
+  rinse: 'Spül alles weg!', cover: 'Alles eindecken, auch an den Rändern!',
   hunt: 'Leuchte die Keime ruhig an! Die mit Herz sind nett.', scan: 'Such die wunden Stellen! Je näher, desto schneller piept es.', steady: 'Bleib ganz ruhig im Kreis!',
 };
 const STUFF_TEXT: Partial<Record<Stuff, string>> = {
@@ -129,6 +131,7 @@ const QUIRK_TEXT: Partial<Record<GuiseId, string>> = {
 
 /** Short, true facts after each healed problem. */
 export const FACTS: Record<ProblemId, readonly [string, string]> = {
+  bite: ['Buntes Papier zeigt, wo ein Zahn zu hoch ist!', 'Schon ein Haar zwischen den Zähnen kannst du spüren!'],
   carrot: ['Möhren sind ein super Snack für Zähne!', 'Hasenzähne wachsen ein Leben lang nach!'],
   fishbone: ['Katzen haben 30 Zähne!', 'Milch und Käse enthalten Kalzium. Das macht Zähne stark!'],
   icicle: ['Auf Eis beißen kann Risse in den Zahn machen!', 'Tut Kaltes am Zahn weh? Sag es dem Zahnarzt!'],
@@ -339,6 +342,8 @@ export class Scene {
     if (rail && tool && state.level === 'easy' && state.tool.active !== tool && this.hud.wayTo(tool)) this.rail.follow(rail, state.tray, tool);
   }
 
+  /** Whose face is drawn. */
+  shownLook: ReadonlyGameState['patient']['look'] | null = null;
   /** Shows only the tools that are needed right now. */
   lean = false;
   private laid: ToolId[] | null = null;
@@ -625,10 +630,15 @@ export class Scene {
 
   update(state: ReadonlyGameState, dt: number): void {
     const time = state.time;
-    if (state.patientNumber !== this.patientNumber) {
+    // The hospital may send somebody else before the very first visit has begun.
+    const replaced = state.patientNumber === this.patientNumber && state.patient.look !== this.shownLook;
+    if (state.patientNumber !== this.patientNumber || replaced) {
       this.patientNumber = state.patientNumber;
+      this.shownLook = state.patient.look;
       this.leaving?.view.destroy({ children: true });
       this.leaving = this.patient;
+      // Nobody has seen the one before, so nobody leaves.
+      if (replaced) { this.patient?.view.destroy({ children: true }); this.leaving = null; }
       this.leaveTime = 0;
       this.patient = new PatientView(state.patient.look);
       this.patientSlot.addChild(this.patient.view);

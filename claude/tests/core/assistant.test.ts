@@ -88,8 +88,8 @@ describe('assistant', () => {
       const i = d.firstSick();
       const stroke = help ? rub(d, TEDDY) : () => {};
       d.wait(0.3, stroke);
-      Object.assign(d.s.teeth[i]!, { problem: 'broken', step: 0 });
-      d.hold('dryer', () => { stroke(); return d.tooth(i); }, 0.6);
+      Object.assign(d.s.teeth[i]!, { problem: 'missing', step: 0 });
+      d.hold('glue', () => { stroke(); return d.tooth(i); }, 0.6);
       return [d.s.teeth[i]!.progress, d.log.filter((e) => e.type === 'teamwork').length];
     };
     const [alone, none] = progress(false);

@@ -1,9 +1,9 @@
 import type { Ailment, Move, Plan, Point } from './clinic';
 
 /** Ear, nose and throat: three caves and a few tests. Nobody feels a thing, operations begin with sleeping gas. */
-export const ENT_TOOLS = ['torch', 'scope', 'suction', 'shower', 'feather', 'hook', 'tweezers', 'gas', 'mallet', 'dropper', 'syringe', 'stick', 'coldpack', 'spoon', 'icecream', 'spatula', 'tea', 'inhaler', 'lancet', 'glove', 'towel', 'fork'] as const;
+export const ENT_TOOLS = ['torch', 'scope', 'suction', 'shower', 'feather', 'hook', 'tweezers', 'gas', 'mallet', 'dropper', 'syringe', 'stick', 'coldpack', 'spoon', 'icecream', 'spatula', 'tea', 'inhaler', 'lancet', 'glove', 'towel', 'fork', 'earthermo', 'swab'] as const;
 export type EntTool = (typeof ENT_TOOLS)[number];
-export const COMPLAINT_IDS = ['snot', 'thing', 'bleed', 'septum', 'wax', 'drum', 'grommet', 'bug', 'water', 'tonsils', 'fishbone', 'voice', 'snore', 'hearing', 'dizzy', 'smell'] as const;
+export const COMPLAINT_IDS = ['snot', 'thing', 'bleed', 'septum', 'wax', 'drum', 'grommet', 'bug', 'water', 'tonsils', 'fishbone', 'voice', 'snore', 'hearing', 'dizzy', 'smell', 'fever', 'beeps', 'tympano', 'taste', 'swabbing', 'gold', 'surf'] as const;
 export type EntId = (typeof COMPLAINT_IDS)[number];
 
 const p = (x: number, y: number): Point => ({ x, y });
@@ -12,12 +12,28 @@ const pick = (way: 'choose' | 'guess', amount = 1): Move => ({ tool: null, way, 
 const rub = (tool: EntTool, at: readonly Point[], amount = 380): Move => ({ tool, way: 'rub', at, amount, reach: 100 });
 
 export const BLOBS: readonly Point[] = [p(-180, 330), p(40, 270), p(195, 420), p(-60, 520)];
+/** Crusts round the nugget, the nugget itself, where it comes out, and the door of the safe. */
+export const CRUSTS: readonly Point[] = [p(-190, 300), p(10, 220), p(205, 320), p(130, 550), p(-160, 540)];
+export const NUGGET: Point = p(10, 400);
+/** The handkerchief where everything is dumped. */
+export const HANKY: Point = p(258, 738);
+export const NUGGET_OUT: Point = p(0, 700);
+export const VAULT: Point = p(200, 420);
 export const BUG_WAY: readonly Point[] = [p(-190, 300), p(-70, 250), p(80, 320), p(30, 460), p(-100, 560), p(30, 670), p(200, 720)];
 export const TONSILS: readonly Point[] = [p(-200, 430), p(200, 430)];
 export const CORDS: readonly Point[] = [p(-90, 430), p(90, 430)];
 export const SLIDER: readonly [Point, Point] = [p(-240, 740), p(240, 740)];
 export const SOUNDS_OF = ['cow', 'cat', 'owl', 'frog'] as const;
 export const SMELLS = ['cheese', 'strawberry', 'fish', 'flower'] as const;
+export const TASTES = ['sour', 'sweet', 'salty', 'bitter'] as const;
+/** The button of the beep test, and the tube for the swab. */
+export const BUTTON: Point = p(0, 700);
+export const TUBE: Point = p(235, 600);
+/** At the entrance of the ear, far away from the drum. */
+export const PLUG: Point = p(0, 690);
+/** The field of the wave: its middle and half its size. */
+export const SEA: Point = p(0, 430);
+export const SEA_HALF: Point = p(290, 250);
 export const VOICES_OF = ['mouse', 'bear', 'robot', 'opera'] as const;
 
 export const ENT_AILMENTS: Record<EntId, Ailment> = {
@@ -100,6 +116,40 @@ export const ENT_AILMENTS: Record<EntId, Ailment> = {
   smell: { zone: 'test', moves: [
     pick('guess', 3),
     rub('towel', [p(0, 470)], 420),
+  ] },
+  // Only the two hot pictures ever are the answer: nobody cools somebody who is cool.
+  fever: { zone: 'ear', variants: 2, moves: [
+    { tool: 'earthermo', way: 'hold', at: [p(262, 420)], amount: 1.8, reach: 120 },
+    { ...pick('guess'), look: true },
+    { tool: 'coldpack', way: 'hold', at: [p(0, 190)], amount: 1.6, reach: 170 },
+  ] },
+  beeps: { zone: 'test', moves: [
+    { tool: null, way: 'fit', at: [p(-230, 710)], to: [p(0, 300)], amount: 1, reach: 130 },
+    { tool: null, way: 'beat', at: [BUTTON], amount: 8, reach: 190, onRing: true },
+  ] },
+  tympano: { zone: 'ear', moves: [
+    { tool: null, way: 'fit', at: [p(-250, 500)], to: [PLUG], amount: 1, reach: 110 },
+    { tool: null, way: 'dial', at: [SLIDER[0]], to: [SLIDER[1]], amount: 1, reach: 70 },
+    { tool: null, way: 'dial', at: [SLIDER[0]], to: [SLIDER[1]], amount: 1, reach: 70 },
+  ] },
+  gold: { zone: 'nose', variants: 4, moves: [
+    { ...pick('guess'), look: true },
+    { tool: null, way: 'dig', at: CRUSTS, to: CRUSTS.map(() => HANKY), amount: 620, reach: 112 },
+    { tool: null, way: 'dig', at: [NUGGET], to: [HANKY], amount: 1100, reach: 130 },
+    { tool: null, way: 'pull', at: [NUGGET], to: [NUGGET_OUT], amount: 2.4, reach: 120, slow: true },
+    { tool: null, way: 'fit', at: [p(-190, 640)], to: [VAULT], amount: 1, reach: 120, snap: 140 },
+    { tool: null, way: 'turn', at: [p(0, 420)], amount: 2, reach: 320 },
+  ] },
+  surf: { zone: 'ear', moves: [{ tool: null, way: 'surf', at: [SEA], to: [SEA_HALF], amount: 5, reach: 400 }] },
+  taste: { zone: 'test', moves: [
+    pick('guess', 3),
+    { tool: 'icecream', way: 'tap', at: [p(0, 540)], amount: 2, reach: 150 },
+  ] },
+  swabbing: { zone: 'throat', moves: [
+    { tool: 'spatula', way: 'hold', at: [p(0, 620)], amount: 1.2, reach: 130 },
+    rub('swab', TONSILS, 300),
+    { tool: null, way: 'fit', at: [p(-230, 690)], to: [TUBE], amount: 1, reach: 110 },
+    { tool: null, way: 'tap', at: [TUBE], amount: 3, reach: 130 },
   ] },
 };
 

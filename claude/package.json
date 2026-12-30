@@ -11,7 +11,8 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p src/core/tsconfig.json",
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
-    "check": "bash scripts/check.sh"
+    "check": "bash scripts/check.sh",
+    "release": "bash scripts/release.sh"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^6.0.1",

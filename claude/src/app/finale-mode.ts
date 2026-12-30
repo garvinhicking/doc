@@ -1,4 +1,5 @@
 import { Container } from 'pixi.js';
+import type { Mood } from '../audio/music';
 import type { Plan } from '../core/clinic';
 import type { Head } from '../core/salon-head';
 import type { ClinicArt } from '../render/clinic-scene';
@@ -24,6 +25,8 @@ export interface Finale {
   /** The last finger is gone. */
   lift?(): void;
   key?(key: string): boolean;
+  /** What is played meanwhile, instead of the pulse. */
+  readonly mood?: Mood;
   /** Several fingers at the same time. */
   readonly fingers: number;
 }
@@ -36,10 +39,13 @@ export abstract class FinaleMode extends ClinicMode {
   /** The touch that opened the game is not meant for it. */
   private opened = 0;
   protected abstract readonly finale: Finale;
+  private noted = false;
+  /** The name of the current one, if there are several. */
+  protected get gameId(): string | null { return null; }
   /** All of them, if there are several to take turns. */
   protected get finales(): readonly Finale[] { return [this.finale]; }
-  /** Which one comes next; `visit` counts from 0. */
-  protected choose(_visit: number): void { /* There is only one. */ }
+  /** Which one comes next. */
+  protected choose(): void { /* There is only one. */ }
 
   constructor(host: ModeHost, plan: Plan, art: ClinicArt) {
     super(host, plan, art);
@@ -86,9 +92,9 @@ export abstract class FinaleMode extends ClinicMode {
     this.open();
   }
 
-  private open(): void {
+  protected open(): void {
     const { head, patient } = this.clinic.state;
-    this.choose(patient - 1);
+    this.choose();
     this.playing = true;
     this.opened = performance.now();
     this.finale.begin(this.host.seed + patient * 7919, this.level);
@@ -97,11 +103,17 @@ export abstract class FinaleMode extends ClinicMode {
     this.host.sound.swish();
   }
 
-  private back(): void {
+  /** Out of the little game. */
+  protected back(): void {
     if (this.host.practice) return this.host.practice.next();
+    this.close();
+    this.invite();
+  }
+
+  /** The practice is on the screen again. */
+  protected close(): void {
     this.playing = false;
     this.show(this.scene.view);
-    this.invite();
   }
 
   private attach(canvas: HTMLElement): void {
@@ -135,9 +147,12 @@ export abstract class FinaleMode extends ClinicMode {
   override frame(steps: number, dt: number, paused: boolean): void {
     if (!this.playing) return super.frame(steps, dt, paused);
     const { finale } = this;
+    // Whoever has several games remembers which one was played.
+    if (finale.done && !this.noted && this.gameId) this.host.past.played(this.gameId);
+    this.noted = finale.done;
     if (!paused) finale.tick(steps);
     this.host.sound.tool(null, 0);
-    this.host.sound.play(finale.done ? 'dance' : 'pulse');
+    this.host.sound.play(finale.done ? 'dance' : finale.mood ?? 'pulse');
     if (!paused) finale.update(dt);
   }
 }

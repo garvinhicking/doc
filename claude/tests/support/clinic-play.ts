@@ -16,11 +16,23 @@ export function follow(clinic: Clinic, hint: Hint): void {
   const c = clinic.current!;
   switch (move.way) {
     case 'hold': touch(clinic, at); wait(clinic, move.amount + 0.05); return touch(clinic, at, false);
+    case 'dig': {
+      // Round and round, then out with it.
+      const [from, to] = [move.at[index]!, move.to![index]!];
+      return stroke(clinic, [...Array.from({ length: 60 }, (_, i) => ({ x: from.x + Math.cos(i * 0.5) * 50, y: from.y + Math.sin(i * 0.5) * 50 })), { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, to]);
+    }
+    case 'surf': touch(clinic, at); wait(clinic, move.amount + 1.2); return touch(clinic, at, false);
+    case 'balance':
+      for (let i = 0; i < 2400 && clinic.current === c && clinic.moveOf(c) === move; i++) { touch(clinic, (clinic.next() as { at: Point }).at); clinic.tick(); }
+      return touch(clinic, at, false);
+    case 'seek': touch(clinic, at); wait(clinic, move.amount + 0.05); return touch(clinic, at, false);
     case 'rub': return stroke(clinic, Array.from({ length: 24 }, (_, i) => ({ x: at.x + (i % 2 ? 36 : -36), y: at.y })));
     case 'tap': case 'sequence': case 'choose': case 'guess': stroke(clinic, [at]); return wait(clinic, 0.1);
     case 'beat': stroke(clinic, [at]); return wait(clinic, BEAT.ideal - 2 / 120);
     case 'press': touch(clinic, at); wait(clinic, move.amount * 0.8); return touch(clinic, at, false);
-    case 'pull': case 'fit': return stroke(clinic, move.free ? [at, move.to![index]!, at, move.to![index]!, at, move.to![index]!] : [at, move.to![index]!]);
+    case 'pull': case 'fit':
+      if (move.slow) { touch(clinic, at); touch(clinic, move.to![index]!); wait(clinic, move.amount + 0.1); return touch(clinic, move.to![index]!, false); }
+      return stroke(clinic, move.free ? [at, move.to![index]!, at, move.to![index]!, at, move.to![index]!] : [at, move.to![index]!]);
     case 'trace': return stroke(clinic, move.at.slice(index));
     case 'turn': return stroke(clinic, Array.from({ length: 28 }, (_, i) => ({ x: at.x + Math.cos(i / 4) * 120, y: at.y + Math.sin(i / 4) * 120 })));
     case 'dial': {

@@ -15,7 +15,7 @@ const GESTURES: Readonly<Record<string, readonly [Gesture, string]>> = {
   shaver: g('rub', 'Rasieren'), stencil: g('stab', 'Anlegen'), ring: g('stab', 'Klick!'), stud: g('stab', 'Klick!'),
   shadow: g('rub', 'Malen'), liner: g('hold', 'Malen'), mascara: g('rub', 'Tuschen'), blush: g('rub', 'Malen'), lipstick: g('rub', 'Malen'), pad: g('rub', 'Wischen'),
   // Tummy
-  stethoscope: g('hold', 'Horchen'), massage: g('hold', 'Kneten'), meter: g('hold', 'Messen'), rod: g('squeeze', 'Angeln'), foam: g('squeeze', 'Löschen'), plum: g('pour', 'Füttern'), tea: g('pour', 'Trinken'), bottle: g('hold', 'Wärmen'),
+  stethoscope: g('hold', 'Horchen'), massage: g('hold', 'Kneten'), meter: g('hold', 'Messen'), rod: g('squeeze', 'Angeln'), foam: g('squeeze', 'Löschen'), plum: g('pour', 'Füttern'), tea: g('pour', 'Trinken'), bottle: g('hold', 'Wärmen'), juice: g('pour', 'Trinken'), balloon: g('squeeze', 'Pusten'),
   // Ear, nose and throat
   torch: g('shine', 'Leuchten'), scope: g('shine', 'Gucken'), feather: g('rub', 'Kitzeln'), hook: g('hold', 'Angeln'), tweezers: g('squeeze', 'Packen'), gas: g('hold', 'Schlummern'), mallet: g('swing', 'Klopfen'), dropper: g('squeeze', 'Tropfen'),
   stick: g('hold', 'Zeichnen'), coldpack: g('hold', 'Kühlen'), spoon: g('hold', 'Löffeln'), icecream: g('pour', 'Schlecken'), spatula: g('hold', 'Drücken'), inhaler: g('squeeze', 'Atmen'), lancet: g('stab', 'Piks!'), glove: g('swing', 'Boxen'), towel: g('rub', 'Reiben'), fork: g('swing', 'Pling!'),
@@ -28,7 +28,8 @@ const GESTURES: Readonly<Record<string, readonly [Gesture, string]>> = {
   wrench: g('hold', 'Drehen'), putty: g('rub', 'Kneten'), stamp: g('plunge', 'Stempeln'), rollingpin: g('rub', 'Rollen'), net: g('swing', 'Fangen'), remover: g('rub', 'Wischen'), stapler: g('plunge', 'Tackern'), waxer: g('rub', 'Streichen'), strip: g('hold', 'Andrücken'), lotion: g('rub', 'Cremen'), wand: g('hold', 'Malen'),
   // Emergency room
   sponge: g('rub', 'Tupfen'), needle: g('stab', 'Nähen'), plaster: g('rub', 'Gipsen'), saw: g('buzz', 'Sägen'), water: g('pour', 'Kühlen'), ice: g('hold', 'Kühlen'), salve: g('rub', 'Cremen'),
-  bandage: g('hold', 'Wickeln'), tape: g('hold', 'Kleben'), strap: g('hold', 'Wickeln'), tube: g('stab', 'Abnehmen'), hammer: g('swing', 'Klopfen'), soap: g('rub', 'Seifen'), bag: g('plunge', 'Pumpen'),
+  earthermo: g('hold', 'Messen'), swab: g('rub', 'Tupfen'), testdrops: g('squeeze', 'Tropfen'), inkroll: g('rub', 'Rollen'), pricker: g('stab', 'Pieks!'), numbing: g('rub', 'Cremen'),
+  bandage: g('hold', 'Wickeln'), tape: g('hold', 'Kleben'), strap: g('hold', 'Wickeln'), cuff: g('hold', 'Wickeln'), probe: g('shine', 'Suchen'), hammer: g('swing', 'Klopfen'), soap: g('rub', 'Seifen'), bag: g('plunge', 'Pumpen'),
 };
 
 export const isKnown = (tool: string): boolean => tool in GESTURES;

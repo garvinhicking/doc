@@ -81,6 +81,10 @@ export abstract class FinaleFrame {
     this.fx.burst('confetti', 70, 0, 420, { speed: 900, life: 2.2 });
   }
 
+  /** The patient fills the picture at the end. */
+  protected get showsHead(): boolean { return true; }
+  protected get nextText(): string { return 'Der Nächste, bitte!'; }
+
   /** What was won, in front of the patient. */
   protected abstract trophy(g: Graphics, x: number, y: number, k: number): void;
   /** Little picture beside the points. */
@@ -112,7 +116,7 @@ export abstract class FinaleFrame {
     box.addChild(paper, this.captionText, i);
     this.fitCaption();
     this.nextButton = button(next, 0x19d3b0);
-    this.nextButton.addChild(Object.assign(label('Der Nächste, bitte!', 46, 'Bangers'), { y: -3 }));
+    this.nextButton.addChild(Object.assign(label(this.nextText, 46, 'Bangers'), { y: -3 }));
     this.hud.addChild(corner, this.points, q, box, this.nextButton);
   }
 
@@ -127,13 +131,13 @@ export abstract class FinaleFrame {
     this.over = over;
     this.front.clear();
     this.gauges.clear();
-    this.headSlot.visible = over;
+    this.headSlot.visible = over && this.showsHead;
     this.fx.update(dt);
     if (!over) { this.wide = 0; return; }
     this.wide = Math.min(1, this.wide + dt * 1.4);
     const k = 1 - (1 - this.wide) ** 3;
     if (this.face) this.face.warp = this.reshape?.() ?? null;
-    this.face?.update({ ...this.model, phase: 'style', mood: this.wide < 0.4 ? 'shocked' : 'happy' }, this.time, dt, 'front');
+    if (this.showsHead) this.face?.update({ ...this.model, phase: 'style', mood: this.wide < 0.4 ? 'shocked' : 'happy' }, this.time, dt, 'front');
     if (this.face) this.dress?.(this.face.worn.clear(), this.time);
     this.trophy(this.front, k * 380, 530 + k * 190 - Math.sin(k * Math.PI) * 330, 1 + k * 0.9);
     for (let i = 0; i < 3; i++) {

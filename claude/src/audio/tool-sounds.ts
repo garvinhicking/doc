@@ -25,12 +25,14 @@ type Silent = 'pin' | 'stencil' | 'ring' | 'stud';
 /** What the clinics add; the rest of their tools borrow a sound. */
 type ClinicSound = 'saw' | 'ice' | 'bandage' | 'tube' | 'bag' | 'gas' | 'steam' | 'squeeze' | 'noodle' | 'freeze' | 'laser' | 'pump' | 'wipe' | 'grind' | 'screw' | 'uv';
 /** The camera in the race under full steam. */
-export type LoopTool = 'motor' | ClinicSound | ToolId | Exclude<BellyTool, 'plum' | 'tea'> | Exclude<SalonTool, Silent>;
+export type LoopTool = 'motor' | ClinicSound | ToolId | Exclude<BellyTool, 'plum' | 'tea' | 'juice'> | Exclude<SalonTool, Silent>;
 export const isLoopTool = (tool: ToolId | SalonTool | BellyTool): tool is Exclude<LoopTool, 'motor' | ClinicSound> => tool in TOOL_SOUNDS;
 
 export const TOOL_SOUNDS: Record<LoopTool, readonly Layer[]> = {
   // Whistling turbine that groans when it bites.
   drill: [{ wave: 'sine', hz: 3900, level: 0.05, wobble: [130, 9], bite: 0.7 }, { wave: 'sawtooth', hz: 640, level: 0.11, bite: 0.68 }, { wave: 'square', hz: 966, level: 0.05, bite: 0.68 }, { wave: 'sawtooth', hz: 71, level: 0.1, bite: 0.8 }],
+  // Breath that stretches rubber
+  balloon: [{ wave: 'bandpass', hz: 780, q: 1.4, level: 0.8, wobble: [220, 1.4] }, { wave: 'sawtooth', hz: 420, level: 0.05, wobble: [160, 0.7], bite: 1.5 }],
   shower: [{ wave: 'highpass', hz: 2600, level: 0.3 }, { wave: 'bandpass', hz: 900, q: 5, level: 0.5, wobble: [350, 13] }],
   // Hair dryer howling through a toy trumpet.
   dryer: [{ wave: 'bandpass', hz: 620, q: 0.8, level: 0.75, wobble: [70, 4] }, { wave: 'triangle', hz: 196, level: 0.13, wobble: [5, 5], bite: 1.25 }],
