@@ -54,6 +54,7 @@ import { EntMode } from './ent-mode';
 import { SkinMode } from './skin-mode';
 import { BeautyMode } from './beauty-mode';
 import { setupChangelog } from './changelog';
+import { setupOffline } from './offline';
 import { NeuroMode } from './neuro-mode';
 import { OpticsMode } from './optics-mode';
 import { CheckupMode } from './checkup-mode';
@@ -807,6 +808,7 @@ async function boot(): Promise<void> {
   if (params.has('debug')) Object.assign(window, { debug: basics });
   document.getElementById('build')!.textContent = __BUILD__;
   setupChangelog();
+  setupOffline();
   startButton.textContent = '1 Spieler';
   startButton.disabled = false;
   pairButton.hidden = false;
@@ -835,6 +837,3 @@ boot().catch((error: unknown) => {
   startButton.disabled = false;
   startButton.addEventListener('click', () => location.reload());
 });
-
-// Starts without internet after the first visit. Only possible on https and localhost.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch((error: unknown) => console.warn('Offline:', error));

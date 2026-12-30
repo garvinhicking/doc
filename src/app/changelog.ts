@@ -1,6 +1,7 @@
 /** What is new, told roughly, the newest first. `build` is the first one that has it. */
 export interface Release { build: number; date: string; title: string; points: readonly string[] }
 export const CHANGELOG: readonly Release[] = [
+  { build: 127, date: '30.12.2026', title: 'Bereit für offline', points: ['Das Startbild zeigt, ob das Spiel ohne Internet läuft', 'Hier oben: „Alles neu laden“ holt die neueste Fassung, Sammelheft und Album bleiben'] },
   { build: 125, date: '29.12.2026', title: 'Ass Zero von Anfang an', points: ['„Alle Puzzles“: „Ass Zero“ auch mit Vorbereitung, ab dem Auseinanderziehen der Backen', 'Am Ende der Liste: Links zu allen Spielen zum Teilen'] },
   { build: 124, date: '29.12.2026', title: 'Links auf Spiele', points: ['Ein Link kann ein einzelnes Puzzle öffnen, zum Beispiel „Ass Zero“'] },
   { build: 123, date: '29.12.2026', title: 'Volles Weltall', points: ['Rettungsraumschiff: 38 neue Hindernisse, viele bewegen sich'] },

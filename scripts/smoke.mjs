@@ -824,6 +824,55 @@ async function withoutNet() {
   await page.waitForSelector('#title', { state: 'hidden', timeout: 5000 });
 }
 
+/** The start page tells whether everything is stored; everything can be fetched again, and nothing is lost without a network. */
+async function freshLoad() {
+  const context = await browser.newContext({ viewport: { width: 667, height: 375 }, hasTouch: true });
+  const page = await context.newPage();
+  const saved = () => page.waitForFunction(() => document.getElementById('offline').textContent.includes('Bereit für offline'), null, { timeout: 15000 });
+  await page.goto(url);
+  await saved();
+  const covered = await page.evaluate(() => { const a = document.getElementById('offline').getBoundingClientRect(); return [...document.querySelectorAll('#title button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top; }).map((b) => b.id); });
+  check(covered.length === 0, `the offline note touches ${covered}`);
+  // One file is lost, another one is broken.
+  const spoil = (lose) => page.evaluate(async (lose) => { const cache = await caches.open((await caches.keys())[0]); const all = await cache.keys(); if (lose) await cache.delete(all.find((r) => r.url.endsWith('icon-512.png'))); await cache.put(all.find((r) => r.url.endsWith('icon-180.png')), new Response('broken')); localStorage.setItem('keep', 'me'); }, lose);
+  const stored = () => page.evaluate(async () => { const cache = await caches.open((await caches.keys())[0]); const size = async (name) => { const hit = await cache.match(name); return hit ? (await hit.blob()).size : 0; }; return [await size('./icon-512.png'), await size('./icon-180.png')]; });
+  await spoil(true);
+  await page.reload();
+  await saved();
+  let [lost, broken] = await stored();
+  check(lost > 1000 && broken === 6, `missing files are not fetched alone: ${lost}, ${broken}`);
+  await context.setOffline(true);
+  await page.click('#build');
+  await page.click('#changes .fresh button');
+  await page.waitForFunction(() => document.querySelector('#changes .fresh p').textContent.includes('Kein Internet'), null, { timeout: 15000 });
+  await page.reload();
+  await page.waitForSelector('html[data-ready=true]', { timeout: 20000 });
+  await context.setOffline(false);
+  // Whoever goes on while it loads is not interrupted.
+  await page.evaluate(() => { window.same = true; });
+  await page.click('#build');
+  await page.evaluate(() => { document.querySelector('#changes .fresh button').click(); document.querySelector('#changes .close').click(); });
+  await page.waitForFunction(() => !document.querySelector('#changes .fresh button').disabled, null, { timeout: 20000 });
+  check(await page.evaluate(() => window.same === true), 'loading again interrupts the game');
+  await spoil(false);
+  await page.click('#build');
+  await Promise.all([page.waitForNavigation({ timeout: 20000 }), page.click('#changes .fresh button')]);
+  await saved();
+  [lost, broken] = await stored();
+  check(lost > 1000 && broken > 1000, `not everything was fetched again: ${lost}, ${broken}`);
+  check(await page.evaluate(() => localStorage.getItem('keep')) === 'me', 'fetching again forgets the collection');
+  // On a plain address of the home network there is no worker.
+  const plain = await browser.newContext({ viewport: { width: 667, height: 375 } });
+  await plain.addInitScript(() => { delete Navigator.prototype.serviceWorker; });
+  const other = await plain.newPage();
+  await other.goto(url);
+  await other.waitForFunction(() => document.getElementById('offline').textContent.includes('Nur mit Internet'), null, { timeout: 15000 });
+  // After a new release the old files are gone.
+  await other.route(/\.js$/, (route) => route.fulfill({ status: 404 }), { times: 1 });
+  await other.click('#build');
+  await Promise.all([other.waitForNavigation({ timeout: 20000 }), other.click('#changes .fresh button')]);
+}
+
 async function noStorage() {
   const page = await open('noStorage', () => { IDBFactory.prototype.open = () => { throw new Error('blocked'); }; Storage.prototype.setItem = () => { throw new Error('blocked'); }; });
   await page.evaluate(() => { const g = window.debug.game; const s = g.state; s.obstacle = null; s.phase = 'party'; s.partyAt = s.time; for (let i = 0; i < 420; i++) g.tick(); g.dispatch({ type: 'openWall' }); });
@@ -2558,6 +2607,7 @@ const tests = [
   () => album(),
   () => collection(),
   () => withoutNet(),
+  () => freshLoad(),
   () => noStorage(),
   () => voice(),
   () => lateVoice(),
