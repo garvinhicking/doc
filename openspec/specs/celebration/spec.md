@@ -26,3 +26,10 @@ Nach mindestens drei Sekunden Fest SHALL ein Knopf zum nächsten Patienten ersch
 #### Scenario: Weiter
 - **WHEN** der Knopf angetippt wird
 - **THEN** verabschiedet sich der alte Patient sichtbar und es kommt ein neuer Patient mit ausgeschalteten Lampen und neuen Problemen
+
+### Requirement: Stimme zum Schluss
+Beginnt beim Zahnarzt das Fest, MUST nach dem Tusch eine zufällige Aufnahme aus `src/audio/Ende` erklingen, auch im Krankenhaus und bei einzelnen Puzzles.
+
+#### Scenario: Alles geheilt
+- **WHEN** der letzte Zahn geheilt ist und das Fest beginnt
+- **THEN** erklingt genau eine Aufnahme

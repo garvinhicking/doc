@@ -11,13 +11,13 @@ const MUSIC_VOICED = 0.12;
 /** Music steps back while a tool runs. */
 const MUSIC_DUCKED = 0.12;
 
-/** All sounds are synthesised, no samples. */
 interface Loop {
   gain: GainNode;
   tune: (load: number) => void;
   stop: () => void;
 }
 
+/** All sounds are synthesised, except for the recorded voices, see clips.ts. */
 export class Sound {
   private ctx: BaseAudioContext | null = null;
   private music!: GainNode;
@@ -32,6 +32,10 @@ export class Sound {
   private voiced = false;
   private noise!: AudioBuffer;
   private readonly loops = new Map<LoopTool, Loop>();
+  /** The recorded voice: the latest wish, what is playing, and when it is over (`Infinity` while it loads). */
+  private clipTurn = 0;
+  private clipNode: AudioBufferSourceNode | null = null;
+  private clipUntil = 0;
 
   /** Must be called from a user gesture. Tests pass an offline context. */
   unlock(offline?: BaseAudioContext): void {
@@ -52,8 +56,55 @@ export class Sound {
     if (this.mode === 'off') this.sleep();
   }
 
+  /** Whether the browser lets anything be heard yet. */
+  get audible(): boolean { return this.ctx?.state === 'running'; }
+
+  /** A recorded voice is on. */
+  get talking(): boolean { return this.audible && this.mode !== 'off' && this.ctx!.currentTime < this.clipUntil; }
+
+  /** Plays a recording after `delay` seconds. Before the first touch it waits until sound is allowed. */
+  async clip(url: string, delay = 0): Promise<void> {
+    const { ctx } = this;
+    if (!ctx || this.mode === 'off') return;
+    const turn = ++this.clipTurn;
+    const from = ctx.currentTime + delay;
+    this.clipNode?.stop();
+    this.clipNode = null;
+    this.clipUntil = Infinity;
+    try {
+      const answer = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
+      const buffer = await ctx.decodeAudioData(await answer.arrayBuffer());
+      if (turn !== this.clipTurn) return;
+      // Recordings differ in loudness; quiet ones are lifted.
+      let peak = 0.03;
+      for (const v of buffer.getChannelData(0)) peak = Math.max(peak, Math.abs(v));
+      const level = ctx.createGain();
+      level.gain.value = 1.5 / peak;
+      const node = ctx.createBufferSource();
+      node.buffer = buffer;
+      node.connect(level).connect(this.out);
+      const start = Math.max(from, ctx.currentTime);
+      node.start(start);
+      this.clipNode = node;
+      this.clipUntil = start + buffer.duration;
+    } catch (error) {
+      console.warn('Clip:', error);
+      if (turn === this.clipTurn) this.clipUntil = 0;
+    }
+  }
+
+  /** Nothing is made up for later. */
+  private dropClip(): void {
+    this.clipTurn++;
+    this.clipNode?.stop();
+    this.clipNode = null;
+    this.clipUntil = 0;
+  }
+
   /** Music steps back while somebody speaks. */
-  duckForVoice(speaking: boolean): void {
+  duckForVoice(reading: boolean): void {
+    const speaking = reading || this.talking;
     if (this.voiced === speaking) return;
     this.voiced = speaking;
     if (this.ctx && this.mode === 'all') this.music.gain.setTargetAtTime(speaking ? MUSIC_VOICED : MUSIC_LEVEL, this.ctx.currentTime, speaking ? 0.08 : 0.4);
@@ -61,6 +112,7 @@ export class Sound {
 
   setMode(mode: SoundMode): void {
     this.mode = mode;
+    if (mode === 'off') this.dropClip();
     if (this.ctx) this.out.gain.setTargetAtTime(mode === 'off' ? 0 : 0.5, this.ctx.currentTime, 0.02);
     this.sleep();
   }

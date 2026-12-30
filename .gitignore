@@ -4,3 +4,4 @@ test-results/
 policy.txt
 .create-build
 .create-build.result
+.DS_Store

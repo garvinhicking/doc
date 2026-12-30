@@ -13,6 +13,8 @@ export class Speaker {
   /** Reads new hints by itself. */
   auto = true;
   silent = false;
+  /** Somebody else is talking; new hints wait. */
+  waits = false;
 
   /** Called when a voice turns up or goes away later. */
   onVoice: () => void = () => {};
@@ -61,7 +63,7 @@ export class Speaker {
   /** Every frame: `text` is the visible hint, empty while something covers it. */
   update(text: string, now: number, urgent = false): void {
     if (this.current && now > this.until) this.stop();
-    if (!this.voice || this.silent || !this.auto || !text) return;
+    if (!this.voice || this.silent || this.waits || !this.auto || !text) return;
     const words = this.reader.next(text, now, this.speaking, urgent);
     if (!words) return;
     this.stop();
@@ -70,7 +72,7 @@ export class Speaker {
 
   /** The hint was tapped. */
   again(text: string, now: number): void {
-    if (!this.voice || this.silent) return;
+    if (!this.voice || this.silent || this.waits) return;
     this.stop();
     const words = this.reader.take(text, now);
     if (words) this.say(words, now);

@@ -754,6 +754,51 @@ async function album() {
   check(await page.evaluate(() => localStorage.getItem('wackelzahn.keep') === null), 'still keeping after wiping');
 }
 
+/** A fruit hops through the menu and a recorded voice greets; another voice speaks at the end of a treatment. */
+async function fruit() {
+  const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
+  const page = await context.newPage();
+  page.on('console', (m) => m.type() === 'error' && errors.push(`fruit: ${m.text()}`));
+  page.on('pageerror', (e) => errors.push(`fruit: ${e}`));
+  // This browser cannot decode the recordings, so every one becomes two seconds of silence.
+  await page.addInitScript(() => {
+    window.voices = []; window.loaded = [];
+    const load = window.fetch;
+    window.fetch = async (...args) => { const answer = await load(...args); if (String(args[0]).includes('voice-')) window.loaded.push(answer.status); return answer; };
+    BaseAudioContext.prototype.decodeAudioData = async function (data) { if (data.byteLength < 10000) throw new Error('no recording'); return this.createBuffer(1, this.sampleRate * 2, this.sampleRate); };
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) { if (this.buffer?.duration === 2) window.voices.push(args[0]); return start.apply(this, args); };
+  });
+  const ids = [];
+  const menu = async () => {
+    await page.waitForSelector('html[data-ready=true]', { timeout: 20000 });
+    await page.waitForFunction(() => window.voices.length === 1, null, { timeout: 5000 });
+    ids.push(await page.evaluate(() => document.querySelector('.fruit')?.dataset.fruit));
+  };
+  await page.goto(url);
+  await menu();
+  const under = await page.evaluate(() => { const r = document.querySelector('.fruit').getBoundingClientRect(); return document.elementsFromPoint(r.x + r.width / 2, Math.max(1, r.y + r.height / 2)).some((e) => e.closest('.fruit')); });
+  check(!under, 'fruit: it catches fingers');
+  await page.waitForFunction(() => !document.querySelector('.fruit'), null, { timeout: 15000 });
+  await page.reload();
+  await menu();
+  check(ids[0] && ids[1] && ids[0] !== ids[1], `fruit: ${ids}`);
+  await page.click('#start');
+  await page.waitForSelector('#title', { state: 'hidden', timeout: 5000 });
+  check(await page.evaluate(() => window.voices.length === 1), 'fruit: the greeting comes twice');
+  await page.waitForFunction(() => !document.querySelector('.fruit'), null, { timeout: 5000 });
+  await page.evaluate(() => { const s = window.debug.game.state; s.obstacle = null; for (const t of s.teeth) if (t.problem) t.healed = true; s.phase = 'treat'; s.partyAt = s.time; });
+  await page.waitForFunction(() => window.voices.length === 2, null, { timeout: 10000 });
+  await page.waitForTimeout(2500);
+  check(await page.evaluate(() => window.voices.length === 2 && window.loaded.every((s) => s === 200)), 'fruit: not exactly one voice at the end');
+  // Silence means silence.
+  await page.evaluate(() => localStorage.setItem('wackelzahn.options', JSON.stringify({ tone: 'off' })));
+  await page.reload();
+  await page.waitForSelector('html[data-ready=true]', { timeout: 20000 });
+  await page.waitForTimeout(800);
+  check(await page.evaluate(() => window.voices.length === 0 && document.querySelector('.fruit') !== null), 'fruit: a voice although the sound is off');
+}
+
 /** Hints are read by a voice on the device, never by an online one. */
 const fakeVoice = (local, late = false) => `(() => {
   const spoken = (window.spoken = []);
@@ -2609,6 +2654,7 @@ const tests = [
   () => withoutNet(),
   () => freshLoad(),
   () => noStorage(),
+  () => fruit(),
   () => voice(),
   () => lateVoice(),
   () => onlineVoice(),

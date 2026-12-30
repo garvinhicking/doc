@@ -11,6 +11,9 @@ import { Trigger, TriggerButton } from './trigger';
 import { Application, Container, type Texture } from 'pixi.js';
 import { Sound } from '../audio/sound';
 import { Speaker } from '../audio/speaker';
+import { END_CLIPS, HELLO_CLIPS } from '../audio/clips';
+import { another } from './another';
+import { dropFruit } from './fruit';
 import { TOOL_SOUNDS } from '../audio/tool-sounds';
 import { type Card, type Doctor, Hospital } from '../core/hospital';
 import { cleanNames } from '../core/round';
@@ -217,7 +220,10 @@ function playSound(sound: Sound, game: Game, event: GameEvent): void {
     case 'toolKnocked': return event.tool === 'pliers' || event.tool === 'pick' ? sound.pop() : sound.plop();
     case 'stepDone': return event.tool === 'drill' ? sound.germ() : sound.step();
     case 'toothHealed': return sound.healed();
-    case 'partyStarted': return sound.party();
+    case 'partyStarted':
+      sound.party();
+      // The voice comes after the flourish.
+      return void sound.clip(another('end', END_CLIPS, () => sessionStorage), 1.7);
     case 'trayTurned': return sound.swish();
     case 'helpShown': return sound.pop();
     case 'examined': return event.tooth === null ? sound.clink() : sound.pop();
@@ -710,6 +716,7 @@ async function boot(): Promise<void> {
   const frame = (t: { elapsedMS: number }): void => {
     const steps = stepper.advance(t.elapsedMS / 1000);
     updateSprings(Math.min(t.elapsedMS / 1000, 0.05));
+    speaker.waits = sound.talking;
     const paused = Boolean(optionsPage?.open) || puzzles.open;
     const { tool: held, phase, announcing, wallOpen } = game.state;
     const tool = paused || lobby.open || portrait.matches || !title.hidden ? null : mode ? mode.tool ?? null : phase === 'treat' && !announcing && !wallOpen && !atGlass(game.state) ? held.active : null;
@@ -754,6 +761,8 @@ async function boot(): Promise<void> {
         if (fresh.guise || fresh.problems.length) scene.discover(fresh.guise, fresh.problems, event.photo.stars, game.state);
       }
       if (event.type === 'photoTaken' && !puzzles.current && scene.gallery.keeping === 'on') keepPhotos();
+      // Two voices at once cannot be understood.
+      if (event.type === 'partyStarted') speaker.stop();
       playSound(sound, game, event);
     }
     const { state } = game;
@@ -817,16 +826,29 @@ async function boot(): Promise<void> {
   document.getElementById('level')!.hidden = false;
   document.getElementById('profession')!.hidden = false;
   document.getElementById('place')!.hidden = false;
-  const linked = params.get('puzzle');
-  if (linked && puzzles.start(linked)) {
-    // Nobody has touched anything yet, and browsers only allow sound and full screen after that.
+  /** Nobody has touched anything yet, and browsers only allow sound and full screen after that. */
+  const onFirstTouch = (then: () => void): void => {
     const first = new AbortController();
     for (const type of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(type, () => {
       // Not everything counts for the browser, Escape for example.
       if (navigator.userActivation?.isActive === false) return;
       first.abort();
-      wake();
+      then();
     }, { signal: first.signal, capture: true });
+  };
+  const linked = params.get('puzzle');
+  if (linked && puzzles.start(linked)) onFirstTouch(wake);
+  else {
+    dropFruit(title);
+    // Some browsers allow sound at once, for example on the way back from a game. Otherwise the voice waits.
+    sound.unlock();
+    sound.suspend(document.hidden);
+    void sound.clip(another('hello', HELLO_CLIPS, () => sessionStorage));
+    onFirstTouch(() => {
+      if (sound.audible) return;
+      sound.unlock();
+      if (!title.hidden) dropFruit(title);
+    });
   }
   document.documentElement.dataset.ready = 'true';
 }
